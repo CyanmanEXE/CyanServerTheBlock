@@ -101,4 +101,4 @@ end
 GDB
 echo "Starting server under GDB: $SERVER"
 echo "Crash reports: $LOG_DIR"
-gdb -nx -q -batch -x "$GDB_SCRIPT" --args "$SERVER" "$@"
+gdb -nx -q -batch -x "$GDB_SCRIPT" --args "$SERVER" -p 1928 "$@"
