@@ -408,6 +408,67 @@ assert(not MenuAPI.is_open(player_id) and next(panels)==nil); empty()
 d.SlicedSprite.draw9=create
 print('PASS: shared 9-slice layout, zero-based facade, immediate handoff, actual FootBomb adjustments, native settings, scrolling, suspension and failed draw rollback')
 
+-- Cross-type parity: all dynamic menus use one module and shared assets.
+local dynamic=require('scripts/net-games/menuAPI/layouts/dynamic')
+assert(dynamic==require('scripts/net-games/menuAPI/layouts/scrollable'))
+assert(dynamic==require('scripts/net-games/menuAPI/layouts/sliced'))
+local root='/server/assets/ui/menuAPI/'
+local function assert_assets(st,track)
+    local suffix=track and '-with-scrollbar' or ''
+    assert(st.layout.header_texture==root..'options-header'..suffix..'.png')
+    assert(st.layout.body_texture==root..'options-body'..suffix..'.png')
+    assert(st.layout.header_animation==root..'options-header'..suffix..'.animation')
+    assert(st.layout.body_animation==root..'options-body'..suffix..'.animation')
+    assert(st.scroll_panels.track~=nil and track or not st.scroll_panels.track and not track)
+end
+local legacy_choice=OptionMenu.select(player_id,{'One','Two'},'Liberation')
+local lib=assert(MenuAPI.get_state(player_id)); assert_assets(lib,false)
+local lg=lib.scroll_geometry
+assert(math.abs(lg.x+lg.w-234)<=0.5 and math.abs(lg.y+lg.hh+lg.bh-154)<=0.5,'Liberation lost bottom-right anchoring')
+local header_id,body_id=lib.scroll_panels.header,lib.scroll_panels.body
+local erases=panel_removes
+MenuAPI.set_title(player_id,'A much longer Liberation title'); tick()
+assert(lib.scroll_panels.header==header_id and lib.scroll_panels.body==body_id and panel_removes==erases,'Liberation resize erased panels')
+arm(); press('Cancel'); assert(legacy_choice.value[1]==2); empty()
+
+for _,kind in ipairs({'compact_menu','scroll_list','profile_list','option_menu','settings_menu'}) do
+    local track=kind~='scroll_list' and kind~='profile_list'
+    local st=assert(MenuAPI.open(player_id,{type=kind,title='Shared',anchor='center',counter=true,scrollbar=track,visible_rows=2,
+        mugshot={texture_path='mug',animation_path='mug.animation',width=16,height=20,scale=1},
+        rows={{id='score',text='Score',icon_texture='icon',icon_width=8,icon_height=8,value=999,adjust={kind='number',min=1,max=999,wrap=true}},
+              {id='grace',text='Grace',value=true,adjust={kind='toggle'}},{id='leave',text='Leave'}},
+        profile={title='Profile'}}))
+    assert_assets(st,track)
+    assert(st.scroll_render_layout.title_text=='Shared 1/3')
+    assert(sprites[st.prefix..'_slice_mug'] and sprites[st.prefix..'_row_icon_1'])
+    local g=st.scroll_geometry
+    local mug=sprite_options[st.prefix..'_slice_mug']
+    local group_left=mug.x
+    local group_right=g.x+g.w
+    if track then group_right=g.track_x+g.track_w end
+    local right_edge=kind=='profile_list' and st.layout.profile_x-2 or 234
+    assert(math.abs((group_left+group_right)/2-(6+right_edge)/2)<=1,'group anchor incorrect')
+    assert(mug.x+8<g.x,'mug overlaps main panel')
+    local id=st.prefix..'_text_slice_row_1_right_1'
+    local x,y=assert(positions[id]).x,positions[id].y
+    local pc,pe=panel_creates,panel_removes
+    arm(); press('UI Right'); assert(st.rows[1].value==1)
+    assert(positions[id].x==x and positions[id].y==y,'adjustment arrow moved')
+    assert(panel_creates==pc and panel_removes==pe,'adjustment redrew backdrop')
+    press('UI Down'); assert(st.scroll_render_layout.title_text=='Shared 2/3')
+    press('Confirm'); assert(st.rows[2].value==false)
+    assert(panel_creates==pc and panel_removes==pe,'counter or toggle redrew backdrop')
+    if track then assert(sprites[st.prefix..'_scroll']) else assert(not sprites[st.prefix..'_scroll']) end
+    MenuAPI.close(player_id); empty()
+end
+for _,kind in ipairs({'info_window','confirm_prompt'}) do
+    local st=assert(MenuAPI.open(player_id,{type=kind,title='Shared',anchor='top_left',rows={'A'},lines={'Question'},
+        mugshot={texture_path='mug',width=16,height=20,scale=1}}))
+    assert_assets(st,false); assert(sprite_options[st.prefix..'_slice_mug'].x==6)
+    MenuAPI.close(player_id); empty()
+end
+print('PASS: shared asset paths, unified imports, cross-type adjustable rows, counters, icons, mugshots, anchoring, optional track and stable resize')
+
 -- Verify the production 9-slice implementation against the supplied animation
 -- files and engine mocks (not just the high-level panel mock above).
 local live,allocated,erase_fail={}, {}, nil
@@ -532,6 +593,23 @@ for i=1,11 do press('UI Down'); assert_track_geometry(short) end
 assert(short.cursor==12)
 MenuAPI.close(player_id); assert(next(live)==nil); empty()
 print('PASS: actual 5-slice and 9-slice geometry, thumb channel alignment and center-only travel at normal, fractional and short heights, full-height and header-seam alignment and cleanup')
+-- Real slice renderer: optional track on a context menu uses identical geometry;
+-- resizing a Liberation context menu preserves all 18 rendered slice IDs.
+local cross=assert(MenuAPI.open(player_id,{type='settings_menu',scrollbar=true,rows=list_rows,visible_rows=4}))
+assert_track_geometry(cross)
+arm(); press('UI Down'); assert_track_geometry(cross)
+MenuAPI.close(player_id); assert(next(live)==nil); empty()
+local lib_real=assert(MenuAPI.open(player_id,{type='option_menu',title='Short',rows={'One','Two'}}))
+local ids={}; for id in pairs(live) do ids[id]=true end
+local real_erases=0
+local erase_original=Net.player_erase_sprite
+Net.player_erase_sprite=function(...) real_erases=real_erases+1; return erase_original(...) end
+MenuAPI.set_title(player_id,'A much wider title'); tick()
+assert(real_erases==0,'actual Liberation resize erased slice sprites')
+for id in pairs(ids) do assert(live[id],'actual Liberation resize lost original slice ID') end
+Net.player_erase_sprite=erase_original
+MenuAPI.close(player_id); assert(next(live)==nil); empty()
+print('PASS: actual context-menu track geometry and stable Liberation panel resize')
 -- Test the production UISafe allocation generation and retry behavior.
 package.loaded['scripts/net-games/ui-safe']=nil
 local safe=require('scripts/net-games/ui-safe')

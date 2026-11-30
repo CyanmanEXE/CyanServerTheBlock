@@ -131,8 +131,7 @@ local normalize_rows, row_selectable, first_selectable, next_selectable, ensure_
 
 local Renderer = require("scripts/net-games/menuAPI/renderer")(cfg)
 local full_draw, cleanup = Renderer.draw, Renderer.cleanup
-local Sliced = require("scripts/net-games/menuAPI/layouts/sliced")
-local Scrollable = require("scripts/net-games/menuAPI/layouts/scrollable")
+local Dynamic = require("scripts/net-games/menuAPI/layouts/dynamic")
 local function invoke(fn, ...)
     if not fn then return true end
     local ok, result = pcall(fn, ...)
@@ -261,18 +260,56 @@ function MenuAPI.open(player_id, spec)
         lock_input = spec.lock_input ~= false and cfg.lock_input_by_default,
     }
     for k,v in pairs(spec.slice_config or {}) do st.slice_config[k]=v end
-    -- New convenience options are also accepted at top level.
-    for _,k in ipairs({"anchor","centered","mugshot","width_samples","counter","text_scale","aligned_values"}) do
+    -- Common dynamic layout options. Legacy slice_config uses physical x/y;
+    -- normal layout and top-level coordinates remain virtual pixels.
+    for _,k in ipairs({"anchor","centered","mugshot","width_samples","counter","text_scale","aligned_values","scrollbar","title_tint","row_tint"}) do
         if spec[k]~=nil and st.slice_config[k]==nil then st.slice_config[k]=spec[k] end
     end
-    if st.sliced and (type_id==4 or type_id==5) then return nil, "sliced confirmation/profile layouts are not supported" end
+    local C=st.slice_config
+    if spec.theme=="liberation" and type_id<6 then
+        layout.anchor=layout.anchor or "bottom_right"
+        if layout.counter==nil then layout.counter=true end
+    end
+    for _,k in ipairs({"anchor","centered","mugshot","counter","text_scale","width_samples","scrollbar","header_texture","header_animation","body_texture","body_animation","slice_scale"}) do
+        if C[k]~=nil then layout[k]=C[k] end
+    end
+    if C.x~=nil then layout.x=tonumber(C.x) and tonumber(C.x)/2 or layout.x; layout.explicit_x=true end
+    if C.y~=nil then layout.y=tonumber(C.y) and tonumber(C.y)/2 or layout.y; layout.explicit_y=true end
+    if spec.x~=nil or (spec.layout and spec.layout.x~=nil) then layout.explicit_x=true end
+    if spec.y~=nil or (spec.layout and spec.layout.y~=nil) then layout.explicit_y=true end
+    if layout.text_scale then
+        layout.title_scale=layout.text_scale; layout.row_scale=layout.text_scale; layout.right_scale=layout.text_scale
+        layout.line_scale=layout.text_scale; layout.choice_scale=layout.text_scale
+    end
+    if C.title_tint then st.title_tint=copy_table(C.title_tint) end
+    if C.row_tint then st.row_tint=copy_table(C.row_tint) end
     if spec.auto_cancel then Rows.append_cancel(st.rows) end
     layout.visible_rows = math.max(1, math.floor(tonumber(layout.visible_rows) or 4))
-    if st.sliced then local ok,err=pcall(Sliced.prepare,st); if not ok then return nil,err end end
-    -- Explicit custom fixed backgrounds remain backwards compatible.
-    st.scrollable = not st.sliced and layout.scroll_panels == true and not (spec.texture or (spec.layout and spec.layout.texture))
-    st.plain_panels = not st.sliced and layout.plain_panels == true and not (spec.texture or (spec.layout and spec.layout.texture))
-    if st.scrollable or st.plain_panels then Scrollable.prepare(st) end
+    -- Explicit custom fixed backgrounds remain backwards compatible. Optional
+    -- scrollbar switches dynamic atlas pairs, not the menu's input behavior.
+    local fixed=spec.texture or (spec.layout and spec.layout.texture)
+    local dynamic=not fixed and (layout.scroll_panels==true or layout.plain_panels==true)
+    local track=layout.scrollbar
+    if track==nil then track=layout.scroll_panels==true and spec.theme~="liberation" end
+    st.scrollable=dynamic and track==true and def.vertical==true
+    st.plain_panels=dynamic and not st.scrollable
+    if dynamic then
+        local suffix=st.scrollable and "-with-scrollbar" or ""
+        for _,name in ipairs({"header","body"}) do
+            for key,ext in pairs({texture=".png",animation=".animation"}) do
+                local k=name.."_"..key
+                if C[k]==nil and not (spec.layout and spec.layout[k]~=nil) then
+                    layout[k]=cfg.asset_root.."options-"..name..suffix..ext
+                end
+            end
+        end
+        if st.scrollable then
+            layout.track_texture=layout.track_texture or cfg.asset_root.."scrollbar-track.png"
+            layout.track_animation=layout.track_animation or cfg.asset_root.."scrollbar-track.animation"
+            layout.scroll_texture=layout.scroll_texture or cfg.asset_root.."scroll.png"
+        else layout.scroll_texture=nil end
+        Dynamic.prepare(st)
+    end
     st.cursor = tonumber(spec.cursor) or first_selectable(st.rows)
     ensure_visible(st)
 

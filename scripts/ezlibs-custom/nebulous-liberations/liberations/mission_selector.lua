@@ -1,7 +1,7 @@
 -- Persistent Gold Prog Liberation Mission selector.
 -- The prog is a normal eznpcs NPC in default.tmx, not a destructible gate.
--- A Dialogue event opens the existing controller-driven Liberation 9-slice
--- MenuAPI menu. Mission discovery uses the active areas' Liberation Config objects
+-- A Dialogue event opens the shared controller-driven MenuAPI 9-slice
+-- menu. Mission discovery uses the active areas' Liberation Config objects
 -- so new, correctly configured missions appear without editing this module.
 
 local EzNPCs = require("scripts/ezlibs-scripts/eznpcs/eznpcs")

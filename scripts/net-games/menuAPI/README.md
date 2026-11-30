@@ -18,7 +18,7 @@ MenuAPI.open(player_id, {
 })
 ```
 
-Built-in types are `scroll_list`, `info_window`, `compact_menu`, `confirm_prompt`, and `profile_list`. Most visual values can be overridden with `layout = { ... }`; rows may also provide `icon_texture`, `icon_anim`, `icon_state`, `enabled=false`, `right`, and `on_select`.
+Built-in types are `scroll_list`, `info_window`, `compact_menu`, `confirm_prompt`, `profile_list`, `option_menu`, and `settings_menu`. Most visual values can be overridden with `layout = { ... }`; rows may also provide `icon_texture`, `icon_anim`, `icon_state`, `enabled=false`, `right`, and `on_select`.
 
 Useful calls:
 
@@ -72,7 +72,7 @@ all 13 ability rows, Owned refresh, NPC captures, and textbox-to-shop handoff.
 
 ## Visual stability and teardown (2026-11-30)
 
-All five menu types share the same reconciliation pass. The initial menu renders
+All seven menu types share the same reconciliation pass. The initial menu renders
 immediately; `refresh`, `set_rows`, `set_title` and `set_profile` update Lua state
 immediately and coalesce rendering on the next active tick. Unchanged glyphs and
 sprite slots retain their IDs. Removed rows, icons, profile elements and cursor or
@@ -102,7 +102,9 @@ lua scripts/ezlibs-custom/nebulous-liberations/liberations/tests/test_ability_sh
 
 ## Shared MenuAPI V2
 
-The old Liberation `option_menu.lua` is a compatibility alias, not an independent menu implementation. All seven menu types share the same input, stack, stable text/sprite renderer and cleanup. Explicit fixed-texture overrides keep their original dimensions and colors. The new `option_menu` and `settings_menu` types use the existing Liberation header/body 9-slice assets. The layout can also be selected with `theme = "liberation"` for basic list/info types; confirmation and profile layouts use their own dynamic panel layouts (the separate profile detail panel remains fixed). Dynamic layouts currently use THICK font, textual cursors and an optional group mugshot, rather than the fixed layout's row icons, scrollbar or profile panel.
+The old Liberation `option_menu.lua` is a compatibility alias, not an independent menu implementation. All seven menu types share the same input, stack, stable text/sprite renderer, dynamic layout engine and cleanup. The default atlases are shared under `/server/assets/ui/menuAPI/`; the old Liberation-specific panel assets are no longer referenced by the default layout. `option_menu` and `settings_menu` retain bottom-right positioning, a text cursor, a five-row default limit and a counter when scrolling. They use the standard MenuAPI text palettes. The legacy `theme="liberation"` preset opts for bottom-right positioning, a counter and no track unless explicitly enabled. Explicit fixed-texture overrides retain legacy rendering; dynamic layout features apply only to dynamic panels.
+
+The separate profile detail panel remains fixed (`menu3.png`). Yes/No confirmation and information windows retain their specialized non-scrolling behavior; they support dynamic sizing, anchoring and mugshots, but not a vertical selection scrollbar. All five vertically selectable types support the same row icons, values, counters, adjustment arrows and optional scrollbar.
 
 ### Module index
 
@@ -112,8 +114,9 @@ The old Liberation `option_menu.lua` is a compatibility alias, not an independen
 | `input.lua` | Fresh-press and release guards, direction/repeat consumption |
 | `rows.lua` | Normalization, enabled rows, selection, scrolling, automatic Cancel and editable values |
 | `renderer.lua` | Stable glyph and sprite reconciliation; cleanup and retry |
-| `themes.lua` | Built-in layout definitions (five MenuAPI panel layouts, two Liberation sliced layouts) |
-| `layouts/sliced.lua` | Measurement, screen fitting, anchoring, stationary 9-slices, reserved value columns and mugshot |
+| `themes.lua` | Seven built-in menu behavior/layout presets |
+| `layouts/dynamic.lua` | Unified measurement, fitting, anchoring, optional track, stable panel resizing, reserved value columns, counters and mugshot geometry |
+| `layouts/sliced.lua`, `layouts/scrollable.lua` | Deprecated internal import aliases; no separate renderers |
 | `option_menu.lua` | Legacy zero-based promise facade used by Liberation and FootBomb |
 
 ### New menu spec options
@@ -121,17 +124,18 @@ The old Liberation `option_menu.lua` is a compatibility alias, not an independen
 | Option | Meaning |
 |---|---|
 | `type` | Existing types plus `option_menu` / `settings_menu` (numeric IDs 6/7) |
-| `visible_rows` | Maximum visible rows; sliced layout reduces the count to fit the screen |
+| `visible_rows` | Maximum visible rows; dynamic layout reduces the count to fit the screen |
 | `auto_cancel` | Append Cancel if absent, or mark existing Cancel as the cancellation row |
 | `hide_on_suspend` | Defaults true; hide visuals when the session loses focus, preserve state and restore on return |
 | `silent` | Disable menu navigation/selection/open sounds; compatibility facade uses this to retain old behavior |
-| `anchor` | `center`, `bottom_right` (default), `top_left`, `top_right`, `bottom_left` |
+| `anchor` | `center`, `bottom_right`, `top_left`, `top_right`, `bottom_left`; default bottom-right for option/settings, otherwise legacy x/y |
 | `centered` | Equivalent to center anchor |
-| `text_scale` | Sliced text starting scale, defaults 1.5; shrinks for width as needed |
+| `text_scale` | Common text starting scale for dynamic layouts; shrinks to fit |
 | `width_samples` | Array of full label samples to reserve width for changing text |
-| `counter` | Defaults true in sliced layouts; show selected/total when scrolling |
+| `counter` | Defaults true for option/settings; optional on other dynamic lists; show selected/total when overflowing |
+| `scrollbar` | Enable/disable the track on vertically selectable dynamic menus; defaults true for scroll/profile, false otherwise |
 | `mugshot` | `{texture_path, animation_path, anim_state, width, height, scale}`; dimensions are native pixels |
-| `slice_config` | Same sliced options; also `x`, `y` (physical screen pixels), `header_texture`, `header_animation`, `body_texture`, `body_animation`, `title_tint`, `row_tint`, `aligned_values` |
+| `slice_config` | Compatibility table for dynamic options; also `x`, `y` (physical screen pixels), `header_texture`, `header_animation`, `body_texture`, `body_animation`, `title_tint`, `row_tint`, `aligned_values` |
 | `on_horizontal` | `function(row,index,delta,state)`; return true to refresh after custom adjustment; index one-based, delta -1/+1 |
 | `on_confirm` | `function(row,index,state)`; return true to consume Confirm without submitting |
 
@@ -153,7 +157,7 @@ local result = Async.await(MenuAPI.select(player_id, {
 }))
 ```
 
-Number rows use Left/Right; toggles use Left/Right or Confirm; choice rows cycle with Left/Right. `row.on_change(value,row,state)` is optional. All are kept open during editing. `adjust.reserve` can specify an extra width sample. Fixed layouts may use the same input adjustment behavior but do not automatically add aligned arrows. Sliced backgrounds are regenerated only when actual geometry changes (e.g. new unreserved longer text or changed visible row count), not when a selection or reserved value changes. Font allocation and draw failures remain observable only through server-side APIs; client-side packet delivery cannot be confirmed by these tests.
+Number rows use Left/Right; toggles use Left/Right or Confirm; choice rows cycle with Left/Right. `row.on_change(value,row,state)` is optional. All are kept open during editing. `adjust.reserve` can specify an extra width sample. Fixed layouts may use the same input adjustment behavior but do not automatically add aligned arrows. Dynamic backgrounds keep their identifiers when geometry changes. Only changed slices are updated; unchanged geometry is not redrawn. Selection and reserved-value changes do not rebuild backgrounds. Font allocation and draw failures remain observable only through server-side APIs; client-side packet delivery cannot be confirmed by these tests.
 
 ### Legacy selection compatibility
 
@@ -174,7 +178,7 @@ Menu-created glyphs, slice pieces and UISafe assets use owned identifiers. Faile
 `scroll_list` and the list portion of `profile_list` now use two matching
 9-slice panels and a vertical 5-slice scrollbar track. The public `open`, `select`,
 `set_rows`, `set_title`, `refresh`, `close` and callback signatures are unchanged.
-`option_menu` and `settings_menu` still use their Liberation-style layouts.
+`option_menu` and `settings_menu` use the same plain dynamic layout as `compact_menu`, with their original positioning and selection defaults.
 
 Install the five PNGs described in `README_MENUAPI_SCROLLBAR.md` beside their
 animation files in `assets/ui/menuAPI/`. The package includes animations, not PNGs.
@@ -187,7 +191,12 @@ The existing `scroll.png` is the 8x13 native thumb.
 | `track_texture`, `track_animation` | Vertical 5-slice atlas and animation |
 | `slice_scale` | Border scale, default 2; snapped to whole virtual pixels |
 | `visible_rows` | Maximum visible rows, reduced to fit screen/content |
-| `x`, `y` | Preferred position in virtual pixels, clamped to screen |
+| `x`, `y` | Preferred group position in virtual pixels, clamped to screen; explicit x/y override the corresponding anchor coordinate |
+| `anchor`, `centered` | Anchor the whole menu + track + optional mugshot group |
+| `scrollbar` | Optional track for vertically selectable types; switches default atlas pair automatically |
+| `counter` | Show selected/total when the row count exceeds the visible limit; reserves the widest counter |
+| `mugshot` | Optional sprite to the left of the panels, with native width/height and scale |
+| `text_cursor` | Use a `>` glyph instead of the sprite cursor |
 | `row_scale`, `right_scale`, `title_scale` | Preferred text scales, reduced together when necessary |
 | `row_advance` | Minimum row spacing |
 | `width_samples` | Additional label strings to reserve width for |
@@ -227,6 +236,29 @@ removes all 23 track-layout pieces (18 for plain panels) and visible sprites/gly
 IDs. Gold Prog reserves all potential status/price/title strings so purchases
 cannot resize the backdrop. Missing assets fail the open cleanly when detectable.
 
-## Plain dynamic panels (menu2 replacement)
+## Plain dynamic panels (menu2 and Liberation replacement)
 
-`info_window`, `compact_menu`, and `confirm_prompt` default to `options-header.png` and `options-body.png` with matching `.animation` files under `assets/ui/menuAPI/`. Both use a 21x21 atlas of 7x7 slices. The two panels share the measured width; no track is created. Confirmation measures every supplied `lines` entry and both Yes/No labels, and places the choices below the message. Its callbacks and boolean result are unchanged. All three share the dynamic layout cache and cleanup. Explicit `texture` or `layout.plain_panels=false` retains the old fixed layout.
+`info_window`, `compact_menu`, `confirm_prompt`, `option_menu`, and `settings_menu` default to `options-header.png` and `options-body.png` with matching `.animation` files under `assets/ui/menuAPI/`. Both use a 21x21 atlas of 7x7 slices. The two panels share the measured width; no track is created. Confirmation measures every supplied `lines` entry and both Yes/No labels, and places the choices below the message. Its callbacks and boolean result are unchanged. All three share the dynamic layout cache and cleanup. Explicit `texture` or `layout.plain_panels=false` retains the old fixed layout.
+
+
+## Unified layout example
+
+```lua
+local result = Async.await(MenuAPI.select(player_id, {
+    type = "compact_menu",
+    title = "Match Setup",
+    anchor = "center",
+    scrollbar = true,
+    counter = true,
+    visible_rows = 3,
+    rows = {
+        {id="score",text="Score",value=5,adjust={kind="number",min=1,max=999,wrap=true}},
+        {id="grace",text="Grace",value=true,adjust={kind="toggle"}},
+        {id="start",text="Start Match"},
+    },
+}))
+```
+
+The same configuration works for `scroll_list`, `profile_list`, `option_menu` and `settings_menu` (profile lists retain a separate profile panel). `scrollbar=false` selects the plain header/body assets even for scroll/profile lists, while preserving keyboard/controller scrolling. Custom header/body atlases can still be specified using `layout.header_texture`, `layout.header_animation`, `layout.body_texture`, `layout.body_animation`. They must use the same 7x7-slice conventions for the measured panel dimensions. Legacy `slice_config.x/y` are physical screen pixels; normal layout coordinates are virtual pixels. Legacy `aligned_values` is still read by reference so FootBomb's callbacks remain valid. Existing `OptionMenu.select` callers retain zero-based results and Cancel behavior.
+
+The shared PNGs must be installed before opening any dynamic menu, including Liberation. The archive supplies the matching animations, not the PNGs.

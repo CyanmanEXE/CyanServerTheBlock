@@ -3,8 +3,7 @@ local TextLayout = require("scripts/displayer/text-layout")
 local FontSystem = require("scripts/displayer/font-system")
 local UISafe = require("scripts/net-games/ui-safe")
 local Rows = require("scripts/net-games/menuAPI/rows")
-local Sliced = require("scripts/net-games/menuAPI/layouts/sliced")
-local Scrollable = require("scripts/net-games/menuAPI/layouts/scrollable")
+local Dynamic = require("scripts/net-games/menuAPI/layouts/dynamic")
 local row_selectable, ensure_visible = Rows.selectable, Rows.ensure_visible
 local function copy_table(src)
     local out = {}
@@ -145,7 +144,7 @@ end
 
 local function draw_title(st)
     local L = st.scroll_render_layout or st.layout
-    draw_text(st, "title", L._scroll_dynamic and Scrollable.line(st.title or "Menu") or st.title or "Menu", L.x + (L.title_x or 0), L.y + (L.title_y or 0),
+    draw_text(st, "title", L._scroll_dynamic and L.title_text or st.title or "Menu", L.x + (L.title_x or 0), L.y + (L.title_y or 0),
         tint_options(st.title_tint, { font=L.title_font, scale=L.title_scale, z=(L.z or 220)+5 }))
 end
 
@@ -175,17 +174,27 @@ local function draw_rows(st)
             end
 
             local tint = row.tint or (row_selectable(row) and st.row_tint or cfg.disabled_tint)
-            if L._scroll_dynamic then text_x=L.x+Scrollable.row_x(L,row) end
-            local label=row.text or row.label or row.name or row.id or ""
-            if L._scroll_dynamic then label=Scrollable.line(label) end
+            if L._scroll_dynamic then text_x=L.x+Dynamic.row_x(L,row) end
+            local field=L._scroll_dynamic and Dynamic.field(st,index)
+            local label=field and field.label or row.text or row.label or row.name or row.id or ""
+            if L._scroll_dynamic then label=Dynamic.line(label) end
             draw_text(st, "row_" .. slot, label, text_x, y,
                 tint_options(tint, { font=row.font or L.row_font, scale=row.scale and row.scale*(L._fit or 1) or L.row_scale, z=row.z or ((L.z or 220)+5) }))
 
             local right = row.right
             if right == nil then right = row.value end
             if right == nil then right = row.count end
-            if right ~= nil and L.right_x then
-                draw_text(st, "right_" .. slot, L._scroll_dynamic and Scrollable.line(right) or tostring(right), L.x + L.right_x, y,
+            if field and L.adjust_fields then
+                local m=L.adjust_fields
+                local font=row.right_font or L.right_font
+                local scale=row.right_scale and row.right_scale*(L._fit or 1) or L.right_scale
+                local opts=tint_options(row.right_tint or tint,{font=font,scale=scale,z=(L.z or 220)+5})
+                local value=Dynamic.line(field.value)
+                draw_text(st,"slice_row_"..slot.."_left","<",L.x+m.left,y,opts)
+                draw_text(st,"slice_row_"..slot.."_value",value,L.x+m.value+(m.value_w-Dynamic.measure(value,font,scale))/2,y,opts)
+                draw_text(st,"slice_row_"..slot.."_right",">",L.x+m.right,y,opts)
+            elseif right ~= nil and L.right_x then
+                draw_text(st, "right_" .. slot, L._scroll_dynamic and Dynamic.line(right) or tostring(right), L.x + L.right_x, y,
                     tint_options(row.right_tint or st.right_tint, { font=row.right_font or L.right_font, scale=row.right_scale and row.right_scale*(L._fit or 1) or L.right_scale, z=(L.z or 220)+5 }))
             end
         end
@@ -194,11 +203,17 @@ end
 
 local function draw_cursor(st)
     local L = st.scroll_render_layout or st.layout
-    if not L.cursor_texture or st.cursor <= 0 or not row_selectable(st.rows[st.cursor]) then
+    if st.cursor <= 0 or not row_selectable(st.rows[st.cursor]) then
         return
     end
     local slot = st.cursor - st.top_index + 1
     if slot < 1 or slot > (L.visible_rows or 4) then return end
+    if L.text_cursor and L._scroll_dynamic then
+        draw_text(st,"cursor_text",">",L.x+L.text_cursor_x,L.y+L.row_y+(slot-1)*L.row_advance,
+            tint_options(st.row_tint,{font=L.row_font,scale=L.row_scale,z=(L.z or 220)+6}))
+        return
+    end
+    if not L.cursor_texture then return end
     draw_sprite(st, "cursor", L.cursor_texture, {
         anim_path = L.cursor_anim, anim_state = L.cursor_state,
         x = L.x + (L.cursor_x or 0),
@@ -264,12 +279,12 @@ local function draw_confirm(st)
     for i = 1, st.plain_panels and #st.lines or 3 do
         local line = st.lines and st.lines[i]
         if line then
-            draw_text(st, "line_"..i, L._scroll_dynamic and Scrollable.line(line) or line, L.x+(L.line_x or 0), L.y+(L.line_y or 0)+(i-1)*(L.line_advance or 13),
+            draw_text(st, "line_"..i, L._scroll_dynamic and Dynamic.line(line) or line, L.x+(L.line_x or 0), L.y+(L.line_y or 0)+(i-1)*(L.line_advance or 13),
                 tint_options(st.row_tint, {font=L.line_font, scale=L.line_scale, z=(L.z or 220)+5}))
         end
     end
     local yes_text, no_text = st.yes_text or "Yes", st.no_text or "No"
-    if st.plain_panels then yes_text, no_text = Scrollable.line(yes_text), Scrollable.line(no_text) end
+    if st.plain_panels then yes_text, no_text = Dynamic.line(yes_text), Dynamic.line(no_text) end
     local yes_tint = st.choice == 1 and st.title_tint or st.row_tint
     local no_tint = st.choice == 2 and st.title_tint or st.row_tint
     draw_text(st, "choice_yes", (st.choice==1 and "> " or "  ") .. yes_text, L.x+(L.yes_x or 0), L.y+(L.choice_y or 0),
@@ -281,16 +296,20 @@ end
 local function full_draw(st)
     if st._disposed then return end
     st.seen_text, st.seen_sprites = {}, {}
-    if st.sliced then
-        Sliced.draw(st, draw_text, draw_sprite)
-    elseif st.type == 4 then
-        if st.plain_panels then Scrollable.draw(st) end
+    if st.type == 4 then
+        if st.plain_panels then Dynamic.draw(st) end
         draw_confirm(st)
     else
         if st.type == 5 then draw_profile(st) end
-        if st.scrollable or st.plain_panels then Scrollable.draw(st) else draw_background(st) end
+        if st.scrollable or st.plain_panels then Dynamic.draw(st) else draw_background(st) end
         draw_title(st); ensure_visible(st)
-        draw_rows(st); draw_cursor(st); draw_scroll(st)
+        draw_rows(st)
+        if st.type~=2 then draw_cursor(st); draw_scroll(st) end
+    end
+    local L=st.scroll_render_layout
+    if L and L.mugshot then
+        local mug=L.mugshot
+        draw_sprite(st,'slice_mug',mug.texture_path,{anim_path=mug.animation_path,anim_state=mug.anim_state or 'IDLE',x=L.mugshot_x,y=L.mugshot_y,z=(L.z or 220)+10,scale=mug.scale or 2})
     end
     for key in pairs(st.text_slots) do
         if not st.seen_text[key] then erase_text(st, key) end
@@ -307,8 +326,7 @@ end
 
 local function cleanup(st)
     if not st then return end
-    if st.sliced then Sliced.cleanup(st) end
-    if st.scrollable or st.plain_panels then Scrollable.cleanup(st) end
+    if st.scrollable or st.plain_panels then Dynamic.cleanup(st) end
     for key in pairs(st.text_slots) do erase_text(st, key) end
     for key in pairs(st.sprite_slots) do
         pcall(UISafe.erase, st.player_id, sprite_key(st, key))
