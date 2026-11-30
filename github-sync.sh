@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# Re-launch under Bash if invoked as sh (including dash).
+if [ -z "${BASH_VERSION:-}" ]; then
+    exec /usr/bin/env bash "$0" "$@"
+fi
 # GitHub Folder Sync v3
 # Run from the server root (the directory containing this script).
 # Recursively upload only scripts/_DEBUGGING/ to the configured repository
@@ -47,6 +51,8 @@ validate_destination() {
 }
 
 sync_now() (
+    # Explicit exit checks are needed because the interactive menu calls this
+    # function in an OR-list, where Bash suppresses errexit.
     set -e
     if [[ "$REPO_URL" == "https://github.com/USERNAME/REPOSITORY.git" ]]; then
         echo "ERROR: Set REPO_URL at the top of $SCRIPT_PATH first."
@@ -68,7 +74,10 @@ sync_now() (
 
     local work_dir repo_dir destination attempt
     work_dir="$(mktemp -d)" || exit 1
-    trap 'rm -rf -- "$work_dir"' EXIT
+    # Capture the path now; cleanup must not depend on function-local scope.
+    local cleanup_command
+    printf -v cleanup_command 'rm -rf -- %q' "$work_dir"
+    trap "$cleanup_command" EXIT
     repo_dir="$work_dir/repo"
     destination="$repo_dir"
     if [[ -n "$REPO_SUBDIR" && "$REPO_SUBDIR" != "." ]]; then
@@ -109,10 +118,10 @@ sync_now() (
         fi
     fi
 
-    git -C "$repo_dir" \
-    -c user.name="Server Sync Bot" \
-    -c user.email="server-sync@users.noreply.github.com" \
-    commit -m "Automatic sync $(date '+%Y-%m-%d %H:%M:%S')" || exit 1
+    # Store identity in the temporary clone so retry rebases can use it too.
+    git -C "$repo_dir" config --local user.name "Server Sync Bot" || exit 1
+    git -C "$repo_dir" config --local user.email "server-sync@users.noreply.github.com" || exit 1
+    git -C "$repo_dir" commit -m "Automatic sync $(date '+%Y-%m-%d %H:%M:%S')" || exit 1
 
     # Other servers may push to the same repository at the same time.
     # Retry safely by rebasing our additive commit on the latest branch.
@@ -133,6 +142,7 @@ sync_now() (
             exit 1
         fi
     done
+    exit 1
 )
 
 require_cron() {
