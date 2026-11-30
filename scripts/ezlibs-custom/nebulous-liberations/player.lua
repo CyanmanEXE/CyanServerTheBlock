@@ -2,7 +2,7 @@ local ezmemory = require("scripts/ezlibs-scripts/ezmemory")
 local helpers = require('scripts/ezlibs-scripts/helpers')
 local SharedLogger = require("scripts/logger/logger")
 local log = SharedLogger.register("nebulous-liberations"):register_subsystem("player")
-local OptionMenu = require("scripts/ezlibs-custom/nebulous-liberations/liberations/option_menu")
+local OptionMenu = require("scripts/net-games/menuAPI/option_menu")
 local ScaleRegistry = require('scripts/ezlibs-scripts/ezencounters/scale_registry')
 
 -- private functions

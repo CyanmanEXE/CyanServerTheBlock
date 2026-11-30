@@ -217,3 +217,108 @@ assert(MenuAPI.get_state(player_id)==parent,'fresh cancel did not restore parent
 tick(0.3); tick(); tick(); assert(next(glyphs)~=nil,'parent was not restored')
 emit('player_area_transfer',{player_id=player_id}); empty(); assert(not MenuAPI.is_open(player_id))
 print('PASS: all menu types, coalesced refresh, glyph/icon cleanup, child handoff, held input and area transfer')
+
+-- Shared sliced renderer, compatibility facade and actual FootBomb configuration.
+local d=package.loaded['scripts/displayer/displayer']
+local panels, panel_creates, panel_removes = {},0,0
+function d:getScreenDimensions() return 480,320 end
+d.Builder={panelTextChild=function(text,opts) return {text=text,opts=opts} end,
+    columnPanelOptions=function(opts) return opts end,
+    sliceStyle9=function(texture,anim) return {texture=texture,anim=anim} end}
+d.SlicedSprite={draw9=function(_,id,x,y,w,h,style,opts)
+    assert(not panels[id], 'panel ID reused while live')
+    assert(x>=0 and y>=0 and x+w<=480 and y+h<=320,'panel outside screen')
+    panels[id]={x=x,y=y,opts=opts}; panel_creates=panel_creates+1; return panels[id]
+end,erase=function(_,id) if panels[id] then panel_removes=panel_removes+1 end; panels[id]=nil end}
+local positions={}
+local old_draw,old_update=d.Font.drawGlyph,d.Font.updateGlyph
+d.Font.drawGlyph=function(pid,font,char,x,y,opts) positions[opts.instance_id]={x=x,y=y}; return old_draw(pid,font,char,x,y,opts) end
+d.Font.updateGlyph=function(pid,id,opts) local pos=positions[id]; pos.x=opts.x or pos.x; pos.y=opts.y or pos.y; return old_update(pid,id,opts) end
+local function arm() tick(0.25); tick(); tick() end
+local OptionMenu=require('scripts/net-games/menuAPI/option_menu')
+assert(require('scripts/ezlibs-custom/nebulous-liberations/liberations/option_menu')==OptionMenu)
+local first=OptionMenu.select(player_id,{'Liberate','Pass Turn'},'Panel Interaction')
+local sliced=assert(MenuAPI.get_state(player_id)); assert(sliced.type==6 and #sliced.rows==3)
+local next_promise
+first:and_then(function(index) assert(index==0); next_promise=OptionMenu.select(player_id,{'Second'},'Follow-up') end)
+arm(); press('Confirm')
+assert(first.state=='fulfilled' and next_promise and next_promise.state=='pending','immediate promise handoff lost to closing control session')
+arm(); press('Cancel'); assert(next_promise.value[1]==1,'legacy cancel index wrong')
+assert(next(panels)==nil); empty()
+local referee=require('scripts/ezlibs-custom/footbomb/referee_menu')
+local match=referee.configure(player_id,{points_to_win=999,grace_enabled=true})
+assert(match.state=='pending',tostring(match.error))
+local setup=assert(MenuAPI.get_state(player_id)); arm()
+local count=panel_creates
+local arrow_id=setup.prefix..'_text_slice_row_1_right_1'
+local arrow=assert(positions[arrow_id]); local ax,ay=arrow.x,arrow.y
+press('UI Right'); assert(setup.slice_config.aligned_values[1].value=='1')
+assert(panel_creates==count,'score adjustment recreated background')
+assert(arrow.x==ax and arrow.y==ay,'score adjustment moved right arrow')
+press('UI Down'); press('Confirm'); assert(setup.slice_config.aligned_values[2].value=='Off')
+assert(panel_creates==count,'grace toggle recreated background')
+press('UI Down'); press('Confirm'); assert(match.state=='fulfilled' and match.value[1].points_to_win==1 and match.value[1].grace_enabled==false)
+assert(next(panels)==nil); empty()
+-- Native adjustable rows, auto-cancel, scrolling, and mug ownership.
+local selected=MenuAPI.select(player_id,{type='settings_menu',title='Settings',visible_rows=3,anchor='center',mugshot={texture_path='mug',animation_path='mug.animation'},rows={
+    {id='score',text='Score',value=5,adjust={kind='number',min=1,max=999,wrap=true}},
+    {id='grace',text='Grace',value=true,adjust={kind='toggle'}},
+    {id='choice',text='Mode',value='Easy',adjust={kind='choice',choices={'Easy','Hard'}}},
+    {id='start',text='Start'},
+}})
+local settings=assert(MenuAPI.get_state(player_id)); arm(); count=panel_creates
+press('UI Right'); assert(settings.rows[1].value==6)
+press('UI Down'); press('Confirm'); assert(settings.rows[2].value==false)
+press('UI Down'); press('UI Right'); assert(settings.rows[3].value=='Hard')
+press('UI Down'); assert(settings.top_index==2)
+assert(panel_creates==count,'navigation or native adjustment recreated background')
+press('Confirm'); assert(selected.state=='fulfilled' and selected.value[1]=='start')
+assert(next(panels)==nil); empty()
+-- All rendered resources are removed during suspension and restored on resume.
+local suspended=OptionMenu.select(player_id,{'A','B'},'Suspend')
+local suspended_state=assert(MenuAPI.get_state(player_id)); arm()
+local handoff=assert(suspended_state.control_session:begin_native_handoff({swallow_seconds=0}))
+assert(next(panels)==nil); empty(); assert(handoff:resume()); arm()
+assert(next(panels)~=nil and MenuAPI.get_state(player_id)==suspended_state)
+emit('player_area_transfer',{player_id=player_id}); assert(suspended.state=='fulfilled' and suspended.value[1]==nil)
+assert(next(panels)==nil); empty()
+-- Failed panel creation rolls back the whole session, including partial panels.
+local create=d.SlicedSprite.draw9
+d.SlicedSprite.draw9=function(pid,id,...) if id:match('_body$') then return nil,'injected failure' end return create(pid,id,...) end
+local failed=OptionMenu.select(player_id,{'A'},'Failed panel'); assert(failed.state=='fulfilled' and failed.value[1]==nil)
+assert(not MenuAPI.is_open(player_id) and next(panels)==nil); empty()
+d.SlicedSprite.draw9=create
+print('PASS: shared 9-slice layout, zero-based facade, immediate handoff, actual FootBomb adjustments, native settings, scrolling, suspension and failed draw rollback')
+
+-- Verify the production 9-slice implementation against the supplied animation
+-- files and engine mocks (not just the high-level panel mock above).
+local live,allocated,erase_fail={}, {}, nil
+function Net.provide_asset_for_player() end
+function Net.player_alloc_sprite(_,id) allocated[id]=true end
+function Net.player_draw_sprite(_,asset,opts) assert(allocated[asset]); live[opts.id]=opts end
+function Net.player_erase_sprite(_,id)
+    if id==erase_fail then erase_fail=nil; error('injected transient erase failure') end
+    live[id]=nil
+end
+function Net.player_dealloc_sprite(_,id) allocated[id]=nil end
+local real_slices=require('scripts/displayer/sliced-sprite')
+d.Builder.sliceStyle9=function(texture,anim)
+    local parts={}; for key,state in pairs({top_left='CORNER_UL',top='EDGE_UC',top_right='CORNER_UR',left='EDGE_CL',center='CENTER',right='EDGE_RC',bottom_left='CORNER_LL',bottom='EDGE_LC',bottom_right='CORNER_LR'}) do parts[key]={anim_state=state} end
+    return {kind='9',orientation='horizontal',texture_path=texture,anim_path=anim,parts=parts}
+end
+d.SlicedSprite=real_slices
+local real=assert(MenuAPI.open(player_id,{type='option_menu',title='Actual slices',rows={'One','Two'}}))
+local n=0; for _ in pairs(live) do n=n+1 end; assert(n==18,'expected two actual 9-slice backgrounds')
+local real_before=next(live); erase_fail=real_before
+MenuAPI.close(player_id); assert(live[real_before],'failure injection did not retain slice')
+tick(); assert(next(live)==nil,'slice retry left an object'); empty()
+-- Test the production UISafe allocation generation and retry behavior.
+package.loaded['scripts/net-games/ui-safe']=nil
+local safe=require('scripts/net-games/ui-safe')
+assert(safe.draw(player_id,'menuapi_retry_test','asset',{x=1,y=1}))
+local previous=next(live); erase_fail=previous
+assert(safe.erase(player_id,'menuapi_retry_test'))
+assert(safe.draw(player_id,'menuapi_retry_test','asset',{x=2,y=2}))
+safe.retry_menu_cleanup(); assert(not live[previous] and next(live),'retry erased replacement or left old sprite')
+assert(safe.erase(player_id,'menuapi_retry_test')); assert(next(live)==nil)
+print('PASS: real 9-slice geometry/assets, slice erase retry, and UISafe stale-generation cleanup')

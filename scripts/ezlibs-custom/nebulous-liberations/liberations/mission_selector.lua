@@ -1,11 +1,11 @@
 -- Persistent Gold Prog Liberation Mission selector.
 -- The prog is a normal eznpcs NPC in default.tmx, not a destructible gate.
 -- A Dialogue event opens the existing controller-driven Liberation 9-slice
--- menu. Mission discovery uses the active areas' Liberation Config objects
+-- MenuAPI menu. Mission discovery uses the active areas' Liberation Config objects
 -- so new, correctly configured missions appear without editing this module.
 
 local EzNPCs = require("scripts/ezlibs-scripts/eznpcs/eznpcs")
-local OptionMenu = require("scripts/ezlibs-custom/nebulous-liberations/liberations/option_menu")
+local OptionMenu = require("scripts/net-games/menuAPI/option_menu")
 local Constants = require("scripts/ezlibs-custom/nebulous-liberations/liberations/constants")
 local Direction = require("scripts/ezlibs-scripts/direction")
 local SharedLogger = require("scripts/logger/logger")
@@ -19,7 +19,6 @@ local MUG_ROOT = "/server/assets/ezlibs-assets/eznpcs/mug/"
 local MENU_CONFIG = {
     max_visible = 5,
     centered = true,
-    stable_text = true,
     mugshot = {
         texture_path = MUG_ROOT .. "prog-gold.png",
         animation_path = MUG_ROOT .. "prog-gold.animation",

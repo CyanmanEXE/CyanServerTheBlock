@@ -16,7 +16,7 @@ logger.register_subsystem = function() return logger end
 package.preload["scripts/logger/logger"] = function()
   return {register = function() return logger end}
 end
-package.preload["scripts/ezlibs-custom/nebulous-liberations/liberations/option_menu"] = function()
+package.preload["scripts/net-games/menuAPI/option_menu"] = function()
   return {}
 end
 package.preload["scripts/ezlibs-scripts/ezencounters/scale_registry"] = function()

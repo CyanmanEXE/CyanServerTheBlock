@@ -178,6 +178,7 @@ function Shop.open(npc, player_id)
                 visible_rows = 8,
             },
             close_on_select = false,
+            hide_on_suspend = true, -- shared MenuAPI lifecycle; never overlay a child dialogue
             on_close = finish,
             on_select = function(row)
                 if row.id == "cancel" then

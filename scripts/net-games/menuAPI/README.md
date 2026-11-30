@@ -99,3 +99,71 @@ lua scripts/net-games/menuAPI/tests/test_input_owner.lua
 lua scripts/net-games/ui/tests/test_nameplate_lifecycle.lua
 lua scripts/ezlibs-custom/nebulous-liberations/liberations/tests/test_ability_shop.lua
 ```
+
+## Shared MenuAPI V2
+
+The old Liberation `option_menu.lua` is a compatibility alias, not an independent menu implementation. All seven menu types share the same input, stack, stable text/sprite renderer and cleanup. The fixed-texture themes keep their original dimensions and colors. The new `option_menu` and `settings_menu` types use the existing Liberation header/body 9-slice assets. The layout can also be selected with `theme = "liberation"` for basic list/info types; confirmation and profile layouts retain their fixed art. Dynamic layouts currently use THICK font, textual cursors and an optional group mugshot, rather than the fixed layout's row icons, scrollbar or profile panel.
+
+### Module index
+
+| Module | Responsibility |
+|---|---|
+| `main.lua` | Public API, stack/session ownership, callback scheduling, single input dispatch loop |
+| `input.lua` | Fresh-press and release guards, direction/repeat consumption |
+| `rows.lua` | Normalization, enabled rows, selection, scrolling, automatic Cancel and editable values |
+| `renderer.lua` | Stable glyph and sprite reconciliation; cleanup and retry |
+| `themes.lua` | Built-in layout definitions (five fixed, two sliced) |
+| `layouts/sliced.lua` | Measurement, screen fitting, anchoring, stationary 9-slices, reserved value columns and mugshot |
+| `option_menu.lua` | Legacy zero-based promise facade used by Liberation and FootBomb |
+
+### New menu spec options
+
+| Option | Meaning |
+|---|---|
+| `type` | Existing types plus `option_menu` / `settings_menu` (numeric IDs 6/7) |
+| `visible_rows` | Maximum visible rows; sliced layout reduces the count to fit the screen |
+| `auto_cancel` | Append Cancel if absent, or mark existing Cancel as the cancellation row |
+| `hide_on_suspend` | Defaults true; hide visuals when the session loses focus, preserve state and restore on return |
+| `silent` | Disable menu navigation/selection/open sounds; compatibility facade uses this to retain old behavior |
+| `anchor` | `center`, `bottom_right` (default), `top_left`, `top_right`, `bottom_left` |
+| `centered` | Equivalent to center anchor |
+| `text_scale` | Sliced text starting scale, defaults 1.5; shrinks for width as needed |
+| `width_samples` | Array of full label samples to reserve width for changing text |
+| `counter` | Defaults true in sliced layouts; show selected/total when scrolling |
+| `mugshot` | `{texture_path, animation_path, anim_state, width, height, scale}`; dimensions are native pixels |
+| `slice_config` | Same sliced options; also `x`, `y` (physical screen pixels), `header_texture`, `header_animation`, `body_texture`, `body_animation`, `title_tint`, `row_tint`, `aligned_values` |
+| `on_horizontal` | `function(row,index,delta,state)`; return true to refresh after custom adjustment; index one-based, delta -1/+1 |
+| `on_confirm` | `function(row,index,state)`; return true to consume Confirm without submitting |
+
+`MenuAPI.open` returns a state or `nil,error`. `MenuAPI.push` is its alias. `MenuAPI.select(player_id,spec)` returns a Promise resolving to the selected row ID, `true`/`false` for confirmation menus, or `nil` for cancellation/failure/forced closure. A selection uses `close_on_select=true`; adjustable rows do not submit. `info_window` is not an awaitable selection. Existing callbacks and `get_state`, `get_stack`, `set_rows`, `set_title`, `set_profile`, `refresh`, `close`, `close_all`, `handle_cancel`, `get_palette` are retained. `on_close(reason,state)` now executes after PlayerControl has finished closing; externally closed sessions notify on the following tick unless area/disconnect teardown flushes them earlier. This permits immediately opening a follow-up menu from an awaited selection.
+
+```lua
+local MenuAPI = require('scripts/net-games/menuAPI/main')
+local result = Async.await(MenuAPI.select(player_id, {
+    type='settings_menu', title='Settings', anchor='center',
+    rows={
+        {id='score',text='Winning Score:',value=5,
+         adjust={kind='number',min=1,max=999,step=1,wrap=true},
+         on_change=function(value,row,state) print(value) end},
+        {id='grace',text='Grace:',value=true,adjust={kind='toggle'}},
+        {id='mode',text='Mode:',value='Normal',
+         adjust={kind='choice',choices={'Easy','Normal','Hard'}}},
+        {id='start',text='Start Match'},
+    },
+}))
+```
+
+Number rows use Left/Right; toggles use Left/Right or Confirm; choice rows cycle with Left/Right. `row.on_change(value,row,state)` is optional. All are kept open during editing. `adjust.reserve` can specify an extra width sample. Fixed layouts may use the same input adjustment behavior but do not automatically add aligned arrows. Sliced backgrounds are regenerated only when actual geometry changes (e.g. new unreserved longer text or changed visible row count), not when a selection or reserved value changes. Font allocation and draw failures remain observable only through server-side APIs; client-side packet delivery cannot be confirmed by these tests.
+
+### Legacy selection compatibility
+
+```lua
+local OptionMenu = require('scripts/net-games/menuAPI/option_menu')
+local choice = Async.await(OptionMenu.select(player_id, {'Liberate','Pass Turn'}, 'Liberation'))
+```
+
+Legacy options are copied; missing Cancel is appended. Result indices remain zero-based, including Cancel; forced closure returns nil. `config.max_visible`, `centered`, `mugshot`, `width_samples`, `aligned_values` and `on_horizontal(index0,delta,options)` / `on_confirm(index0,options)` remain supported. `stable_text` is obsolete and ignored: stable rendering is always enabled. Legacy simultaneous independent root selection is rejected as before. The original Liberation require path remains valid for other scripts. Existing FootBomb callbacks may update the shared `aligned_values` table in place.
+
+### Cleanup behavior
+
+Menu-created glyphs, slice pieces and UISafe assets use owned identifiers. Failed server-side erasure exceptions are retried for up to three subsequent ticks; replacements use distinct slice and sprite allocation generations. Successful unchanged draws are not retransmitted. The retry changes in UISafe and SlicedSprite are limited to MenuAPI-owned resource IDs; other rendering callers retain their old behavior. Textbox/nameplate cleanup is independent, and the prior nameplate patch is included in this drop-in.

@@ -14,6 +14,7 @@ local UISafe = {}
 
 local players = {}
 local generation = 0
+local menu_cleanup = {}
 
 local function player_state(player_id)
     players[player_id] = players[player_id] or {}
@@ -50,8 +51,29 @@ end
 
 local function erase_entry(player_id, entry)
     if not entry then return end
-    if entry.draw_id then pcall(Net.player_erase_sprite, player_id, entry.draw_id) end
-    if entry.sprite_id then pcall(Net.player_dealloc_sprite, player_id, entry.sprite_id) end
+    local draw_ok = not entry.draw_id or pcall(Net.player_erase_sprite, player_id, entry.draw_id)
+    local asset_ok = not entry.sprite_id or pcall(Net.player_dealloc_sprite, player_id, entry.sprite_id)
+    if entry.menu_owned and (not draw_ok or not asset_ok) then
+        menu_cleanup[player_id]=menu_cleanup[player_id] or {}
+        menu_cleanup[player_id][entry.sprite_id]={draw_id=not draw_ok and entry.draw_id or nil,
+            sprite_id=not asset_ok and entry.sprite_id or nil, attempts=3}
+    end
+end
+
+function UISafe.retry_menu_cleanup()
+    for pid,entries in pairs(menu_cleanup) do
+        if Net.is_player and not Net.is_player(pid) then menu_cleanup[pid]=nil
+        else
+            for id,e in pairs(entries) do
+                if e.draw_id and pcall(Net.player_erase_sprite,pid,e.draw_id) then e.draw_id=nil end
+                if e.sprite_id and pcall(Net.player_dealloc_sprite,pid,e.sprite_id) then e.sprite_id=nil end
+                e.attempts=e.attempts-1
+                if not e.draw_id and not e.sprite_id then entries[id]=nil
+                elseif e.attempts<=0 then entries[id]=nil; print('[MenuAPI] Sprite cleanup failed: '..id) end
+            end
+            if not next(entries) then menu_cleanup[pid]=nil end
+        end
+    end
 end
 
 local function allocate_entry(player_id, logical_id, texture_path, anim_path, anim_state)
@@ -67,9 +89,11 @@ local function allocate_entry(player_id, logical_id, texture_path, anim_path, an
     })
     if not ok then return nil end
 
+    local menu_owned=logical_id:sub(1,8)=="menuapi_"
     return {
         logical_id = logical_id,
-        draw_id = "ngui_draw_" .. tostring(logical_id),
+        menu_owned=menu_owned,
+        draw_id = "ngui_draw_" .. tostring(logical_id) .. (menu_owned and ("_"..generation) or ""),
         sprite_id = sprite_id,
         texture_path = texture_path,
         anim_path = anim_path or "",
@@ -158,7 +182,7 @@ function UISafe.invalidate(player_id, logical_id)
 end
 
 Net:on("player_disconnect", function(event)
-    if event and event.player_id then UISafe.cleanup_player(event.player_id) end
+    if event and event.player_id then UISafe.cleanup_player(event.player_id); menu_cleanup[event.player_id]=nil end
 end)
 
 return UISafe

@@ -29,6 +29,7 @@ local SlicedSprite = {}
 local animation_cache = {}
 local players = {}
 local next_asset_id = 0
+local menu_erase_pending = {}
 
 -- Panel registry: player_id -> { logical_id = panel_object }
 local panels = {}
@@ -232,9 +233,27 @@ end
 
 local function erase_object_ids(player_id, object_ids)
     for _, object_id in ipairs(object_ids or {}) do
-        pcall(Net.player_erase_sprite, player_id, object_id)
+        local ok=pcall(Net.player_erase_sprite, player_id, object_id)
+        if not ok and object_id:sub(1,15)=="sliced_menuapi_" then
+            menu_erase_pending[player_id]=menu_erase_pending[player_id] or {}
+            menu_erase_pending[player_id][object_id]=3
+        end
     end
 end
+
+Net:on("tick",function()
+    for pid,ids in pairs(menu_erase_pending) do
+        if Net.is_player and not Net.is_player(pid) then menu_erase_pending[pid]=nil
+        else
+            for id,n in pairs(ids) do
+                if pcall(Net.player_erase_sprite,pid,id) then ids[id]=nil
+                elseif n<=1 then ids[id]=nil; print("[MenuAPI] Slice cleanup failed: "..id)
+                else ids[id]=n-1 end
+            end
+            if not next(ids) then menu_erase_pending[pid]=nil end
+        end
+    end
+end)
 
 -- =========================================================================
 -- Sprite child helpers
@@ -724,6 +743,7 @@ function SlicedSprite.erase(player_id, logical_id)
 end
 
 function SlicedSprite.cleanupPlayer(player_id)
+    menu_erase_pending[player_id]=nil
     local state = players[player_id]
     if not state then return end
 

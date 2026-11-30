@@ -1,7 +1,7 @@
--- FootBomb referee dialog using Nebulous Liberations' 9-slice option menu.
+-- FootBomb referee dialog using the shared MenuAPI 9-slice selection facade.
 -- This module owns no input listeners; OptionMenu and PlayerInterface manage
 -- focus, movement capture, sprite cleanup, and held-button handoff.
-local OptionMenu = require("scripts/ezlibs-custom/nebulous-liberations/liberations/option_menu")
+local OptionMenu = require("scripts/net-games/menuAPI/option_menu")
 local Config = require("scripts/ezlibs-custom/footbomb/constants")
 
 local RefereeMenu = {}
@@ -13,13 +13,13 @@ function RefereeMenu.select_mode(player_id)
     -- OptionMenu returns zero-based indexes, including the explicit Cancel.
     return OptionMenu.select(player_id, {
         "[VS] NPC", "[VS] Player", "Explanation", "Cancel"
-    }, MENU_TITLE, { stable_text = true })
+    }, MENU_TITLE)
 end
 
 function RefereeMenu.select_join(player_id)
     return OptionMenu.select(player_id, {
         "Join Match", "Cancel"
-    }, "FootBomb Opponent", { stable_text = true })
+    }, "FootBomb Opponent")
 end
 
 -- The host edits both rules inside one persistent menu. Direction repeats
@@ -45,7 +45,6 @@ function RefereeMenu.configure(player_id, initial_rules, is_current)
         local choice = Async.await(OptionMenu.select(player_id, {
             "Winning Score:", "Grace:", "Start Match", "Cancel",
         }, "FootBomb Setup", {
-            stable_text = true,
             aligned_values = aligned_values,
             on_horizontal = function(index, delta)
                 if not is_current() then return true end

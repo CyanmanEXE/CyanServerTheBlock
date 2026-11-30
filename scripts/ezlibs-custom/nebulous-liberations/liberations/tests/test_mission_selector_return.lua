@@ -37,7 +37,7 @@ local registered_event, chosen = nil, 0
 package.preload["scripts/ezlibs-scripts/eznpcs/eznpcs"] = function()
     return { add_event = function(event) registered_event = event end }
 end
-package.preload["scripts/ezlibs-custom/nebulous-liberations/liberations/option_menu"] = function()
+package.preload["scripts/net-games/menuAPI/option_menu"] = function()
     return { select = function() return chosen end }
 end
 
