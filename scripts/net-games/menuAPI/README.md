@@ -206,13 +206,17 @@ The track is always present; the thumb is hidden only for zero or one row.
 Disabled rows occupy their original index positions; navigation skips them.
 Physical pixel snapping may cause adjacent options to share a position in dense lists.
 Track height = header height + body height.
-The track starts flush with the header top and ends flush with the body bottom. The thumb travels only inside slice 3 (between the two fixed
-pieces on each end), with its entire 8x13 sprite inside the center vertically.
+The track starts flush with the header top and ends flush with the body bottom. The thumb travels only inside slice 3, starting at the header/body seam
+and ending above fixed slices 4 and 5, with its entire 8x13 sprite inside
+the center vertically.
 The channel is 3 native pixels wide, starting 4 pixels from the track left;
 the thumb center is at native x=5.5, using snapped physical coordinates.
 The thumb retains its normal scale unless a very short center requires a reduction.
-Only atlas slice 3 (`CENTER`) stretches vertically; slices 1, 2, 4 and 5
-retain their native dimensions at the configured slice scale.
+Atlas slices 1, 4 and 5 retain their native dimensions at the configured
+slice scale. Slice 2 (`EDGE_1`) stretches to header height minus one scaled
+slice; slice 3 (`CENTER`) stretches to body height minus two scaled slices.
+The existing draw5 weights allocate these heights; the opt-in `stable_weights`
+option keeps object IDs and avoids erasing the track during geometry-only changes.
 Track Z = panel Z - 1. It extends behind the right edge of the panels by a small
 amount. The thumb is drawn above both panels and overhangs the narrow channel. The track uses pixel-snapped shared
 boundaries. The original profile panel is unchanged.

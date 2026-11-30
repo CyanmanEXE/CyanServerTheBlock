@@ -257,7 +257,7 @@ assert(track.y==header.y,'track must align with header top')
 assert(track.y+track.h==body.y+body.h,'track must align with body bottom')
 assert(track.opts.z<header.opts.z and track.opts.z<body.opts.z)
 assert(track.style.texture:match('scrollbar%-track.png$'))
-for i,part in ipairs(track.style.parts) do assert(part.stretch==(i==3),'wrong scrollbar stretch slice') end
+for i,part in ipairs(track.style.parts) do assert(part.stretch==(i==2 or i==3),'wrong scrollbar stretch slice') end
 assert(not sprites[scroll.prefix..'_bg'])
 local function assert_thumb(st, at_end, center_y, center_h, track_x, track_w)
     local opts=assert(sprite_options[st.prefix..'_scroll'])
@@ -272,7 +272,7 @@ local function assert_thumb(st, at_end, center_y, center_h, track_x, track_w)
     return y,opts
 end
 local thumb=scroll.prefix..'_scroll'; local first_y=assert(sprite_options[thumb]).y
-local center_start,center_height=track.y+28,track.h-56
+local center_start,center_height=header.y+header.h,body.h-28
 local _,first_opts=assert_thumb(scroll,false,center_start,center_height,track.x,track.w)
 assert(first_opts.scale==2 and first_opts.x*2+8==track.x+11,'default thumb scale or center is wrong')
 local n=panel_creates
@@ -316,7 +316,7 @@ local pt,pb=panels[profile.scroll_panels.track],panels[profile.scroll_panels.bod
 assert(pt.y+pt.h==pb.y+pb.h,'profile track lost bottom alignment')
 local ph=panels[profile.scroll_panels.header]
 assert(pt.y==ph.y and pt.h==ph.h+pb.h,'profile track lost full-height alignment')
-assert_thumb(profile,false,pt.y+28,pt.h-56,pt.x,pt.w)
+assert_thumb(profile,false,ph.y+ph.h,pb.h-28,pt.x,pt.w)
 assert(sprites[profile.prefix..'_profile_bg']); MenuAPI.close(player_id); empty()
 local custom=assert(MenuAPI.open(player_id,{type='scroll_list',texture='custom.png',rows={'A'}}))
 assert(not custom.scrollable and sprites[custom.prefix..'_bg']=='custom.png'); MenuAPI.close(player_id); empty()
@@ -451,7 +451,7 @@ assert(n5==5 and n9==18,'expected five track and eighteen panel pieces')
 local real_track=actual_scroll.scroll_panels.track
 local prev=live['sliced_'..real_track..'_1']; assert(prev)
 MenuAPI.refresh(player_id); tick(); assert(live['sliced_'..real_track..'_1']==prev,'unchanged track redrew')
--- The actual renderer must preserve both fixed top and bottom pairs at
+-- The actual renderer must preserve fixed slices 1, 4 and 5 at
 -- different heights, with no gaps or overlaps at their boundaries.
 local function assert_track_geometry(st)
     local g=st.scroll_geometry
@@ -463,9 +463,15 @@ local function assert_track_geometry(st)
         local piece=assert(live[prefix..i])
         local h=piece.sy*7
         assert(math.abs(piece.y-y)<0.00001,'track seam at slice '..i)
-        if i==3 then
+        if i==2 then
+            assert(math.abs(h-(g.hh*2-fixed_height))<0.00001,'slice 2 did not fill header remainder')
+        elseif i==3 then
             center_height=h
-            assert(math.abs(h-(g.track_h*2-4*fixed_height))<0.00001,'center did not fill remaining height')
+            assert(math.abs(h-(g.bh*2-2*fixed_height))<0.00001,'center did not fill body remainder')
+            local header_bottom=assert(live['sliced_'..st.scroll_panels.header..'_bottom_right'])
+            local body_top=assert(live['sliced_'..st.scroll_panels.body..'_top_right'])
+            assert(math.abs(piece.y-body_top.y)<0.00001,'center start differs from rendered body top')
+            assert(math.abs(piece.y-(header_bottom.y+header_bottom.sy*7))<0.00001,'slice 2 end differs from rendered header bottom')
         else
             assert(math.abs(h-fixed_height)<0.00001,'fixed slice changed height: '..i)
         end
@@ -488,6 +494,19 @@ local function assert_track_geometry(st)
     return center_height
 end
 local tall_center=assert_track_geometry(actual_scroll)
+local previous_header_h=actual_scroll.scroll_geometry.hh
+local previous_track_erase=0
+local original_erase=Net.player_erase_sprite
+Net.player_erase_sprite=function(pid,id)
+    if id:find('_track_',1,true) then previous_track_erase=previous_track_erase+1 end
+    return original_erase(pid,id)
+end
+MenuAPI.set_title(player_id,string.rep('W',50)); tick()
+assert(actual_scroll.scroll_geometry.hh~=previous_header_h,'test did not change header height')
+assert_track_geometry(actual_scroll)
+MenuAPI.set_title(player_id,'Actual track'); tick()
+assert(assert_track_geometry(actual_scroll)==tall_center,'center did not restore after title change')
+assert(previous_track_erase==0,'track weights caused sprite erasure during resize')
 MenuAPI.set_rows(player_id,{'One','Two'},true); tick()
 assert(assert_track_geometry(actual_scroll)<tall_center,'center did not shrink with menu')
 assert(sprites[actual_scroll.prefix..'_scroll'],'two options fitting still need thumb')
@@ -495,6 +514,8 @@ tick(0.3); tick(); tick(); press('UI Down'); assert(actual_scroll.cursor==2); as
 press('UI Up'); assert(actual_scroll.cursor==1); assert_track_geometry(actual_scroll)
 MenuAPI.set_rows(player_id,list_rows,true); tick()
 assert(assert_track_geometry(actual_scroll)==tall_center,'center did not restore with menu')
+assert(previous_track_erase==0,'body resize erased track sprites')
+Net.player_erase_sprite=original_erase
 MenuAPI.close(player_id); assert(next(live)==nil); empty()
 local fractional=assert(MenuAPI.open(player_id,{type='scroll_list',title='Scaled track',rows=list_rows,visible_rows=4,layout={slice_scale=1.5}}))
 assert_track_geometry(fractional)
@@ -510,7 +531,7 @@ tick(0.3); tick(); tick()
 for i=1,11 do press('UI Down'); assert_track_geometry(short) end
 assert(short.cursor==12)
 MenuAPI.close(player_id); assert(next(live)==nil); empty()
-print('PASS: actual 5-slice and 9-slice geometry, thumb channel alignment and center-only travel at normal, fractional and short heights, full-height alignment and cleanup')
+print('PASS: actual 5-slice and 9-slice geometry, thumb channel alignment and center-only travel at normal, fractional and short heights, full-height and header-seam alignment and cleanup')
 -- Test the production UISafe allocation generation and retry behavior.
 package.loaded['scripts/net-games/ui-safe']=nil
 local safe=require('scripts/net-games/ui-safe')

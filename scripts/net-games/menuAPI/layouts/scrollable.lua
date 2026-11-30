@@ -117,16 +117,17 @@ local function geometry(st)
     x,y=math.floor(x*2)/2,math.floor(y*2)/2
     local track_x=x+w-overlap
     -- Span the entire header and body, sharing both outer boundaries.
-    -- Only the center track slice absorbs the additional height.
+    -- Slice 2 fills the header below slice 1; slice 3 fills the body
+    -- above the two fixed bottom slices.
     local track_h=total
     local track_y=y
     local R=copy(L)
     if has_track then
-        assert(track_h>=4*border+0.5,'scroll track too short for four fixed sections and center')
-        -- Only atlas slice 3 is the scrollable channel. Match draw5's snapped
-        -- physical boundaries, excluding BOTH fixed pieces at either end.
+        assert(hh>border and bh>2*border,'scroll track too short for header/body sections')
+        -- Only atlas slice 3 is the scrollable channel. It starts exactly
+        -- at the header/body seam and ends above fixed slices 4 and 5.
         local function snap(px) return math.floor(px+0.5) end
-        local center_top=snap((track_y+2*border)*2)
+        local center_top=snap((track_y+hh)*2)
         local center_end=snap((track_y+track_h-2*border)*2)
         local center_h=center_end-center_top
         assert(center_h>0,'scroll track center must have positive height')
@@ -204,10 +205,16 @@ local function draw_panels(st,g)
     if st.scrollable then
         check(L.track_texture,L.track_animation)
         local style=Displayer.Builder.sliceStyle5(L.track_texture,L.track_animation,nil,'vertical')
-        -- Menu scrollbar: only atlas row 3 stretches. The generic 5-slice
-        -- builder defaults to stretching rows 2 and 4; leave other callers alone.
-        for i,part in ipairs(style.parts) do part.stretch=(i==3) end
-        ok,err=Displayer.SlicedSprite.draw5(st.player_id,st.scroll_panels.track,g.track_x*2,g.track_y*2,g.track_w*2,g.track_h*2,style,tint)
+        -- draw5 distributes the height left after fixed slices by weight.
+        -- Use the required section heights as weights: their sum is exactly
+        -- the remaining height. This makes the 2/3 seam match the panel seam.
+        local border=7*g.scale/2
+        for i,part in ipairs(style.parts) do part.stretch=(i==2 or i==3) end
+        style.parts[2].weight=g.hh-border
+        style.parts[3].weight=g.bh-2*border
+        local track_tint=copy(tint)
+        track_tint.stable_weights=true
+        ok,err=Displayer.SlicedSprite.draw5(st.player_id,st.scroll_panels.track,g.track_x*2,g.track_y*2,g.track_w*2,g.track_h*2,style,track_tint)
         assert(ok,err or 'failed to draw scrollbar track')
     end
     tint.z=L.z or 220

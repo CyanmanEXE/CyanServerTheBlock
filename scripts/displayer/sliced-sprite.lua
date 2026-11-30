@@ -441,7 +441,7 @@ local function resolve_strip_parts(style, count, default_middle_stretch)
     return parts
 end
 
-local function strip_signature(kind, orientation, parts)
+local function strip_signature(kind, orientation, parts, stable_weights)
     local fields = { kind, orientation }
     for i, part in ipairs(parts) do
         fields[#fields + 1] = tostring(i)
@@ -450,7 +450,9 @@ local function strip_signature(kind, orientation, parts)
         fields[#fields + 1] = tostring(part.width)
         fields[#fields + 1] = tostring(part.height)
         fields[#fields + 1] = part.stretch and "1" or "0"
-        fields[#fields + 1] = tostring(part.weight or "")
+        -- With opt-in geometry-only weights, changing the distribution
+        -- does not require erasing and recreating the same sprite objects.
+        if not stable_weights then fields[#fields + 1] = tostring(part.weight or "") end
     end
     return table.concat(fields, "|")
 end
@@ -515,7 +517,7 @@ local function draw_strip(player_id, logical_id, x, y, width, height, style, opt
         return fail("target size is too small for the fixed slice parts")
     end
 
-    local signature = strip_signature(kind, orientation, parts)
+    local signature = strip_signature(kind, orientation, parts, options.stable_weights == true)
     local suffixes = {}
     for i = 1, count do suffixes[i] = tostring(i) end
     local instance = begin_instance(player_id, logical_id, signature, suffixes)
