@@ -34,7 +34,7 @@ MenuAPI.close_all(player_id)
 
 `confirm_prompt` uses `default_selection = 1` (Yes) or `2` (No), `lines = {...}`, and `on_result = function(yes) ... end`.
 
-Default art is expected under `/server/assets/ui/menuAPI/` (`menu1.png`, `menu2.png`, `menu3.png`, `cursor.png`, `scroll.png`). Copy that asset folder from `shadis_hp`, or override texture paths in each menu's `layout`.
+Default art is expected under `/server/assets/ui/menuAPI/`. The scroll-list and profile-list default backdrop uses the new header/body/track atlases described below. Information, compact and confirmation menus use plain header/body 9-slices; only the separate profile detail panel keeps `menu3.png`; the cursor and scrollbar thumb still use `cursor.png` and `scroll.png`.
 
 
 ## PlayerInterface input-owner handoff (2026-11-20)
@@ -102,7 +102,7 @@ lua scripts/ezlibs-custom/nebulous-liberations/liberations/tests/test_ability_sh
 
 ## Shared MenuAPI V2
 
-The old Liberation `option_menu.lua` is a compatibility alias, not an independent menu implementation. All seven menu types share the same input, stack, stable text/sprite renderer and cleanup. The fixed-texture themes keep their original dimensions and colors. The new `option_menu` and `settings_menu` types use the existing Liberation header/body 9-slice assets. The layout can also be selected with `theme = "liberation"` for basic list/info types; confirmation and profile layouts retain their fixed art. Dynamic layouts currently use THICK font, textual cursors and an optional group mugshot, rather than the fixed layout's row icons, scrollbar or profile panel.
+The old Liberation `option_menu.lua` is a compatibility alias, not an independent menu implementation. All seven menu types share the same input, stack, stable text/sprite renderer and cleanup. Explicit fixed-texture overrides keep their original dimensions and colors. The new `option_menu` and `settings_menu` types use the existing Liberation header/body 9-slice assets. The layout can also be selected with `theme = "liberation"` for basic list/info types; confirmation and profile layouts use their own dynamic panel layouts (the separate profile detail panel remains fixed). Dynamic layouts currently use THICK font, textual cursors and an optional group mugshot, rather than the fixed layout's row icons, scrollbar or profile panel.
 
 ### Module index
 
@@ -112,7 +112,7 @@ The old Liberation `option_menu.lua` is a compatibility alias, not an independen
 | `input.lua` | Fresh-press and release guards, direction/repeat consumption |
 | `rows.lua` | Normalization, enabled rows, selection, scrolling, automatic Cancel and editable values |
 | `renderer.lua` | Stable glyph and sprite reconciliation; cleanup and retry |
-| `themes.lua` | Built-in layout definitions (five fixed, two sliced) |
+| `themes.lua` | Built-in layout definitions (five MenuAPI panel layouts, two Liberation sliced layouts) |
 | `layouts/sliced.lua` | Measurement, screen fitting, anchoring, stationary 9-slices, reserved value columns and mugshot |
 | `option_menu.lua` | Legacy zero-based promise facade used by Liberation and FootBomb |
 
@@ -167,3 +167,62 @@ Legacy options are copied; missing Cancel is appended. Result indices remain zer
 ### Cleanup behavior
 
 Menu-created glyphs, slice pieces and UISafe assets use owned identifiers. Failed server-side erasure exceptions are retried for up to three subsequent ticks; replacements use distinct slice and sprite allocation generations. Successful unchanged draws are not retransmitted. The retry changes in UISafe and SlicedSprite are limited to MenuAPI-owned resource IDs; other rendering callers retain their old behavior. Textbox/nameplate cleanup is independent, and the prior nameplate patch is included in this drop-in.
+
+
+## Dynamic scroll-list backdrop (2026-11-30)
+
+`scroll_list` and the list portion of `profile_list` now use two matching
+9-slice panels and a vertical 5-slice scrollbar track. The public `open`, `select`,
+`set_rows`, `set_title`, `refresh`, `close` and callback signatures are unchanged.
+`option_menu` and `settings_menu` still use their Liberation-style layouts.
+
+Install the five PNGs described in `README_MENUAPI_SCROLLBAR.md` beside their
+animation files in `assets/ui/menuAPI/`. The package includes animations, not PNGs.
+The existing `scroll.png` is the 8x13 native thumb.
+
+| Layout property | Meaning |
+| --- | --- |
+| `header_texture`, `header_animation` | Header 9-slice atlas and animation |
+| `body_texture`, `body_animation` | Body 9-slice atlas and animation |
+| `track_texture`, `track_animation` | Vertical 5-slice atlas and animation |
+| `slice_scale` | Border scale, default 2; snapped to whole virtual pixels |
+| `visible_rows` | Maximum visible rows, reduced to fit screen/content |
+| `x`, `y` | Preferred position in virtual pixels, clamped to screen |
+| `row_scale`, `right_scale`, `title_scale` | Preferred text scales, reduced together when necessary |
+| `row_advance` | Minimum row spacing |
+| `width_samples` | Additional label strings to reserve width for |
+| `right_width_samples` | Additional value strings to reserve width for |
+| `title_width_samples` | Additional titles to reserve width for |
+| `row_icon_width`, `row_icon_height` | Native icon dimensions (default 16x16); row-level `icon_width`, `icon_height` override |
+| `scroll_panels = false` | Opt out and use the original fixed layout |
+
+Width measures every row, including offscreen rows, title and optional value
+column. Old fixed `right_x`, `scroll_x`, `scroll_top_y`, `scroll_bottom_y`, and
+`scroll_h` are calculated automatically for dynamic lists; supplying an explicit
+`texture` (top-level or in `layout`) opts into the legacy fixed renderer.
+The thumb follows selected row index, using `(cursor - 1) / (#rows - 1)`
+within its available center-slice travel. It moves even within a single viewport.
+The track is always present; the thumb is hidden only for zero or one row.
+Disabled rows occupy their original index positions; navigation skips them.
+Physical pixel snapping may cause adjacent options to share a position in dense lists.
+Track height = header height + body height.
+The track starts flush with the header top and ends flush with the body bottom. The thumb travels only inside slice 3 (between the two fixed
+pieces on each end), with its entire 8x13 sprite inside the center vertically.
+The channel is 3 native pixels wide, starting 4 pixels from the track left;
+the thumb center is at native x=5.5, using snapped physical coordinates.
+The thumb retains its normal scale unless a very short center requires a reduction.
+Only atlas slice 3 (`CENTER`) stretches vertically; slices 1, 2, 4 and 5
+retain their native dimensions at the configured slice scale.
+Track Z = panel Z - 1. It extends behind the right edge of the panels by a small
+amount. The thumb is drawn above both panels and overhangs the narrow channel. The track uses pixel-snapped shared
+boundaries. The original profile panel is unchanged.
+
+Identical refreshes/navigation do not resend any backdrop slices. On genuine size
+changes existing slice IDs are repositioned/resized. Suspending/closing the menu
+removes all 23 track-layout pieces (18 for plain panels) and visible sprites/glyphs; restoring uses fresh generation
+IDs. Gold Prog reserves all potential status/price/title strings so purchases
+cannot resize the backdrop. Missing assets fail the open cleanly when detectable.
+
+## Plain dynamic panels (menu2 replacement)
+
+`info_window`, `compact_menu`, and `confirm_prompt` default to `options-header.png` and `options-body.png` with matching `.animation` files under `assets/ui/menuAPI/`. Both use a 21x21 atlas of 7x7 slices. The two panels share the measured width; no track is created. Confirmation measures every supplied `lines` entry and both Yes/No labels, and places the choices below the message. Its callbacks and boolean result are unchanged. All three share the dynamic layout cache and cleanup. Explicit `texture` or `layout.plain_panels=false` retains the old fixed layout.

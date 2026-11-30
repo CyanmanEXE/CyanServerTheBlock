@@ -533,6 +533,15 @@ local function draw_strip(player_id, logical_id, x, y, width, height, style, opt
         local piece_y = orientation == "horizontal" and y or cursor
         local piece_width = orientation == "horizontal" and primary_size or width
         local piece_height = orientation == "horizontal" and height or primary_size
+        -- Opt-in: snap shared boundaries, not independently rounded starts
+        -- with fractional sizes. Used by MenuAPI's vertical scrollbar.
+        if options.snap_boundaries then
+            local start_px, end_px = round(cursor), round(cursor + primary_size)
+            piece_x = orientation == "horizontal" and start_px or round(x)
+            piece_y = orientation == "horizontal" and round(y) or start_px
+            piece_width = orientation == "horizontal" and (end_px - start_px) or (round(x + width) - round(x))
+            piece_height = orientation == "horizontal" and (round(y + height) - round(y)) or (end_px - start_px)
+        end
 
         local ok, draw_err = draw_piece(
             player_id,

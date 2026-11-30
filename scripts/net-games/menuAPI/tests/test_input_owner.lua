@@ -23,6 +23,7 @@ function Net.track_with_player_camera() end
 function Net.unlock_player_camera() end
 
 local draw_calls = 0
+local sprite_options = {}
 local glyphs, sprites = {}, {}
 local erased = 0
 package.loaded['scripts/net-games/main'] = {}
@@ -37,10 +38,27 @@ package.loaded['scripts/displayer/displayer'] = {
         eraseGlyph = function(_, id) if glyphs[id] then erased = erased + 1 end; glyphs[id] = nil end},
 }
 package.loaded['scripts/net-games/ui-safe'] = {
-    draw = function(_, id, texture) sprites[id] = texture; return true end,
-    erase = function(_, id) sprites[id] = nil; return true end,
+    draw = function(_, id, texture, opts) sprites[id] = texture; sprite_options[id]=opts; return true end,
+    erase = function(_, id) sprites[id] = nil; sprite_options[id]=nil; return true end,
     safe_provide = function() return true end,
 }
+-- The dynamic scroll backdrop uses the same production slice builder contract.
+local d=package.loaded['scripts/displayer/displayer']
+local panels, panel_creates, panel_removes = {},0,0
+function d:getScreenDimensions() return 480,320 end
+d.Builder={panelTextChild=function(text,opts) return {text=text,opts=opts} end,
+    columnPanelOptions=function(opts) return opts end,
+    sliceStyle9=function(texture,anim) return {texture=texture,anim=anim} end,
+    sliceStyle5=function(texture,anim,states,orientation)
+        assert(orientation=='vertical')
+        local parts={}; for i=1,5 do parts[i]={stretch=i==2 or i==4} end
+        return {texture=texture,anim=anim,parts=parts}
+    end}
+local function draw_panel(_,id,x,y,w,h,style,opts)
+    assert(x>=0 and y>=0 and x+w<=480 and y+h<=320,'panel outside screen')
+    panels[id]={x=x,y=y,w=w,h=h,style=style,opts={z=opts.z}}; panel_creates=panel_creates+1; return true
+end
+d.SlicedSprite={draw9=draw_panel,draw5=draw_panel,erase=function(_,id) if panels[id] then panel_removes=panel_removes+1 end; panels[id]=nil end}
 local log = {}
 function log:register_subsystem() return self end
 function log:info_data() end
@@ -110,6 +128,8 @@ assert(promise and promise.state == 'pending', 'Gold shop promise did not stay p
 local st = assert(MenuAPI.get_state(player_id), 'Gold shop did not open')
 assert(#st.rows == 14, 'All 13 abilities and Cancel should be present')
 assert(st.rows[1].right == 'Owned', 'Current ability should show Owned')
+local shop_panel_count=panel_creates
+local shop_width=st.scroll_geometry.w
 assert(st.cursor == 2, 'First unowned ability should be selected')
 assert(st.control_session:is_current(), 'Menu did not own PlayerInterface focus')
 assert(ctrl:get_input_owner() ~= nil, 'Controller was not claimed')
@@ -127,6 +147,7 @@ assert(items.WideSwrd == 1 and not items.HeroSwrd,
 assert(MenuAPI.get_state(player_id) == st, 'Purchase unexpectedly closed the menu')
 assert(st.rows[2].right == 'Owned', 'The newly acquired ability did not show Owned')
 assert(st.rows[1].right == 'Unlocked', 'The previous ability did not retain its unlock')
+assert(st.scroll_geometry.w==shop_width and panel_creates==shop_panel_count,'purchase changed backdrop')
 press('Cancel')
 assert(not MenuAPI.is_open(player_id), 'Cancel did not close the menu')
 assert(promise.state == 'fulfilled', 'Closing the menu did not resolve the conversation')
@@ -183,12 +204,19 @@ print('PASS: Gold Prog 13-ability Up/Down/Confirm/Cancel, named capture and welc
 
 -- Every type can be refreshed without recreating text; removing content
 -- retires its glyphs and icons. The same-ID updates are coalesced per tick.
-local function empty() assert(next(glyphs)==nil, 'orphan glyph'); assert(next(sprites)==nil, 'orphan sprite') end
+local function empty() assert(next(glyphs)==nil, 'orphan glyph'); assert(next(sprites)==nil, 'orphan sprite'); assert(next(panels)==nil,'orphan backdrop') end
 empty()
 for _, kind in ipairs({'scroll_list','info_window','compact_menu','confirm_prompt','profile_list'}) do
     local menu = assert(MenuAPI.open(player_id, {type=kind, title='Original',
         rows={{id='a',text='Long row',right='123',icon_texture='icon'},{id='b',text='Second'}},
         profile={title='Profile',lines={'Line'},mug_texture='mug'},lines={'Question'}}))
+    if kind=='info_window' or kind=='compact_menu' or kind=='confirm_prompt' then
+        assert(menu.plain_panels and not menu.scrollable)
+        local h,b=panels[menu.scroll_panels.header],panels[menu.scroll_panels.body]
+        assert(h.w==b.w and h.y+h.h==b.y and not menu.scroll_panels.track)
+        assert(h.style.texture:match('/options%-header.png$') and b.style.texture:match('/options%-body.png$'))
+        assert(not sprites[menu.prefix..'_bg'])
+    end
     local before, before_erase = draw_calls, erased
     MenuAPI.refresh(player_id); MenuAPI.refresh(player_id); tick()
     assert(draw_calls==before and erased==before_erase, 'unchanged refresh redrew text: '..kind)
@@ -201,6 +229,107 @@ for _, kind in ipairs({'scroll_list','info_window','compact_menu','confirm_promp
     assert(not sprites[menu.prefix..'_profile_mug'])
     MenuAPI.close(player_id); empty()
 end
+-- Plain dynamic menu geometry and confirmation controls.
+local plain=assert(MenuAPI.open(player_id,{type='compact_menu',title='Plain',rows={'One','Two','Three','Four','Longest offscreen option for measurement'}}))
+local w=plain.scroll_geometry.w
+MenuAPI.set_rows(player_id,{'One','Two'},true); tick(); assert(plain.scroll_geometry.w<w)
+MenuAPI.close(player_id); empty()
+local answer
+local prompt=assert(MenuAPI.open(player_id,{type='confirm_prompt',title='Confirmation',lines={'One','Two','Three','Fourth line'},yes_text='Definitely yes',no_text='Definitely no',on_result=function(v) answer=v end}))
+assert(prompt.text_slots.line_4)
+local pL=prompt.scroll_render_layout
+assert(pL.choice_y>pL.line_y+3*pL.line_advance)
+local nplain=panel_creates
+tick(0.3); tick(); tick(); press('UI Right'); assert(prompt.choice==2 and panel_creates==nplain)
+press('Confirm'); assert(answer==false and not MenuAPI.is_open(player_id)); empty()
+local legacy=assert(MenuAPI.open(player_id,{type='compact_menu',layout={texture='custom.png'},rows={'One'}}))
+assert(not legacy.plain_panels and sprites[legacy.prefix..'_bg']=='custom.png'); MenuAPI.close(player_id); empty()
+print('PASS: plain dynamic panels, measured offscreen width, confirmation layout and fixed override')
+-- New scrollbar backdrop: equal widths, exact track height, z-order, thumb
+-- endpoints, stable refreshes, profile isolation and resource teardown.
+local list_rows={}
+for i=1,12 do list_rows[i]={id=tostring(i),text=i==12 and 'Longest option outside the viewport' or 'Row '..i,right='123 Z'} end
+local scroll=assert(MenuAPI.open(player_id,{type='scroll_list',title='Scroll',rows=list_rows,visible_rows=4}))
+local g=assert(scroll.scroll_geometry)
+local track=assert(panels[scroll.scroll_panels.track]); local header=panels[scroll.scroll_panels.header]; local body=panels[scroll.scroll_panels.body]
+assert(header.w==body.w and track.h==header.h+body.h)
+assert(track.y==header.y,'track must align with header top')
+assert(track.y+track.h==body.y+body.h,'track must align with body bottom')
+assert(track.opts.z<header.opts.z and track.opts.z<body.opts.z)
+assert(track.style.texture:match('scrollbar%-track.png$'))
+for i,part in ipairs(track.style.parts) do assert(part.stretch==(i==3),'wrong scrollbar stretch slice') end
+assert(not sprites[scroll.prefix..'_bg'])
+local function assert_thumb(st, at_end, center_y, center_h, track_x, track_w)
+    local opts=assert(sprite_options[st.prefix..'_scroll'])
+    local x,y=math.floor(opts.x*2+0.5),math.floor(opts.y*2+0.5)
+    local tw,th=8*opts.scale,13*opts.scale
+    local channel_center=track_x+track_w*5.5/13
+    assert(math.abs(x+tw/2-channel_center)<=0.500001,'thumb not centered on artwork channel')
+    assert(y>=center_y-0.000001 and y+th<=center_y+center_h+0.000001,'thumb overlaps fixed track slice')
+    if at_end==false then assert(math.abs(y-center_y)<0.000001,'thumb misses center start') end
+    if at_end==true then assert(center_y+center_h-y-th<1.000001,'thumb misses center end') end
+    assert(opts.z>(st.layout.z or 220),'thumb behind panel')
+    return y,opts
+end
+local thumb=scroll.prefix..'_scroll'; local first_y=assert(sprite_options[thumb]).y
+local center_start,center_height=track.y+28,track.h-56
+local _,first_opts=assert_thumb(scroll,false,center_start,center_height,track.x,track.w)
+assert(first_opts.scale==2 and first_opts.x*2+8==track.x+11,'default thumb scale or center is wrong')
+local n=panel_creates
+MenuAPI.refresh(player_id); tick(); assert(panel_creates==n)
+tick(0.3); tick(); tick()
+local last_y=first_y*2
+for i=1,11 do
+    press('UI Down')
+    local y=assert_thumb(scroll,nil,center_start,center_height,track.x,track.w)
+    local expected=center_start+(center_height-26)*i/11
+    assert(math.abs(y-expected)<=0.500001,'thumb not proportional to selected option')
+    assert(y>last_y,'thumb failed to move per option'); last_y=y
+    if i<4 then assert(scroll.top_index==1,'viewport moved too early') end
+end
+assert(scroll.cursor==12 and scroll.top_index==9)
+assert_thumb(scroll,true,center_start,center_height,track.x,track.w)
+local last=assert(sprite_options[thumb]); assert(last.y>first_y and last.y*2+26<=track.y+track.h)
+assert(panel_creates==n,'scrolling rebuilt unchanged backdrop')
+press('UI Down'); assert(scroll.cursor==1 and sprite_options[thumb].y==first_y)
+press('UI Up'); assert(scroll.cursor==12); assert_thumb(scroll,true,center_start,center_height,track.x,track.w)
+press('UI Down'); assert(scroll.cursor==1)
+-- Disabled rows are skipped by the cursor; progress uses actual row index.
+list_rows[2].enabled=false
+MenuAPI.set_rows(player_id,list_rows,true); tick(); press('UI Down'); assert(scroll.cursor==3)
+local yy=assert_thumb(scroll,nil,center_start,center_height,track.x,track.w)
+assert(math.abs(yy-(center_start+(center_height-26)*2/11))<=0.500001)
+list_rows[2].enabled=nil
+MenuAPI.set_rows(player_id,{{id='1',text='Short'}},true); tick()
+assert(not sprites[thumb] and scroll.scroll_geometry.w<g.w)
+assert(scroll.scroll_panels.track and panels[scroll.scroll_panels.track])
+local short_track=panels[scroll.scroll_panels.track]
+local short_body=panels[scroll.scroll_panels.body]
+assert(short_track.y+short_track.h==short_body.y+short_body.h,'resized track lost bottom alignment')
+local short_header=panels[scroll.scroll_panels.header]
+assert(short_track.y==short_header.y and short_track.h==short_header.h+short_body.h,'resized track lost full-height alignment')
+MenuAPI.set_rows(player_id,list_rows,true); tick(); assert(sprites[thumb])
+MenuAPI.close(player_id); empty()
+local profile=assert(MenuAPI.open(player_id,{type='profile_list',title='Profile',rows=list_rows,profile={title='Details'}}))
+assert(profile.scroll_geometry.track_x+profile.scroll_geometry.track_w<profile.layout.profile_x)
+local pt,pb=panels[profile.scroll_panels.track],panels[profile.scroll_panels.body]
+assert(pt.y+pt.h==pb.y+pb.h,'profile track lost bottom alignment')
+local ph=panels[profile.scroll_panels.header]
+assert(pt.y==ph.y and pt.h==ph.h+pb.h,'profile track lost full-height alignment')
+assert_thumb(profile,false,pt.y+28,pt.h-56,pt.x,pt.w)
+assert(sprites[profile.prefix..'_profile_bg']); MenuAPI.close(player_id); empty()
+local custom=assert(MenuAPI.open(player_id,{type='scroll_list',texture='custom.png',rows={'A'}}))
+assert(not custom.scrollable and sprites[custom.prefix..'_bg']=='custom.png'); MenuAPI.close(player_id); empty()
+-- Interrupted and failed scroll draws must erase the track as well as rows.
+local suspended_list=assert(MenuAPI.open(player_id,{type='scroll_list',rows=list_rows}))
+local resume=assert(suspended_list.control_session:begin_native_handoff({swallow_seconds=0}))
+empty(); assert(resume:resume()); tick(0.3); tick(); tick()
+assert(next(panels)~=nil); emit('player_area_transfer',{player_id=player_id}); empty()
+local draw9=d.SlicedSprite.draw9
+d.SlicedSprite.draw9=function(pid,id,...) if id:match('_body$') then return nil,'injected scroll failure' end return draw9(pid,id,...) end
+assert(not MenuAPI.open(player_id,{type='scroll_list',rows=list_rows})); empty()
+d.SlicedSprite.draw9=draw9
+print('PASS: dynamic scroll backdrop, thumb endpoints, profile layout, short lists, fixed texture override, suspension, failure rollback and stable navigation')
 -- Callback pushes child; automatic close must not accidentally close it.
 local child
 local parent = assert(MenuAPI.open(player_id,{type='confirm_prompt',on_result=function()
@@ -219,17 +348,6 @@ emit('player_area_transfer',{player_id=player_id}); empty(); assert(not MenuAPI.
 print('PASS: all menu types, coalesced refresh, glyph/icon cleanup, child handoff, held input and area transfer')
 
 -- Shared sliced renderer, compatibility facade and actual FootBomb configuration.
-local d=package.loaded['scripts/displayer/displayer']
-local panels, panel_creates, panel_removes = {},0,0
-function d:getScreenDimensions() return 480,320 end
-d.Builder={panelTextChild=function(text,opts) return {text=text,opts=opts} end,
-    columnPanelOptions=function(opts) return opts end,
-    sliceStyle9=function(texture,anim) return {texture=texture,anim=anim} end}
-d.SlicedSprite={draw9=function(_,id,x,y,w,h,style,opts)
-    assert(not panels[id], 'panel ID reused while live')
-    assert(x>=0 and y>=0 and x+w<=480 and y+h<=320,'panel outside screen')
-    panels[id]={x=x,y=y,opts=opts}; panel_creates=panel_creates+1; return panels[id]
-end,erase=function(_,id) if panels[id] then panel_removes=panel_removes+1 end; panels[id]=nil end}
 local positions={}
 local old_draw,old_update=d.Font.drawGlyph,d.Font.updateGlyph
 d.Font.drawGlyph=function(pid,font,char,x,y,opts) positions[opts.instance_id]={x=x,y=y}; return old_draw(pid,font,char,x,y,opts) end
@@ -306,12 +424,93 @@ d.Builder.sliceStyle9=function(texture,anim)
     local parts={}; for key,state in pairs({top_left='CORNER_UL',top='EDGE_UC',top_right='CORNER_UR',left='EDGE_CL',center='CENTER',right='EDGE_RC',bottom_left='CORNER_LL',bottom='EDGE_LC',bottom_right='CORNER_LR'}) do parts[key]={anim_state=state} end
     return {kind='9',orientation='horizontal',texture_path=texture,anim_path=anim,parts=parts}
 end
+d.Builder.sliceStyle5=function(texture,anim,states,orientation)
+    local parts={}
+    for i,state in ipairs({'TOP','EDGE_1','CENTER','EDGE_2','BOTTOM'}) do parts[i]={anim_state=state,stretch=i==2 or i==4} end
+    return {kind='5',orientation=orientation,texture_path=texture,anim_path=anim,parts=parts}
+end
 d.SlicedSprite=real_slices
 local real=assert(MenuAPI.open(player_id,{type='option_menu',title='Actual slices',rows={'One','Two'}}))
 local n=0; for _ in pairs(live) do n=n+1 end; assert(n==18,'expected two actual 9-slice backgrounds')
 local real_before=next(live); erase_fail=real_before
 MenuAPI.close(player_id); assert(live[real_before],'failure injection did not retain slice')
 tick(); assert(next(live)==nil,'slice retry left an object'); empty()
+for _,kind in ipairs({'info_window','compact_menu','confirm_prompt'}) do
+    local plain=assert(MenuAPI.open(player_id,{type=kind,rows={'One','Two'},lines={'Confirm this?'}}))
+    local n=0; for id in pairs(live) do n=n+1; assert(not id:find('_track_',1,true)) end
+    assert(n==18,'plain menu must render exactly 18 slices')
+    MenuAPI.close(player_id); assert(next(live)==nil); empty()
+end
+local actual_scroll=assert(MenuAPI.open(player_id,{type='scroll_list',title='Actual track',rows=list_rows,visible_rows=4}))
+local n5,n9=0,0
+for id,opts in pairs(live) do
+    if id:find('_track_',1,true) then n5=n5+1; assert(opts.z==219)
+    else n9=n9+1; assert(opts.z==220) end
+end
+assert(n5==5 and n9==18,'expected five track and eighteen panel pieces')
+local real_track=actual_scroll.scroll_panels.track
+local prev=live['sliced_'..real_track..'_1']; assert(prev)
+MenuAPI.refresh(player_id); tick(); assert(live['sliced_'..real_track..'_1']==prev,'unchanged track redrew')
+-- The actual renderer must preserve both fixed top and bottom pairs at
+-- different heights, with no gaps or overlaps at their boundaries.
+local function assert_track_geometry(st)
+    local g=st.scroll_geometry
+    local prefix='sliced_'..st.scroll_panels.track..'_'
+    local fixed_height=7*g.scale
+    local y=math.floor(g.track_y*2+0.5)
+    local center_height
+    for i=1,5 do
+        local piece=assert(live[prefix..i])
+        local h=piece.sy*7
+        assert(math.abs(piece.y-y)<0.00001,'track seam at slice '..i)
+        if i==3 then
+            center_height=h
+            assert(math.abs(h-(g.track_h*2-4*fixed_height))<0.00001,'center did not fill remaining height')
+        else
+            assert(math.abs(h-fixed_height)<0.00001,'fixed slice changed height: '..i)
+        end
+        assert(math.abs(piece.sx*13-math.floor(g.track_x*2+g.track_w*2+0.5)+math.floor(g.track_x*2+0.5))<0.00001,'track width changed')
+        y=y+h
+    end
+    assert(math.abs(y-math.floor((g.track_y+g.track_h)*2+0.5))<0.00001,'track endpoint mismatch')
+    local body_bottom=assert(live['sliced_'..st.scroll_panels.body..'_bottom_right'])
+    assert(math.abs(y-(body_bottom.y+body_bottom.sy*7))<0.00001,'rendered track and body bottom edges differ')
+    local header_top=assert(live['sliced_'..st.scroll_panels.header..'_top_right'])
+    assert(math.abs(live[prefix..'1'].y-header_top.y)<0.00001,'rendered track and header top edges differ')
+    assert(g.track_y==g.y and g.track_h==g.hh+g.bh,'track must span full header and body height')
+    if #st.rows>1 then
+        local center=assert(live[prefix..'3'])
+        local at_end
+        if st.cursor==1 then at_end=false
+        elseif st.cursor==#st.rows then at_end=true end
+        assert_thumb(st,at_end,center.y,center.sy*7,center.x,center.sx*13)
+    else assert(not sprites[st.prefix..'_scroll'],'thumb must hide with one or zero options') end
+    return center_height
+end
+local tall_center=assert_track_geometry(actual_scroll)
+MenuAPI.set_rows(player_id,{'One','Two'},true); tick()
+assert(assert_track_geometry(actual_scroll)<tall_center,'center did not shrink with menu')
+assert(sprites[actual_scroll.prefix..'_scroll'],'two options fitting still need thumb')
+tick(0.3); tick(); tick(); press('UI Down'); assert(actual_scroll.cursor==2); assert_track_geometry(actual_scroll)
+press('UI Up'); assert(actual_scroll.cursor==1); assert_track_geometry(actual_scroll)
+MenuAPI.set_rows(player_id,list_rows,true); tick()
+assert(assert_track_geometry(actual_scroll)==tall_center,'center did not restore with menu')
+MenuAPI.close(player_id); assert(next(live)==nil); empty()
+local fractional=assert(MenuAPI.open(player_id,{type='scroll_list',title='Scaled track',rows=list_rows,visible_rows=4,layout={slice_scale=1.5}}))
+assert_track_geometry(fractional)
+tick(0.3); tick(); tick()
+for i=1,11 do press('UI Down'); assert_track_geometry(fractional) end
+assert(fractional.cursor==12)
+MenuAPI.set_rows(player_id,{'One'},true); tick(); assert_track_geometry(fractional)
+MenuAPI.close(player_id); assert(next(live)==nil); empty()
+local short=assert(MenuAPI.open(player_id,{type='scroll_list',title='Short track',rows=list_rows,visible_rows=1,layout={slice_scale=3,scroll_scale=4.5}}))
+assert_track_geometry(short)
+assert(sprite_options[short.prefix..'_scroll'].scale<4.5,'short center did not scale thumb down')
+tick(0.3); tick(); tick()
+for i=1,11 do press('UI Down'); assert_track_geometry(short) end
+assert(short.cursor==12)
+MenuAPI.close(player_id); assert(next(live)==nil); empty()
+print('PASS: actual 5-slice and 9-slice geometry, thumb channel alignment and center-only travel at normal, fractional and short heights, full-height alignment and cleanup')
 -- Test the production UISafe allocation generation and retry behavior.
 package.loaded['scripts/net-games/ui-safe']=nil
 local safe=require('scripts/net-games/ui-safe')

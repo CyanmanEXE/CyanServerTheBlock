@@ -132,6 +132,7 @@ local normalize_rows, row_selectable, first_selectable, next_selectable, ensure_
 local Renderer = require("scripts/net-games/menuAPI/renderer")(cfg)
 local full_draw, cleanup = Renderer.draw, Renderer.cleanup
 local Sliced = require("scripts/net-games/menuAPI/layouts/sliced")
+local Scrollable = require("scripts/net-games/menuAPI/layouts/scrollable")
 local function invoke(fn, ...)
     if not fn then return true end
     local ok, result = pcall(fn, ...)
@@ -268,6 +269,10 @@ function MenuAPI.open(player_id, spec)
     if spec.auto_cancel then Rows.append_cancel(st.rows) end
     layout.visible_rows = math.max(1, math.floor(tonumber(layout.visible_rows) or 4))
     if st.sliced then local ok,err=pcall(Sliced.prepare,st); if not ok then return nil,err end end
+    -- Explicit custom fixed backgrounds remain backwards compatible.
+    st.scrollable = not st.sliced and layout.scroll_panels == true and not (spec.texture or (spec.layout and spec.layout.texture))
+    st.plain_panels = not st.sliced and layout.plain_panels == true and not (spec.texture or (spec.layout and spec.layout.texture))
+    if st.scrollable or st.plain_panels then Scrollable.prepare(st) end
     st.cursor = tonumber(spec.cursor) or first_selectable(st.rows)
     ensure_visible(st)
 

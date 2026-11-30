@@ -18,11 +18,17 @@ function Net.unlock_player_camera(pid) end
 function Net.track_with_player_camera(pid) end
 function Net.is_player(pid) return true end
 local text_names={}
+local panels={}
 package.loaded['scripts/net-games/main']={}
 package.loaded['scripts/displayer/displayer']={
+    getScreenDimensions=function() return 480,320 end,
+    Builder={sliceStyle9=function() return {} end},
+    SlicedSprite={draw9=function(_,id) panels[id]=true; return true end,erase=function(_,id) panels[id]=nil end},
     Text={drawStatic=function(pid,id,value) text_names[id]=true end,
           removeStatic=function(pid,id) text_names[id]=nil end},
-    Font={allocateAllFontsForPlayer=function() end},
+    Font={allocateAllFontsForPlayer=function() end,
+          drawGlyph=function(_,_,_,_,_,opts) text_names[opts.instance_id]=true; return opts.instance_id end,
+          updateGlyph=function() end,eraseGlyph=function(_,id) text_names[id]=nil end},
 }
 package.loaded['scripts/net-games/ui-safe']={
     draw=function()return true end,erase=function()return true end,
@@ -88,4 +94,5 @@ assert(not Menu.is_open('migration'),'menu leaked after disconnect')
 assert(not Control.get_active('migration'),'focus leaked after disconnect')
 assert(not Control.has_capture('migration','cutscene:a'))
 assert(calls.hud==2,'HUD was not restored after disconnect')
+assert(next(panels)==nil,'dynamic panels leaked after disconnect')
 print('PlayerControl migration and MenuAPI nested-session tests passed')

@@ -163,6 +163,12 @@ function Shop.open(npc, player_id)
             return
         end
 
+        -- Reserve every possible price and status so buying/equipping never
+        -- changes the panel width or moves the scrollbar.
+        local right_samples = {"Unavailable", "Unlocked", "Owned", "Locked", "Free"}
+        for _, offer in ipairs(offerings) do
+            if offer.costs_enabled then right_samples[#right_samples + 1] = tostring(offer.cost) .. " Z" end
+        end
         local function show_menu()
             if not player_still_here(player_id, area_id) then finish(); return end
             local state, open_error = MenuAPI.open(player_id, {
@@ -174,7 +180,8 @@ function Shop.open(npc, player_id)
             layout = {
                 row_scale = 1.25,
                 right_scale = 1.0,
-                right_x = 104,
+                right_width_samples = right_samples,
+                title_width_samples = {"Gold Shop", "Not available", "Ability locked", "Not enough Z", "Grant failed"},
                 visible_rows = 8,
             },
             close_on_select = false,

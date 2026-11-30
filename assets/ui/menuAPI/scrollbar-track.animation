@@ -1,0 +1,14 @@
+animation state="TOP"
+frame duration="0.0833333" x="0" y="0" w="13" h="7" originx="0" originy="0"
+
+animation state="EDGE_1"
+frame duration="0.0833333" x="0" y="7" w="13" h="7" originx="0" originy="0"
+
+animation state="CENTER"
+frame duration="0.0833333" x="0" y="14" w="13" h="7" originx="0" originy="0"
+
+animation state="EDGE_2"
+frame duration="0.0833333" x="0" y="21" w="13" h="7" originx="0" originy="0"
+
+animation state="BOTTOM"
+frame duration="0.0833333" x="0" y="28" w="13" h="7" originx="0" originy="0"
