@@ -33,6 +33,7 @@ function Nameplate:new(font_system)
 
     o.player_assets = {}
     o.nameplate_registry = {}  -- player_id -> { box_id = np }
+    o.plate_serial = 0
 
     Net:on("player_disconnect", function(event)
         local ok, err = pcall(function()
@@ -46,6 +47,9 @@ function Nameplate:new(font_system)
         end
     end)
 
+    Net:on("player_area_transfer", function(event)
+        if event and event.player_id then o:cleanupPlayer(event.player_id) end
+    end)
     return o
 end
 
@@ -110,28 +114,46 @@ function Nameplate:ensureAssets(player_id, textures, required_mids)
     return assets
 end
 
+function Nameplate:is_attached(player_id, box_id)
+    local registry = self.nameplate_registry[player_id]
+    return registry ~= nil and registry[box_id] ~= nil
+end
+
 function Nameplate:cleanupPlayer(player_id)
-    local cache = self.player_assets[player_id]
-    if not cache then return end
+    -- Stop animations and erase draw IDs before freeing the backing assets.
+    local registry = self.nameplate_registry[player_id] or {}
+    local plates = {}
+    for _, np in pairs(registry) do plates[#plates + 1] = np end
+    for _, np in ipairs(plates) do self:_erase_instance(player_id, np, true) end
+    local cache = self.player_assets[player_id] or {}
     for _, assets in pairs(cache) do
-        Net.player_dealloc_sprite(player_id, assets.base_left)
-        Net.player_dealloc_sprite(player_id, assets.base_right)
-        for _, sid in pairs(assets.base_mid) do Net.player_dealloc_sprite(player_id, sid) end
-        Net.player_dealloc_sprite(player_id, assets.frame_left)
-        Net.player_dealloc_sprite(player_id, assets.frame_right)
-        for _, sid in pairs(assets.frame_mid) do Net.player_dealloc_sprite(player_id, sid) end
+        pcall(Net.player_dealloc_sprite, player_id, assets.base_left)
+        pcall(Net.player_dealloc_sprite, player_id, assets.base_right)
+        for _, sid in pairs(assets.base_mid) do pcall(Net.player_dealloc_sprite, player_id, sid) end
+        pcall(Net.player_dealloc_sprite, player_id, assets.frame_left)
+        pcall(Net.player_dealloc_sprite, player_id, assets.frame_right)
+        for _, sid in pairs(assets.frame_mid) do pcall(Net.player_dealloc_sprite, player_id, sid) end
     end
     self.player_assets[player_id] = nil
     self.nameplate_registry[player_id] = nil
-    Log:info_data("Nameplate assets released", {player_id = player_id})
+end
+
+function Nameplate:_current(player_id, np)
+    local registry = self.nameplate_registry[player_id]
+    return not np.erasing and registry and registry[np.box_id] == np
 end
 
 -- Redraw the nameplate based on current np.mids_drawn, np.y, etc.
 function Nameplate:_redraw(player_id, np, assets)
+    if not self:_current(player_id, np) then return end
     local scale = np.scale
     local z = np.z
-    local y = np.y   -- already includes bob offset
+    local y = math.floor(np.y + 0.5) -- only send visible pixel changes
     local mids = np.mids_drawn or 0
+    local show_text = np.complete and not np.closing
+    if np.last_y == y and np.last_mids == mids and np.last_show_text == show_text then return end
+    local previous_mids = np.last_mids or 0
+    np.last_y, np.last_mids, np.last_show_text = y, mids, show_text
 
     local total_w = (np.w_left + np.w_right) * scale + (mids * np.mid_w)
     local left_x = math.floor((np.center_x - total_w / 2) + 0.5)
@@ -169,7 +191,7 @@ function Nameplate:_redraw(player_id, np, assets)
             color_mode = 0,
         })
     end
-    for i = mids, self.MAX_MIDS - 1 do
+    for i = mids, previous_mids - 1 do
         Net.player_erase_sprite(player_id, np.idp .. "_M" .. i)
     end
 
@@ -207,13 +229,7 @@ function Nameplate:_redraw(player_id, np, assets)
                 color_mode = fmode,
             })
         end
-        for i = mids, self.MAX_MIDS - 1 do
-            Net.player_erase_sprite(player_id, np.idp .. "_FM" .. i)
-        end
-    else
-        Net.player_erase_sprite(player_id, np.idp .. "_FL")
-        Net.player_erase_sprite(player_id, np.idp .. "_FR")
-        for i = 0, self.MAX_MIDS - 1 do
+        for i = mids, previous_mids - 1 do
             Net.player_erase_sprite(player_id, np.idp .. "_FM" .. i)
         end
     end
@@ -274,23 +290,11 @@ function Nameplate:attach(player_id, player_data, box_id, box_data, cfg)
         self.nameplate_registry[player_id] = {}
     end
 
-    -- If there's already a nameplate for this box_id, erase it first
-    if self.nameplate_registry[player_id][box_id] then
-        local old_np = self.nameplate_registry[player_id][box_id]
-        if old_np then
-            if old_np.unfold_anim_id then AnimationEngine.stop_animation(old_np.unfold_anim_id) end
-            if old_np.bob_anim_id then AnimationEngine.stop_animation(old_np.bob_anim_id) end
-            if old_np.close_anim_id then AnimationEngine.stop_animation(old_np.close_anim_id) end
-            -- A new name may be shorter than the previous one. Retire its
-            -- stable glyph IDs before replacing this box's nameplate.
-            if old_np.text_glyph_ids then
-                for _, glyph_id in ipairs(old_np.text_glyph_ids) do
-                    self.font_system:eraseGlyph(player_id, glyph_id)
-                end
-                old_np.text_glyph_ids = nil
-            end
-        end
-    end
+    -- Replacement must erase the entire old frame and glyph set, not just
+    -- its letters. A retired animation must never draw into a new instance.
+    local old_np = self.nameplate_registry[player_id][box_id]
+    if old_np then self:_erase_instance(player_id, old_np, true) end
+    self.nameplate_registry[player_id] = self.nameplate_registry[player_id] or {}
 
     local scale = box_data.scale or 2.0
     local z = (box_data.z_order or 100) + 3
@@ -358,7 +362,8 @@ function Nameplate:attach(player_id, player_data, box_id, box_data, cfg)
     end
 
     local center_x = x + total_w / 2
-    local idp = tostring(box_id) .. "_np"
+    self.plate_serial = self.plate_serial + 1
+    local idp = tostring(box_id) .. "_np_" .. tostring(self.plate_serial)
 
     local frame_tint = nil
     if type(cfg) == "table" and type(cfg.frame) == "table" then
@@ -407,6 +412,7 @@ function Nameplate:attach(player_id, player_data, box_id, box_data, cfg)
         text_glyph_ids = nil,
         callbacks = type(cfg) == "table" and cfg or nil,
         closing = false,
+        close_dur = type(cfg) == "table" and (cfg.close_dur or cfg.dur) or nil,
 
         unfold_anim_id = nil,
         bob_anim_id = nil,
@@ -437,6 +443,7 @@ function Nameplate:attach(player_id, player_data, box_id, box_data, cfg)
         {
             easing = "ease_out",
             on_update = function(values)
+                if not self:_current(player_id, np) or np.closing then return end
                 np.mids_drawn = math.max(1, math.floor(np.mids_target * values.progress + 0.5))
                 if values.progress >= 1 then
                     np.complete = true
@@ -446,7 +453,7 @@ function Nameplate:attach(player_id, player_data, box_id, box_data, cfg)
             on_complete = function(_, interrupted)
                 -- The text should appear on the completed plate even if a
                 -- frame callback was skipped at the end of the unfold.
-                if interrupted or np.closing or np.erasing then return end
+                if interrupted or np.closing or not self:_current(player_id, np) then return end
                 np.mids_drawn = np.mids_target
                 np.complete = true
                 self:_redraw(player_id, np, assets)
@@ -465,6 +472,8 @@ function Nameplate:attach(player_id, player_data, box_id, box_data, cfg)
         }
     )
 
+    -- Instant unfold callbacks may synchronously retire this plate.
+    if not self:_current(player_id, np) or np.closing then return end
     -- Bob animation
     np.bob_anim_id = AnimationEngine.animate(
         { offset = 0 },
@@ -475,6 +484,7 @@ function Nameplate:attach(player_id, player_data, box_id, box_data, cfg)
             loop = true,
             ping_pong = true,
             on_update = function(values)
+                if not self:_current(player_id, np) or np.closing then return end
                 np.bob_offset = values.offset
                 np.y = np.base_y + np.bob_offset
                 self:_redraw(player_id, np, assets)
@@ -483,151 +493,61 @@ function Nameplate:attach(player_id, player_data, box_id, box_data, cfg)
     )
 end
 
--- Erase a nameplate
-function Nameplate:erase(player_id, player_data, box_data)
-    Log:debug("Nameplate.erase called for player", player_id)
-
-    -- Try to get np from registry using box_data._box_id
-    local np = nil
-    if box_data and box_data._box_id then
-        local box_id = box_data._box_id
-        Log:debug("  -> Looking up registry for box_id:", box_id)
-        if self.nameplate_registry[player_id] then
-            np = self.nameplate_registry[player_id][box_id]
-            if np then
-                Log:debug("  -> Found in registry")
-            else
-                Log:debug("  -> Not found in registry")
-            end
-        else
-            Log:debug("  -> No registry for player")
-        end
-    end
-
-    -- Fallback to box_data.nameplate
-    if not np and box_data and box_data.nameplate then
-        Log:debug("  -> Falling back to box_data.nameplate")
-        np = box_data.nameplate
-    end
-
-    if not np then
-        Log:debug("  -> No nameplate data to erase")
-        return
-    end
-
-    -- Re‑entrancy guard
-    if np.erasing then
-        Log:debug("  -> Already erasing, returning")
-        return
-    end
+-- Erase exactly the registered generation; invalidate before stopping timers
+-- because stop_animation can invoke completion synchronously.
+function Nameplate:_erase_instance(player_id, np, suppress_callback)
+    if not self:_current(player_id, np) then return false end
     np.erasing = true
-
-    -- Allow text box to auto-remove now
+    local registry = self.nameplate_registry[player_id]
+    registry[np.box_id] = nil
+    if next(registry) == nil then self.nameplate_registry[player_id] = nil end
+    for _, key in ipairs({"unfold_anim_id", "bob_anim_id", "close_anim_id"}) do
+        local id = np[key]
+        np[key] = nil
+        if id then pcall(AnimationEngine.stop_animation, id) end
+    end
     if self.text_api and self.text_api.setKeepAlive then
-        self.text_api.setKeepAlive(player_id, np.box_id, false)
-        Log:debug("  -> Set keep_alive false")
+        pcall(self.text_api.setKeepAlive, player_id, np.box_id, false)
     end
-
-    local assets = np.assets
-    if not assets then
-        Log:debug("  -> No assets found for player")
-        return
+    for _, suffix in ipairs({"_L", "_R", "_FL", "_FR"}) do
+        pcall(Net.player_erase_sprite, player_id, np.idp .. suffix)
     end
-
-    -- Stop animations
-    if np.unfold_anim_id then
-        Log:debug("  -> Stopping unfold animation")
-        AnimationEngine.stop_animation(np.unfold_anim_id)
+    for i = 0, (np.mids_target or 0) - 1 do
+        pcall(Net.player_erase_sprite, player_id, np.idp .. "_M" .. i)
+        pcall(Net.player_erase_sprite, player_id, np.idp .. "_FM" .. i)
     end
-    if np.bob_anim_id then
-        Log:debug("  -> Stopping bob animation")
-        AnimationEngine.stop_animation(np.bob_anim_id)
+    -- Sweep deterministic IDs as well as tracked ones: a failed draw can
+    -- have reached the client before its return value was recorded.
+    for i = 1, #np.text do
+        pcall(self.font_system.eraseGlyph, self.font_system, player_id, np.idp .. "_text_" .. i)
     end
-    if np.close_anim_id then
-        Log:debug("  -> Stopping close animation")
-        AnimationEngine.stop_animation(np.close_anim_id)
-    end
-
-    -- Erase sprites
-    Log:debug("  -> Erasing sprites with prefix:", np.idp)
-    Net.player_erase_sprite(player_id, np.idp .. "_L")
-    Net.player_erase_sprite(player_id, np.idp .. "_R")
-    for i = 0, self.MAX_MIDS - 1 do
-        Net.player_erase_sprite(player_id, np.idp .. "_M" .. i)
-    end
-
-    Net.player_erase_sprite(player_id, np.idp .. "_FL")
-    Net.player_erase_sprite(player_id, np.idp .. "_FR")
-    for i = 0, self.MAX_MIDS - 1 do
-        Net.player_erase_sprite(player_id, np.idp .. "_FM" .. i)
-    end
-
-    if np.text_glyph_ids then
-        Log:debug("  -> Erasing text glyphs, count:", #np.text_glyph_ids)
-        for _, id in ipairs(np.text_glyph_ids) do
-            self.font_system:eraseGlyph(player_id, id)
-        end
-    end
-
-    -- Remove from registry
-    if np.box_id and self.nameplate_registry[player_id] then
-        Log:debug("  -> Removing from registry, box_id:", np.box_id)
-        self.nameplate_registry[player_id][np.box_id] = nil
-    end
-
-    if box_data then
-        box_data.nameplate = nil
-        box_data._box_id = nil
-    end
-    Log:info_data("Nameplate erased", {player_id = player_id, box_id = np.box_id})
-    if not np._closed_cb and np.callbacks and type(np.callbacks.on_close) == "function" then
+    np.text_glyph_ids = nil
+    if not suppress_callback and not np._closed_cb and np.callbacks and type(np.callbacks.on_close) == "function" then
         np._closed_cb = true
         local ok, err = pcall(np.callbacks.on_close, player_id, np.box_id, np.text)
-        if not ok then Log:error_data("Nameplate on_close failed", {
-            player_id = player_id, box_id = np.box_id, error = tostring(err),
-        }) end
+        if not ok then Log:error_data("Nameplate on_close failed", {error=tostring(err)}) end
     end
+    return true
+end
+
+function Nameplate:erase(player_id, player_data, box_data, suppress_callback)
+    local registry = self.nameplate_registry[player_id]
+    if not registry or not box_data then return false end
+    local np = box_data.nameplate or registry[box_data._box_id]
+    return np and self:_erase_instance(player_id, np, suppress_callback) or false
 end
 
 -- Begin the closing animation
 function Nameplate:begin_close(player_id, player_data, box_data, cfg)
     Log:info_data("Nameplate closing", {player_id = player_id, box_id = box_data and box_data._box_id})
 
-    -- Try to get np from registry using box_data._box_id
-    local np = nil
-    if box_data and box_data._box_id then
-        local box_id = box_data._box_id
-        Log:debug("  -> Looking up registry for box_id:", box_id)
-        if self.nameplate_registry[player_id] then
-            np = self.nameplate_registry[player_id][box_id]
-            if np then
-                Log:debug("  -> Found in registry")
-            else
-                Log:debug("  -> Not found in registry")
-            end
-        else
-            Log:debug("  -> No registry for player")
-        end
-    end
-
-    -- Fallback to box_data.nameplate
-    if not np and box_data and box_data.nameplate then
-        Log:debug("  -> Falling back to box_data.nameplate")
-        np = box_data.nameplate
-    end
-
-    if not np then
-        Log:debug("  -> No nameplate data to close")
-        return
-    end
-
-    if np.closing then
-        Log:debug("  -> Already closing")
-        return
-    end
+    local registry = self.nameplate_registry[player_id]
+    local np = registry and box_data and (box_data.nameplate or registry[box_data._box_id])
+    if not np or not self:_current(player_id, np) then return false end
+    if np.closing then return true end
 
     np.closing = true
-    local close_dur = (cfg and cfg.close_dur) or np.close_dur or (cfg and cfg.dur) or np.dur or 0.12
+    local close_dur = (type(cfg) == "table" and (cfg.close_dur or cfg.dur)) or np.close_dur or 0.12
     Log:debug("  -> close_dur =", close_dur)
 
     -- Stop unfold and bob animations
@@ -640,7 +560,8 @@ function Nameplate:begin_close(player_id, player_data, box_data, cfg)
         np.bob_anim_id = nil
     end
 
-    -- Start closing animation
+    local starting_mids = np.mids_drawn or 0
+    -- Start closing animation from its current width, even if interrupted mid-open.
     np.close_anim_id = AnimationEngine.animate(
         { progress = 1 },
         { progress = 0 },
@@ -648,19 +569,22 @@ function Nameplate:begin_close(player_id, player_data, box_data, cfg)
         {
             easing = "ease_in",
             on_update = function(values)
-                np.mids_drawn = math.max(0, math.floor(np.mids_target * values.progress + 0.5))
+                if not self:_current(player_id, np) then return end
+                np.mids_drawn = math.max(0, math.floor(starting_mids * values.progress + 0.5))
                 self:_redraw(player_id, np, np.assets)
             end,
             on_complete = function(_, interrupted)
                 -- stop_animation() invokes on_complete with interrupted=true.
                 -- In particular, erase() stops np.close_anim_id; without this
                 -- guard a completed close recursively calls erase() again.
-                if interrupted or np.erasing then return end
+                if np.erasing then return end
                 local registry = self.nameplate_registry[player_id]
                 if not registry or registry[np.box_id] ~= np then return end
+                -- Interrupted while still current (including draw errors) must
+                -- also clean up; otherwise the dialogue can wait forever.
                 -- The timer is completing now. Do not stop it again from erase().
                 np.close_anim_id = nil
-                self:erase(player_id, player_data, box_data)
+                self:_erase_instance(player_id, np)
             end,
         }
     )
@@ -672,6 +596,7 @@ function Nameplate:begin_close(player_id, player_data, box_data, cfg)
         end
         np.text_glyph_ids = nil
     end
+    return true
 end
 
 function Nameplate:update(player_id, player_data, box_data, dt)

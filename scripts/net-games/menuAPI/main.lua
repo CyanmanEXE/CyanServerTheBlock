@@ -8,6 +8,8 @@
 require("scripts/net-games/main")
 
 local Displayer = require("scripts/displayer/displayer")
+local TextLayout = require("scripts/displayer/text-layout")
+local FontSystem = require("scripts/displayer/font-system")
 local InputSystem = require("scripts/player-interface/main") -- shared PlayerInterface API (input + control)
 local UISafe = require("scripts/net-games/ui-safe")
 local PlayerControl = InputSystem -- same interface; no second require
@@ -15,11 +17,6 @@ local PlayerControl = InputSystem -- same interface; no second require
 local MenuLog = require("scripts/net-games/logging").get("MENU")
 local MenuAPI = {}
 _G.MenuAPI = MenuAPI
-
-local function get_controller(player_id)
-    return InputSystem.get_controller(player_id)
-        or InputSystem.create_controller(player_id)
-end
 
 local cfg = {
     open_sfx   = "/server/assets/net-games/sfx/screen_open.ogg",
@@ -33,6 +30,8 @@ local cfg = {
     disabled_tint = { r = 110, g = 110, b = 110, color_mode = 0, opacity = 150 },
 
     lock_input_by_default = true,
+    input_settle_seconds = 0.20,
+    release_ticks_to_arm = 2,
     asset_root = "/server/assets/ui/menuAPI/",
 }
 MenuAPI.config = cfg
@@ -128,6 +127,7 @@ local MENU_TYPES = {
 MenuAPI.menu_types = MENU_TYPES
 
 local stacks = {}
+local closing_all = {}
 local next_id = 0
 
 local function copy_table(src)
@@ -183,12 +183,41 @@ end
 
 -- MenuAPI's stack mirrors PlayerControl's parent/child session stack.
 -- Only an active session may poll or consume its button edges.
-local function guard_input(player_id,swallow_seconds)
-    local st=active(player_id)
-    return st and st.control_session
-        and st.control_session:guard_input(swallow_seconds,{
-            "Up","Down","Left","Right","Confirm","Cancel"
-        }) or false
+local DIRECTIONS = {"Up", "Down", "Left", "Right", "UpLeft", "UpRight", "DownLeft", "DownRight"}
+local ACTIONS = {"Up", "Down", "Left", "Right", "UpLeft", "UpRight", "DownLeft", "DownRight", "Confirm", "Cancel"}
+local function guard_input(st)
+    st.release_ticks = {Confirm=0, Cancel=0}
+    st.settle = math.max(0, tonumber(cfg.input_settle_seconds) or 0.20)
+    st.control_session:guard_input(st.settle, ACTIONS)
+end
+
+local function fresh_press(st, ctrl, owner, action)
+    local pressed = ctrl:is_action_pressed(action, owner)
+    local count = st.release_ticks[action]
+    local required = math.max(1, math.floor(tonumber(cfg.release_ticks_to_arm) or 2))
+    -- A short tap can already be released (including the controller's
+    -- synthetic non-direction release) before the tick polls its edge.
+    if pressed then
+        st.release_ticks[action] = 0
+        return count >= required
+    end
+    if not ctrl:is_action_down(action, owner) then
+        st.release_ticks[action] = math.min(required, count + 1)
+    elseif count < required then
+        st.release_ticks[action] = 0
+    end
+    return false
+end
+
+local function read_navigation(ctrl, owner)
+    local direction = ctrl:get_active_direction(owner)
+    local edge, repeat_edge = false, false
+    for _, action in ipairs(DIRECTIONS) do
+        local pressed = ctrl:is_action_pressed(action, owner)
+        local repeated = ctrl:is_action_repeated(action, owner)
+        if action == direction then edge, repeat_edge = pressed, repeated end
+    end
+    return direction, edge, repeat_edge
 end
 
 local function play_sfx(player_id, path)
@@ -234,7 +263,7 @@ local function ensure_visible(st)
     local total = #st.rows
     local visible = st.layout.visible_rows or 4
     if total == 0 then st.cursor, st.top_index = 0, 1; return end
-    st.cursor = math.max(1, math.min(total, st.cursor))
+    st.cursor = math.max(1, math.min(total, math.floor(tonumber(st.cursor) or 1)))
     local max_top = math.max(1, total - visible + 1)
     st.top_index = math.max(1, math.min(max_top, st.top_index or 1))
     if st.cursor < st.top_index then st.top_index = st.cursor
@@ -244,15 +273,85 @@ end
 local function sprite_key(st, key) return st.prefix .. "_" .. key end
 local function text_key(st, key) return st.prefix .. "_text_" .. key end
 
+-- Same stable-glyph strategy as the Liberation option menu. A render pass
+-- declares its desired slots, updates only changed glyphs, then removes extras.
+local function same_values(a, b)
+    if not a or not b then return false end
+    for k,v in pairs(a) do if b[k] ~= v then return false end end
+    for k,v in pairs(b) do if a[k] ~= v then return false end end
+    return true
+end
+
 local function draw_text(st, key, text, x, y, options)
-    local id = text_key(st, key)
-    Displayer.Text.removeStatic(st.player_id, id)
+    st.seen_text[key] = true
     local opts = options or {}
-    return Displayer.Text.drawStatic(st.player_id, id, tostring(text or ""), x, y, opts)
+    local font = opts.font or "THICK"
+    local scale = tonumber(opts.scale) or 2
+    if scale <= 0 then scale = 2 end
+    local style = {scale=scale, z=opts.z or 100, r=opts.r or 255,
+        g=opts.g or 255, b=opts.b or 255, opacity=opts.opacity or 255,
+        a=opts.a or 255, ro=opts.ro or 0, color_mode=opts.color_mode or 0}
+    text = tostring(text or "")
+    local slot = st.text_slots[key]
+    if not slot then slot = {glyphs={}}; st.text_slots[key] = slot end
+    if not slot.incomplete and slot.text == text and slot.x == x and slot.y == y
+        and slot.font == font and same_values(slot.style, style) then return end
+    local layout = TextLayout.layout(text, {x=x, y=y, font=font, scale=scale})
+    local seen = {}
+    local incomplete = false
+    for _, glyph in ipairs(layout.flat_glyphs) do
+        if glyph.page == 1 and FontSystem:getGlyphState(font, glyph.char) then
+            local index = glyph.visible_index
+            local id = text_key(st, key) .. "_" .. tostring(index)
+            local props = copy_table(style)
+            props.char, props.x, props.y = glyph.char, glyph.x, glyph.y
+            local old = slot.glyphs[index]
+            seen[index] = true
+            if old and old.font ~= font then
+                Displayer.Font.eraseGlyph(st.player_id, id)
+                slot.glyphs[index] = nil; old = nil
+            end
+            if not old then
+                local draw_opts = copy_table(style); draw_opts.instance_id = id
+                -- Track attempted IDs before sending so partial failures can be cleaned.
+                slot.glyphs[index] = {id=id, font=font, props=nil}
+                if Displayer.Font.drawGlyph(st.player_id, font, glyph.char, glyph.x, glyph.y, draw_opts) == id then
+                    slot.glyphs[index].props = props
+                else
+                    slot.glyphs[index] = nil; incomplete = true
+                end
+            elseif not same_values(old.props, props) then
+                Displayer.Font.updateGlyph(st.player_id, id, copy_table(props))
+                old.props = props
+            end
+        end
+    end
+    for index, old in pairs(slot.glyphs) do
+        if not seen[index] then
+            Displayer.Font.eraseGlyph(st.player_id, old.id)
+            slot.glyphs[index] = nil
+        end
+    end
+    slot.text, slot.x, slot.y, slot.font, slot.style = text, x, y, font, style
+    slot.incomplete = incomplete
 end
 
 local function erase_text(st, key)
-    Displayer.Text.removeStatic(st.player_id, text_key(st, key))
+    local slot = st.text_slots[key]
+    if not slot then return end
+    for _, glyph in pairs(slot.glyphs) do
+        pcall(Displayer.Font.eraseGlyph, st.player_id, glyph.id)
+    end
+    st.text_slots[key] = nil
+end
+
+local function draw_sprite(st, key, texture, options)
+    st.seen_sprites[key] = true
+    st.sprite_slots[key] = true
+    if not UISafe.draw(st.player_id, sprite_key(st, key), texture, options) then
+        -- A missing replacement asset must not leave an obsolete icon visible.
+        UISafe.erase(st.player_id, sprite_key(st, key))
+    end
 end
 
 local function tint_options(tint, extra)
@@ -269,7 +368,7 @@ end
 
 local function draw_background(st)
     local L = st.layout
-    UISafe.draw(st.player_id, sprite_key(st, "bg"), L.texture, {
+    draw_sprite(st, "bg", L.texture, {
         anim_path = L.anim, anim_state = L.anim_state,
         x = L.x, y = L.y, z = L.z, scale = L.scale,
         r = st.bg_tint and st.bg_tint.r or 255,
@@ -286,18 +385,8 @@ local function draw_title(st)
         tint_options(st.title_tint, { font=L.title_font, scale=L.title_scale, z=(L.z or 220)+5 }))
 end
 
-local function clear_visible_rows(st)
-    local visible = st.layout.visible_rows or 4
-    for i = 1, visible do
-        erase_text(st, "row_" .. i)
-        erase_text(st, "right_" .. i)
-        UISafe.erase(st.player_id, sprite_key(st, "row_icon_" .. i))
-    end
-end
-
 local function draw_rows(st)
     local L = st.layout
-    clear_visible_rows(st)
     local visible = L.visible_rows or 4
     for slot = 1, visible do
         local index = (st.top_index or 1) + slot - 1
@@ -306,7 +395,7 @@ local function draw_rows(st)
             local y = L.y + (L.row_y or 0) + (slot - 1) * (L.row_advance or 13)
             local text_x = L.x + (row.text_x or L.row_x or 0)
             if row.icon_texture then
-                UISafe.draw(st.player_id, sprite_key(st, "row_icon_" .. slot), row.icon_texture, {
+                draw_sprite(st, "row_icon_" .. slot, row.icon_texture, {
                     anim_path = row.icon_anim, anim_state = row.icon_state,
                     x = L.x + (row.icon_x or L.row_icon_x or L.row_x or 0),
                     y = y + (row.icon_y_offset or L.row_icon_y_offset or 0),
@@ -338,12 +427,12 @@ end
 
 local function draw_cursor(st)
     local L = st.layout
-    if not L.cursor_texture or st.cursor <= 0 then
-        UISafe.erase(st.player_id, sprite_key(st, "cursor")); return
+    if not L.cursor_texture or st.cursor <= 0 or not row_selectable(st.rows[st.cursor]) then
+        return
     end
     local slot = st.cursor - st.top_index + 1
     if slot < 1 or slot > (L.visible_rows or 4) then return end
-    UISafe.draw(st.player_id, sprite_key(st, "cursor"), L.cursor_texture, {
+    draw_sprite(st, "cursor", L.cursor_texture, {
         anim_path = L.cursor_anim, anim_state = L.cursor_state,
         x = L.x + (L.cursor_x or 0),
         y = L.y + (L.row_y or 0) + (slot - 1) * (L.row_advance or 13) + (L.cursor_y_offset or 0),
@@ -354,14 +443,14 @@ end
 local function draw_scroll(st)
     local L = st.layout
     if not L.scroll_texture or #st.rows <= (L.visible_rows or 4) then
-        UISafe.erase(st.player_id, sprite_key(st, "scroll")); return
+        return
     end
     local visible = L.visible_rows or 4
     local max_top = math.max(1, #st.rows - visible + 1)
     local t = (st.top_index - 1) / math.max(1, max_top - 1)
     local top = L.scroll_top_y or 0
     local bottom = math.max(top, (L.scroll_bottom_y or top) - (L.scroll_h or 0))
-    UISafe.draw(st.player_id, sprite_key(st, "scroll"), L.scroll_texture, {
+    draw_sprite(st, "scroll", L.scroll_texture, {
         anim_path=L.scroll_anim, anim_state=L.scroll_state,
         x=L.x+(L.scroll_x or 0), y=L.y+top+(bottom-top)*t,
         z=(L.z or 220)+6, scale=L.scroll_scale or 2,
@@ -371,13 +460,13 @@ end
 local function draw_profile(st)
     local L, profile = st.layout, st.profile or {}
     if not L.profile_texture then return end
-    UISafe.draw(st.player_id, sprite_key(st, "profile_bg"), L.profile_texture, {
+    draw_sprite(st, "profile_bg", L.profile_texture, {
         anim_path=L.profile_anim, anim_state=L.profile_state,
         x=L.profile_x, y=L.profile_y, z=L.profile_z or L.z, scale=L.profile_scale or 2,
     })
 
     if profile.mug_texture then
-        UISafe.draw(st.player_id, sprite_key(st, "profile_mug"), profile.mug_texture, {
+        draw_sprite(st, "profile_mug", profile.mug_texture, {
             anim_path=profile.mug_anim, anim_state=profile.mug_state or "UI",
             x=(L.profile_x or 0)+(profile.mug_x or L.mug_x or 0),
             y=(L.profile_y or 0)+(profile.mug_y or L.mug_y or 0),
@@ -385,12 +474,8 @@ local function draw_profile(st)
             sx=profile.mug_sx or profile.mug_scale or L.mug_scale or 1,
             sy=profile.mug_sy or profile.mug_scale or L.mug_scale or 1,
         })
-    else
-        UISafe.erase(st.player_id, sprite_key(st, "profile_mug"))
     end
 
-    erase_text(st, "profile_title")
-    for i=1,4 do erase_text(st, "profile_line_"..i) end
     if profile.title then
         draw_text(st, "profile_title", profile.title,
             (L.profile_x or 0)+(L.profile_title_x or 0), (L.profile_y or 0)+(L.profile_title_y or 0),
@@ -410,7 +495,6 @@ local function draw_confirm(st)
     local L = st.layout
     draw_background(st); draw_title(st)
     for i = 1, 3 do
-        erase_text(st, "line_"..i)
         local line = st.lines and st.lines[i]
         if line then
             draw_text(st, "line_"..i, line, L.x+(L.line_x or 0), L.y+(L.line_y or 0)+(i-1)*(L.line_advance or 13),
@@ -426,39 +510,48 @@ local function draw_confirm(st)
 end
 
 local function full_draw(st)
-    if st.type == 4 then draw_confirm(st); return end
-    if st.type == 5 then draw_profile(st) end
-    draw_background(st); draw_title(st); ensure_visible(st); draw_rows(st); draw_cursor(st); draw_scroll(st)
+    if st._disposed then return end
+    st.seen_text, st.seen_sprites = {}, {}
+    if st.type == 4 then
+        draw_confirm(st)
+    else
+        if st.type == 5 then draw_profile(st) end
+        draw_background(st); draw_title(st); ensure_visible(st)
+        draw_rows(st); draw_cursor(st); draw_scroll(st)
+    end
+    for key in pairs(st.text_slots) do
+        if not st.seen_text[key] then erase_text(st, key) end
+    end
+    for key in pairs(st.sprite_slots) do
+        if not st.seen_sprites[key] then
+            UISafe.erase(st.player_id, sprite_key(st, key))
+            st.sprite_slots[key] = nil
+        end
+    end
+    st.dirty = false
 end
 
 local function cleanup(st)
     if not st then return end
-    local visible = st.layout.visible_rows or 8
-    for _, key in ipairs({"bg","cursor","scroll","profile_bg","profile_mug"}) do UISafe.erase(st.player_id, sprite_key(st,key)) end
-    for i=1,visible do UISafe.erase(st.player_id, sprite_key(st,"row_icon_"..i)) end
-    for _, key in ipairs({"title","profile_title","choice_yes","choice_no","line_1","line_2","line_3"}) do erase_text(st,key) end
-    for i=1,visible do erase_text(st,"row_"..i); erase_text(st,"right_"..i) end
-    for i=1,4 do erase_text(st,"profile_line_"..i) end
+    for key in pairs(st.text_slots) do erase_text(st, key) end
+    for key in pairs(st.sprite_slots) do
+        pcall(UISafe.erase, st.player_id, sprite_key(st, key))
+        st.sprite_slots[key] = nil
+    end
 end
 
 local function move_selection(st, direction)
     if st.type == 4 then
         st.choice = st.choice == 1 and 2 or 1
-        draw_confirm(st); play_sfx(st.player_id, cfg.move_sfx); return true
+        st.dirty = true; play_sfx(st.player_id, cfg.move_sfx); return true
     end
     if #st.rows == 0 then return false end
-    local old_cursor, old_top = st.cursor, st.top_index
+    local old_cursor = st.cursor
     st.cursor = next_selectable(st.rows, st.cursor, direction)
     ensure_visible(st)
     if st.cursor == old_cursor then return false end
     play_sfx(st.player_id, cfg.move_sfx)
-    if st.top_index ~= old_top then
-        draw_rows(st); draw_scroll(st); draw_cursor(st)
-    else
-        -- Production optimization: moving within the visible window updates only
-        -- the cursor, not the background/title/rows.
-        draw_cursor(st)
-    end
+    st.dirty = true
     if st.on_move then pcall(st.on_move, st.cursor, st.rows[st.cursor], st) end
     return true
 end
@@ -468,15 +561,16 @@ local function confirm(st)
         local value = st.choice == 1
         play_sfx(st.player_id, cfg.choose_sfx)
         if st.on_result then pcall(st.on_result, value, st) end
-        if st.close_on_select ~= false then MenuAPI.close(st.player_id, {reason="select"}) end
+        if active(st.player_id) == st and st.close_on_select ~= false then MenuAPI.close(st.player_id, {reason="select"}) end
         return
     end
     local row = st.rows[st.cursor]
     if not row or not row_selectable(row) then return end
     play_sfx(st.player_id, cfg.choose_sfx)
     if row.on_select then pcall(row.on_select, row, st.cursor, st) end
+    if active(st.player_id) ~= st then return end
     if st.on_select then pcall(st.on_select, row, st.cursor, st) end
-    if st.close_on_select == true then MenuAPI.close(st.player_id, {reason="select"}) end
+    if active(st.player_id) == st and st.close_on_select == true then MenuAPI.close(st.player_id, {reason="select"}) end
 end
 
 local function handle_cancel(st)
@@ -484,11 +578,13 @@ local function handle_cancel(st)
         local ok, handled = pcall(st.on_cancel, st)
         if ok and handled == true then return end
     end
+    if active(st.player_id) ~= st then return end
     play_sfx(st.player_id, cfg.cancel_sfx)
     MenuAPI.close(st.player_id, { reason = "cancel" })
 end
 
 function MenuAPI.open(player_id, spec)
+    if closing_all[player_id] then return nil, "menu stack is closing" end
     MenuLog:info_data("Menu open requested", {player_id = player_id, menu_type = spec and spec.type})
     spec = spec or {}
     local type_id = resolve_type(spec.type or spec.menu_type)
@@ -503,6 +599,7 @@ function MenuAPI.open(player_id, spec)
     local palette = MenuAPI.get_palette(spec.palette)
     local st = {
         player_id = player_id,
+        text_slots = {}, sprite_slots = {},
         type = type_id,
         type_name = def.name,
         prefix = "menuapi_" .. tostring(player_id) .. "_" .. tostring(next_id),
@@ -528,6 +625,7 @@ function MenuAPI.open(player_id, spec)
         close_on_select = spec.close_on_select,
         lock_input = spec.lock_input ~= false and cfg.lock_input_by_default,
     }
+    layout.visible_rows = math.max(1, math.floor(tonumber(layout.visible_rows) or 4))
     st.cursor = tonumber(spec.cursor) or first_selectable(st.rows)
     ensure_visible(st)
 
@@ -562,10 +660,12 @@ function MenuAPI.open(player_id, spec)
         if st.on_close then pcall(st.on_close,st.close_reason or "closed",st) end
     end)
     stack[#stack+1]=st
+    if previous then cleanup(previous); previous.dirty = true; previous.focus_lost = true end
+    session:on_suspend(function() st.focus_lost = true end)
 
     -- Ensure font assets exist even if MenuAPI was required after player_join.
     pcall(Displayer.Font.allocateAllFontsForPlayer,player_id)
-    guard_input(player_id,0.10)
+    guard_input(st)
     local ok,draw_err=pcall(full_draw,st)
     if not ok then
         print("[MenuAPI] Draw failed: "..tostring(draw_err))
@@ -598,6 +698,8 @@ end
 
 function MenuAPI.close_all(player_id,opts)
     opts=opts or {}
+    if closing_all[player_id] then return end
+    closing_all[player_id] = true
     -- Close in reverse order so child callbacks cannot re-open the parent.
     if opts.keep_locked==true and active(player_id) then
         -- Acquire before menu-session teardown to avoid transient native input.
@@ -611,6 +713,7 @@ function MenuAPI.close_all(player_id,opts)
         if active(player_id)==st then break end
     end
     if opts.keep_locked~=true then release_retained_input(player_id) end
+    closing_all[player_id] = nil
 end
 
 function MenuAPI.is_open(player_id) return active(player_id) ~= nil end
@@ -620,7 +723,7 @@ function MenuAPI.get_stack(player_id) return stack_for(player_id, false) end
 function MenuAPI.refresh(player_id)
     local st = active(player_id)
     if not st then return false end
-    full_draw(st)
+    st.dirty = true
     return true
 end
 
@@ -633,8 +736,9 @@ function MenuAPI.set_rows(player_id, rows, preserve_selection)
     if preserve_selection and old_id then
         for i, row in ipairs(st.rows) do if row.id == old_id and row_selectable(row) then st.cursor=i; break end end
     end
-    st.top_index = 1; ensure_visible(st)
-    draw_rows(st); draw_cursor(st); draw_scroll(st)
+    if not preserve_selection then st.top_index = 1 end
+    ensure_visible(st)
+    st.dirty = true
     return true
 end
 
@@ -642,13 +746,15 @@ function MenuAPI.set_profile(player_id, profile)
     local st = active(player_id)
     if not st or st.type ~= 5 then return false end
     st.profile = copy_table(profile)
-    draw_profile(st)
+    st.dirty = true
     return true
 end
 
 function MenuAPI.set_title(player_id, title)
     local st = active(player_id); if not st then return false end
-    st.title = tostring(title or ""); draw_title(st); return true
+    local value = tostring(title or "")
+    if st.title ~= value then st.title = value; st.dirty = true end
+    return true
 end
 
 function MenuAPI.handle_cancel(player_id)
@@ -659,48 +765,55 @@ end
 -- Poll the canonical per-player InputController.
 -- virtual_input and repeat timing are handled by player-interface/input/api.lua.
 Net:on("tick", function(event)
-    for player_id, stack in pairs(stacks) do
-        local st=stack[#stack]
-        -- Preserve both return values. Lua's `and` expression collapses a
-        -- multi-result function call to one value, so the former expression
-        -- `st and st.control_session and st.control_session:input()` dropped
-        -- `owner`. The shared InputController denies reads without the owner
-        -- token while a PlayerInterface menu is active.
-        local ctrl, owner
-        if st and st.control_session then
-            ctrl, owner = st.control_session:input()
-        end
-        -- Foreign input owners suspend the menu; never try to reclaim the
-        -- controller from a timer/tick callback.
-        if st and ctrl then
-            if st.type == 4 then
-                if ctrl:is_action_pressed("Left", owner)
-                    or ctrl:is_action_pressed("Right", owner) then
-                    move_selection(st, 1)
-                elseif ctrl:is_action_pressed("Confirm", owner) then
-                    confirm(st)
-                elseif ctrl:is_action_pressed("Cancel", owner) then
-                    handle_cancel(st)
+    -- Snapshot the current top menus: callbacks can close or push another menu.
+    local snapshot = {}
+    for player_id, stack in pairs(stacks) do snapshot[player_id] = stack[#stack] end
+    for player_id, st in pairs(snapshot) do
+        if active(player_id) == st and not st._disposed then
+            if Net.is_player and not Net.is_player(player_id) then
+                MenuAPI.close_all(player_id, {reason="disconnect"})
+            else
+                local ctrl, owner = st.control_session:input()
+                if not ctrl then
+                    st.focus_lost = true
+                else
+                    if st.focus_lost then st.focus_lost = false; guard_input(st) end
+                    if st.settle > 0 then
+                        st.settle = math.max(0, st.settle - math.max(0, tonumber(event.delta_time) or 0))
+                        if st.settle == 0 then
+                            st.control_session:guard_input(0, ACTIONS)
+                        end
+                    else
+                        local cancel = fresh_press(st, ctrl, owner, "Cancel")
+                        local accept = fresh_press(st, ctrl, owner, "Confirm")
+                        local direction, pressed, repeated = read_navigation(ctrl, owner)
+                        -- Consume every edge even if a higher-priority action wins.
+                        if cancel then handle_cancel(st)
+                        elseif accept and MENU_TYPES[st.type].selectable then confirm(st)
+                        elseif st.type == 4 then
+                            if pressed and (direction == "Left" or direction == "Right") then move_selection(st, 1) end
+                        elseif MENU_TYPES[st.type].vertical and (pressed or repeated) then
+                            if direction == "Up" or direction == "UpLeft" or direction == "UpRight" then move_selection(st, -1)
+                            elseif direction == "Down" or direction == "DownLeft" or direction == "DownRight" then move_selection(st, 1) end
+                        end
+                    end
+                    -- A callback may have closed/replaced the menu. Only the
+                    -- still-current instance may send its coalesced visual update.
+                    if active(player_id) == st and not st._disposed and st.dirty then
+                        local ok, err = pcall(full_draw, st)
+                        if not ok then
+                            print("[MenuAPI] Refresh failed: " .. tostring(err))
+                            MenuAPI.close(player_id, {reason="draw_error"})
+                        end
+                    end
                 end
-
-            elseif MENU_TYPES[st.type].selectable then
-                if ctrl:is_action_pressed("Up", owner)
-                    or ctrl:is_action_repeated("Up", owner) then
-                    move_selection(st, -1)
-                elseif ctrl:is_action_pressed("Down", owner)
-                    or ctrl:is_action_repeated("Down", owner) then
-                    move_selection(st, 1)
-                elseif ctrl:is_action_pressed("Confirm", owner) then
-                    confirm(st)
-                elseif ctrl:is_action_pressed("Cancel", owner) then
-                    handle_cancel(st)
-                end
-
-            elseif ctrl:is_action_pressed("Cancel", owner) then
-                handle_cancel(st)
             end
         end
     end
+end)
+
+Net:on("player_area_transfer", function(event)
+    if event and event.player_id then MenuAPI.close_all(event.player_id, {reason="area_changed"}) end
 end)
 
 Net:on("player_disconnect",function(event)

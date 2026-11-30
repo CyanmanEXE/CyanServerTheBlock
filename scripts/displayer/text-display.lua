@@ -541,6 +541,19 @@ function DisplayInstance:close()
     self:_eraseAllGlyphs()
     self:_eraseBackdrop(true)
     self.state = "completed"
+    -- UI decorations belong to the textbox lifetime, including replacement,
+    -- forced close and disconnect. Notify only once (marked_for_removal guard).
+    if self.mode == "typewriter" then
+        for _, callback in ipairs(self.owner.textbox_close_listeners or {}) do
+            safe_call(callback, self.player_id, self.text_id)
+        end
+    end
+end
+
+function TextDisplay:onTextboxClose(callback)
+    assert(type(callback) == "function", "textbox close listener must be a function")
+    self.textbox_close_listeners = self.textbox_close_listeners or {}
+    self.textbox_close_listeners[#self.textbox_close_listeners + 1] = callback
 end
 
 function TextDisplay:init()

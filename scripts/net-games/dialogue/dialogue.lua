@@ -88,12 +88,13 @@ local function close_instance(player_id, reason)
 
     local bd = inst.box_id and Displayer.Text.getTextBoxData(player_id, inst.box_id) or nil
     if bd and inst.ui and inst.ui.nameplate then
-        -- Nameplate owns its own close animation. Text teardown can proceed in
-        -- parallel; the input lock remains until the textbox registry entry is gone.
-        pcall(Nameplate.begin_close, player_id, nil, bd, inst.ui.nameplate)
+        -- Keep the normal folding animation, but finish it before releasing
+        -- the conversation or invoking a callback that opens another menu.
+        local ok, started = pcall(Nameplate.begin_close, player_id, nil, bd, inst.ui.nameplate)
+        inst.wait_nameplate = ok and started == true
     end
 
-    if inst.box_id then
+    if inst.box_id and not inst.wait_nameplate then
         Displayer.Text.closeTextBox(player_id, inst.box_id)
     end
 
@@ -161,6 +162,10 @@ local function attach_tick()
                 -- The visual teardown may last multiple ticks. Maintain capture
                 -- until the box is truly absent; never reclaim ownership here.
                 guard_session(session, 0.05)
+                if inst.wait_nameplate and not Nameplate.is_attached(player_id, inst.box_id) then
+                    inst.wait_nameplate = false
+                    Displayer.Text.closeTextBox(player_id, inst.box_id)
+                end
             elseif not session or session:is_current() then
                 if inst.opts.finish_on_waiting and state == "waiting"
                     and (bd.current_page or 1) >= (bd.page_count or 1) then

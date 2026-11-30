@@ -69,3 +69,33 @@ lua scripts/net-games/menuAPI/tests/test_input_owner.lua
 The test uses the actual MenuAPI, PlayerInterface, and Gold Prog shop modules,
 with ONB rendering and persistent memory mocked. It covers Up/Down/Confirm/Cancel,
 all 13 ability rows, Owned refresh, NPC captures, and textbox-to-shop handoff.
+
+## Visual stability and teardown (2026-11-30)
+
+All five menu types share the same reconciliation pass. The initial menu renders
+immediately; `refresh`, `set_rows`, `set_title` and `set_profile` update Lua state
+immediately and coalesce rendering on the next active tick. Unchanged glyphs and
+sprite slots retain their IDs. Removed rows, icons, profile elements and cursor or
+scroll indicators are erased. A child menu hides its parent's visuals and restores
+them when focus returns. Callbacks that open another menu cannot accidentally
+close that new menu through the previous menu's automatic close behavior.
+
+Input handoff defaults: `MenuAPI.config.input_settle_seconds = 0.20`,
+`MenuAPI.config.release_ticks_to_arm = 2`. Confirm/Cancel require a fresh edge;
+directional navigation retains the existing repeat behavior after settling.
+The guard runs on open and focus return, not on each cursor move or refresh.
+Area transfer and disconnect close the stack. Existing public calls and callback
+signatures are unchanged. The Gold Prog shop requires no local changes.
+
+Nameplates are owned by `net-games/ui/nameplate-service`, not MenuAPI. Textbox
+closure/replacement now notifies this service to retire the associated frame,
+glyphs and animations; ordinary dialogue waits for its folding animation before
+running the completion callback. Forced teardown removes it immediately.
+
+Offline regressions (from server root, using Lua):
+
+```bash
+lua scripts/net-games/menuAPI/tests/test_input_owner.lua
+lua scripts/net-games/ui/tests/test_nameplate_lifecycle.lua
+lua scripts/ezlibs-custom/nebulous-liberations/liberations/tests/test_ability_shop.lua
+```
