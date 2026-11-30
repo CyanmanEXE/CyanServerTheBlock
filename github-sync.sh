@@ -1,5 +1,5 @@
 #!/bin/sh
-# GitHub Folder Sync v3.2 — POSIX shell compatible (sh or bash).
+# GitHub Folder Sync v3.3 — POSIX shell compatible (sh or bash).
 # Place this file in the server root. Only scripts/_DEBUGGING/ is synced.
 
 REPO_URL="https://github.com/ninjaman255/ONB-Server-Logs-Repo"
@@ -65,18 +65,10 @@ check_setup() {
     return 0
 }
 
-# This is a regular shell function, not a subshell function. Each failing
-# command reports its stage and exit status rather than an ambiguous line.
-run_step() {
-    step_name=$1
-    shift
-    printf '%s...\n' "$step_name"
-    "$@"
-    step_status=$?
-    if [ "$step_status" -ne 0 ]; then
-        printf 'ERROR: %s failed (exit status %s). See command output above.\n' "$step_name" "$step_status" >&2
-    fi
-    return "$step_status"
+# Report the failing operation and its original exit code.
+step_failed() {
+    printf 'ERROR: %s failed (exit status %s). See command output above.\n' "$1" "$2" >&2
+    return "$2"
 }
 
 sync_worker() {
@@ -89,8 +81,12 @@ sync_worker() {
         destination="$repo_dir/$REPO_SUBDIR"
         stage_path="$REPO_SUBDIR"
     fi
+    # Unattended sync must not hang on a terminal credential prompt.
+    GIT_TERMINAL_PROMPT=0
+    export GIT_TERMINAL_PROMPT
     printf 'Source: %s\nRepository: %s (%s)\nDestination: %s\n' "$SOURCE_DIR" "$REPO_URL" "$BRANCH" "${REPO_SUBDIR:-/}"
-    run_step 'Cloning repository' git clone --quiet --single-branch --branch "$BRANCH" "$REPO_URL" "$repo_dir" || return $?
+    printf '%s...\n' 'Cloning repository'
+    git clone --single-branch --branch "$BRANCH" "$REPO_URL" "$repo_dir" || { step_failed 'Cloning repository' "$?"; return $?; }
     check_dir="$destination"
     while [ "$check_dir" != "$repo_dir" ]; do
         if [ -L "$check_dir" ]; then
@@ -99,10 +95,13 @@ sync_worker() {
         fi
         check_dir=$(dirname -- "$check_dir") || return 1
     done
-    run_step 'Creating destination' mkdir -p -- "$destination" || return $?
+    printf '%s...\n' 'Creating destination'
+    mkdir -p -- "$destination" || { step_failed 'Creating destination' "$?"; return $?; }
     # Additive only. Never follow/copy links, special files, or nested Git metadata.
-    run_step 'Copying debugging files' rsync -a --no-links --no-devices --no-specials --exclude='.git' --exclude='.env' "$SOURCE_DIR/" "$destination/" || return $?
-    run_step 'Staging debugging files' git -C "$repo_dir" add -A -f -- "$stage_path" || return $?
+    printf '%s...\n' 'Copying debugging files'
+    rsync -a --no-links --no-devices --no-specials --exclude='.git' --exclude='.env' "$SOURCE_DIR/" "$destination/" || { step_failed 'Copying debugging files' "$?"; return $?; }
+    printf '%s...\n' 'Staging debugging files'
+    git -C "$repo_dir" add -A -f -- "$stage_path" || { step_failed 'Staging debugging files' "$?"; return $?; }
     git -C "$repo_dir" diff --cached --quiet
     diff_status=$?
     case "$diff_status" in
@@ -110,9 +109,12 @@ sync_worker() {
         1) ;;
         *) fail "Could not check staged changes (exit status $diff_status)."; return "$diff_status" ;;
     esac
-    run_step 'Setting commit name' git -C "$repo_dir" config --local user.name 'Server Sync Bot' || return $?
-    run_step 'Setting commit email' git -C "$repo_dir" config --local user.email 'server-sync@users.noreply.github.com' || return $?
-    run_step 'Committing logs' git -C "$repo_dir" commit -m "Automatic sync $(date '+%Y-%m-%d %H:%M:%S')" || return $?
+    printf '%s...\n' 'Setting commit name'
+    git -C "$repo_dir" config --local user.name 'Server Sync Bot' || { step_failed 'Setting commit name' "$?"; return $?; }
+    printf '%s...\n' 'Setting commit email'
+    git -C "$repo_dir" config --local user.email 'server-sync@users.noreply.github.com' || { step_failed 'Setting commit email' "$?"; return $?; }
+    printf '%s...\n' 'Committing logs'
+    git -C "$repo_dir" commit -m "Automatic sync $(date '+%Y-%m-%d %H:%M:%S')" || { step_failed 'Committing logs' "$?"; return $?; }
     attempt=1
     while [ "$attempt" -le 3 ]; do
         printf 'Pushing changes (attempt %s/3)...\n' "$attempt"
@@ -123,11 +125,17 @@ sync_worker() {
             return 0
         fi
         if [ "$attempt" -eq 3 ]; then
-            fail "Push failed after 3 attempts (exit status $push_status). Check GitHub credentials, permissions and network output above."
+            fail "Push failed after 3 attempts (exit status $push_status). Check GitHub credentials, permissions and network output above. GitHub requires authenticated write access."
             return "$push_status"
         fi
-        run_step 'Fetching latest branch' git -C "$repo_dir" fetch origin "$BRANCH" || return $?
-        if ! run_step 'Rebasing concurrent changes' git -C "$repo_dir" rebase "origin/$BRANCH"; then
+        printf '%s...\n' 'Fetching latest branch'
+        git -C "$repo_dir" fetch origin "$BRANCH" || { step_failed 'Fetching latest branch' "$?"; return $?; }
+        printf 'Rebasing concurrent changes...\n'
+        if git -C "$repo_dir" rebase "origin/$BRANCH"; then
+            :
+        else
+            rebase_status=$?
+            step_failed 'Rebasing concurrent changes' "$rebase_status"
             git -C "$repo_dir" rebase --abort >/dev/null 2>&1 || :
             fail 'Concurrent changes conflict; resolve manually.'
             return 1
@@ -216,7 +224,7 @@ case "${1:-}" in
 esac
 
 while :; do
-    printf '\n===== GitHub Sync v3.2 (Linux/macOS) =====\nSource: %s\nDestination: %s\n' "$SOURCE_DIR" "${REPO_SUBDIR:-repository root}"
+    printf '\n===== GitHub Sync v3.3 (Linux/macOS) =====\nSource: %s\nDestination: %s\n' "$SOURCE_DIR" "${REPO_SUBDIR:-repository root}"
     printf '1) Sync now\n2) Enable/change automatic sync\n3) Disable automatic sync\n4) View schedule status\n5) Exit\nChoice [1-5]: '
     IFS= read -r choice || exit 0
     case "$choice" in
