@@ -107,6 +107,38 @@ function Visuals.nameplate_box_data(ui, data)
     return copy
 end
 
+-- The panel animation scales around the original OPEN_IDLE sprite origin.
+-- Store full-size draw properties, keeping fill/frame on the same geometry.
+local function draw_panel(player_id, surface, sprite_id, props)
+    surface.panel_parts = surface.panel_parts or {}
+    surface.panel_parts[props.id] = {sprite_id = sprite_id, props = props}
+    local draw = {}
+    for k, v in pairs(props) do draw[k] = v end
+    draw.sy = draw.sy * (surface.fold_scale or 1)
+    Net.player_draw_sprite(player_id, sprite_id, draw)
+end
+
+local function set_fold(player_id, surface, factor)
+    -- One physical pixel per step on the 63px OPEN_IDLE atlas frame.
+    local height = 63 * (surface.panel_scale or 2)
+    factor = math.min(1, math.max(1, math.floor(height * factor + 0.5)) / height)
+    if surface.fold_scale == factor then return end
+    surface.fold_scale = factor
+    for _, part in pairs(surface.panel_parts or {}) do
+        local draw = {}
+        for k, v in pairs(part.props) do draw[k] = v end
+        draw.sy = draw.sy * factor
+        Net.player_draw_sprite(player_id, part.sprite_id, draw)
+    end
+end
+
+local function hide_mug(player_id, surface)
+    if surface.mug_sprite_id then
+        Net.player_erase_sprite(player_id, surface.native_draw_id .. "_mug")
+        surface.mug_sprite_id, surface.mug_state = nil, nil
+    end
+end
+
 -- Update an existing colorized frame IN PLACE when a new screen provides a
 -- different tint for the same box. Never erase/reallocate the base panel.
 local function refresh_tint(player_id, surface, ui)
@@ -126,7 +158,7 @@ local function refresh_tint(player_id, surface, ui)
     surface.tint_signature = signature
     local sprite_id = asset(player_id, texture, animation, "OPEN_IDLE")
     local panel = surface.panel
-    Net.player_draw_sprite(player_id, sprite_id, {
+    draw_panel(player_id, surface, sprite_id, {
         id = surface.native_draw_id .. "_frame",
         x = panel.x, y = panel.y, z = panel.z + 0.01,
         sx = panel.scale, sy = panel.scale,
@@ -194,6 +226,11 @@ function Visuals.draw(player_id, draw_id, ui)
         })
         existing.owners[handle_id] = true
         data.draws[handle_id] = existing
+        -- A reused surface is already open; never replay the entrance.
+        if existing.phase or (existing.fold_scale and existing.fold_scale ~= 1) then
+            existing.phase = nil
+            set_fold(player_id, existing, 1)
+        end
         refresh_tint(player_id, existing, ui)
         if ui.mugshot then
             draw_mug(player_id, existing.native_draw_id, ui, "printing", existing)
@@ -220,6 +257,14 @@ function Visuals.draw(player_id, draw_id, ui)
     draw_id = d.native_draw_id
     local z = (tonumber(ui.z) or 100) - 1
     local scale = tonumber(ui.scale) or 2.0
+    d.panel_scale = scale
+    if b and b.animate == true and (b.style == "textbox_panel" or b.style == "textbox_panel_frame_tint") then
+        d.open_seconds = math.max(0, tonumber(b.open_seconds) or 0.14)
+        d.close_seconds = math.max(0, tonumber(b.close_seconds) or 0.14)
+        if d.open_seconds > 0 then
+            d.phase, d.elapsed, d.fold_scale = "opening", 0, 0.12
+        end
+    end
     if type(b) == "table" then
         local style = b.style or "black_box"
         d.style = style
@@ -237,7 +282,7 @@ function Visuals.draw(player_id, draw_id, ui)
                 local animation = b.animation_path or PANEL_ANIMATION
                 local fill = asset(player_id, b.fill_texture_path or PANEL_NEUTRAL_FILL,
                     animation, "OPEN_IDLE")
-                Net.player_draw_sprite(player_id, fill, {
+                draw_panel(player_id, d, fill, {
                     id = draw_id .. "_fill", x = x, y = y, z = z,
                     sx = scale, sy = scale, anim_state = "OPEN_IDLE",
                     r = 255, g = 255, b = 255, a = 255, opacity = 255,
@@ -254,7 +299,7 @@ function Visuals.draw(player_id, draw_id, ui)
                 -- blue Battle Network textbox artwork.
                 local sprite_id = asset(player_id, b.texture_path or PANEL_TEXTURE,
                     b.animation_path or PANEL_ANIMATION, "OPEN_IDLE")
-                Net.player_draw_sprite(player_id, sprite_id, {
+                draw_panel(player_id, d, sprite_id, {
                     id = draw_id, x = x, y = y, z = z,
                     sx = scale, sy = scale, anim_state = "OPEN_IDLE",
                     r = 255, g = 255, b = 255, a = 255, opacity = 255,
@@ -278,15 +323,53 @@ function Visuals.draw(player_id, draw_id, ui)
             })
         end
     end
-    draw_mug(player_id, draw_id, ui, "printing", d)
+    if d.phase ~= "opening" then draw_mug(player_id, draw_id, ui, "printing", d) end
     return handle_id
 end
 
-function Visuals.update(player_id, draw_id, ui, textbox_state)
+function Visuals.phase(player_id, draw_id)
     local d = players[player_id] and players[player_id].draws[draw_id]
-    if d and ui and ui.mugshot then
+    return d and d.phase or nil
+end
+
+function Visuals.begin_close(player_id, draw_id)
+    local d = players[player_id] and players[player_id].draws[draw_id]
+    if not d or not d.close_seconds or d.close_seconds <= 0 then return false end
+    if d.phase == "closing" or d.phase == "closed" then return true end
+    -- Nested prompt/dialogue owners must not collapse a shared textbox.
+    for owner in pairs(d.owners) do if owner ~= draw_id then return false end end
+    d.phase, d.elapsed = "closing", 0
+    d.close_start = d.fold_scale or 1
+    hide_mug(player_id, d)
+    return true
+end
+
+function Visuals.update(player_id, draw_id, ui, textbox_state, dt)
+    local d = players[player_id] and players[player_id].draws[draw_id]
+    if not d then return nil end
+    if d.phase == "opening" then
+        d.elapsed = d.elapsed + math.max(0, tonumber(dt) or 0)
+        local t = math.min(1, d.elapsed / d.open_seconds)
+        set_fold(player_id, d, 0.12 + 0.88 * (1 - (1-t)^2))
+        if t < 1 then return "opening" end
+        d.phase = nil
+        if textbox_state == "paused" then textbox_state = "printing" end
+    elseif d.phase == "closing" then
+        d.elapsed = d.elapsed + math.max(0, tonumber(dt) or 0)
+        local t = math.min(1, d.elapsed / d.close_seconds)
+        set_fold(player_id, d, d.close_start * (1 - t*t))
+        if t < 1 then return "closing" end
+        d.phase = "closed"
+        -- No hidden one-pixel strip while waiting for the nameplate.
+        for id in pairs(d.panel_parts or {}) do Net.player_erase_sprite(player_id, id) end
+        return "closed"
+    elseif d.phase == "closed" then
+        return "closed"
+    end
+    if ui and ui.mugshot then
         draw_mug(player_id, d.native_draw_id, ui, textbox_state, d)
     end
+    return nil
 end
 
 -- Keep the existing surface alive while a prompt/menu callback opens the

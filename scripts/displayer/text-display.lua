@@ -739,6 +739,28 @@ function TextDisplay:createTextBox(player_id, box_id, text, x, y, width, height,
     return box_id
 end
 
+-- Dialogue transitions pause the typewriter without closing its owning box.
+-- A closing transition can hide the existing glyphs while preserving the box
+-- long enough for its independently owned nameplate to finish folding.
+function TextDisplay:pauseTextBox(player_id, box_id, hide)
+    local d = self:get(player_id, box_id)
+    if not d or d.mode ~= "typewriter" or d.marked_for_removal then return false end
+    if d.state ~= "paused" then d._paused_state = d.state end
+    d:_cancelPendingCharacter()
+    d.state = "paused"
+    if hide then d:_eraseAllGlyphs() end
+    return true
+end
+
+function TextDisplay:resumeTextBox(player_id, box_id)
+    local d = self:get(player_id, box_id)
+    if not d or d.marked_for_removal or d.state ~= "paused" then return false end
+    d.state = d._paused_state or "printing"
+    d._paused_state = nil
+    if d.state == "printing" then d:_scheduleNextChar(0) end
+    return true
+end
+
 function TextDisplay:advanceTextBox(player_id, box_id)
     return self:advance(player_id, box_id)
 end

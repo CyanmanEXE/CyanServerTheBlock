@@ -219,5 +219,39 @@ for id, spec in pairs(originals) do
     assert(Ability.resolve_for_player(player) == ability, "mission did not select: " .. id)
 end
 last_menu.on_close()
+-- Exercise the real BNTextbox option translation; mock Dialogue.start only.
+local greeting
+package.loaded["scripts/net-games/dialogue/dialogue"] = {
+    start = function(pid, lines, opts)
+        greeting = opts
+        assert(pid == "p" and lines[1] == "HELLO!")
+        return {mock_dialogue = true}
+    end,
+}
+local previous_menu = last_menu
+Shop.open({placeholder_custom_properties = {
+    ["Ability 1"] = "HeroSwrd", ["Welcome Text"] = "HELLO!",
+}}, "p")
+assert(greeting and last_menu == previous_menu, "shop must wait for welcome dialogue")
+local np = assert(greeting.ui.nameplate)
+assert(np.text == "GOLD PROG" and np.anchor == "above" and np.align == "left")
+assert(np.gap_x == -10 and np.gap_y == 63)
+assert(np.bob_amp == 4 and np.bob_speed == 0.35)
+assert(np.dur == 0.14 and np.close_dur == 0.14)
+assert(greeting.ui.backdrop.animate == true)
+assert(greeting.ui.backdrop.open_seconds == 0.14 and greeting.ui.backdrop.close_seconds == 0.14)
+assert(greeting.ui.mugshot.texture_path:match("prog%-gold%.png$"))
+greeting.on_finish()
+assert(last_menu ~= previous_menu, "shop must open after welcome dialogue")
+last_menu.on_close()
+local BNTextbox = require("scripts/net-games/bn-textbox")
+BNTextbox.show("p", "HELLO!", {name = "OTHER NPC"})
+np = greeting.ui.nameplate
+assert(np.gap_x == 6 and np.gap_y == 59)
+assert(np.bob_amp == 1.2 and np.bob_speed == 2)
+assert(np.dur == 0.20 and np.close_dur == 0.20)
+assert(greeting.ui.backdrop.animate == false)
+print("Gold Prog nameplate configuration, ordinary defaults and welcome handoff passed")
+
 assert(saved > 0, "permanent state must be saved")
 print("Gold Prog persistent unlock, equip, resolver, all 13 abilities, pricing and gating tests passed")

@@ -259,6 +259,20 @@ function Shop.open(npc, player_id)
             local BNTextbox = require("scripts/net-games/bn-textbox")
             local dialogue, dialogue_error = BNTextbox.show(player_id, welcome, {
                 name = "GOLD PROG",
+                -- Align with the mugshot rather than the padded text region.
+                nameplate_anchor = "above",
+                nameplate_align = "left",
+                nameplate_gap_x = -10,
+                nameplate_gap_y = 63,
+                -- Nameplate's bob_speed is a duration factor, not a frequency.
+                nameplate_bob_amp = 4,
+                nameplate_bob_speed = 0.35,
+                nameplate_dur = 0.14,
+                nameplate_close_dur = 0.14,
+                -- Fold the gold textbox in/out alongside its nameplate.
+                backdrop_animate = true,
+                backdrop_open_seconds = 0.14,
+                backdrop_close_seconds = 0.14,
                 font = "THIN",
                 text_tint = {r=145, g=95, b=20, color_mode=2},
                 frame_tint = {r=207, g=160, b=58, color_mode=2},

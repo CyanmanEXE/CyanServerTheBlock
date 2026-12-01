@@ -18,3 +18,7 @@
 **Menu value column:** `Owned` = equipped; `Unlocked` = earned/purchased previously, ready to re-equip free; `Locked` = requires external quest unlock; priced/unpriced = first acquisition. With `Enable Costs=false`, unowned unpriced choices show **nothing**. There are 13 catalog abilities, all backed by mission definitions.
 
 **Visuals:** gold `MenuAPI` palette, optional gold frame and text tint for `Welcome Text`, `prog-gold` mugshot, single active list. Uses the existing PlayerInterface-compatible shared MenuAPI input-owner handling.
+
+### Welcome dialogue nameplate
+
+The Gold Prog ability shop overrides `BNTextbox.show()` nameplate options locally. The plate is positioned 16 screen pixels left of its former position and its resting position is raised 4 pixels. `nameplate_bob_amp = 4`, `nameplate_bob_speed = 0.35` (a duration factor, nominal 1.4-second ping-pong cycle), and `nameplate_dur = nameplate_close_dur = 0.14` (seconds). The anchor remains `above`, aligned `left`, with `nameplate_gap_x = -10` and `nameplate_gap_y = 63`. These offsets use the current textbox geometry; live-client visual alignment may need tuning. Other NPCs retain their defaults. The shared nameplate lifecycle and menu handoff are unchanged.

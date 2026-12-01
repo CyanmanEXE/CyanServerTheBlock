@@ -94,7 +94,15 @@ local function close_instance(player_id, reason)
         inst.wait_nameplate = ok and started == true
     end
 
-    if inst.box_id and not inst.wait_nameplate then
+    local backdrop = inst.visual_ui and inst.visual_ui.backdrop
+    if inst.backdrop_id and not inst.keep_backdrop and backdrop and backdrop.animate == true
+        and Visuals.begin_close(player_id, inst.backdrop_id) then
+        inst.wait_backdrop = true
+        inst.opening = false
+        TextDisplay:pauseTextBox(player_id, inst.box_id, true)
+    end
+
+    if inst.box_id and not inst.wait_nameplate and not inst.wait_backdrop then
         Displayer.Text.closeTextBox(player_id, inst.box_id)
     end
 
@@ -139,7 +147,7 @@ local function attach_tick()
     if Dialogue._tick_attached then return end
     Dialogue._tick_attached = true
 
-    Net:on("tick", function(_event)
+    Net:on("tick", function(event)
         for player_id, inst in pairs(Dialogue.instances) do
             local bd = Displayer.Text.getTextBoxData(player_id, inst.box_id)
             local state = bd and Displayer.Text.getTextBoxState(player_id, inst.box_id)
@@ -153,18 +161,31 @@ local function attach_tick()
                 })
                 inst._logged_state = state
             end
-            if inst.backdrop_id then
-                Visuals.update(player_id, inst.backdrop_id, inst.visual_ui, state)
+            local phase
+            if bd and not bd.marked_for_removal and inst.backdrop_id then
+                phase = Visuals.update(player_id, inst.backdrop_id, inst.visual_ui, state,
+                    event and event.delta_time or 0)
             end
             if not bd then
                 finish_instance(player_id, inst)
+            elseif bd.marked_for_removal then
+                -- A forced close has already removed the glyphs/nameplate.
+                -- Wait for TextDisplay to retire the record before handoff.
             elseif inst.closing then
-                -- The visual teardown may last multiple ticks. Maintain capture
-                -- until the box is truly absent; never reclaim ownership here.
+                -- Retain input ownership until BOTH visual animations finish.
                 guard_session(session, 0.05)
                 if inst.wait_nameplate and not Nameplate.is_attached(player_id, inst.box_id) then
                     inst.wait_nameplate = false
+                end
+                if inst.wait_backdrop and phase == "closed" then inst.wait_backdrop = false end
+                if not inst.wait_nameplate and not inst.wait_backdrop then
                     Displayer.Text.closeTextBox(player_id, inst.box_id)
+                end
+            elseif inst.opening then
+                if phase ~= "opening" then
+                    inst.opening = false
+                    TextDisplay:resumeTextBox(player_id, inst.box_id)
+                    guard_session(session, 0.10)
                 end
             elseif not session or session:is_current() then
                 if inst.opts.finish_on_waiting and state == "waiting"
@@ -357,6 +378,9 @@ function Dialogue.start(player_id, script, opts)
         Displayer.Text.createTextBox(player_id, box_id, full_text, x_v, y_v, w_v, h_v, text_options)
     end
 
+    local opening = backdrop_id and Visuals.phase and Visuals.phase(player_id, backdrop_id) == "opening"
+    if opening then TextDisplay:pauseTextBox(player_id, box_id, false) end
+
     if (not can_reuse) and ui and ui.nameplate then
         local bd = Displayer.Text.getTextBoxData(player_id, box_id)
         if bd then Nameplate.attach(player_id, nil, box_id,
@@ -379,6 +403,7 @@ function Dialogue.start(player_id, script, opts)
         script = script,
         ui = ui,
         closing = false,
+        opening = opening,
         on_complete = o.on_complete or o.on_finish,
         _on_complete_ran = false,
         control_session = control_session,

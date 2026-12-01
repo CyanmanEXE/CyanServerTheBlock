@@ -36,6 +36,7 @@ local function build_ui(player_id, opts)
         render_offset_x = opts.backdrop_render_offset_x or 3,
         render_offset_y = opts.backdrop_render_offset_y or 46,
         style = "textbox_panel",                      -- default; overridden if frame_tint is given
+        animate = opts.backdrop_animate == true,
         open_seconds = opts.backdrop_open_seconds or 0.20,
         close_seconds = opts.backdrop_close_seconds or 0.25,
         x = opts.backdrop_x or 1,
