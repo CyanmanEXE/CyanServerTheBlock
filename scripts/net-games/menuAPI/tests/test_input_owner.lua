@@ -317,7 +317,7 @@ assert(pt.y+pt.h==pb.y+pb.h,'profile track lost bottom alignment')
 local ph=panels[profile.scroll_panels.header]
 assert(pt.y==ph.y and pt.h==ph.h+pb.h,'profile track lost full-height alignment')
 assert_thumb(profile,false,ph.y+ph.h,pb.h-28,pt.x,pt.w)
-assert(sprites[profile.prefix..'_profile_bg']); MenuAPI.close(player_id); empty()
+assert(profile.profile_panels_state.scroll_panels.body); MenuAPI.close(player_id); empty()
 local custom=assert(MenuAPI.open(player_id,{type='scroll_list',texture='custom.png',rows={'A'}}))
 assert(not custom.scrollable and sprites[custom.prefix..'_bg']=='custom.png'); MenuAPI.close(player_id); empty()
 -- Interrupted and failed scroll draws must erase the track as well as rows.
@@ -610,6 +610,116 @@ for id in pairs(ids) do assert(live[id],'actual Liberation resize lost original 
 Net.player_erase_sprite=erase_original
 MenuAPI.close(player_id); assert(next(live)==nil); empty()
 print('PASS: actual context-menu track geometry and stable Liberation panel resize')
+-- Profile uses the actual 7px panel and 4px backdrop animation assets.
+local details={title='MegaMan',mug_texture='mug',mug_width=40,mug_height=48,mug_scale=2,
+    scrollbar=true,visible_lines=3,lines={'HP: 100','Attack: 1','Speed: 1','Charge: 1','An especially long description which must wrap beside the portrait.'}}
+local card=assert(MenuAPI.open(player_id,{type='profile_list',rows={'One','Two'},profile=details}))
+local g=card.profile_geometry
+local pg=card.profile_panels_state
+assert(g.visible==3 and g.max_offset>1)
+assert(g.mug.sx==2 and g.mug.sy==2,'requested mug size unnecessarily reduced')
+assert(g.back_w>=g.mug.w and g.back_h>=g.mug.h)
+assert(math.abs(g.mug.x+g.mug.w/2-g.back_x-g.back_w/2)<=0.25)
+assert(math.abs(g.mug.y+g.mug.h/2-g.back_y-g.back_h/2)<=0.25)
+assert(g.text_x>=g.back_x+g.back_w and g.back_y+g.back_h<=g.y+g.hh+g.bh)
+assert(card.scroll_geometry.track_x+card.scroll_geometry.track_w<g.x)
+assert(live['sliced_'..pg.mug_backdrop..'_top_left'].sx*4==8)
+local prefix='sliced_'..pg.scroll_panels.track..'_'
+local third=assert(live[prefix..'3']); local fourth=assert(live[prefix..'4'])
+assert(third.y==(g.y+g.hh)*2 and fourth.y==(g.y+g.hh+g.bh-14)*2)
+local thumb=assert(sprite_options[card.prefix..'_profile_scroll']); assert(thumb.y*2==third.y)
+local header=live['sliced_'..pg.scroll_panels.header..'_top_left']
+arm(); press('UI Right'); assert(card.profile_offset==2 and card.cursor==1)
+assert(sprite_options[card.prefix..'_profile_scroll'].y>thumb.y)
+assert(live['sliced_'..pg.scroll_panels.header..'_top_left']==header,'profile scrolling redrew panels')
+assert(MenuAPI.scroll_profile(player_id,999)); tick()
+thumb=sprite_options[card.prefix..'_profile_scroll']; assert(card.profile_offset==g.max_offset)
+assert(thumb.y*2+thumb.scale*13<=fourth.y+1e-7)
+assert(not MenuAPI.scroll_profile(player_id,1))
+press('UI Down'); assert(card.profile_offset==1 and card.cursor==2)
+local stable_id=pg.scroll_panels.body
+local original_erase=Net.player_erase_sprite; local profile_erases=0
+Net.player_erase_sprite=function(...) profile_erases=profile_erases+1; return original_erase(...) end
+details.mug_height=60; MenuAPI.set_profile(player_id,details); tick()
+assert(card.profile_panels_state.scroll_panels.body==stable_id and profile_erases==0,'resizing profile erased panel slices')
+Net.player_erase_sprite=original_erase
+MenuAPI.set_profile(player_id,{title='No mugshot',lines={'Only one line'}}); tick()
+assert(not sprites[card.prefix..'_profile_mug'] and not sprites[card.prefix..'_profile_scroll'])
+assert(not card.profile_panels_state.mug_backdrop and not card.profile_panels_state.scroll_panels.track)
+MenuAPI.close(player_id); assert(next(live)==nil); empty()
+local no_track=assert(MenuAPI.open(player_id,{type='profile_list',rows={'One'},profile={title='Text',visible_lines=1,lines={'First','Second','Third'}}}))
+assert(not no_track.profile_geometry.track and no_track.profile_geometry.max_offset==3)
+arm(); press('UI Right'); assert(no_track.profile_offset==2)
+MenuAPI.close(player_id); assert(next(live)==nil); empty()
+print('PASS: actual dynamic profile panels and mugshot backdrop, centering, independent scrolling, track limits, stable resize and teardown')
+-- Exercise the real Gold Prog selector through the shared MenuAPI and actual
+-- slice geometry (network sprite calls remain mocked).
+local selector_event
+package.loaded['scripts/ezlibs-scripts/eznpcs/eznpcs']={add_event=function(event) selector_event=event end}
+local Selector=require('scripts/ezlibs-custom/nebulous-liberations/liberations/mission_selector')
+local mission_areas={'LiberationNormalMode','DEBUGLIB','LiberationEasyMode','LiberationHardMode','NewLiberation1','testlib','liberation_clone','default'}
+Net.list_areas=function() return mission_areas end
+Net.get_area_name=function(area) return area end
+Net.list_objects=function(area) return area=='default' and {} or {'config','spawn','boss','hole'} end
+Net.get_object_by_id=function(area,id)
+    if id=='config' then return {type='Liberation Config',custom_properties={['Liberation Tileset']='test.tsx',['Target Phase Count']=area=='LiberationEasyMode' and '10' or '13',['Target Player Count']='3',['Minimum Target Phase Count']='1',['Max Order Points']='40'}} end
+    if id=='spawn' then return {name='Spawn',type='Spawn Point'} end
+    if id=='boss' then return {type='Boss Dark Panel'} end
+    if id=='hole' then return {type='Dark Hole'} end
+end
+async=function(fn) return Async.promisify(coroutine.create(fn)) end
+await=Async.await
+local launched={}
+Selector.register({start_game_for_player=function(pid,area,dest)
+    assert(not MenuAPI.is_open(pid),'mission launched before menu teardown')
+    launched[#launched+1]=area
+end})
+selector_event.action({},player_id)
+local selector=assert(MenuAPI.get_state(player_id),'selector failed to open')
+assert(selector.type==5 and selector.inline_profile and #selector.rows==7)
+assert(selector.rows[1].text=='Easy Liberation' and selector.rows[7]._auto_cancel)
+assert(not selector.profile_geometry and not selector.profile_panels_state,'unexpected separate detail panel')
+assert(not selector.profile.lines and not selector.text_slots.profile_title and not selector.text_slots.profile_line_1)
+local g=selector.scroll_geometry
+assert(g.mug and selector.inline_mug_state.mug_backdrop)
+assert(g.layout.header_texture:match('/profile%-header%.png$') and g.layout.body_texture:match('/profile%-body%.png$'))
+assert(g.back_x>=g.x and g.back_x+g.back_w<=g.x+g.w and g.back_y>=g.y+g.hh and g.back_y+g.back_h<=g.y+g.hh+g.bh)
+assert(math.abs(g.mug.x+g.mug.w/2-g.back_x-g.back_w/2)<=0.25)
+assert(math.abs(g.mug.y+g.mug.h/2-g.back_y-g.back_h/2)<=0.25)
+assert(selector.text_slots.row_1.x>g.back_x+g.back_w)
+assert(sprite_options[selector.prefix..'_cursor'].x>=g.back_x+g.back_w)
+local n=0; for _ in pairs(live) do n=n+1 end; assert(n==32,'expected 18 panel, 5 track and 9 mug backdrop slices')
+assert_track_geometry(selector)
+local body_id=selector.scroll_panels.body
+local mug_id=selector.inline_mug_state.mug_backdrop
+local old_body=live['sliced_'..body_id..'_top_left']
+local old_mug=live['sliced_'..mug_id..'_top_left']
+local thumb_y=sprite_options[selector.prefix..'_scroll'].y
+arm(); press('UI Right'); assert(selector.cursor==1 and not MenuAPI.scroll_profile(player_id,1))
+press('UI Down'); assert(selector.rows[selector.cursor].id=='mission:LiberationNormalMode')
+assert(sprite_options[selector.prefix..'_scroll'].y>thumb_y,'thumb did not follow selection')
+assert(selector.scroll_panels.body==body_id and selector.inline_mug_state.mug_backdrop==mug_id)
+assert(live['sliced_'..body_id..'_top_left']==old_body and live['sliced_'..mug_id..'_top_left']==old_mug,'selection redrew backdrop')
+press('Confirm'); assert(#launched==1 and launched[1]=='LiberationNormalMode'); assert(next(live)==nil); empty()
+selector_event.action({},player_id); arm(); press('UI Up')
+local cancel=MenuAPI.get_state(player_id); assert(cancel.rows[cancel.cursor]._auto_cancel)
+assert_track_geometry(cancel); press('Confirm')
+assert(#launched==1); assert(next(live)==nil); empty()
+selector_event.action({},player_id); arm(); press('Cancel'); assert(#launched==1 and next(live)==nil); empty()
+mission_areas={'default'}; selector_event.action({},player_id)
+assert(MenuAPI.get_state(player_id).rows[1].enabled==false); arm(); press('Confirm')
+assert(#launched==1); assert(next(live)==nil); empty()
+-- Generic inline profile can be used without a scrollbar and resize a mugshot
+-- without leaving resources or opening a second panel.
+local inline=assert(MenuAPI.open(player_id,{type='profile_list',profile_layout='inline',anchor='center',scrollbar=false,rows={'One','Two'},profile={mug_texture='mug',mug_width=40,mug_height=48,mug_scale=2}}))
+assert(not inline.scroll_panels.track and not inline.profile_panels_state)
+assert(inline.scroll_geometry.mug.sx==2 and inline.scroll_geometry.bh>=inline.scroll_geometry.back_h)
+local original_body=inline.scroll_panels.body
+MenuAPI.set_profile(player_id,{mug_texture='mug',mug_width=60,mug_height=80,mug_scale=2}); tick()
+assert(inline.scroll_panels.body==original_body and inline.scroll_geometry.mug and inline.text_slots.row_1.x>=inline.scroll_geometry.back_x+inline.scroll_geometry.back_w)
+MenuAPI.set_profile(player_id,{}); tick(); assert(not inline.inline_mug_state.mug_backdrop and not sprites[inline.prefix..'_profile_mug'])
+MenuAPI.close(player_id); assert(next(live)==nil); empty()
+print('PASS: Gold Prog single inline profile, discovery, selection-based thumb, stable panels, confirm/cancel/empty cleanup, optional track and mugshot resize/removal')
 -- Test the production UISafe allocation generation and retry behavior.
 package.loaded['scripts/net-games/ui-safe']=nil
 local safe=require('scripts/net-games/ui-safe')

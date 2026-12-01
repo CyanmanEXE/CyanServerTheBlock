@@ -16,8 +16,8 @@
 | Module | Use |
 |---|---|
 | `eznpcs/eznpcs` | `EzNPCs.add_event` registration |
-| `liberations/option_menu` | Existing 9-slice PlayerControl menu |
-| `liberations/constants` | `Liberation Tileset` property name |
+| `net-games/menuAPI/main` | Shared inline `profile_list` and awaitable selection |
+| `liberations/constants` | Tiled property keys, panel types and order-point default |
 | `logger/logger` | `mission-selector` subsystem logs |
 | `ezlibs-scripts/direction` | Existing `Direction.to_vector()` mapping for all eight NPC facings |
 
@@ -26,8 +26,8 @@
 | Function | Arguments | Result |
 |---|---|---|
 | `is_base_area(area_id)` | Runtime area ID | `true` unless it is a `liberation_` clone instance |
-| `has_liberation_configuration(area_id)` | Runtime area ID | Checks `Liberation Config` / tileset and named `Spawn` |
-| `Selector.available_missions()` | None | Sorted array of `{id,label,order}` for configured, loaded mission maps |
+| `liberation_metadata(area_id)` | Runtime area ID | Validates config and spawn; gathers configured targets, order-point cap and authored panel counts |
+| `Selector.available_missions()` | None | Sorted array of mission records (see below) for configured, loaded mission maps |
 | `Selector.return_destination_for_npc(npc, area_id)` | eznpcs NPC record; source runtime area ID | Returns `{area_id, x, y, z, npc_id, direction}` or `nil, reason`, with world/tile coordinates |
 | `Selector.register(plugin)` | Nebulous Liberations plugin exposing `start_game_for_player` | Registers `Liberation Mission Selector` with eznpcs |
 
@@ -35,14 +35,19 @@
 
 | Table | Fields | Purpose |
 |---|---|---|
-| `MENU_CONFIG` | `max_visible=5`, `centered=true`, `mugshot` | Centered 9-slice selector, five visible choices and cropped mug |
-| `MENU_CONFIG.mugshot` | `texture_path`, `animation_path`, `anim_state`, `width`, `height`, `scale` | Gold Prog mug on the left of the menu |
+| `MENU_LAYOUT` | `slice_scale`, `row_scale` | Shared dynamic panel sizing |
+| `mission_profile()` | None | Gold Prog 40×48 IDLE mug at 1.5× and dynamic backdrop |
 | `KNOWN_MISSIONS` | Runtime ID/name → `{label,order}` | Friendly display names for six imported compatible missions |
-| `missions` | Array `{id,label,order}` | Actual current `Net.list_areas()` results; never launch by display string |
+| `missions` | `{id,label,order,configured_phases,configured_players,configured_minimum,max_order_points,boss_panels,dark_holes}` records | Discovered base areas and Tiled metadata; target fields may be nil |
+| `rows` / `by_id` | Row IDs prefixed `mission:`; lookup to original records | Avoid collisions with Cancel and never launch by display string |
+
+## Mission list
+
+The inline profile shows mission names and Cancel beside the Gold Prog mugshot. Metadata remains available to `Selector.available_missions()` but is not displayed; no gameplay calculation is changed.
 
 ## Event flow
 
-When an NPC with `First Dialogue` targeting a Dialogue object of `Event Name = Liberation Mission Selector` is interacted with, eznpcs invokes the event. It discovers available base areas and opens the 9-slice menu. On successful confirmation, it verifies the player still exists in the original area, computes the center of the tile *in front of the NPC*, then invokes `plugin.start_game_for_player(player_id, mission.id, return_destination)`. Cancel and disconnect do not launch. The NPC object remains available for repeat use.
+When an NPC with `First Dialogue` targeting a Dialogue object of `Event Name = Liberation Mission Selector` is interacted with, eznpcs invokes the event. It discovers available base areas and opens the shared `profile_list` menu. Up/Down changes the highlighted mission and the single scrollbar. The mugshot remains stationary inside the profile body. No detail viewport is created. The menu resolves the stable row ID after teardown. On successful confirmation, it verifies the player still exists in the original area, computes the center of the tile *in front of the NPC*, then invokes `plugin.start_game_for_player(player_id, mission.id, return_destination)`. Cancel and disconnect do not launch. The NPC object remains available for repeat use.
 
 ### Return destination
 

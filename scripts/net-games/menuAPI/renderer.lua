@@ -4,6 +4,7 @@ local FontSystem = require("scripts/displayer/font-system")
 local UISafe = require("scripts/net-games/ui-safe")
 local Rows = require("scripts/net-games/menuAPI/rows")
 local Dynamic = require("scripts/net-games/menuAPI/layouts/dynamic")
+local Profile = require("scripts/net-games/menuAPI/layouts/profile")
 local row_selectable, ensure_visible = Rows.selectable, Rows.ensure_visible
 local function copy_table(src)
     local out = {}
@@ -160,7 +161,7 @@ local function draw_rows(st)
             if row.icon_texture then
                 draw_sprite(st, "row_icon_" .. slot, row.icon_texture, {
                     anim_path = row.icon_anim, anim_state = row.icon_state,
-                    x = L.x + (row.icon_x or L.row_icon_x or L.row_x or 0),
+                    x = L.x + (L._list_inset or 0) + (row.icon_x or L.row_icon_x or L.row_x or 0),
                     y = y + (row.icon_y_offset or L.row_icon_y_offset or 0),
                     z = row.icon_z or ((L.z or 220) + 7),
                     scale = row.icon_scale or L.row_icon_scale or 1,
@@ -239,36 +240,30 @@ local function draw_scroll(st)
 end
 
 local function draw_profile(st)
-    local L, profile = st.layout, st.profile or {}
-    if not L.profile_texture then return end
-    draw_sprite(st, "profile_bg", L.profile_texture, {
-        anim_path=L.profile_anim, anim_state=L.profile_state,
-        x=L.profile_x, y=L.profile_y, z=L.profile_z or L.z, scale=L.profile_scale or 2,
-    })
-
-    if profile.mug_texture then
-        draw_sprite(st, "profile_mug", profile.mug_texture, {
-            anim_path=profile.mug_anim, anim_state=profile.mug_state or "UI",
-            x=(L.profile_x or 0)+(profile.mug_x or L.mug_x or 0),
-            y=(L.profile_y or 0)+(profile.mug_y or L.mug_y or 0),
-            z=(L.profile_z or L.z or 220)+7,
-            sx=profile.mug_sx or profile.mug_scale or L.mug_scale or 1,
-            sy=profile.mug_sy or profile.mug_scale or L.mug_scale or 1,
+    local p=st.profile or {}
+    local g=Profile.draw(st)
+    local z=g.layout.z
+    if g.mug then
+        draw_sprite(st,"profile_mug",p.mug_texture,{
+            anim_path=p.mug_anim,anim_state=p.mug_state or "UI",
+            x=g.mug.x,y=g.mug.y,z=z+7,sx=g.mug.sx,sy=g.mug.sy,
         })
     end
-
-    if profile.title then
-        draw_text(st, "profile_title", profile.title,
-            (L.profile_x or 0)+(L.profile_title_x or 0), (L.profile_y or 0)+(L.profile_title_y or 0),
-            tint_options(profile.title_tint or st.title_tint, {font=profile.title_font or L.profile_title_font, scale=profile.title_scale or L.profile_title_scale, z=(L.profile_z or L.z or 220)+9}))
+    draw_text(st,"profile_title",g.title,g.title_x,g.title_y,
+        tint_options(p.title_tint or st.title_tint,{font=g.title_font,scale=g.title_scale,z=z+9}))
+    for slot=1,g.visible do
+        local v=g.lines[st.profile_offset+slot-1]
+        draw_text(st,"profile_line_"..slot,v.text,g.text_x,g.text_y+(slot-1)*g.advance,
+            tint_options(v.tint or p.tint or st.row_tint,{font=g.font,scale=g.textscale,z=z+8}))
     end
-    for i, line in ipairs(profile.lines or {}) do
-        if i > 4 then break end
-        draw_text(st, "profile_line_"..i, tostring(line),
-            (L.profile_x or 0)+(profile.text_x or L.profile_text_x or 0),
-            (L.profile_y or 0)+(profile.text_y or L.profile_text_y or 0)+(i-1)*(profile.text_advance or L.profile_text_advance or 10),
-            tint_options((profile.line_tints and profile.line_tints[i]) or profile.tint or st.row_tint,
-                {font=profile.font or L.profile_font, scale=profile.text_scale or L.profile_text_scale, z=(L.profile_z or L.z or 220)+8}))
+    if g.track and g.max_offset>1 then
+        local L=g.layout
+        local t=(st.profile_offset-1)/(g.max_offset-1)
+        local top=L.scroll_top_y
+        local bottom=math.max(top,L.scroll_bottom_y-L.scroll_h)
+        draw_sprite(st,"profile_scroll",p.scroll_texture or st.layout.profile_scroll_texture or "/server/assets/ui/menuAPI/scroll.png",{
+            x=g.x+L.scroll_x,y=g.y+top+(bottom-top)*t,z=z+6,scale=L.scroll_scale,
+        })
     end
 end
 
@@ -300,14 +295,25 @@ local function full_draw(st)
         if st.plain_panels then Dynamic.draw(st) end
         draw_confirm(st)
     else
-        if st.type == 5 then draw_profile(st) end
-        if st.scrollable or st.plain_panels then Dynamic.draw(st) else draw_background(st) end
+        if st.type == 5 and not st.inline_profile then draw_profile(st) end
+        if st.scrollable or st.plain_panels then
+            Dynamic.draw(st,st.inline_profile and Profile.inline_mug(st) or nil)
+        else draw_background(st) end
+        if st.inline_profile then
+            local g=st.scroll_geometry
+            Profile.draw_inline(st,g)
+            if g.mug then
+                local p=st.profile
+                draw_sprite(st,'profile_mug',p.mug_texture,{anim_path=p.mug_anim,anim_state=p.mug_state or 'UI',
+                    x=g.mug.x,y=g.mug.y,z=(g.layout.z or 220)+7,sx=g.mug.sx,sy=g.mug.sy})
+            end
+        end
         draw_title(st); ensure_visible(st)
         draw_rows(st)
         if st.type~=2 then draw_cursor(st); draw_scroll(st) end
     end
     local L=st.scroll_render_layout
-    if L and L.mugshot then
+    if L and L.mugshot and not st.inline_profile then
         local mug=L.mugshot
         draw_sprite(st,'slice_mug',mug.texture_path,{anim_path=mug.animation_path,anim_state=mug.anim_state or 'IDLE',x=L.mugshot_x,y=L.mugshot_y,z=(L.z or 220)+10,scale=mug.scale or 2})
     end
@@ -327,6 +333,7 @@ end
 local function cleanup(st)
     if not st then return end
     if st.scrollable or st.plain_panels then Dynamic.cleanup(st) end
+    if st.type==5 then Profile.cleanup(st) end
     for key in pairs(st.text_slots) do erase_text(st, key) end
     for key in pairs(st.sprite_slots) do
         pcall(UISafe.erase, st.player_id, sprite_key(st, key))

@@ -5,7 +5,7 @@
 -- so new, correctly configured missions appear without editing this module.
 
 local EzNPCs = require("scripts/ezlibs-scripts/eznpcs/eznpcs")
-local OptionMenu = require("scripts/net-games/menuAPI/option_menu")
+local MenuAPI = require("scripts/net-games/menuAPI/main")
 local Constants = require("scripts/ezlibs-custom/nebulous-liberations/liberations/constants")
 local Direction = require("scripts/ezlibs-scripts/direction")
 local SharedLogger = require("scripts/logger/logger")
@@ -16,18 +16,23 @@ local EVENT_NAME = "Liberation Mission Selector"
 local MENU_TITLE = "Liberations"
 local MUG_ROOT = "/server/assets/ezlibs-assets/eznpcs/mug/"
 
-local MENU_CONFIG = {
-    max_visible = 5,
-    centered = true,
-    mugshot = {
-        texture_path = MUG_ROOT .. "prog-gold.png",
-        animation_path = MUG_ROOT .. "prog-gold.animation",
-        anim_state = "IDLE",
-        width = 40,
-        height = 48,
-        scale = 2,
-    },
+-- One centered profile panel contains both the mugshot and mission rows.
+local MENU_LAYOUT = {
+    slice_scale = 1.5,
+    row_scale = 1.5,
 }
+
+local function mission_profile()
+    return {
+        mug_texture = MUG_ROOT .. "prog-gold.png",
+        mug_anim = MUG_ROOT .. "prog-gold.animation",
+        mug_state = "IDLE",
+        mug_width = 40,
+        mug_height = 48,
+        mug_scale = 1.5,
+        mug_backdrop_scale = 1.5,
+    }
+end
 
 -- Friendly names for the imported cyan missions. These are labels only;
 -- the actual mission IDs are looked up from Net.list_areas(), and additional
@@ -52,10 +57,12 @@ local function is_base_area(area_id)
         and area_id:sub(1, #"liberation_") ~= "liberation_"
 end
 
-local function has_liberation_configuration(area_id)
+local function liberation_metadata(area_id)
     local objects = Net.list_objects(area_id) or {}
     local has_config = false
     local has_spawn = false
+    local metadata = {boss_panels = 0, dark_holes = 0}
+    local P = Constants.CustomProperties
     for _, object_id in ipairs(objects) do
         local object = Net.get_object_by_id(area_id, object_id)
         if object then
@@ -65,26 +72,36 @@ local function has_liberation_configuration(area_id)
                 if type(tileset) == "string" and tileset ~= "" then
                     has_config = true
                 end
+                metadata.configured_phases = tonumber(properties[P.TargetPhaseCount]) or metadata.configured_phases
+                metadata.configured_players = tonumber(properties[P.TargetPlayerCount]) or metadata.configured_players
+                metadata.configured_minimum = tonumber(properties[P.MinimumTargetPhaseCount]) or metadata.configured_minimum
+                metadata.max_order_points = tonumber(properties[P.MaxOrderPoints]) or metadata.max_order_points
             elseif object.name == "Spawn" and object.type == "Spawn Point" then
                 has_spawn = true
+            elseif object.type == "Boss Dark Panel" then
+                metadata.boss_panels = metadata.boss_panels + 1
+            elseif object.type == Constants.PanelTypes.DarkHole then
+                metadata.dark_holes = metadata.dark_holes + 1
             end
         end
     end
-    return has_config and has_spawn
+    if not (has_config and has_spawn) then return nil end
+    metadata.max_order_points = math.max(1, math.floor(metadata.max_order_points or Constants.Defaults.MaxOrderPoints))
+    return metadata
 end
 
 function Selector.available_missions()
     local missions = {}
     for _, area_id in ipairs(Net.list_areas() or {}) do
-        if is_base_area(area_id) and has_liberation_configuration(area_id) then
+        local metadata = is_base_area(area_id) and liberation_metadata(area_id)
+        if metadata then
             local area_name = Net.get_area_name(area_id)
             local info = KNOWN_MISSIONS[tostring(area_id)]
                 or KNOWN_MISSIONS[tostring(area_name)]
-            missions[#missions + 1] = {
-                id = area_id,
-                label = (info and info.label) or area_name or tostring(area_id),
-                order = (info and info.order) or 100,
-            }
+            metadata.id = area_id
+            metadata.label = (info and info.label) or area_name or tostring(area_id)
+            metadata.order = (info and info.order) or 100
+            missions[#missions + 1] = metadata
         end
     end
     table.sort(missions, function(a, b)
@@ -171,12 +188,14 @@ function Selector.register(plugin)
             return async(function()
                 local area_id = Net.get_player_area(player_id)
                 local missions = Selector.available_missions()
-                local labels = {}
+                local rows, by_id = {}, {}
                 for _, mission in ipairs(missions) do
-                    labels[#labels + 1] = mission.label
+                    local row_id = "mission:" .. mission.id
+                    rows[#rows + 1] = {id = row_id, text = mission.label}
+                    by_id[row_id] = mission
                 end
                 if #missions == 0 then
-                    labels[1] = "No missions available"
+                    rows[1] = {id = "empty", text = "No missions available", enabled = false}
                 end
 
                 log:info_data("Golden Prog mission selector opened", {
@@ -185,20 +204,28 @@ function Selector.register(plugin)
                     mission_count = #missions,
                 })
 
-                -- OptionMenu appends its own Cancel choice. It returns a
-                -- zero-based index so mission[choice + 1] is the selected one.
-                local choice = await(OptionMenu.select(
-                    player_id, labels, MENU_TITLE, MENU_CONFIG))
-                if type(choice) ~= "number" or choice < 0
-                    or choice >= #missions then
-                    return
-                end
+                -- MenuAPI resolves the selected row ID only after teardown.
+                -- A single profile body holds the mugshot and selectable rows.
+                local choice = await(MenuAPI.select(player_id, {
+                    type = "profile_list",
+                    profile_layout = "inline",
+                    anchor = "center",
+                    title = MENU_TITLE,
+                    visible_rows = 5,
+                    scrollbar = true,
+                    counter = true,
+                    auto_cancel = true,
+                    layout = MENU_LAYOUT,
+                    rows = rows,
+                    profile = mission_profile(),
+                }))
+                local mission = by_id[choice]
+                if not mission then return end
                 if not Net.is_player(player_id)
                     or Net.get_player_area(player_id) ~= area_id then
                     return
                 end
 
-                local mission = missions[choice + 1]
                 log:info_data("Golden Prog mission selected", {
                     player_id = player_id,
                     mission_area = mission.id,

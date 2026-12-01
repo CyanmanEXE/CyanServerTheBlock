@@ -13,7 +13,7 @@
 
 ## Overview
 
-A permanent, ordinary **eznpcs NPC** named `Golden Liberation Prog` stands near the **Home Warp** in `areas/default.tmx`. It is not a destructible Liberation Gate. Interacting with it runs the custom eznpcs dialogue event `Liberation Mission Selector` from `mission_selector.lua`, and displays the existing Nebulous Liberations **9-slice** header/body menu.
+A permanent, ordinary **eznpcs NPC** named `Golden Liberation Prog` stands near the **Home Warp** in `areas/default.tmx`. It is not a destructible Liberation Gate. Interacting with it runs the custom eznpcs dialogue event `Liberation Mission Selector` from `mission_selector.lua`, and displays the shared MenuAPI **profile_list** in inline mode with the Gold Prog mugshot and selectable mission rows.
 
 The menu includes a **Gold Prog mugshot to the left**, centers the combined UI group on the 480×320 Displayer screen, and displays at most **five choices at once**. Both 9-slice panels size to the longest single-line option (including the `> ` cursor, padding, and header/counter), not a fixed 220px width. All choices, even currently hidden scroll rows, are measured up front so the menu does not change width as it scrolls. Unusually long text is scaled down to fit beside the mugshot rather than wrapped. Up/Down (including upward/downward diagonals) scroll through the full list (including Cancel); holding a direction uses controller repeat. Navigation consumes all transitional directional edges in one tick, avoiding double steps. Confirm selects the currently highlighted row, and Cancel closes directly. The existing lower-right Liberation interactions retain their original behavior.
 
@@ -55,17 +55,17 @@ The display order gives priority to the six currently compatible imported maps, 
 | Debug Liberation | `DEBUGLIB.tmx` | Compatible |
 | Practice Liberation | `testlib.tmx` | Compatible |
 
-Three legacy Cyan maps (`testground.tmx`, `liberation1.tmx`, `example liberation friendly.tmx`) have a named Spawn but no `Liberation Config`; **the current `Mission:new` rejects them**, so this menu deliberately does not offer them until those maps are migrated.
+The latest supplied maps `testground.tmx`, `liberation1.tmx` and `example liberation friendly.tmx` also contain a named Spawn and a valid Liberation Config tileset. They are discovered automatically if loaded, along with future compatible base areas. Clone IDs starting with `liberation_` are excluded.
 
 If none are available, the panel displays **No missions available** and Cancel; no mission launches.
 
 ## Menu and input
 
-The menu is implemented by `OptionMenu.select(player_id, labels, "Liberations", { max_visible=5, centered=true, mugshot={...} })`.
+The menu uses `MenuAPI.select(player_id, {type="profile_list", profile_layout="inline", ...})` with up to five visible mission rows, an automatic Cancel row and the Gold Prog mugshot inside a single centered profile body. Up/Down changes the selected mission and its scrollbar position. No mission details or independent text viewport are displayed.
 
-The existing `PlayerControl.begin(... profile="menu")` session continues to own virtual input, engine movement lock, and cleanup. The eznpcs dialogue's separate named capture remains scoped to the conversation. On completion or disconnect, both 9-slice panels and the mugshot sprite are erased, and the session is closed. Input release guards remain active to prevent selecting the first row accidentally. The input handler does not impose an additional indefinite neutral-direction gate after those guards. It reads the two return values from `PlayerControl.Session:input()` without a Lua logical operator, so the InputController ownership token is never lost.
+The existing `PlayerControl.begin(... profile="menu")` session continues to own virtual input, engine movement lock, and cleanup. The eznpcs dialogue's separate named capture remains scoped to the conversation. On completion or disconnect, the single panel group, its scrollbar resources and the mugshot/backdrop are erased, and the session is closed. Input release guards remain active to prevent selecting the first row accidentally. The input handler does not impose an additional indefinite neutral-direction gate after those guards. It reads the two return values from `PlayerControl.Session:input()` without a Lua logical operator, so the InputController ownership token is never lost.
 
-The menu's promise result is **zero-based**. If the chosen result is in `[0, mission_count - 1]`, the event calls `LibPlugin.start_game_for_player(player_id, missions[result+1].id, return_destination)`, preserving party behavior. The optional return destination is stored per instance and consumed at **each player's normal mission exit** in `player.lua`. `main.lua`'s `remove_instance()` retains the saved return destination for the abnormal/partial-transfer teardown fallback; normal exits must not rely on cleanup because the player has already left the mission by then. No gate object is changed, deleted, or disabled.
+The menu promise resolves to a **stable mission row ID**, or `nil` on cancellation/forced closure. The selector looks up the original mission record and calls `LibPlugin.start_game_for_player(player_id, mission.id, return_destination)`, preserving party behavior. The optional return destination is stored per instance and consumed at **each player's normal mission exit** in `player.lua`. `main.lua`'s `remove_instance()` retains the saved return destination for the abnormal/partial-transfer teardown fallback; normal exits must not rely on cleanup because the player has already left the mission by then. No gate object is changed, deleted, or disabled.
 
 ### API
 

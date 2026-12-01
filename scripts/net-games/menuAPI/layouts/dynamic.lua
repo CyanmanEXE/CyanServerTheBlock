@@ -44,10 +44,42 @@ local function ceil(v) return math.ceil(v*2)/2 end
 local function copy(t) local out={} for k,v in pairs(t) do out[k]=v end return out end
 local function positive(v,default) v=tonumber(v); return v and v>0 and v or default end
 local function clamp(v,lo,hi) return math.max(lo,math.min(hi,v)) end
+-- Shared track metrics for list and profile viewports (virtual coordinates).
+function M.thumb_geometry(R,x,y,hh,bh,track_x,track_y,track_w,track_h,border,thumb_scale,count)
+    local thumb_w
+    assert(hh>border and bh>2*border,'scroll track too short for header/body sections')
+    -- Only atlas slice 3 is the scrollable channel. It starts exactly
+    -- at the header/body seam and ends above fixed slices 4 and 5.
+    local function snap(px) return math.floor(px+0.5) end
+    local center_top=snap((track_y+hh)*2)
+    local center_end=snap((track_y+track_h-2*border)*2)
+    local center_h=center_end-center_top
+    assert(center_h>0,'scroll track center must have positive height')
+    -- Keep the native 8x13 thumb proportions; only reduce its scale if a
+    -- very short center cannot fit it, leaving a pixel of travel if possible.
+    local max_thumb_h=center_h
+    if count>1 and center_h>1 then max_thumb_h=center_h-1 end
+    thumb_scale=math.min(thumb_scale,max_thumb_h/13)
+    thumb_w=8*thumb_scale/2
+    local thumb_h=13*thumb_scale/2
+    -- Artwork channel occupies native x=[4,7), not the middle of the full
+    -- 13px atlas or its exposed portion. Use the actual rendered track width.
+    local track_left=snap(track_x*2)
+    local track_right=snap((track_x+track_w)*2)
+    local channel_center=track_left+(track_right-track_left)*5.5/13
+    local thumb_x=snap(channel_center-thumb_w)/2
+    local thumb_top=center_top/2
+    -- UISafe snaps sprite origins to physical pixels. Round the last valid
+    -- origin DOWN so a fractional scaled thumb never enters fixed slice 4.
+    local thumb_bottom=math.max(center_top,math.floor(center_end-thumb_h*2+1e-9))/2
+    R.scroll_scale=thumb_scale; R.scroll_x=thumb_x-x; R.scroll_top_y=thumb_top-y
+    R.scroll_bottom_y=thumb_bottom-y+thumb_h; R.scroll_h=thumb_h
+    return R
+end
 function M.prepare(st)
     st.scroll_limit=st.layout.visible_rows
 end
-local function geometry(st)
+local function geometry(st,inline_mug)
     local L=st.layout
     local has_track=st.scrollable
     local sw,sh=Displayer:getScreenDimensions(); sw,sh=sw/2,sh/2
@@ -65,8 +97,8 @@ local function geometry(st)
     overlap=math.floor(overlap*2)/2
     local extension=has_track and (track_w-overlap) or 0
     local right_edge=sw-margin
-    if st.type==5 then right_edge=math.min(right_edge,(L.profile_x or 144)-2) end
-    local mug=L.mugshot
+    if st.type==5 and not st.inline_profile then right_edge=math.min(right_edge,(st.profile_geometry and st.profile_geometry.x or L.profile_x or 144)-2) end
+    local mug=not st.inline_profile and L.mugshot
     local mug_scale=mug and positive(mug.scale,2) or 1
     local mug_w=mug and positive(mug.width,40)*mug_scale/2 or 0
     local mug_h=mug and positive(mug.height,48)*mug_scale/2 or 0
@@ -82,6 +114,12 @@ local function geometry(st)
     local function row_offset(fit)
         local space=L.text_cursor and (measure('>',L.row_font,row_scale*fit)+2) or (L.cursor_texture and cursor_w+2 or 0)
         return math.max(L.row_x or 13,pad+space)
+    end
+    local function inline_dimensions(fit)
+        if not inline_mug then return 0,0,0 end
+        local bw=ceil(inline_mug.w*fit+2*inline_mug.padding)
+        local bh=ceil(inline_mug.h*fit+2*inline_mug.padding)
+        return bw+4,bw,bh
     end
     local function dimensions(fit)
         local labels,values,arrow,has_fields=0,0,0,false
@@ -129,7 +167,8 @@ local function geometry(st)
             fields={left=right_x,value=right_x+arrow+2,value_w=values,right=right_x+arrow+2+values+2}
             row_end=fields.right+arrow
         end
-        local w=ceil(math.max(2*border+1,title_w+2*pad,row_end+pad))
+        local inset=inline_dimensions(fit)
+        local w=ceil(math.max(2*border+1,title_w+2*pad,row_end+pad+inset))
         if st.type==4 then
             local lx=math.max(pad,L.line_x or 13)
             local line_scale=positive(L.line_scale,1.5)*fit
@@ -154,7 +193,8 @@ local function geometry(st)
     end
     local function minimum_total()
         if confirm then return confirm_total() end
-        return ceil(math.max(2*border+1,th+2*pad))+ceil(math.max(2*border+1,2*pad+math.max(L.row_advance or 13,rh+2)))
+        local _,_,backh=inline_dimensions(fit)
+        return ceil(math.max(2*border+1,th+2*pad))+ceil(math.max(2*border+1,2*pad+math.max(backh,L.row_advance or 13,rh+2)))
     end
     while (w>available or minimum_total()>sh-2*margin) and fit>0.05 do
         fit=fit*0.9; w,rx,rh,th,confirm,fields=dimensions(fit)
@@ -165,7 +205,8 @@ local function geometry(st)
     local max_visible=math.max(1,math.min(st.scroll_limit or 8,math.max(1,#st.rows)))
     local visible=math.min(max_visible,math.floor((sh-2*margin-hh-2*pad)/advance))
     if not confirm then assert(visible>=1,'menu cannot fit screen height') end
-    local bh=confirm and (confirm_total()-hh) or ceil(math.max(2*border+1,2*pad+visible*advance))
+    local inset,backw,backh=inline_dimensions(fit)
+    local bh=confirm and (confirm_total()-hh) or ceil(math.max(2*border+1,2*pad+math.max(visible*advance,backh)))
     assert(hh+bh<=sh-2*margin,'menu cannot fit screen height')
     local total=hh+bh
     local group_w=w+extension+mug_w+mug_gap
@@ -192,43 +233,21 @@ local function geometry(st)
     local track_y=y
     local R=copy(L)
     if has_track then
-        assert(hh>border and bh>2*border,'scroll track too short for header/body sections')
-        -- Only atlas slice 3 is the scrollable channel. It starts exactly
-        -- at the header/body seam and ends above fixed slices 4 and 5.
-        local function snap(px) return math.floor(px+0.5) end
-        local center_top=snap((track_y+hh)*2)
-        local center_end=snap((track_y+track_h-2*border)*2)
-        local center_h=center_end-center_top
-        assert(center_h>0,'scroll track center must have positive height')
-        -- Keep the native 8x13 thumb proportions; only reduce its scale if a
-        -- very short center cannot fit it, leaving a pixel of travel if possible.
-        local max_thumb_h=center_h
-        if #st.rows>1 and center_h>1 then max_thumb_h=center_h-1 end
-        thumb_scale=math.min(thumb_scale,max_thumb_h/13)
-        thumb_w=8*thumb_scale/2
-        local thumb_h=13*thumb_scale/2
-        -- Artwork channel occupies native x=[4,7), not the middle of the full
-        -- 13px atlas or its exposed portion. Use the actual rendered track width.
-        local track_left=snap(track_x*2)
-        local track_right=snap((track_x+track_w)*2)
-        local channel_center=track_left+(track_right-track_left)*5.5/13
-        local thumb_x=snap(channel_center-thumb_w)/2
-        local thumb_top=center_top/2
-        -- UISafe snaps sprite origins to physical pixels. Round the last valid
-        -- origin DOWN so a fractional scaled thumb never enters fixed slice 4.
-        local thumb_bottom=math.max(center_top,math.floor(center_end-thumb_h*2+1e-9))/2
-        R.scroll_scale=thumb_scale; R.scroll_x=thumb_x-x; R.scroll_top_y=thumb_top-y
-        R.scroll_bottom_y=thumb_bottom-y+thumb_h; R.scroll_h=thumb_h
+        M.thumb_geometry(R,x,y,hh,bh,track_x,track_y,track_w,track_h,border,thumb_scale,#st.rows)
     end
     R.x,R.y,R.visible_rows=x,y,visible
     R.title_text=M.title(st,visible)
     R.title_x=(w-measure(R.title_text,L.title_font,title_scale*fit))/2
     R.adjust_fields=fields
-    R.text_cursor_x=pad
+    if fields and inset>0 then
+        for _,key in ipairs({'left','value','right'}) do fields[key]=fields[key]+inset end
+    end
+    R._list_inset=inset
+    R.text_cursor_x=pad+inset
     if mug then R.mugshot_x=gx; R.mugshot_y=math.floor((gy+(group_h-mug_h)/2)*2)/2 end
     R.title_y=(hh-th)/2
     R.row_x,R.row_y,R.row_advance=row_offset(fit),hh+pad,advance
-    R.right_x=rx; R.cursor_x=R.row_x-cursor_w-2
+    R.right_x=rx+inset; R.cursor_x=R.row_x-cursor_w-2+inset
     R.title_scale,R.row_scale,R.right_scale=title_scale*fit,row_scale*fit,right_scale*fit
     R._fit=fit; R._scroll_dynamic=true
     if confirm then
@@ -241,7 +260,17 @@ local function geometry(st)
     local asset_signature=table.concat({tostring(has_track),L.header_texture or '',L.header_animation or '',L.body_texture or '',L.body_animation or '',L.track_texture or '',L.track_animation or ''},'|')
     local tint_signature=tostring(L.z or 220)
     for _,k in ipairs({'r','g','b','opacity','a','color_mode'}) do tint_signature=tint_signature..'|'..tostring((st.bg_tint or {})[k]) end
-    return {x=x,y=y,w=w,hh=hh,bh=bh,track_x=track_x,track_y=track_y,track_w=track_w,track_h=track_h,scale=scale,layout=R,asset_signature=asset_signature,tint_signature=tint_signature}
+    local g={x=x,y=y,w=w,hh=hh,bh=bh,track_x=track_x,track_y=track_y,track_w=track_w,track_h=track_h,scale=scale,layout=R,asset_signature=asset_signature,tint_signature=tint_signature}
+    if inline_mug then
+        g.back_x=x+pad; g.back_y=math.floor((y+hh+(bh-backh)/2)*2+0.5)/2
+        g.back_w,g.back_h=backw,backh
+        local m=copy(inline_mug)
+        m.sx,m.sy=m.sx*fit,m.sy*fit; m.w,m.h=m.w*fit,m.h*fit
+        m.x=math.floor((g.back_x+(backw-m.w)/2+m.ox*m.sx/2)*2+0.5)/2
+        m.y=math.floor((g.back_y+(backh-m.h)/2+m.oy*m.sy/2)*2+0.5)/2
+        g.mug=m
+    end
+    return g
 end
 local function same(a,b)
     if not a then return false end
@@ -300,12 +329,15 @@ local function draw_panels(st,g)
         assert(ok,err or 'failed to draw scroll menu '..name)
     end
 end
-function M.draw(st)
-    local g=geometry(st)
+function M.draw_panel_group(st,g)
     if st.scroll_geometry and st.scroll_geometry.asset_signature~=g.asset_signature then M.cleanup(st) end
     if not same(st.scroll_geometry,g) then draw_panels(st,g) end
     st.scroll_geometry=g
     st.scroll_render_layout=g.layout
+end
+function M.draw(st,inline_mug)
+    local g=geometry(st,inline_mug)
+    M.draw_panel_group(st,g)
     st.layout.visible_rows=g.layout.visible_rows
     Rows.ensure_visible(st)
 end
@@ -317,7 +349,7 @@ function M.row_x(L,row)
         local iw=positive(row.icon_width or L.row_icon_width,16)*positive(row.icon_scale or L.row_icon_scale,1)/2
         x=math.max(x,tonumber(L.row_icon_text_x) or 0,ix+iw+2)
     end
-    return x
+    return x+(L._list_inset or 0)
 end
 function M.line(v) return line(v) end
 function M.measure(v,font,scale) return measure(v,font,scale) end

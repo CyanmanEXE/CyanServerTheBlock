@@ -167,6 +167,7 @@ local function move_selection(st, direction)
     if st.cursor == old_cursor then return false end
     if not st.silent then play_sfx(st.player_id, cfg.move_sfx) end
     st.dirty = true
+    st.profile_offset = 1
     if st.on_move then invoke(st.on_move, st.cursor, st.rows[st.cursor], st) end
     return true
 end
@@ -215,6 +216,10 @@ function MenuAPI.open(player_id, spec)
     spec = spec or {}
     local type_id = resolve_type(spec.type or spec.menu_type)
     local def = MENU_TYPES[type_id]
+    local inline_profile = type_id==5 and spec.profile_layout=="inline"
+    if inline_profile and (spec.texture or (spec.layout and spec.layout.texture)) then
+        return nil,"inline profile requires dynamic panels"
+    end
     local layout = merge(copy_table(def.layout), spec.layout or {})
     -- Common direct layout overrides are convenient for small callers.
     for _, key in ipairs({"texture","anim","anim_state","x","y","z","scale","visible_rows"}) do
@@ -227,6 +232,7 @@ function MenuAPI.open(player_id, spec)
         player_id = player_id,
         text_slots = {}, sprite_slots = {},
         type = type_id,
+        inline_profile = inline_profile,
         sliced = type_id >= 6 or spec.theme == "liberation",
         slice_config = {},
         on_horizontal = spec.on_horizontal,
@@ -288,7 +294,7 @@ function MenuAPI.open(player_id, spec)
     -- Explicit custom fixed backgrounds remain backwards compatible. Optional
     -- scrollbar switches dynamic atlas pairs, not the menu's input behavior.
     local fixed=spec.texture or (spec.layout and spec.layout.texture)
-    local dynamic=not fixed and (layout.scroll_panels==true or layout.plain_panels==true)
+    local dynamic=not fixed and (inline_profile or layout.scroll_panels==true or layout.plain_panels==true)
     local track=layout.scrollbar
     if track==nil then track=layout.scroll_panels==true and spec.theme~="liberation" end
     st.scrollable=dynamic and track==true and def.vertical==true
@@ -299,7 +305,7 @@ function MenuAPI.open(player_id, spec)
             for key,ext in pairs({texture=".png",animation=".animation"}) do
                 local k=name.."_"..key
                 if C[k]==nil and not (spec.layout and spec.layout[k]~=nil) then
-                    layout[k]=cfg.asset_root.."options-"..name..suffix..ext
+                    layout[k]=inline_profile and layout["profile_"..k] or cfg.asset_root.."options-"..name..suffix..ext
                 end
             end
         end
@@ -438,7 +444,20 @@ function MenuAPI.set_profile(player_id, profile)
     local st = active(player_id)
     if not st or st.type ~= 5 then return false end
     st.profile = copy_table(profile)
+    st.profile_offset = 1
     st.dirty = true
+    return true
+end
+
+-- Scroll the detail viewport independently from the selected list row.
+function MenuAPI.scroll_profile(player_id, delta)
+    local st=active(player_id)
+    if not st or st.type~=5 or st.inline_profile or not st.profile_geometry then return false end
+    local max_offset=st.profile_geometry.max_offset or 1
+    local old=st.profile_offset or 1
+    local next_offset=math.max(1,math.min(max_offset,old+math.floor(tonumber(delta) or 0)))
+    if old==next_offset then return false end
+    st.profile_offset=next_offset; st.dirty=true
     return true
 end
 
@@ -495,10 +514,13 @@ Net:on("tick", function(event)
                                 if row and row_selectable(row) then
                                     if st.on_horizontal then
                                         local ok, handled = invoke(st.on_horizontal,row,st.cursor,delta,st)
-                                        if ok and handled then st.dirty=true end
-                                    elseif row.adjust and Rows.adjust(row,delta) then
-                                        st.dirty=true; invoke(row.on_change,row.value,row,st)
+                                        if ok and handled then st.dirty=true
+                                        elseif ok and active(player_id)==st and st.type==5 and not row.adjust then MenuAPI.scroll_profile(player_id,delta) end
+                                    elseif row.adjust then
+                                        if Rows.adjust(row,delta) then st.dirty=true; invoke(row.on_change,row.value,row,st) end
+                                    elseif st.type==5 then MenuAPI.scroll_profile(player_id,delta)
                                     end
+                                elseif st.type==5 then MenuAPI.scroll_profile(player_id,delta)
                                 end
                             elseif direction == "Up" or direction == "UpLeft" or direction == "UpRight" then move_selection(st, -1)
                             elseif direction == "Down" or direction == "DownLeft" or direction == "DownRight" then move_selection(st, 1) end

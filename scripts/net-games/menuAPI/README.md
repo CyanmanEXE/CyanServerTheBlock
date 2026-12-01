@@ -34,7 +34,7 @@ MenuAPI.close_all(player_id)
 
 `confirm_prompt` uses `default_selection = 1` (Yes) or `2` (No), `lines = {...}`, and `on_result = function(yes) ... end`.
 
-Default art is expected under `/server/assets/ui/menuAPI/`. The scroll-list and profile-list default backdrop uses the new header/body/track atlases described below. Information, compact and confirmation menus use plain header/body 9-slices; only the separate profile detail panel keeps `menu3.png`; the cursor and scrollbar thumb still use `cursor.png` and `scroll.png`.
+Default art is expected under `/server/assets/ui/menuAPI/`. The scroll-list and profile-list default backdrop uses the new header/body/track atlases described below. Information, compact and confirmation menus use plain header/body 9-slices; the separate profile detail panel uses its own dynamic 9-slices; the cursor and scrollbar thumb still use `cursor.png` and `scroll.png`.
 
 
 ## PlayerInterface input-owner handoff (2026-11-20)
@@ -104,7 +104,7 @@ lua scripts/ezlibs-custom/nebulous-liberations/liberations/tests/test_ability_sh
 
 The old Liberation `option_menu.lua` is a compatibility alias, not an independent menu implementation. All seven menu types share the same input, stack, stable text/sprite renderer, dynamic layout engine and cleanup. The default atlases are shared under `/server/assets/ui/menuAPI/`; the old Liberation-specific panel assets are no longer referenced by the default layout. `option_menu` and `settings_menu` retain bottom-right positioning, a text cursor, a five-row default limit and a counter when scrolling. They use the standard MenuAPI text palettes. The legacy `theme="liberation"` preset opts for bottom-right positioning, a counter and no track unless explicitly enabled. Explicit fixed-texture overrides retain legacy rendering; dynamic layout features apply only to dynamic panels.
 
-The separate profile detail panel remains fixed (`menu3.png`). Yes/No confirmation and information windows retain their specialized non-scrolling behavior; they support dynamic sizing, anchoring and mugshots, but not a vertical selection scrollbar. All five vertically selectable types support the same row icons, values, counters, adjustment arrows and optional scrollbar.
+The separate profile detail panel uses dynamic profile-header/body and mugshot-backdrop slices. Yes/No confirmation and information windows retain their specialized non-scrolling behavior; they support dynamic sizing, anchoring and mugshots, but not a vertical selection scrollbar. All five vertically selectable types support the same row icons, values, counters, adjustment arrows and optional scrollbar.
 
 ### Module index
 
@@ -228,7 +228,7 @@ The existing draw5 weights allocate these heights; the opt-in `stable_weights`
 option keeps object IDs and avoids erasing the track during geometry-only changes.
 Track Z = panel Z - 1. It extends behind the right edge of the panels by a small
 amount. The thumb is drawn above both panels and overhangs the narrow channel. The track uses pixel-snapped shared
-boundaries. The original profile panel is unchanged.
+boundaries. The independent profile panel uses the same track geometry when enabled.
 
 Identical refreshes/navigation do not resend any backdrop slices. On genuine size
 changes existing slice IDs are repositioned/resized. Suspending/closing the menu
@@ -262,3 +262,110 @@ local result = Async.await(MenuAPI.select(player_id, {
 The same configuration works for `scroll_list`, `profile_list`, `option_menu` and `settings_menu` (profile lists retain a separate profile panel). `scrollbar=false` selects the plain header/body assets even for scroll/profile lists, while preserving keyboard/controller scrolling. Custom header/body atlases can still be specified using `layout.header_texture`, `layout.header_animation`, `layout.body_texture`, `layout.body_animation`. They must use the same 7x7-slice conventions for the measured panel dimensions. Legacy `slice_config.x/y` are physical screen pixels; normal layout coordinates are virtual pixels. Legacy `aligned_values` is still read by reference so FootBomb's callbacks remain valid. Existing `OptionMenu.select` callers retain zero-based results and Cancel behavior.
 
 The shared PNGs must be installed before opening any dynamic menu, including Liberation. The archive supplies the matching animations, not the PNGs.
+
+
+## Dynamic profile detail panel
+
+`profile_list` (type 5) no longer uses `menu3.png`. Its list and details are
+independently measured, with the profile on the right by default. The new
+`profile-header.animation`, `profile-body.animation` and
+`mugshot-backdrop.animation` select nine tightly packed atlas frames in the
+same row-major state order as the existing options assets. Supply the PNGs
+under `assets/ui/menuAPI/` (case-sensitive):
+
+| Texture | Atlas | Each slice |
+|---|---|---|
+| `profile-header.png` | 21x21 | 7x7 |
+| `profile-body.png` | 21x21 | 7x7 |
+| `mugshot-backdrop.png` | 12x12 | 4x4 |
+
+```lua
+local MenuAPI = require('scripts/net-games/menuAPI/main')
+-- mug_texture and mug_animation are your existing asset path variables.
+MenuAPI.open(player_id, {
+    type = 'profile_list',
+    title = 'Navi Profiles',
+    rows = {{id='megaman', text='MegaMan'}, {id='cancel', text='Cancel'}},
+    profile = {
+        title = 'MegaMan',
+        mug_texture = mug_texture,
+        mug_anim = mug_animation,
+        mug_state = 'UI',
+        mug_width = 40, mug_height = 48, -- native frame dimensions
+        mug_scale = 2,
+        lines = {'HP: 100', 'Attack: 1', 'Speed: 1', 'Charge: 1', 'Profile description'},
+        scrollbar = true,
+        visible_lines = 3,
+    },
+})
+```
+
+| Profile field | Behavior |
+|---|---|
+| `title`, `lines` | Centered header; body lines wrap to fit the space beside the mugshot |
+| `mug_texture`, `mug_anim`, `mug_state` | Existing static or animated mugshot configuration |
+| `mug_width`, `mug_height` | Optional native pixel dimensions; inferred from first selected animation frame or PNG IHDR when readable, otherwise 32x32 |
+| `mug_origin_x`, `mug_origin_y` | Override inferred animation frame origin, in native pixels |
+| `mug_scale`, `mug_sx`, `mug_sy` | Physical sprite scale (legacy default 1); explicit axis scales take precedence |
+| `mug_padding` | Minimum backdrop padding in virtual pixels; never less than its scaled border plus one pixel |
+| `mug_backdrop_scale` | 4px slice scale (default 2) |
+| `slice_scale` | Profile 7px panel/track scale (default 2) |
+| `font`, `text_scale`, `text_advance`, `tint`, `line_tints` | Body text style; wrapped segments inherit their source line tint |
+| `title_font`, `title_scale`, `title_tint` | Title style |
+| `scrollbar` | Optional independent track; defaults false. Thumb visible when profile text overflows |
+| `visible_lines` | Maximum visible wrapped lines, additionally limited by available screen height |
+| `max_width`, `max_body_height` | Optional maximum virtual dimensions; screen bounds still apply |
+| `scroll_scale` | Preferred profile thumb scale, reduced only as required to fit its channel |
+
+The body grows to contain the scaled mugshot backdrop and visible text, whichever
+requires more height. The mugshot is centered within its backdrop; the text is
+placed to the right (or uses the full body width if there is no mugshot). The
+layout borrows width from the left list if needed for a larger mugshot; it can
+reduce mugshot scale proportionally if the configured bounds/screen still cannot
+fit it. For a fixed right-column position use `layout.profile_auto_position=false`.
+`layout.profile_x` and `layout.profile_y` remain preferred virtual coordinates.
+Legacy fixed `profile_texture`/`profile_anim`/`profile_state`, and absolute
+mugshot/text offsets are no longer used by the measured detail panel. Custom
+profile atlas paths can be supplied using `layout.profile_header_texture`,
+`layout.profile_header_animation`, `layout.profile_body_texture`,
+`layout.profile_body_animation`, `layout.mugshot_backdrop_texture` and
+`layout.mugshot_backdrop_animation`. Use the same slice sizes. Explicit legacy
+fixed main-list layouts must reserve space for the right-hand profile themselves.
+For animations with varying frame dimensions or origins, provide explicit stable
+frame dimensions/origins; exact per-frame visual centering is not guaranteed.
+
+Up/Down changes the main list selection. Left/Right scrolls profile text one
+wrapped line at a time, clamped at the ends, even if the visual scrollbar is
+hidden. Existing horizontal callbacks and adjustable rows keep priority. An
+explicit `MenuAPI.scroll_profile(player_id, delta)` can move the profile viewport
+independently and returns true if its position changed. `MenuAPI.set_profile`
+and changing selected rows reset the detail scroll position to the top. The
+profile track uses the shared full-height 5-slice renderer; its thumb represents
+profile viewport offset rather than the main list selection index. Refresh,
+resize, suspension, close, transfer and disconnect use the existing resource
+lifecycle. Profile panel IDs are stable during ordinary resizing/scrolling;
+changing the enabled track or atlas set rebuilds that panel group.
+
+## Single-panel profile list (inline mode)
+
+Use `profile_layout = "inline"` with `type = "profile_list"` to place the selectable rows beside the mugshot inside a single profile header/body. The default (omitting `profile_layout`) retains the separate detail panel.
+
+```lua
+local choice = Async.await(MenuAPI.select(player_id, {
+    type = "profile_list",
+    profile_layout = "inline",
+    title = "Liberations",
+    anchor = "center",
+    scrollbar = true,
+    visible_rows = 5,
+    auto_cancel = true,
+    rows = {{id="mission", text="Choose Mission"}},
+    profile = {
+        mug_texture = "/server/assets/ezlibs-assets/eznpcs/mug/prog-gold.png",
+        mug_anim = "/server/assets/ezlibs-assets/eznpcs/mug/prog-gold.animation",
+        mug_state = "IDLE", mug_width = 40, mug_height = 48, mug_scale = 1.5,
+    },
+}))
+```
+
+The main list uses `profile-header`/`profile-body` with an optional shared track, thumb and 4px mugshot backdrop. `profile.lines` and the profile-detail title are not displayed in this mode; `title` and `rows` define the single panel. `set_profile` updates the mugshot and its sizing; `scroll_profile` returns false because there is no independent detail viewport. `scrollbar=false` hides the track while retaining row navigation. Explicit fixed background overrides are not supported in inline mode. All row labels, icons, values, cursor and adjustment arrows are positioned to the right of the portrait. If needed, the mugshot and text scale down together to fit available screen space.

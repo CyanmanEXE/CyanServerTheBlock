@@ -26,19 +26,24 @@ local Direction = {
     end,
 }
 package.preload["scripts/ezlibs-scripts/direction"] = function() return Direction end
-local Constants = { CustomProperties = {
-    LiberationTileset = "Liberation Tileset",
-    RespawnArea = "Respawn Area", WaitingArea = "Waiting Area",
-} }
-package.preload["scripts/ezlibs-custom/nebulous-liberations/liberations/constants"] =
-    function() return Constants end
-
-local registered_event, chosen = nil, 0
+local registered_event, chosen = nil, "mission:DEBUGLIB"
 package.preload["scripts/ezlibs-scripts/eznpcs/eznpcs"] = function()
     return { add_event = function(event) registered_event = event end }
 end
-package.preload["scripts/net-games/menuAPI/option_menu"] = function()
-    return { select = function() return chosen end }
+package.preload["scripts/net-games/menuAPI/main"] = function()
+    return {
+        select = function(_, spec)
+            same(spec.type, "profile_list", "menu type")
+            same(spec.profile.mug_state, "IDLE", "mugshot state")
+            same(spec.profile_layout, "inline", "single profile layout")
+            same(spec.title, "Liberations", "menu title")
+            same(spec.profile.lines, nil, "no details")
+            same(spec.on_move, nil, "no profile replacement on selection")
+            same(spec.auto_cancel, true, "automatic Cancel")
+            same(spec.scrollbar, true, "selection scrollbar")
+            return chosen
+        end,
+    }
 end
 
 async = function(callback) return callback() end
@@ -48,20 +53,22 @@ local object = { id=272, x=10.25, y=20.75, z=3,
 local player_areas = {P="default"}
 local transfer_events = {}
 Net = {
-    list_areas = function() return {"default", "DEBUGLIB"} end,
+    list_areas = function() return {"default", "DEBUGLIB", "LiberationEasyMode", "liberation_clone"} end,
     get_area_name = function(area) return area end,
     list_objects = function(area)
-        return area == "DEBUGLIB" and {"config", "spawn"} or {} end,
+        return area ~= "default" and {"config", "spawn", "boss", "hole"} or {} end,
     get_object_by_id = function(area, id)
         if area == "default" and id == 272 then return object end
-        if area == "DEBUGLIB" and id == "config" then return {
+        if area ~= "default" and id == "config" then return {
             type="Liberation Config", custom_properties={
-                ["Liberation Tileset"] = "test.tsx"
+                ["Liberation Tileset"] = "test.tsx", ["Target Phase Count"] = "10", ["Target Player Count"] = "3", ["Minimum Target Phase Count"] = "1", ["Max Order Points"] = "40"
             }
         } end
-        if area == "DEBUGLIB" and id == "spawn" then
+        if area ~= "default" and id == "spawn" then
             return { name="Spawn", type="Spawn Point" }
         end
+        if id == "boss" then return {type="Boss Dark Panel"} end
+        if id == "hole" then return {type="Dark Hole"} end
         return nil
     end,
     get_player_area = function(id) return player_areas[id] end,
@@ -122,6 +129,13 @@ package.preload["scripts/ezlibs-custom/nebulous-liberations/liberations/tileset_
 end
 
 local Selector = require("scripts/ezlibs-custom/nebulous-liberations/liberations/mission_selector")
+local missions = Selector.available_missions()
+same(#missions, 2, "base missions only")
+same(missions[1].id, "LiberationEasyMode", "sorted missions")
+same(missions[2].max_order_points, 40, "configured OP")
+same(missions[2].boss_panels, 1, "boss count")
+same(missions[2].dark_holes, 1, "dark hole count")
+same(missions[2].configured_phases, 10, "configured phases")
 local reference_npc = {placeholder_id=272, x=99, y=99, z=0,
     direction="Up Right", placeholder_custom_properties={Direction="Up Right"}}
 local cases = {
@@ -147,6 +161,15 @@ object.custom_properties.Direction = "Down Left"
 local Plugin = require("scripts/ezlibs-custom/nebulous-liberations/main")
 same(registered_event.name, "Liberation Mission Selector", "event registration")
 Plugin.handle_player_request("P")
+chosen = nil
+registered_event.action(reference_npc, "P")
+same(latest_instance, nil, "cancel must not launch")
+local original_list = Net.list_areas
+Net.list_areas = function() return {"default"} end
+registered_event.action(reference_npc, "P")
+same(latest_instance, nil, "empty list must not launch")
+Net.list_areas = original_list
+chosen = "mission:DEBUGLIB"
 registered_event.action(reference_npc, "P")
 same(latest_instance.return_destination.area_id, "default", "instance destination")
 same(latest_instance.return_destination.x, 10.5, "instance return x")
