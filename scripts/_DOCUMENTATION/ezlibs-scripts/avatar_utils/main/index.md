@@ -1,21 +1,27 @@
-# 📁 `ezlibs-scripts/avatar_utils/main`
+# 📄 `scripts/ezlibs-scripts/avatar_utils/main.lua`
 
-[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../ezlibs-scripts/avatar_utils/main.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 22 | `get_player_secret(player_id)` |
+| 29 | `resolve_secret(input)` |
+| 43 | `update_player_avatar(player_id)` |
+| 99 | `get_player_avatar_paths(input)` |
+| 111 | `refresh_player_avatar(player_id)` |
+| 120 | `parse_player_animation(input, type)` |
+| 149 | `register_bot_avatar(bot_id, sheet_texture_path, sheet_animation_path, mug_texture_path, mug_animation_path)` |
+| 167 | `get_bot_avatar_paths(bot_id)` |
+| 175 | `parse_bot_animation(bot_id, type)` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+Literal imports: `scripts/logger/logger`, `scripts/ezlibs-scripts/avatar_utils/avatar_utils`
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+Net event subscriptions: `player_avatar_change`
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+Net API references: `get_player_secret`, `on`
+
+> Static source scan: 204 lines, SHA-256 prefix `309cebe2c2b3cfae`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

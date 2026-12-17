@@ -1,21 +1,22 @@
-# 📁 `net-games/npcs/prog_basic_freedraw`
+# 📄 `scripts/net-games/npcs/prog_basic_freedraw.lua`
 
-[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../net-games/npcs/prog_basic_freedraw.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 11 | `dbg(msg)` |
+| 57 | `display_id_for(font_name)` |
+| 61 | `show(player_id)` |
+| 93 | `hide(player_id)` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+Literal imports: `scripts/libs/direction`, `scripts/displayer/displayer`
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+Net event subscriptions: `actor_interaction`, `player_disconnect`
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+Net API references: `create_bot`, `get_object_by_name`, `get_player_position`, `on`, `set_bot_direction`
+
+> Static source scan: 125 lines, SHA-256 prefix `54c9ea28bdac0a47`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

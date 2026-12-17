@@ -1,21 +1,23 @@
-# 📁 `cosmo`
+# 📄 `scripts/cosmo.lua`
 
-[🏠 Documentation home](../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../index.md) · [⬆ Parent folder](../index.md) · [Source](../../cosmo.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 43 | `log(message)` |
+| 47 | `spawn_cosmo_from_tiled()` |
+| 97 | `enable_cosmetic(player_id)` |
+| 118 | `disable_cosmetic(player_id)` |
+| 163 | `is_enabled(player_id)` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+Literal imports: `scripts/net-games/main`, `scripts/net-games/helpers/net-helpers`
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+Net event subscriptions: `actor_interaction`, `player_join`, `player_disconnect`
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+Net API references: `create_bot`, `get_object_by_id`, `is_bot`, `list_areas`, `list_objects`, `message_player`, `on`
+
+> Static source scan: 166 lines, SHA-256 prefix `dfeb809cc17ad8d6`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

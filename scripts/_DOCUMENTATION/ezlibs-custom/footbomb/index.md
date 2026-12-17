@@ -2,33 +2,27 @@
 
 [🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## 📘 Guides
 
-## 📂 Child references
-
-| Folder / Lua script | Reference |
+| Guide | Reference |
 |---|---|
-| `area_observer` | [Open index](area_observer/index.md) |
-| `animation_diagnostics` | [Open index](animation_diagnostics/index.md) |
-| `animation_points` | [Open index](animation_points/index.md) |
-| `animation_states` | [Open index](animation_states/index.md) |
-| `bomb_options` | [Open index](bomb_options/index.md) |
-| `constants` | [Open index](constants/index.md) |
-| `main` | [Open index](main/index.md) |
-| `referee_menu` | [Open index](referee_menu/index.md) |
-| `navi_options` | [Open index](navi_options/index.md) |
-| `result_timeline` | [Open index](result_timeline/index.md) |
-| `sfx_driver` | [Open index](sfx_driver/index.md) |
-| `state` | [Open index](state/index.md) |
+| `AREA_SETUP` | [Read](AREA_SETUP.md) |
+| `README` | [Read](README.md) |
+| `TIMING` | [Read](TIMING.md) |
 
-## 📚 Guides and additional material
+## 🗂️ Components
 
-| Document | Description |
+| Component | Reference |
 |---|---|
-| [`README.md`](README.md) | Authored animation reference (check current Lua module index for source-verified APIs) |
-| [`AREA_SETUP.md`](AREA_SETUP.md) | **Current FootBomb map, observer, and station setup including exact Tiled properties** |
-| [`TIMING.md`](TIMING.md) | **Current projected-speed, catch synchronization, and animation sampling reference** |
-
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+| `animation_diagnostics` | [Open](animation_diagnostics/index.md) |
+| `animation_points` | [Open](animation_points/index.md) |
+| `animation_states` | [Open](animation_states/index.md) |
+| `area_observer` | [Open](area_observer/index.md) |
+| `bomb_options` | [Open](bomb_options/index.md) |
+| `constants` | [Open](constants/index.md) |
+| `main` | [Open](main/index.md) |
+| `navi_options` | [Open](navi_options/index.md) |
+| `referee_menu` | [Open](referee_menu/index.md) |
+| `result_timeline` | [Open](result_timeline/index.md) |
+| `sfx_driver` | [Open](sfx_driver/index.md) |
+| `state` | [Open](state/index.md) |

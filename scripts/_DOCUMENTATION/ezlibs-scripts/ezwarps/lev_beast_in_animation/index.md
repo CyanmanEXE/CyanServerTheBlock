@@ -1,21 +1,19 @@
-# 📁 `ezlibs-scripts/ezwarps/lev_beast_in_animation`
+# 📄 `scripts/ezlibs-scripts/ezwarps/lev_beast_in_animation.lua`
 
-[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../ezlibs-scripts/ezwarps/lev_beast_in_animation.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 9 | `animate(player_id)` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+Literal imports: `scripts/player-interface/main`
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+No literal Net event subscriptions detected.
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+Net API references: `animate_bot_properties`, `animate_player`, `animate_player_properties`, `create_bot`, `get_player_area`, `get_player_position`, `play_sound`, `remove_bot`, `shake_player_camera`
+
+> Static source scan: 118 lines, SHA-256 prefix `10520106009857bc`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

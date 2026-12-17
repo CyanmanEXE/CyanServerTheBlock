@@ -1,21 +1,31 @@
-# 📁 `avatar_registry/main`
+# 📄 `scripts/avatar_registry/main.lua`
 
-[🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../avatar_registry/main.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 70 | `sanitize(s)` |
+| 74 | `join_path(a, b)` |
+| 82 | `default_base_dir(player_id)` |
+| 87 | `build_disk_paths(base_dir)` |
+| 107 | `AvatarRegistry.copy(player_id, base_dir)` |
+| 158 | `AvatarRegistry.get(player_id)` |
+| 166 | `AvatarRegistry.get_or_copy(player_id, base_dir)` |
+| 172 | `AvatarRegistry.has(player_id)` |
+| 182 | `AvatarRegistry.get_paths(player_id)` |
+| 193 | `AvatarRegistry.get_bot_def(player_id, overrides)` |
+| 213 | `AvatarRegistry.remove(player_id, opts)` |
+| 241 | `AvatarRegistry.clear(opts)` |
+| 249 | `AvatarRegistry.list()` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+Literal imports: `scripts/avatar_utils/avatar_registry`, `scripts/avatar_utils/avatar_utils`
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+Net event subscriptions: `player_disconnect`
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+Net API references: `create_bot`, `has_asset`, `on`, `remove_asset`
+
+> Static source scan: 263 lines, SHA-256 prefix `f900737c6478f26a`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

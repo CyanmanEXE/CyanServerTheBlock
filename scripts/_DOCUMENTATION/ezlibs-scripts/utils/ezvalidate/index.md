@@ -1,21 +1,22 @@
-# 📁 `ezlibs-scripts/utils/ezvalidate`
+# 📄 `scripts/ezlibs-scripts/utils/ezvalidate.lua`
 
-[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../ezlibs-scripts/utils/ezvalidate.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 6 | `ezvalidate.is_type(value, expected_type)` |
+| 11 | `ezvalidate.number_range(value, minimum, maximum)` |
+| 33 | `ezvalidate.required_fields(value, fields)` |
+| 49 | `ezvalidate.table_field_types(value, expected)` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+No literal `require` imports detected.
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+No literal Net event subscriptions detected.
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+No direct Net API references detected.
+
+> Static source scan: 68 lines, SHA-256 prefix `612295c86e05025e`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

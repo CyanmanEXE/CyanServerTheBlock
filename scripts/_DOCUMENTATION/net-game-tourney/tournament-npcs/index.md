@@ -1,21 +1,23 @@
-# 📁 `net-game-tourney/tournament-npcs`
+# 📄 `scripts/net-game-tourney/tournament-npcs.lua`
 
-[🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../net-game-tourney/tournament-npcs.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 30 | `tournament_npcs.cleanup_tournament_npcs(tournament_id)` |
+| 34 | `tournament_npcs.get_unique_random_npc(tournament_id)` |
+| 79 | `tournament_npcs.get_unique_random_npcs(tournament_id, count)` |
+| 87 | `tournament_npcs.get_random_npc()` |
+| 108 | `tournament_npcs.get_random_npcs(count)` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+No literal `require` imports detected.
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+No literal Net event subscriptions detected.
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+No direct Net API references detected.
+
+> Static source scan: 116 lines, SHA-256 prefix `63f1d374df9000e3`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

@@ -1,6 +1,9 @@
-# 📁 PlayerInterface / resources
-[🏠 Documentation home](../../index.md) · [🎮 Current guide](../README.md)
+# 📁 `player-interface/resources`
 
-| Component | Source/reference |
+[🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md)
+
+## 🗂️ Components
+
+| Component | Reference |
 |---|---|
-| `ui-suppression.lua` | [Open](ui-suppression/index.md) |
+| `ui-suppression` | [Open](ui-suppression/index.md) |

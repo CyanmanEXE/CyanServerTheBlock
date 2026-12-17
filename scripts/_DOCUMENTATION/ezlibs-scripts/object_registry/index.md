@@ -1,21 +1,20 @@
-# 📁 `ezlibs-scripts/object_registry`
+# 📄 `scripts/ezlibs-scripts/object_registry.lua`
 
-[🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../ezlibs-scripts/object_registry.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 13 | `object_registry.register_handler(object_type, callback, cache)` |
+| 30 | `object_registry.load_all()` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+Literal imports: `scripts/logger/logger`, `scripts/ezlibs-scripts/ezcache`
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+No literal Net event subscriptions detected.
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+Net API references: `get_object_by_id`, `list_areas`, `list_objects`
+
+> Static source scan: 65 lines, SHA-256 prefix `834642f46491dd59`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

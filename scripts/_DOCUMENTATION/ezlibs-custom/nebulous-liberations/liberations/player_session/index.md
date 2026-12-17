@@ -1,21 +1,46 @@
-# 📁 `ezlibs-custom/nebulous-liberations/liberations/player_session`
+# 📄 `scripts/ezlibs-custom/nebulous-liberations/liberations/player_session.lua`
 
-[🏠 Documentation home](../../../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../../ezlibs-custom/nebulous-liberations/liberations/player_session.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 32 | `is_enabled(value)` |
+| 36 | `normalize_identifier(value)` |
+| 45 | `stats_indicate_panic(results)` |
+| 53 | `settled(value)` |
+| 59 | `PlayerSession:is_active()` |
+| 68 | `cancelled_battle(session)` |
+| 73 | `sync_hp(session)` |
+| 82 | `PlayerSession:new(instance, player)` |
+| 104 | `PlayerSession:emote_state()` |
+| 117 | `PlayerSession:get_ability_permission()` |
+| 155 | `PlayerSession:get_pass_turn_permission()` |
+| 172 | `PlayerSession:initiate_encounter(encounter_path, data)` |
+| 248 | `PlayerSession:heal(amount)` |
+| 271 | `is_guardable_attacker(attacker)` |
+| 276 | `guard_is_covering_target(instance, target_session)` |
+| 301 | `PlayerSession:hurt(amount, attacker)` |
+| 345 | `PlayerSession:paralyze()` |
+| 358 | `PlayerSession:pass_turn()` |
+| 373 | `PlayerSession:complete_turn()` |
+| 394 | `PlayerSession:give_turn()` |
+| 432 | `PlayerSession:find_matching_gates()` |
+| 453 | `PlayerSession:find_gate_points(id)` |
+| 467 | `PlayerSession:find_closest_guardian()` |
+| 482 | `PlayerSession:liberate_panels(panels, results)` |
+| 513 | `PlayerSession:get_cash(panel, destroy_items)` |
+| 542 | `PlayerSession:loot_panels(panels, remove_traps, destroy_items)` |
+| 623 | `PlayerSession:liberate_and_loot_panels(panels, results, remove_traps, destroy_items)` |
+| 632 | `PlayerSession:handle_disconnect()` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+Literal imports: `scripts/player-interface/main`, `scripts/logger/logger`, `scripts/ezlibs-custom/nebulous-liberations/liberations/ability`, `scripts/ezlibs-custom/nebulous-liberations/liberations/player_selection`, `scripts/ezlibs-custom/nebulous-liberations/liberations/loot`, `scripts/ezlibs-custom/nebulous-liberations/liberations/enemy_helpers`, `scripts/ezlibs-custom/nebulous-liberations/utils/paralyze_effect`, `scripts/ezlibs-custom/nebulous-liberations/utils/recover_effect`, `scripts/ezlibs-custom/nebulous-liberations/liberations/constants`, `scripts/ezlibs-scripts/ezmemory`, `scripts/libs/emotes`, `scripts/ezlibs-custom/nebulous-liberations/liberations/hp_indicators`
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+No literal Net event subscriptions detected.
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+Net API references: `get_player_area`, `get_player_money`, `is_player`, `play_sound_for_player`, `set_player_emote`, `set_player_emotion`, `set_player_money`, `slide_player_camera`, `unlock_player_camera`
+
+> Static source scan: 654 lines, SHA-256 prefix `c1717344b38e26e9`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

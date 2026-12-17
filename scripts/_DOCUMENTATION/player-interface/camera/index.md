@@ -1,8 +1,11 @@
-# 📁 PlayerInterface / camera
-[🏠 Documentation home](../../index.md) · [🎮 Current guide](../README.md)
+# 📁 `player-interface/camera`
 
-| Component | Source/reference |
+[🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md)
+
+## 🗂️ Components
+
+| Component | Reference |
 |---|---|
-| `events.lua` | [Open](events/index.md) |
-| `camera-manager.lua` | [Open](camera-manager/index.md) |
-| `camera-controller.lua` | [Open](camera-controller/index.md) |
+| `camera-controller` | [Open](camera-controller/index.md) |
+| `camera-manager` | [Open](camera-manager/index.md) |
+| `events` | [Open](events/index.md) |

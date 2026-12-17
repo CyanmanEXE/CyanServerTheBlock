@@ -1,21 +1,19 @@
-# 📁 `net-game-tourney/main`
+# 📄 `scripts/net-game-tourney/main.lua`
 
-[🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../net-game-tourney/main.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| — | No named function declarations detected |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+Literal imports: `scripts/net-games/main`, `scripts/net-game-tourney/tournament-manager`, `scripts/net-game-tourney/tournament-ui`
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+Net event subscriptions: `player_join`, `object_interaction`, `battle_results`, `player_disconnect`, `tick`
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+Net API references: `get_object_by_id`, `get_player_area`, `on`
+
+> Static source scan: 64 lines, SHA-256 prefix `7f1ef3a94a114f32`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

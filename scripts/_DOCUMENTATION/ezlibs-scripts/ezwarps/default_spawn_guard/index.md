@@ -1,21 +1,24 @@
-# 📁 `ezlibs-scripts/ezwarps/default_spawn_guard`
+# 📄 `scripts/ezlibs-scripts/ezwarps/default_spawn_guard.lua`
 
-[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../ezlibs-scripts/ezwarps/default_spawn_guard.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 18 | `read_net(method, ...)` |
+| 27 | `valid_position(value)` |
+| 34 | `at_empty_default_origin(pos)` |
+| 40 | `fallback_position()` |
+| 52 | `Guard.ensure_default_spawn()` |
+| 83 | `Guard.recover_new_arrival(player_id)` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+Literal imports: `scripts/logger/logger`
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+No literal Net event subscriptions detected.
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+Net API references: `set_player_position`, `set_spawn_position`, `teleport_player`
+
+> Static source scan: 125 lines, SHA-256 prefix `27351ce112eaec89`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

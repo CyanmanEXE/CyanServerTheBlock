@@ -1,8 +1,8 @@
 # 🌌 Nebulous Liberations — Complete Documentation
 
-> 📡 **Verified source update — 2026-11-19:** [🔍 November 19 Liberation input-lock investigation](STARTUP_INPUT_LOCK.md) · [⚔️ Current Tiled setup](../../areas/LIBERATION_TILED_SETUP.md) · [📄 Current module APIs](index.md). The referenced source-generated indexes reflect the newly uploaded code; parts of this earlier authored narrative may describe prior versions and should be read alongside the current references.
+> 📡 **Verified source update — 2026-11-19:** 🔍 November 19 Liberation input-lock investigation · [⚔️ Current Tiled setup](../../areas/LIBERATION_TILED_SETUP.md) · [📄 Current module APIs](index.md). The referenced source-generated indexes reflect the newly uploaded code; parts of this earlier authored narrative may describe prior versions and should be read alongside the current references.
 
-> 📡 **Current-source update · 2026-11-11:** This authored guide is retained from the uploaded `internal_test_server(2).zip`. Its existing narrative/examples have **not** been exhaustively rewritten. For refreshed function signatures, parameters, dependencies, table initializers, and source line numbers, see the [regenerated module index](index.md) and [current systems guide](../../CURRENT_SYSTEMS.md). If older instructions here conflict with the current Lua implementation, follow the linked source references.
+> 📡 **Current-source update · 2026-11-11:** This authored guide is retained from the uploaded `internal_test_server(2).zip`. Its existing narrative/examples have **not** been exhaustively rewritten. For refreshed function signatures, parameters, dependencies, table initializers, and source line numbers, see the [regenerated module index](index.md) and current systems guide. If older instructions here conflict with the current Lua implementation, follow the linked source references.
 > **Changes in this snapshot:** Enemy settings now resolve via `liberations/enemy_config.lua`; battle presentation scale is handled by `liberations/battle_scale.lua`; Mettaur and enemy template modules are present. Battle-result rewards are intentionally not registered with `ezencounters`.
 
 
@@ -37,7 +37,7 @@
 - [Part 18 — liberations/preloader.lua — Asset Provisioning](#part-18)
 - [Part 19 — liberations/validation.lua — Map Validation](#part-19)
 - [Part 20 — liberations/camera_sequence.lua — Camera Timing](#part-20)
-- [Part 21 — utils/parties.lua — Party Management](#part-21)
+- [Part 21 — Shared Party Management](#part-21)
 - [Part 22 — utils/*_effect.lua — Visual Effects](#part-22)
 - [Part 23 — Map Authoring Reference](#part-23)
 - [Part 24 — Asset Requirements](#part-24)
@@ -87,7 +87,7 @@
 | `liberations/preloader.lua` | `constants` |
 | `liberations/validation.lua` | `constants` |
 | `liberations/panel_registry.lua` | `constants` |
-| `utils/parties.lua` | `scripts/libs/emotes` |
+| Shared party services | `scripts/ezlibs-scripts/ezparty`, `ezlobby` |
 | `utils/exploding_effect.lua` | No explicit module dependencies |
 | `utils/paralyze_effect.lua` | No explicit module dependencies |
 | `utils/recover_effect.lua` | No explicit module dependencies |
@@ -915,33 +915,9 @@ The file has no explicit `require` dependencies. Its behavior is driven by the v
 ---
 
 <a id="part-21"></a>
-## Part 21 — utils/parties.lua — Party Management
+## Part 21 — Shared Party Management
 
-`Parties` stores temporary party membership and recruitment requests in Lua tables. It does not persist parties to `ezmemory`.
-
-### Public API
-
-| Function | Parameters | Returns | Notes |
-|---|---|---|---|
-| `Parties.find(player_id)` | player ID | party table or `nil` | Returns `{ members = { player_id, ... } }` if the player belongs to a party. |
-| `Parties.is_in_same_party(player_a, player_b)` | two player IDs | boolean or `nil` | Returns `nil` if the first player is not in a party; otherwise true/false. |
-| `Parties.on_tick(elapsed)` | elapsed seconds | — | Advances pending recruitment request timers and refreshes request emotes. |
-| `Parties.request(requester, recruit)` | two player IDs | — | Creates a pending request and displays the request emote. |
-| `Parties.has_request(recruit, requester)` | recruit ID, requester ID | boolean | Checks for a pending request in the expected requester/recruit direction. |
-| `Parties.accept(recruit, requester)` | recruit ID, requester ID | — | Accepts a pending request and adds the recruit to the requester's party. |
-| `Parties.leave(player_id)` | player ID | — | Removes the player from their party and removes a one-member party record. |
-
-### Party behavior
-
-- Party state is in-memory only and is reset when the server restarts.
-- Recruitment requests expire after approximately five seconds, checked on a one-second tick cadence.
-- A recruit leaves any existing party before joining another party.
-- The module uses `scripts/libs/emotes` for request/accept visual feedback.
-- Mission gates start a mission for all members returned by `Parties.find(player_id)`.
-
-### Integration note
-
-The `main.lua` plugin calls `Parties.on_tick(delta_time)` from its `on_tick` hook. If the plugin is not included in ezlibs' event fan-out, neither party timers nor mission hooks will advance.
+Social membership is owned by `scripts/ezlibs-scripts/ezparty`; activity admission and readiness by `ezlobby`; map membership by `ezmapinstance`. Use the [shared API](../../PARTY_API.md) and [recruitment setup](../../PARTY_INTERACTIONS.md). The mission launcher validates its roster and owns transfers; joining a social party does not launch a mission.
 
 ---
 
@@ -1172,7 +1148,7 @@ These are source-level corrections. They still require validation in the target 
 | Concrete enemies | `liberations/enemies/*.lua` |
 | Asset provisioning | `liberations/preloader.lua` |
 | Map validation | `liberations/validation.lua` |
-| Party state and recruitment | `utils/parties.lua` |
+| Party state and recruitment | `ezparty`, `ezparty-interactions`, `ezlobby` |
 | Explosion/paralysis/recovery effects | `utils/*_effect.lua` |
 | Shared player memory and health | `scripts/ezlibs-scripts/ezmemory.lua` |
 | Shared helper functions | `scripts/ezlibs-scripts/helpers.lua` |
@@ -1180,3 +1156,10 @@ These are source-level corrections. They still require validation in the target 
 ## Liberation option-menu ownership
 
 `liberations/option_menu.lua` now uses a PlayerControl menu session instead of claiming an InputController owner directly. It keeps the same nine-slice panels, mandatory Cancel row, zero-based selection result and existing input-settle interval. Mission camera and turn captures use PlayerControl's named resources. Direct scripted camera operations are still a separate camera-lease migration boundary.
+
+
+## 🎮 Mission camera and recruitment
+
+The mission owns L-button (tile button 1) free-camera activation through `liberations/free_camera.lua`. Activation requires a live, started, non-updating mission, an eligible connected player on their turn, no battle/widget or competing input/capture. The camera uses PlayerControlled mode; Cancel or ShoulderL exits. The mission closes camera control when its lifecycle requires it. Generic overworld activation is excluded in Liberation areas.
+
+Gate and mission-selector NPC recruitment uses [3x3 party regions](../../PARTY_INTERACTIONS.md), [the live party browser](../../PARTY_MENU.md), and [EzParty/EzLobby](../../PARTY_API.md). The old game-local party utility is not the current membership authority.

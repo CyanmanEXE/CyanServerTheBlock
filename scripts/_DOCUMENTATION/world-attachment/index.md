@@ -1,21 +1,27 @@
-# 📁 `world-attachment`
+# 📄 `scripts/world-attachment.lua`
 
-[🏠 Documentation home](../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../index.md) · [⬆ Parent folder](../index.md) · [Source](../../world-attachment.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 34 | `number_or_nil(value)` |
+| 39 | `is_flipped(value)` |
+| 43 | `round_fraction(value, denominator)` |
+| 69 | `WorldAttachment.quantize_map_offset(offset, options)` |
+| 120 | `WorldAttachment.point_to_pixel_offset(frame, point)` |
+| 204 | `WorldAttachment.pixel_offset_to_map(screen_offset, options)` |
+| 308 | `WorldAttachment.point_to_map_offset(frame, point, options)` |
+| 369 | `WorldAttachment.target_position(parent_position, map_offset, options)` |
+| 399 | `WorldAttachment.follow_position(parent_position, screen_offset, options)` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+No literal `require` imports detected.
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+No literal Net event subscriptions detected.
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+No direct Net API references detected.
+
+> Static source scan: 428 lines, SHA-256 prefix `9afdb7cf1d25a663`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

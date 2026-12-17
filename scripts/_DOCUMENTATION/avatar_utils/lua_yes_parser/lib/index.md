@@ -1,21 +1,21 @@
-# 📁 `avatar_utils/lua_yes_parser/lib`
+# 📄 `scripts/avatar_utils/lua_yes_parser/lib.lua`
 
-[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../avatar_utils/lua_yes_parser/lib.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 6 | `Collector.new()` |
+| 14 | `self.handleLine(line)` |
+| 40 | `parse(path)` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+Literal imports: `scripts/avatar_utils/lua_yes_parser/src/enums`, `scripts/avatar_utils/lua_yes_parser/src/element`
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+No literal Net event subscriptions detected.
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+No direct Net API references detected.
+
+> Static source scan: 53 lines, SHA-256 prefix `a707d6885f02cec8`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

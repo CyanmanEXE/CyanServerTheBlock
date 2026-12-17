@@ -1,6 +1,6 @@
 # 📄 `scripts/player-interface/control.lua`
 
-[⬆️ Modules](../index.md) · [🎮 API](../API_REFERENCE.md)
+[🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../player-interface/control.lua)
 
 ## Source-declared functions
 
@@ -65,4 +65,12 @@
 | 621 | `M.get_debug_state(pid)` |
 | 640 | `M.cleanup_player(pid)` |
 
-> Signatures are derived from the uploaded Lua code. Read the source for actual effects and error paths.
+## 🔗 Dependencies and runtime integration
+
+Literal imports: `scripts/player-interface/input/api`, `scripts/player-interface/resources/ui-suppression`, `scripts/player-interface/camera-focus`
+
+Net event subscriptions: `player_disconnect`, `tick`
+
+Net API references: `on`
+
+> Static source scan: 672 lines, SHA-256 prefix `ddee61b858ef1e84`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

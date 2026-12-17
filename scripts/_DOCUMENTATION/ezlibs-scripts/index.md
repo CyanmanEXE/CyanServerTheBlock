@@ -2,69 +2,65 @@
 
 [🏠 Documentation home](../index.md) · [⬆ Parent folder](../index.md)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## 📘 Guides
 
-## 📂 Child references
-
-| Folder / Lua script | Reference |
+| Guide | Reference |
 |---|---|
-| `announcements_feed` | [Open index](announcements_feed/index.md) |
-| `avatar_utils` | [Open index](avatar_utils/index.md) |
-| `condition` | [Open index](condition/index.md) |
-| `direction` | [Open index](direction/index.md) |
-| `ezannounce` | [Open index](ezannounce/index.md) |
-| `ezbattle_results` | [Open index](ezbattle_results/index.md) |
-| `ezbbs` | [Open index](ezbbs/index.md) |
-| `ezbottriggers` | [Open index](ezbottriggers/index.md) |
-| `ezbus` | [Open index](ezbus/index.md) |
-| `ezbuttons` | [Open index](ezbuttons/index.md) |
-| `ezcache` | [Open index](ezcache/index.md) |
-| `ezcheckpoints` | [Open index](ezcheckpoints/index.md) |
-| `ezchristmas` | [Open index](ezchristmas/index.md) |
-| `ezconfig` | [Open index](ezconfig/index.md) |
-| `ezcutscenes` | [Open index](ezcutscenes/index.md) |
-| `ezemail` | [Open index](ezemail/index.md) |
-| `ezemitter` | [Open index](ezemitter/index.md) |
-| `ezencounters` | [Open index](ezencounters/index.md) |
-| `ezexplosions` | [Open index](ezexplosions/index.md) |
-| `ezfarms` | [Open index](ezfarms/index.md) |
-| `ezlibs-tiled-schema` | [Open index](ezlibs-tiled-schema/index.md) |
-| `ezlocks` | [Open index](ezlocks/index.md) |
-| `ezlogger` | [Open index](ezlogger/index.md) |
-| `ezmail` | [Open index](ezmail/index.md) |
-| `ezmapinstance` | [Open index](ezmapinstance/index.md) |
-| `ezmemory` | [Open index](ezmemory/index.md) |
-| `ezmenus` | [Open index](ezmenus/index.md) |
-| `ezmystery` | [Open index](ezmystery/index.md) |
-| `eznpcs` | [Open index](eznpcs/index.md) |
-| `ezpress` | [Open index](ezpress/index.md) |
-| `ezpushback` | [Open index](ezpushback/index.md) |
-| `ezquests` | [Open index](ezquests/index.md) |
-| `ezrushroads` | [Open index](ezrushroads/index.md) |
-| `eztriggers` | [Open index](eztriggers/index.md) |
-| `ezusers` | [Open index](ezusers/index.md) |
-| `ezwarps` | [Open index](ezwarps/index.md) |
-| `ezweather` | [Open index](ezweather/index.md) |
-| `generate-ezlibs-tiled` | [Open index](generate-ezlibs-tiled/index.md) |
-| `helpers` | [Open index](helpers/index.md) |
-| `json` | [Open index](json/index.md) |
-| `main` | [Open index](main/index.md) |
-| `object_registry` | [Open index](object_registry/index.md) |
-| `sha256` | [Open index](sha256/index.md) |
-| `tests` | [Open index](tests/index.md) |
-| `urlencode` | [Open index](urlencode/index.md) |
-| `utils` | [Open index](utils/index.md) |
+| `ezlibs-tiled-reference` | [Read](ezlibs-tiled-reference.md) |
+| `HP_MANAGER_BOOTSTRAP` | [Read](HP_MANAGER_BOOTSTRAP.md) |
+| `MODULE_DEPENDENCIES` | [Read](MODULE_DEPENDENCIES.md) |
+| `readme` | [Read](readme.md) |
 
-## 📚 Guides and additional material
+## 🗂️ Components
 
-| Document | Description |
+| Component | Reference |
 |---|---|
-| [`ezlibs-tiled-reference.md`](ezlibs-tiled-reference.md) | Authored reference (check current Lua module index for source-verified APIs) |
-| [`HP_MANAGER_BOOTSTRAP.md`](HP_MANAGER_BOOTSTRAP.md) | Authored reference (check current Lua module index for source-verified APIs) |
-| [`MODULE_DEPENDENCIES.md`](MODULE_DEPENDENCIES.md) | Authored reference (check current Lua module index for source-verified APIs) |
-| [`README-UPDATED.md`](README-UPDATED.md) | Authored reference (check current Lua module index for source-verified APIs) |
-| [`readme.md`](readme.md) | Authored reference (check current Lua module index for source-verified APIs) |
-
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+| `announcements_feed` | [Open](announcements_feed/index.md) |
+| `avatar_utils` | [Open](avatar_utils/index.md) |
+| `condition` | [Open](condition/index.md) |
+| `direction` | [Open](direction/index.md) |
+| `ezannounce` | [Open](ezannounce/index.md) |
+| `ezbattle_results` | [Open](ezbattle_results/index.md) |
+| `ezbbs` | [Open](ezbbs/index.md) |
+| `ezbottriggers` | [Open](ezbottriggers/index.md) |
+| `ezbus` | [Open](ezbus/index.md) |
+| `ezbuttons` | [Open](ezbuttons/index.md) |
+| `ezcache` | [Open](ezcache/index.md) |
+| `ezcheckpoints` | [Open](ezcheckpoints/index.md) |
+| `ezchristmas` | [Open](ezchristmas/index.md) |
+| `ezconfig` | [Open](ezconfig/index.md) |
+| `ezcutscenes` | [Open](ezcutscenes/index.md) |
+| `ezemail` | [Open](ezemail/index.md) |
+| `ezemitter` | [Open](ezemitter/index.md) |
+| `ezencounters` | [Open](ezencounters/index.md) |
+| `ezexplosions` | [Open](ezexplosions/index.md) |
+| `ezfarms` | [Open](ezfarms/index.md) |
+| `ezlibs-tiled-schema` | [Open](ezlibs-tiled-schema/index.md) |
+| `ezlobby` | [Open](ezlobby/index.md) |
+| `ezlocks` | [Open](ezlocks/index.md) |
+| `ezlogger` | [Open](ezlogger/index.md) |
+| `ezmail` | [Open](ezmail/index.md) |
+| `ezmapinstance` | [Open](ezmapinstance/index.md) |
+| `ezmemory` | [Open](ezmemory/index.md) |
+| `ezmenus` | [Open](ezmenus/index.md) |
+| `ezmystery` | [Open](ezmystery/index.md) |
+| `eznpcs` | [Open](eznpcs/index.md) |
+| `ezparty` | [Open](ezparty/index.md) |
+| `ezparty-interactions` | [Open](ezparty-interactions/index.md) |
+| `ezparty-menu` | [Open](ezparty-menu/index.md) |
+| `ezpress` | [Open](ezpress/index.md) |
+| `ezpushback` | [Open](ezpushback/index.md) |
+| `ezquests` | [Open](ezquests/index.md) |
+| `ezrushroads` | [Open](ezrushroads/index.md) |
+| `eztriggers` | [Open](eztriggers/index.md) |
+| `ezusers` | [Open](ezusers/index.md) |
+| `ezwarps` | [Open](ezwarps/index.md) |
+| `ezweather` | [Open](ezweather/index.md) |
+| `generate-ezlibs-tiled` | [Open](generate-ezlibs-tiled/index.md) |
+| `helpers` | [Open](helpers/index.md) |
+| `json` | [Open](json/index.md) |
+| `main` | [Open](main/index.md) |
+| `object_registry` | [Open](object_registry/index.md) |
+| `sha256` | [Open](sha256/index.md) |
+| `urlencode` | [Open](urlencode/index.md) |
+| `utils` | [Open](utils/index.md) |

@@ -2,23 +2,17 @@
 
 [🏠 Documentation home](../index.md) · [⬆ Parent folder](../index.md)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## 📘 Guides
 
-## 📂 Child references
-
-| Folder / Lua script | Reference |
+| Guide | Reference |
 |---|---|
-| `constants` | [Open index](constants/index.md) |
-| `main` | [Open index](main/index.md) |
-| `utils` | [Open index](utils/index.md) |
+| `INITIALIZATION_GUARD` | [Read](INITIALIZATION_GUARD.md) |
+| `README` | [Read](README.md) |
 
-## 📚 Guides and additional material
+## 🗂️ Components
 
-| Document | Description |
+| Component | Reference |
 |---|---|
-| [`INITIALIZATION_GUARD.md`](INITIALIZATION_GUARD.md) | Authored reference (check current Lua module index for source-verified APIs) |
-| [`README.md`](README.md) | Authored reference (check current Lua module index for source-verified APIs) |
-
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+| `constants` | [Open](constants/index.md) |
+| `main` | [Open](main/index.md) |
+| `utils` | [Open](utils/index.md) |

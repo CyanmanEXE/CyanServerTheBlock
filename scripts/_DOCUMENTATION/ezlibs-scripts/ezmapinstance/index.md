@@ -1,21 +1,60 @@
-# 📁 `ezlibs-scripts/ezmapinstance`
+# 📄 `scripts/ezlibs-scripts/ezmapinstance.lua`
 
-[🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../ezlibs-scripts/ezmapinstance.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 62 | `error_handler()` |
+| 65 | `EzMapInstance.set_error_handler(handler)` |
+| 69 | `safe_emit(emitter, ...)` |
+| 78 | `emit_event(record, event, ...)` |
+| 85 | `valid_id(value)` |
+| 89 | `copy_array(values)` |
+| 99 | `area_id_is_listed(area_id)` |
+| 118 | `find_available_id(preferred_id)` |
+| 131 | `forget_player(instance_id, player_id)` |
+| 141 | `record_mt:on(event, callback)` |
+| 146 | `record_mt:once(event, callback)` |
+| 151 | `record_mt:on_any(callback)` |
+| 156 | `record_mt:on_any_once(callback)` |
+| 161 | `record_mt:off(event, callback)` |
+| 166 | `record_mt:off_any(callback)` |
+| 172 | `record_mt:emit(event, ...)` |
+| 180 | `record_mt:async_iter(event)` |
+| 186 | `record_mt:async_iter_all()` |
+| 195 | `EzMapInstance.on(event, callback)` |
+| 200 | `EzMapInstance.once(event, callback)` |
+| 205 | `EzMapInstance.on_any(callback)` |
+| 210 | `EzMapInstance.on_any_once(callback)` |
+| 215 | `EzMapInstance.off(event, callback)` |
+| 220 | `EzMapInstance.off_any(callback)` |
+| 226 | `EzMapInstance.emit(event, ...)` |
+| 233 | `EzMapInstance.async_iter(event)` |
+| 238 | `EzMapInstance.async_iter_all()` |
+| 256 | `EzMapInstance.create(base_area_id, preferred_instance_id, options)` |
+| 337 | `EzMapInstance.get(instance_id)` |
+| 342 | `EzMapInstance.exists(instance_id)` |
+| 348 | `EzMapInstance.is_valid(instance_id)` |
+| 360 | `EzMapInstance.get_for_player(player_id)` |
+| 369 | `EzMapInstance.list()` |
+| 379 | `EzMapInstance.set_host(instance_id, player_id)` |
+| 396 | `EzMapInstance.get_host(instance_id)` |
+| 401 | `EzMapInstance.is_host(instance_id, player_id)` |
+| 408 | `EzMapInstance.register_player(instance_id, player_id)` |
+| 449 | `EzMapInstance.unregister_player(instance_id, player_id)` |
+| 479 | `EzMapInstance.add_player(instance_id, player_id)` |
+| 483 | `EzMapInstance.remove_player(instance_id, player_id)` |
+| 491 | `EzMapInstance.transfer_player(instance_id, player_id, x, y, z, warp_in, direction)` |
+| 535 | `EzMapInstance.remove(instance_id)` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+Literal imports: `scripts/ezlibs-scripts/ezlobby`
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+No literal Net event subscriptions detected.
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+Net API references: `clone_area`, `list_areas`, `remove_area`, `transfer_player`
+
+> Static source scan: 579 lines, SHA-256 prefix `63057e7c18731c3a`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

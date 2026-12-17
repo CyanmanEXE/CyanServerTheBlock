@@ -1,15 +1,13 @@
-# EzParty map interactions — v1.2
+# EzParty map interactions
 
-This is an optional map-facing extension of Universal Party v1.0, updated in v1.2 with gate-controlled party regions. It does
-not create the future universal party menu, does not add a second party
-registry, and does not launch activities. The four entry points share
+This map-facing service provides gate-controlled party regions and the live party browser. It does not add a second party registry or launch activities. The four entry points share
 EzParty for membership/invites and EzLobby for availability.
 
 ## 1. Configure in Tiled
 
 Import the updated `scripts/ezlibs-scripts/ezlibs-types.json` into your
 Tiled project (or use the generated types already deployed by your project).
-All original type IDs are preserved. v1.2 adds two properties to Liberation Gate and appends the Party Area Trigger class. You can also set the properties manually with the exact names below.
+Liberation Gate and NPC support party-region properties; Party Area Trigger is a dedicated rectangle class. You can also set the properties manually with the exact names below.
 
 | Entry point | Tiled location | Exact configuration |
 |---|---|---|
@@ -76,7 +74,7 @@ record their originating region, remain pending until expiry, and the
 shared interaction service requires both participants to be in that
 region when accepting. Walking out does not disband an existing party.
 Boundaries are checked from server-authoritative player positions and
-are half-open (for a width of 9, the upper boundary is not included).
+are half-open (for a width of 3, the upper boundary is not included).
 
 `Waiting Area` and `Respawn Area` on Liberation Config remain unchanged:
 they are not recruitment declarations. The regional scope affects party
@@ -130,28 +128,7 @@ The map author's choice of visual asset is unchanged; no new asset is included.
 
 ## 2. Player flow
 
-The lightweight native quiz starts with Join party / Create party / Cancel
-for unaffiliated players. Creating at a point opens a **public** party
-(default four slots). Existing members may leave; leaders may also change
-recruitment visibility (Go public / Go private). Leaving the social party
-does not enter/leave a game lobby.
-
-Join lists incoming local invitations and public, joinable parties whose
-online leader is in the player's current area. It shows one candidate per
-native quiz page (Join / Next or Close / Cancel), including leader name and
-reserved member count. No private-party information is revealed except a
-player's own invitation. Full parties, offline leaders, and parties with an
-online member already in an activity, battle, or instance are not offered.
-Offline reserved slots count against capacity; other online party members
-need not be on the same map as the leader.
-
-A selectable party is a **social party**, not a running Liberation mission,
-FootBomb instance, tournament, or Endless Runner session. Activities retain
-their own readiness, roster and entry rules. Joining social membership does
-not grant a game seat. If a candidate becomes unavailable or fills up while
-the prompt is open, the service rechecks before joining; it does not switch
-a player out of an existing party. Cancellation has no membership effect.
-A declined direct invitation is explicitly declined.
+Recruitment opens the live [party browser](PARTY_MENU.md) directly, even with no available parties. Create party opens a public party (default four slots). Selecting a party opens an offset options menu; eligible players can join, existing members can leave, and leaders can change visibility. The list refreshes every 0.2 seconds when the root is active. Full or unavailable candidates cannot be joined; private parties are visible only to their members or eligible invitees. Joining revalidates scope, capacity, activity availability and membership. Direct actor invitations retain their confirmation flow. Social membership does not transfer players or reserve a game seat.
 
 ## 3. Coder API
 
@@ -163,7 +140,7 @@ local Lobby = require("scripts/ezlibs-scripts/ezlobby")
 
 | API | Description |
 |---|---|
-| `Recruit.prompt(player_id[, opts])` | Returns native async promise; nil if offline, busy, or already prompting. Opens join/create/manage flow; resolves when closed. |
+| `Recruit.prompt(player_id[, opts])` | Returns native async promise; nil if offline, busy, or already prompting. Opens live join/create/manage browser; resolves when closed. |
 | `Recruit.list_joinable(player_id[, region_id])` | Detached EzParty snapshots, area- or region-filtered, public and available; excludes full parties and players already in a party. |
 | `Recruit.enable_area(area_id[, {actor=true, tile=false}])` | Set runtime fallback flags; explicit map properties override each flag. |
 | `Recruit.disable_area(area_id)` | Remove runtime flags (does not override an authored true map property). |

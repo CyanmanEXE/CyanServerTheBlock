@@ -1,6 +1,6 @@
 # 🖥️ HP Manager — Desktop and editors
 
-[🏠 Documentation home](../index.md) · [📚 Module index](index.md) · [🎮 PlayerControl](../player-interface/history/control/README.md) · [🗺️ Tiled setup](../areas/HP_MANAGER_TILED.md)
+[🏠 Documentation home](../index.md) · [📚 Module index](index.md) · 🎮 PlayerControl · [🗺️ Tiled setup](../areas/HP_MANAGER_TILED.md)
 
 ## 🧭 Contents
 - [Purpose and startup](#purpose-and-startup)
@@ -13,9 +13,9 @@
 - [Source files](#source-files)
 - [Shared system logging](#shared-system-logging)
 
-**Current asset/timezone migration:** [Background path & map audit](BACKGROUND_TIMEZONE_MAP_FIX.md).
+**Current asset/timezone migration:** Background path & map audit.
 
-**Latest save/return regression guides:** [Background, Real Time and foreground fixes](SAVE_AND_RETURN_FIX.md) · [Post-save input handoff](INPUT_HANDOFF_FIX.md).
+**Latest save/return regression guides:** Background, Real Time and foreground fixes · Post-save input handoff.
 
 ## Purpose and startup
 
@@ -70,7 +70,7 @@ Cancel first moves selection to Exit unless it is already selected; another Canc
 
 **Background editor:** Asset lookup uses the packaged `assets/Backgrounds/` directory (capital B); older lowercase saved paths are normalized in memory and area assets are explicitly provided before preview/apply. `background_data.dat` is loaded/saved through a temp-file and backup commit that checks write/close/rename failures; on unexpected transfer/disconnect it restores the prior background/velocity/parallax in memory and closes UI. The editor maintains independent **original** and **preview** texture/animation paths, velocity and parallax. On Cancel, it compares those states. With changes, it hides both screen variants before opening the native `Save changes?` prompt and processes the response once. A successful write commits the preview; a cancelled or failed write restores the original background and previous persisted record. Both screens' sprite/text IDs are always removed at close (including `word_bar`, cursors and settings board). See [Background Manager's source and lifecycle reference](background_manage/index.md).
 
-**Real Time editor:** `realtime_data.dat` and area custom properties `Ambient_day_night` and `Ambient_timezone` are used. The editor holds a separate mode/timezone preview and refreshes the active foreground through the Real Daytime module. Saving uses that preview rather than rereading the mutable live area; failed writes restore the previous record and original area properties. The editor stops *both* input and animation ticks while the native save prompt is open, and keeps its session registered until its PlayerControl `on_close` callback finishes. The editor and runtime accept UTC offsets of −840..+840 minutes; `cus` uses UTC as a base; `sync` uses server-local time **plus the configured minute offset**. See [Real Daytime integration](../real_daytime/INTEGRATION.md).
+**Real Time editor:** `realtime_data.dat` and area custom properties `Ambient_day_night` and `Ambient_timezone` are used. The editor holds a separate mode/timezone preview and refreshes the active foreground through the Real Daytime module. Saving uses that preview rather than rereading the mutable live area; failed writes restore the previous record and original area properties. The editor stops *both* input and animation ticks while the native save prompt is open, and keeps its session registered until its PlayerControl `on_close` callback finishes. The editor and runtime accept UTC offsets of −840..+840 minutes; `cus` uses UTC as a base; `sync` uses server-local time **plus the configured minute offset**. See Real Daytime integration.
 
 **Warp editor:** `warp_data.dat` persists controller address/port/location; an empty initial file is treated as no saved warps rather than corrupted data; the board lists grouped Warp Controllers, and selection uses `Async.prompt_player`. Valid destination format is `ADDRESS:PORT`, and accepted port range is `1..65535`. A session-lifetime check guards async results. `Net:post_selection` and `Net:board_close` are native board hooks.
 
@@ -79,7 +79,7 @@ Cancel first moves selection to Exit unless it is already selected; another Canc
 - `PlayerControl` automatically cleans its stack at `player_disconnect`; the editors also register their own transfer/disconnect hooks to clean up game-specific UI and rollback unsaved edits.
 - Do not add direct `Net.unlock_player_input` inside editors; that bypasses the root/child lease count.
 - `Net.fade_player_camera` is used on the Warp desktop transition; this does **not** imply a global camera ownership lease.
-- One lingering risk is the unconverted legacy systems that call low-level engine locks directly. See [migration audit](../player-interface/history/control/MIGRATION_AUDIT.md).
+- One lingering risk is the unconverted legacy systems that call low-level engine locks directly. See migration audit.
 - See [Tiled object 185 and startup checks](../areas/HP_MANAGER_TILED.md) if the desktop does not appear.
 
 ## Source files
@@ -105,7 +105,7 @@ The November 11 save regression involved the native-dialog → PlayerControl →
 
 ## Diagnostics and save-state readback
 
-See [save/readback and foreground diagnostics](DIAGNOSTIC_READBACK.md) for server-side snapshots and verified file commits.
+See save/readback and foreground diagnostics for server-side snapshots and verified file commits.
 
 ## Shared input handoff
 

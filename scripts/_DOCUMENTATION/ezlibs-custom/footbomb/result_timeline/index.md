@@ -1,25 +1,25 @@
-# 📁 `ezlibs-custom/footbomb/result_timeline`
+# 📄 `scripts/ezlibs-custom/footbomb/result_timeline.lua`
 
-[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../ezlibs-custom/footbomb/result_timeline.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 🧮 Current planner API
+| Line | Signature |
+|---:|---|
+| 7 | `ResultTimeline.state_timing(state)` |
+| 39 | `ResultTimeline.shared_response_duration(options)` |
+| 63 | `ResultTimeline.projected_distance(a, b, tile_width, tile_height)` |
+| 76 | `ResultTimeline.travel_duration(a, b, speed, tile_width, tile_height, minimum)` |
+| 86 | `ResultTimeline.catch_contact_elapsed(jump_movement_duration, ratio)` |
+| 98 | `ResultTimeline.plan_response(options)` |
+| 155 | `ResultTimeline.sample_times(first, last, step)` |
 
-`projected_distance`, `travel_duration`, `catch_contact_elapsed`, `plan_response`, and `sample_times` are implemented in `result_timeline.lua`. Successful catches use a minimum visible flight window and an authored jump contact ratio; misses preserve natural projected speed. See the [complete planner guide](../TIMING.md) for parameters, return fields, formulas, and tests. `shared_response_duration()` remains in the file for compatibility, but the current result path uses `plan_response()`.
+## 🔗 Dependencies and runtime integration
 
-## 📂 Child references
+No literal `require` imports detected.
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+No literal Net event subscriptions detected.
 
-## 📚 Guides and additional material
+Net API references: `animate_bot_properties`
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
-
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+> Static source scan: 168 lines, SHA-256 prefix `b5acb8618248d81d`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

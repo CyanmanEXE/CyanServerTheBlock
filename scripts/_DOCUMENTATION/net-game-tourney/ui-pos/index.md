@@ -1,21 +1,21 @@
-# 📁 `net-game-tourney/ui-pos`
+# 📄 `scripts/net-game-tourney/ui-pos.lua`
 
-[🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../net-game-tourney/ui-pos.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 115 | `UIPositions.get_mugshot_positions(round)` |
+| 120 | `UIPositions.get_progress_bar_positions(tier)` |
+| 125 | `UIPositions.get_progress_bar_index(round, match_index, winner_is_player1)` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+No literal `require` imports detected.
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+No literal Net event subscriptions detected.
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+No direct Net API references detected.
+
+> Static source scan: 139 lines, SHA-256 prefix `082dff734b960957`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

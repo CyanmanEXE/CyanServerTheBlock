@@ -1,9 +1,12 @@
-# 📁 PlayerInterface / input
-[🏠 Documentation home](../../index.md) · [🎮 Current guide](../README.md)
+# 📁 `player-interface/input`
 
-| Component | Source/reference |
+[🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md)
+
+## 🗂️ Components
+
+| Component | Reference |
 |---|---|
-| `api.lua` | [Open](api/index.md) |
-| `input-controller.lua` | [Open](input-controller/index.md) |
-| `buttons.lua` | [Open](buttons/index.md) |
-| `d-pad.lua` | [Open](d-pad/index.md) |
+| `api` | [Open](api/index.md) |
+| `buttons` | [Open](buttons/index.md) |
+| `d-pad` | [Open](d-pad/index.md) |
+| `input-controller` | [Open](input-controller/index.md) |

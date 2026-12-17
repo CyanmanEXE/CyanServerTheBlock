@@ -1,4 +1,4 @@
-# Universal Party & Activity API — v1.2
+# Universal Party & Activity API
 For the Internal Test Server (ONB Lua 5.2-compatible syntax). This is an original shared implementation based on the existing server architecture and the lobby/recovery design patterns reviewed in MonopolyEXE. It does not require that repository or copy its code.
 
 ## Choosing the correct abstraction
@@ -20,11 +20,11 @@ The ezlibs main dispatcher calls `Lobby.install()` once. Standalone tournament i
 
 **Conventions:** creators and lookups return a detached snapshot or nil; fallible creation/begin/admission methods return nil/false and an error message. Boolean mutations return true/false, optional error. IDs are opaque strings. Store IDs, not mutable records. Query again after an async operation. Pass authenticated player IDs from engine events; never treat a client-supplied ID as authority. Modules are for trusted server Lua, not remotely callable RPCs. All times are seconds of server tick delta. No persistence across server restart. Do not store secrets in settings, metadata, UI, or event payloads.
 
-## Map-facing recruitment (v1.2)
+## Map-facing recruitment
 
 Use `scripts/ezlibs-scripts/ezparty-interactions` for optional map-wide actor
 recruitment, gate-linked regional actor/tile recruitment, NPC dialogue events, recruitment
-boards and native prompts. All four entry points mutate the same EzParty service;
+boards and the live MenuAPI browser. All four entry points mutate the same EzParty service;
 none creates an activity lobby automatically. See [PARTY_INTERACTIONS.md](PARTY_INTERACTIONS.md)
 for Tiled setup, API examples, routing and the deployment checklist.
 

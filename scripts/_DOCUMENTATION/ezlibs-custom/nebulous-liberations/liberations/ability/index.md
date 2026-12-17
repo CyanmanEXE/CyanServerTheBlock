@@ -1,18 +1,25 @@
-# 🗡️ Liberation Ability Runtime (`ability.lua`)
+# 📄 `scripts/ezlibs-custom/nebulous-liberations/liberations/ability.lua`
 
-[🏠 Documentation home](../../../../index.md) · [⬆ Parent folder](../index.md) · [🟡 Gold Prog guide](../../LIBERATION_ABILITY_PROG.md)
+[🏠 Documentation home](../../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../../ezlibs-custom/nebulous-liberations/liberations/ability.lua)
 
-The file is **`liberations/ability.lua`** (singular, not `abilities.lua`). It retains the current base-area EZEncounters resolver, plus the original missing Liberation actions.
+## Source-declared functions
 
-| Public interface | Parameters | Behavior |
-|---|---|---|
-| `Ability.resolve_for_player(player)` | player with `.id` | Uses equipped inventory item via `ability_ownership.get_equipped` and returns the mapped mission action. Falls back to `LongSwrd`. |
-| `Ability.<ability name>` | table | `name`, `question`, `cost`, `remove_traps`, `destroy_items`, `generate_shape`, `activate`; passives omit interactive fields. |
-| `generate_shape()` | None (extra arguments ignored) | Returns `shape`, `offset_x`, `offset_y`. |
-| `activate(instance, player_session, results, remove_traps, destroy_items)` | Mission/session and optional results/flags | Uses existing `initiate_encounter`, `liberate_and_loot_panels`, `loot_panels`, `complete_turn` handlers. |
+| Line | Signature |
+|---:|---|
+| 11 | `static_shape_generator(offset_x, offset_y, shape)` |
+| 15 | `liberate_and_loot(instance, player_session, results, remove_traps, destroy_items)` |
+| 23 | `panel_search(instance, player_session, results, remove_traps, destroy_items)` |
+| 31 | `initiate_encounter(instance, player_session)` |
+| 78 | `battle_to_liberate_and_loot(instance, player_session, r, remove_traps, destroy_items)` |
+| 165 | `activate(instance, player_session)` |
+| 264 | `Ability.resolve_for_player(player)` |
 
-**Restored original actions:** `HeroSwrd` (3 vertical panels; 2 points), `CrosBmb` (plus; 2), `Burner` (3×3; 4), `Blaster` (T; 1), `Bazooka` (5×5; 2). Other abilities retain their **current** server costs and behavior, not the old copied values. `PanelSearch` remains a placeholder.
+## 🔗 Dependencies and runtime integration
 
-**Item IDs:** `HeroSwrd`, `WideSwrd`, `OldSaber`, `Guard`, `HevyShld`, `HexSickle`, `NumGadgt`, `GutsHamr`, `ShdwShoe`, `CrosBmb`, `Burner`, `Blaster`, `Bazooka`.
+Literal imports: `scripts/logger/logger`, `scripts/ezlibs-custom/nebulous-liberations/liberations/panel_encounters`, `scripts/ezlibs-scripts/helpers`, `scripts/ezlibs-scripts/ezmemory`, `scripts/ezlibs-custom/nebulous-liberations/liberations/constants`, `scripts/ezlibs-custom/nebulous-liberations/liberations/ability_ownership`
 
-See [Tiled and shop configuration](../../LIBERATION_ABILITY_PROG.md) for ownership, quest-gated abilities, prices, and examples.
+No literal Net event subscriptions detected.
+
+No direct Net API references detected.
+
+> Static source scan: 276 lines, SHA-256 prefix `7669c96ac54ec3fd`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

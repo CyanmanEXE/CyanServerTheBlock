@@ -86,3 +86,8 @@ returns an object with `:move_to(x,y,z)`, `:slide_to(x,y,z,duration)`, and
 module tables**. Their presence is for advanced cases or older integrations;
 regular consumers should use the flat methods above. The internal files
 must not be loaded as separate plugins or duplicated under old paths.
+
+
+## Automatic camera bootstrap
+
+`Players.enable_overworld_camera()` enables the automatic tile-interaction handler in the current Lua environment and returns true. Reserved for the EZLibs dispatcher; repeated calls in that environment are idempotent. See [camera authority and diagnostics](README.md#-automatic-camera-authority-and-diagnostics).

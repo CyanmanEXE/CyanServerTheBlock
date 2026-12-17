@@ -1,6 +1,6 @@
 # 📄 `scripts/player-interface/camera-focus.lua`
 
-[⬆️ Modules](../index.md) · [🎮 API](../API_REFERENCE.md)
+[🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../player-interface/camera-focus.lua)
 
 ## Source-declared functions
 
@@ -15,4 +15,12 @@
 | 71 | `M.get_debug_state(pid)` |
 | 80 | `M.cleanup_player(pid)` |
 
-> Signatures are derived from the uploaded Lua code. Read the source for actual effects and error paths.
+## 🔗 Dependencies and runtime integration
+
+No literal `require` imports detected.
+
+No literal Net event subscriptions detected.
+
+Net API references: `camera`
+
+> Static source scan: 85 lines, SHA-256 prefix `cd863b3c36eef7ea`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

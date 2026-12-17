@@ -1,6 +1,6 @@
 # 📄 `scripts/player-interface/input/api.lua`
 
-[⬆️ Modules](../../index.md) · [🎮 API](../../API_REFERENCE.md)
+[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../player-interface/input/api.lua)
 
 ## Source-declared functions
 
@@ -20,4 +20,12 @@
 | 172 | `API.deactivate_controller(player_id)` |
 | 178 | `API.destroy_controller(player_id)` |
 
-> Signatures are derived from the uploaded Lua code. Read the source for actual effects and error paths.
+## 🔗 Dependencies and runtime integration
+
+Literal imports: `scripts/utils/utility`, `scripts/player-interface/input/d-pad`, `scripts/player-interface/input/input-controller`, `scripts/player-interface/input/buttons`
+
+Net event subscriptions: `player_join`, `player_disconnect`, `virtual_input`, `tick`
+
+Net API references: `on`
+
+> Static source scan: 192 lines, SHA-256 prefix `0c5a9d5656c38f53`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

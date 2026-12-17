@@ -1,6 +1,6 @@
 # MenuAPI
 
-> 📡 **Current-source update · 2026-11-11:** This authored guide is retained from the uploaded `internal_test_server(2).zip`. Its existing narrative/examples have **not** been exhaustively rewritten. For refreshed function signatures, parameters, dependencies, table initializers, and source line numbers, see the [regenerated module index](index.md) and [current systems guide](../../CURRENT_SYSTEMS.md). If older instructions here conflict with the current Lua implementation, follow the linked source references.
+> 📡 **Current-source update · 2026-11-11:** This authored guide is retained from the uploaded `internal_test_server(2).zip`. Its existing narrative/examples have **not** been exhaustively rewritten. For refreshed function signatures, parameters, dependencies, table initializers, and source line numbers, see the [regenerated module index](index.md) and current systems guide. If older instructions here conflict with the current Lua implementation, follow the linked source references.
 
 
 MenuAPI is a small BN-style menu layer built on net-games **Displayer**, **InputController**, and `ui-safe.lua`. It handles menu stacks, input locking, held-button handoffs, scrolling lists, profile cards, confirmation prompts, safe sprite cleanup, and partial redraws.
@@ -80,3 +80,12 @@ lua scripts/net-games/menuAPI/tests/test_input_owner.lua
 The test uses the actual MenuAPI, PlayerInterface, and Gold Prog shop modules,
 with ONB rendering and persistent memory mocked. It covers Up/Down/Confirm/Cancel,
 all 13 ability rows, Owned refresh, NPC captures, and textbox-to-shop handoff.
+
+
+## 🎨 Panel sizing and live rows
+
+The `layouts/slice_fit.lua` policy accepts `slice_fit_x`, `slice_fit_y`, `slice_fit_padding` and panel-specific `header_` / `body_` variants. Panel-specific settings take precedence over general settings and theme defaults. Built-in themes default to compact vertical header fit; disable with `header_slice_fit_y=false`. The underlying sliced sprite renderer uses opt-in `fit_x` / `fit_y`. Profile overrides are supported by the fit policy.
+
+Use `MenuAPI.set_rows(player_id, rows, true)` to refresh while retaining selection where possible. `row.highlight_tint` overrides selected enabled row tint. `hide_on_suspend=false` retains parent visuals behind a higher-z child. `layout.fixed_width`, `row_advance` and `fit_all_rows` support fixed-width adaptive lists. Tournament roster rows use `selectable=false`, `roster=true`, `roster_columns` and optional `second_cell`; the scrollbar-backed panel can retain its decorative track without drawing a thumb when all rows fit.
+
+See [slice fit](layouts/slice_fit/index.md), [party browser](../../PARTY_MENU.md) and [tournament board](../../net-game-tourney/BOARD_MENU.md).

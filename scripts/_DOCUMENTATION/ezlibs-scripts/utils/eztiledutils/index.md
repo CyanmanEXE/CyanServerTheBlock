@@ -1,21 +1,33 @@
-# 📁 `ezlibs-scripts/utils/eztiledutils`
+# 📄 `scripts/ezlibs-scripts/utils/eztiledutils.lua`
 
-[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../ezlibs-scripts/utils/eztiledutils.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 33 | `M.is_true(value, default)` |
+| 51 | `M.to_number(value, default)` |
+| 65 | `M.to_string(value, default)` |
+| 80 | `raw_lookup(obj, name)` |
+| 121 | `M.get_property(obj, name, default)` |
+| 127 | `M.get_string(obj, name, default)` |
+| 131 | `M.get_number(obj, name, default)` |
+| 135 | `M.get_boolean(obj, name, default)` |
+| 148 | `M.get_object_reference(obj, name, resolver, default)` |
+| 160 | `M.get_class_or_type(obj)` |
+| 174 | `M.get_string_from(props, name, default)` |
+| 179 | `M.get_number_from(props, name, default)` |
+| 184 | `M.get_boolean_from(props, name, default)` |
+| 194 | `M.normalize_properties(obj)` |
+| 240 | `M.validate_properties(obj, schema_props, enums)` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+No literal `require` imports detected.
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+No literal Net event subscriptions detected.
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+No direct Net API references detected.
+
+> Static source scan: 316 lines, SHA-256 prefix `e842ed7591a00b2d`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

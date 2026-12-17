@@ -1,6 +1,6 @@
 # 📄 `scripts/player-interface/resources/ui-suppression.lua`
 
-[⬆️ Modules](../../index.md) · [🎮 API](../../API_REFERENCE.md)
+[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../player-interface/resources/ui-suppression.lua)
 
 ## Source-declared functions
 
@@ -21,4 +21,12 @@
 | 121 | `M.get_debug_state(pid)` |
 | 122 | `summary(s)` |
 
-> Signatures are derived from the uploaded Lua code. Read the source for actual effects and error paths.
+## 🔗 Dependencies and runtime integration
+
+No literal `require` imports detected.
+
+No literal Net event subscriptions detected.
+
+Net API references: `toggle_player_hud`
+
+> Static source scan: 128 lines, SHA-256 prefix `b1f0e2efffc89d22`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

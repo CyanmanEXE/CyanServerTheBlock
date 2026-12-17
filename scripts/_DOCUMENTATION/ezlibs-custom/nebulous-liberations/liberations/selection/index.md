@@ -1,21 +1,27 @@
-# 📁 `ezlibs-custom/nebulous-liberations/liberations/selection`
+# 📄 `scripts/ezlibs-custom/nebulous-liberations/liberations/selection.lua`
 
-[🏠 Documentation home](../../../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../../ezlibs-custom/nebulous-liberations/liberations/selection.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 5 | `generate_selection_object(self)` |
+| 22 | `Selection:new(instance)` |
+| 41 | `Selection:set_filter(filter)` |
+| 54 | `Selection:set_indicator(indicator)` |
+| 59 | `Selection:set_shape(shape, shape_offset_x, shape_offset_y)` |
+| 65 | `Selection:move(position, direction)` |
+| 72 | `Selection:is_within(x, y, z)` |
+| 128 | `Selection:indicate()` |
+| 180 | `Selection:remove_indicators()` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+Literal imports: `scripts/libs/direction`
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+No literal Net event subscriptions detected.
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+Net API references: `create_object`, `remove_object`
+
+> Static source scan: 189 lines, SHA-256 prefix `22a4901ae3afbf9d`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

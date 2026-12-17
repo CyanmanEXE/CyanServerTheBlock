@@ -2,28 +2,24 @@
 
 [🏠 Documentation home](../index.md) · [⬆ Parent folder](../index.md)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## 📘 Guides
 
-## 📂 Child references
-
-| Folder / Lua script | Reference |
+| Guide | Reference |
 |---|---|
-| `main` | [Open index](main/index.md) |
-| `tournament-constants` | [Open index](tournament-constants/index.md) |
-| `tournament-core` | [Open index](tournament-core/index.md) |
-| `tournament-flow` | [Open index](tournament-flow/index.md) |
-| `tournament-manager` | [Open index](tournament-manager/index.md) |
-| `tournament-npcs` | [Open index](tournament-npcs/index.md) |
-| `tournament-state` | [Open index](tournament-state/index.md) |
-| `tournament-ui` | [Open index](tournament-ui/index.md) |
-| `ui-pos` | [Open index](ui-pos/index.md) |
+| `BOARD_MENU` | [Read](BOARD_MENU.md) |
+| `readme` | [Read](readme.md) |
 
-## 📚 Guides and additional material
+## 🗂️ Components
 
-| Document | Description |
+| Component | Reference |
 |---|---|
-| [`readme.md`](readme.md) | Authored reference (check current Lua module index for source-verified APIs) |
-
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+| `board-menu` | [Open](board-menu/index.md) |
+| `main` | [Open](main/index.md) |
+| `tournament-constants` | [Open](tournament-constants/index.md) |
+| `tournament-core` | [Open](tournament-core/index.md) |
+| `tournament-flow` | [Open](tournament-flow/index.md) |
+| `tournament-manager` | [Open](tournament-manager/index.md) |
+| `tournament-npcs` | [Open](tournament-npcs/index.md) |
+| `tournament-state` | [Open](tournament-state/index.md) |
+| `tournament-ui` | [Open](tournament-ui/index.md) |
+| `ui-pos` | [Open](ui-pos/index.md) |

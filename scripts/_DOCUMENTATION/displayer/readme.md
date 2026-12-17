@@ -1,6 +1,6 @@
 # 🎮 Displayer Library — Complete Documentation
 
-> 📡 **Current-source update · 2026-11-11:** This authored guide is retained from the uploaded `internal_test_server(2).zip`. Its existing narrative/examples have **not** been exhaustively rewritten. For refreshed function signatures, parameters, dependencies, table initializers, and source line numbers, see the [regenerated module index](index.md) and [current systems guide](../CURRENT_SYSTEMS.md). If older instructions here conflict with the current Lua implementation, follow the linked source references.
+> 📡 **Current-source update · 2026-11-11:** This authored guide is retained from the uploaded `internal_test_server(2).zip`. Its existing narrative/examples have **not** been exhaustively rewritten. For refreshed function signatures, parameters, dependencies, table initializers, and source line numbers, see the [regenerated module index](index.md) and current systems guide. If older instructions here conflict with the current Lua implementation, follow the linked source references.
 
 
 > **Scope and accuracy:** This document describes the Lua implementation in this archive under `scripts/displayer/`. Public API names and behavior are based on the wrapper and implementation files in this directory. `Net`, `Async`, `async`, `boom`, and the animation engine are runtime/dependency APIs, not Lua 5.2 standard-library features. Their presence here documents how this library calls them; it does not define the complete engine contract.

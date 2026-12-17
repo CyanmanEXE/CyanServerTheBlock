@@ -1,21 +1,20 @@
-# 📁 `net-games/npcs/prog_basic_dialogue`
+# 📄 `scripts/net-games/npcs/prog_basic_dialogue.lua`
 
-[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../net-games/npcs/prog_basic_dialogue.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 11 | `dbg(msg)` |
+| 120 | `on_finish()` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+Literal imports: `scripts/libs/direction`, `scripts/net-games/dialogue/dialogue`
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+Net event subscriptions: `actor_interaction`
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+Net API references: `create_bot`, `get_object_by_name`, `get_player_position`, `on`, `set_bot_direction`
+
+> Static source scan: 124 lines, SHA-256 prefix `4210ad86b934c800`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

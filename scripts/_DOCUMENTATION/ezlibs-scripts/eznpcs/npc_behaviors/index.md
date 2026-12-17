@@ -1,21 +1,24 @@
-# 📁 `ezlibs-scripts/eznpcs/npc_behaviors`
+# 📄 `scripts/ezlibs-scripts/eznpcs/npc_behaviors.lua`
 
-[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../ezlibs-scripts/eznpcs/npc_behaviors.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 26 | `key(area_id, behavior_object_id, bot_id)` |
+| 30 | `npc_behaviors.register(name, implementation)` |
+| 40 | `attach_one(area_id, behavior_object, bot_id, context)` |
+| 76 | `attach_for_target(area_id, target_object_id, bot_id, context)` |
+| 97 | `attach(args)` |
+| 125 | `npc_behaviors.attach_all()` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+Literal imports: `scripts/logger/logger`, `scripts/ezlibs-scripts/ezbus`, `scripts/ezlibs-scripts/ezcache`, `scripts/ezlibs-scripts/object_registry`, `scripts/ezlibs-scripts/eznpcs/eznpcs`, `scripts/ezlibs-scripts/eznpcs/ezpushback`, `scripts/ezlibs-scripts/utils/eztiledutils`
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+No literal Net event subscriptions detected.
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+No direct Net API references detected.
+
+> Static source scan: 202 lines, SHA-256 prefix `e39be4aa5da1a494`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

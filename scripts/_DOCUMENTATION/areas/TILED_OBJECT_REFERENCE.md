@@ -1,3 +1,5 @@
+> **Reference scope:** Retained reference material. External maps, assets and encounter packages were not supplied for this documentation pass; historical reports describe their original snapshot. Use the current Lua inventory and generated Tiled schema for current script declarations.
+
 # 🗺️ Tiled object types — current server and map reference
 
 [🏠 Documentation home](../index.md) · [🗺️ Areas index](index.md) · [⚔️ Liberation walkthrough](LIBERATION_TILED_SETUP.md)

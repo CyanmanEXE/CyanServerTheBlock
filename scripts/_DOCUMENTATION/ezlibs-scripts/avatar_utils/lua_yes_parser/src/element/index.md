@@ -1,21 +1,36 @@
-# 📁 `ezlibs-scripts/avatar_utils/lua_yes_parser/src/element`
+# 📄 `scripts/ezlibs-scripts/avatar_utils/lua_yes_parser/src/element.lua`
 
-[🏠 Documentation home](../../../../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../../../ezlibs-scripts/avatar_utils/lua_yes_parser/src/element.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 6 | `Element.new()` |
+| 14 | `__tostring(self)` |
+| 23 | `this.setAttributes(attrs)` |
+| 36 | `findKey(key)` |
+| 49 | `this.upsert(keyval)` |
+| 62 | `this.hasKey(key)` |
+| 66 | `this.hasKeys(keyList)` |
+| 76 | `this.getKeyValue(key, orValue)` |
+| 87 | `this.getKeyValueAsInt(key, orValue)` |
+| 95 | `this.getKeyValueAsBool(key, orValue)` |
+| 107 | `this.getKeyValueAsNumber(key, orValue)` |
+| 116 | `this.printArgs()` |
+| 137 | `ElementParser.new()` |
+| 145 | `setDelimiterType(type)` |
+| 154 | `evaluateDelimiter(input, start)` |
+| 268 | `evaluateToken(input, start, nd)` |
+| 287 | `parseTokenStep(input, start)` |
+| 313 | `self.parseTokens(input, start)` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+Literal imports: `scripts/ezlibs-scripts/avatar_utils/lua_yes_parser/src/enums`, `scripts/ezlibs-scripts/avatar_utils/lua_yes_parser/src/keyval`, `scripts/ezlibs-scripts/avatar_utils/lua_yes_parser/src/utils/trim`
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+No literal Net event subscriptions detected.
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+No direct Net API references detected.
+
+> Static source scan: 419 lines, SHA-256 prefix `4f05a8dba6fea73e`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

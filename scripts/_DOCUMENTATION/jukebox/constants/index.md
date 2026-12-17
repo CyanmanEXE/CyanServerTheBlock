@@ -2,21 +2,9 @@
 
 [🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## 🗂️ Components
 
-## 📂 Child references
-
-| Folder / Lua script | Reference |
+| Component | Reference |
 |---|---|
-| `paths` | [Open index](paths/index.md) |
-| `ui-data` | [Open index](ui-data/index.md) |
-
-## 📚 Guides and additional material
-
-| Document | Description |
-|---|---|
-| — | No separate guides |
-
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+| `paths` | [Open](paths/index.md) |
+| `ui-data` | [Open](ui-data/index.md) |

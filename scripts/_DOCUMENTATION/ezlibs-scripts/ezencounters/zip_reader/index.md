@@ -1,21 +1,29 @@
-# 📁 `ezlibs-scripts/ezencounters/zip_reader`
+# 📄 `scripts/ezlibs-scripts/ezencounters/zip_reader.lua`
 
-[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../ezlibs-scripts/ezencounters/zip_reader.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 10 | `shift_right(value, count)` |
+| 15 | `u16(s, p)` |
+| 20 | `u32(s, p)` |
+| 28 | `huffman(lengths)` |
+| 67 | `inflate(input, expected, cap)` |
+| 73 | `read_bits(n)` |
+| 85 | `decode(tree)` |
+| 94 | `emit(v)` |
+| 99 | `decompress(lit, dist)` |
+| 181 | `Zip.open(path)` |
+| 213 | `archive:read(name, cap)` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+No literal `require` imports detected.
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+No literal Net event subscriptions detected.
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+No direct Net API references detected.
+
+> Static source scan: 236 lines, SHA-256 prefix `72ee82add6a9fdd3`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

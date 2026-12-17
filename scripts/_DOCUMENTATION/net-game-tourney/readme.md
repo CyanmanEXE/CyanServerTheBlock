@@ -829,3 +829,8 @@ This sequence summarizes the architecture; exact branches differ by board type, 
 ---
 
 **Documentation rule:** When adding or changing an API, update this README from the implementation itself. Keep runtime-specific `Net`/`Async` contracts distinct from Lua 5.2 language features, and label unverified engine behavior as unverified rather than guessing.
+
+
+## 🏆 Registration interface
+
+Use the [live tournament board menu](BOARD_MENU.md) for the current roster and registration interface. Activity registration uses [EzLobby](../PARTY_API.md); social party membership is separate.

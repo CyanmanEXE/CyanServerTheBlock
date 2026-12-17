@@ -1,21 +1,23 @@
-# 📁 `net-games/ui/nameplate-service`
+# 📄 `scripts/net-games/ui/nameplate-service.lua`
 
-[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../net-games/ui/nameplate-service.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 15 | `Service.is_attached(player_id, box_id)` |
+| 18 | `Service.attach(player_id, player_data, box_id, box_data, cfg)` |
+| 21 | `Service.begin_close(player_id, player_data, box_data, cfg)` |
+| 24 | `Service.erase(player_id, player_data, box_data)` |
+| 27 | `Service.cleanup_player(player_id)` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+Literal imports: `scripts/displayer/displayer`, `scripts/displayer/font-system`, `scripts/net-games/ui/nameplate`, `scripts/displayer/text-display`
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+No literal Net event subscriptions detected.
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+No direct Net API references detected.
+
+> Static source scan: 30 lines, SHA-256 prefix `aa47548ee39015c5`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

@@ -1,21 +1,20 @@
-# 📁 `ezlibs-scripts/ezwarps/arrow_animation_factory`
+# 📄 `scripts/ezlibs-scripts/ezwarps/arrow_animation_factory.lua`
 
-[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../ezlibs-scripts/ezwarps/arrow_animation_factory.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 17 | `create_arrow_animation(is_arriving,direction_str)` |
+| 44 | `animate(player_id)` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+Literal imports: `scripts/ezlibs-scripts/ezweather`
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+No literal Net event subscriptions detected.
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+Net API references: `animate_player_properties`, `fade_player_camera`, `get_player_area`, `get_player_position`, `move_player_camera`, `slide_player_camera`, `unlock_player_camera`
+
+> Static source scan: 93 lines, SHA-256 prefix `979f83bbdd615488`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

@@ -1,6 +1,8 @@
+> **Reference scope:** Retained reference material. External maps, assets and encounter packages were not supplied for this documentation pass; historical reports describe their original snapshot. Use the current Lua inventory and generated Tiled schema for current script declarations.
+
 # ⚔️ Nebulous Liberations — Tiled setup recipes and field requirements
 
-[🏠 Documentation home](../index.md) · [🗺️ Full Tiled class catalog](TILED_OBJECT_REFERENCE.md) · [🧩 Liberation Lua reference](../ezlibs-custom/nebulous-liberations/index.md) · [🎮 PlayerManager](../player-interface/history/manager/README.md)
+[🏠 Documentation home](../index.md) · [🗺️ Full Tiled class catalog](TILED_OBJECT_REFERENCE.md) · [🧩 Liberation Lua reference](../ezlibs-custom/nebulous-liberations/index.md) · 🎮 PlayerManager
 
 > **Evidence:** Current `scripts/ezlibs-custom/nebulous-liberations/main.lua`, `liberations/{instance,validation,enemy_config,constants,loot,camera_sequence}.lua`, the generated Tiled schema and exact property values from `areas/DEBUGLIB.tmx`, `areas/LiberationNormalMode.tmx` and `areas/default.tmx`. Examples marked **actual** reproduce objects in those files. Source-verified requirements can be stricter than class-editor defaults.
 

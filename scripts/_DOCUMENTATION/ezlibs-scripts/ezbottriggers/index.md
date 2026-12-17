@@ -1,21 +1,27 @@
-# 📁 `ezlibs-scripts/ezbottriggers`
+# 📄 `scripts/ezlibs-scripts/ezbottriggers.lua`
 
-[🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../ezlibs-scripts/ezbottriggers.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 29 | `resolve_trigger_key(trigger_object, trigger_id)` |
+| 35 | `ezbottriggers.add_radius_trigger(area_id, trigger_object, diameter_x, diameter_y, center_x, center_y, trigger_id)` |
+| 86 | `ezbottriggers.add_rectangle_trigger(area_id, trigger_object, width, height, trigger_id)` |
+| 135 | `set_bot_overlap(trigger_info, bot_id, is_inside, reason, x, y, z)` |
+| 166 | `ezbottriggers.handle_bot_move(bot_id, x, y, z, area_id)` |
+| 238 | `ezbottriggers.clear_radius_overlaps_for_bot(bot_id, reason)` |
+| 246 | `ezbottriggers.clear_rectangle_overlaps_for_bot(bot_id, reason)` |
+| 254 | `ezbottriggers.handle_bot_created(bot_id, area_id, x, y, z)` |
+| 269 | `ezbottriggers.handle_bot_removed(bot_id)` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+Literal imports: `scripts/logger/logger`, `scripts/ezlibs-scripts/ezbus`
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+No literal Net event subscriptions detected.
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+Net API references: `EventEmitter`, `get_bot_area`, `get_bot_position`
+
+> Static source scan: 292 lines, SHA-256 prefix `f4e77c440aa4d3b0`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

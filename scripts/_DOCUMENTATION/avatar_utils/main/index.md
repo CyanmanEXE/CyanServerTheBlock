@@ -1,21 +1,25 @@
-# 📁 `avatar_utils/main`
+# 📄 `scripts/avatar_utils/main.lua`
 
-[🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../avatar_utils/main.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 21 | `get_player_secret(player_id)` |
+| 28 | `update_player_avatar(player_id)` |
+| 83 | `get_player_avatar_paths(secret)` |
+| 90 | `refresh_player_avatar(player_id)` |
+| 104 | `register_bot_avatar(bot_id, sheet_texture_path, sheet_animation_path, mug_texture_path, mug_animation_path)` |
+| 122 | `get_bot_avatar_paths(bot_id)` |
+| 130 | `parse_bot_animation(bot_id, type)` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+Literal imports: `scripts/avatar_utils/avatar_utils`
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+Net event subscriptions: `player_avatar_change`
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+Net API references: `get_player_secret`, `on`
+
+> Static source scan: 158 lines, SHA-256 prefix `68f89af462e5afc5`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

@@ -2,30 +2,24 @@
 
 [🏠 Documentation home](../index.md) · [⬆ Parent folder](../index.md)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## 📘 Guides
 
-## 📂 Child references
-
-| Folder / Lua script | Reference |
+| Guide | Reference |
 |---|---|
-| `displayer` | [Open index](displayer/index.md) |
-| `font-system` | [Open index](font-system/index.md) |
-| `logging` | [Open index](logging/index.md) |
-| `nameplate` | [Open index](nameplate/index.md) |
-| `scrolling-sprite-list` | [Open index](scrolling-sprite-list/index.md) |
-| `scrolling-text-list` | [Open index](scrolling-text-list/index.md) |
-| `sliced-sprite` | [Open index](sliced-sprite/index.md) |
-| `text-display` | [Open index](text-display/index.md) |
-| `text-layout` | [Open index](text-layout/index.md) |
-| `timer-display` | [Open index](timer-display/index.md) |
-| `timer-system` | [Open index](timer-system/index.md) |
+| `readme` | [Read](readme.md) |
 
-## 📚 Guides and additional material
+## 🗂️ Components
 
-| Document | Description |
+| Component | Reference |
 |---|---|
-| [`readme.md`](readme.md) | Authored reference (check current Lua module index for source-verified APIs) |
-
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+| `displayer` | [Open](displayer/index.md) |
+| `font-system` | [Open](font-system/index.md) |
+| `logging` | [Open](logging/index.md) |
+| `nameplate` | [Open](nameplate/index.md) |
+| `scrolling-sprite-list` | [Open](scrolling-sprite-list/index.md) |
+| `scrolling-text-list` | [Open](scrolling-text-list/index.md) |
+| `sliced-sprite` | [Open](sliced-sprite/index.md) |
+| `text-display` | [Open](text-display/index.md) |
+| `text-layout` | [Open](text-layout/index.md) |
+| `timer-display` | [Open](timer-display/index.md) |
+| `timer-system` | [Open](timer-system/index.md) |

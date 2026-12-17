@@ -1,21 +1,26 @@
-# 📁 `ezlibs-scripts/ezweather`
+# 📄 `scripts/ezlibs-scripts/ezweather.lua`
 
-[🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../ezlibs-scripts/ezweather.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 25 | `ezweather.start_rain_in_area(area_id)` |
+| 51 | `ezweather.start_snow_in_area(area_id)` |
+| 77 | `ezweather.start_fog_in_area(area_id)` |
+| 98 | `fade_camera_for_players_in_area(area_id)` |
+| 105 | `ezweather.get_area_weather(area_id)` |
+| 113 | `ezweather.clear_weather_in_area(area_id)` |
+| 135 | `ezweather.handle_player_transfer(player_id)` |
+| 142 | `ezweather.handle_player_join(player_id)` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+Literal imports: `scripts/logger/logger`, `scripts/ezlibs-scripts/ezbus`
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+No literal Net event subscriptions detected.
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+Net API references: `fade_player_camera`, `get_area_custom_properties`, `get_player_area`, `list_areas`, `list_players`, `set_area_custom_property`, `set_song`
+
+> Static source scan: 149 lines, SHA-256 prefix `b1c16dc4138f3dcc`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

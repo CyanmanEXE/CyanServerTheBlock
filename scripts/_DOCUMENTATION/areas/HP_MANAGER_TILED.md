@@ -1,3 +1,5 @@
+> **Reference scope:** Retained reference material. External maps, assets and encounter packages were not supplied for this documentation pass; historical reports describe their original snapshot. Use the current Lua inventory and generated Tiled schema for current script declarations.
+
 # HP Manager — Tiled object setup
 
 [Documentation home](../index.md) · [HP Manager](../hp_manager/README.md)

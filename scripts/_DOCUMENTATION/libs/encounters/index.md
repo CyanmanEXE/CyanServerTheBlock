@@ -1,22 +1,33 @@
-# 📁 `libs/encounters`
+# 📄 `scripts/libs/encounters.lua`
 
-[🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../libs/encounters.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 8 | `lib.track_player(player_id)` |
+| 16 | `lib.drop_player(player_id)` |
+| 20 | `lib.setup(encounter_table)` |
+| 26 | `lib.setup_area(area_id, area_table)` |
+| 47 | `lib.handle_player_move(player_id, x, y, z)` |
+| 104 | `lib.initiate_direct_encounter(player_id, asset_path)` |
 
-| Folder / Lua script | Reference |
+## 🔗 Dependencies and runtime integration
+
+No literal `require` imports detected.
+
+No literal Net event subscriptions detected.
+
+Net API references: `get_player_area`, `get_player_position`, `initiate_encounter`, `is_player_busy`, `provide_asset`
+
+> Static source scan: 143 lines, SHA-256 prefix `a6ce960265fb7a07`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+
+
+
+## 📚 Complete local navigation
+
+| Component | Reference |
 |---|---|
-| — | No child folders |
-
-## 📚 Guides and additional material
-
-| Document | Description |
-|---|---|
-| [`README.md`](README.md) | Authored reference (check current Lua module index for source-verified APIs) |
-| [`SCHEMA.md`](SCHEMA.md) | Authored reference (check current Lua module index for source-verified APIs) |
-
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+| `README.md` | [Open](README.md) |
+| `SCHEMA.md` | [Open](SCHEMA.md) |

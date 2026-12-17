@@ -1,6 +1,6 @@
 # 🎮 PlayerInterface — unified player integration
 
-[🏠 Documentation home](../index.md) · [📘 API reference](API_REFERENCE.md) · [🔄 Migration](MIGRATION.md) · [🧪 Tests](TESTING.md)
+[🏠 Documentation home](../index.md) · [📘 API reference](API_REFERENCE.md) · 🔄 Migration · 🧪 Tests
 
 **Public import for every gameplay script:**
 
@@ -28,7 +28,7 @@ internal component `.lua` files are private, not additional plugins to load.
 | [`camera/camera-controller.lua`](camera/camera-controller/index.md) | Player-controlled and custom camera input + movement |
 | [`camera-focus.lua`](camera-focus/index.md) | Exclusive protected scripted camera leases |
 | [`resources/ui-suppression.lua`](resources/ui-suppression/index.md) | Reference-counted movement/HUD suppression |
-| [`tests/`](tests/index.md) | Mock-Net Lua regression checks |
+| `tests/` | Mock-Net Lua regression checks |
 
 ## 🔒 Input ownership and locks
 
@@ -60,7 +60,7 @@ inside `liberation_` and `footbomb_` instance areas.
 
 ```lua
 local Players = require("scripts/player-interface/main")
-Players.activate_free_camera(player_id, Players.CameraMode.Custom, true)
+Players.activate_free_camera(player_id, Players.CameraMode.PlayerControlled, true)
 -- Call when done, transfer, or on interruption:
 Players.deactivate_free_camera(player_id, false)
 ```
@@ -83,6 +83,14 @@ The Liberation mission retains direct scripted `Net.move_player_camera` and
 were not silently refactored to lease-based camera scopes because their
 asynchronous lifetime and multiple participants need a separate migration.
 
+## 📸 Automatic camera authority and diagnostics
+
+Gameplay imports `scripts/player-interface/main`. Each Lua environment has its own controller and ownership registries. Only `scripts/ezlibs-scripts/main.lua` calls `Players.enable_overworld_camera()` for automatic overworld activation. Do not call this bootstrap from other plugins. Explicit camera activation remains available to mission/game code. The automatic handler accepts tile button `1` (L), excludes `liberation_` and `footbomb_`/`footbomb-` areas, and checks active input ownership. Liberation uses its own mission policy in [free_camera.lua](../ezlibs-custom/nebulous-liberations/liberations/free_camera/index.md).
+
+Player-controlled movement uses tick delta, speed 5, maximum movement delta 0.075 seconds, and `moveTo` with 0.03 seconds. Activation/deactivation settle defaults are 0.20 seconds; held actions are guarded and releases are processed. Cancel or ShoulderL exits PlayerControlled mode. Scripted slides remain separate.
+
+Diagnostics are opt-in: set `CameraController.DIAGNOSTICS = true` in `camera/camera-controller.lua` for timing, or `enabled=true` in `camera-trace.lua` for global tracing, then restart. The latter writes `scripts/_DEBUGGING/_CAMERA_TRACE.log`. Timing uses the shared player-control logger. Trace identifiers and source attribution depend on sandbox support. Ownership is not shared across independent Lua environments; do not assume a local lease is a server-wide mutex.
+
 ## 🧩 Compatibility and installation
 
 All first-party Lua requires in the supplied archive have been changed to the
@@ -92,7 +100,7 @@ removed from the replacement tree. When applying a partial ZIP over an
 existing installation, physically delete those four old directories **only
 after** replacing the updated Lua imports. Any external bootstrap not included
 in the upload must load `scripts/player-interface/main` instead of the old
-camera module. See the [migration checklist](MIGRATION.md).
+camera module. See the migration checklist.
 
 **Scope:** Static inspection and mock-Net tests, not proof of live ONB client
-behavior. See [tests and live-verification checklist](TESTING.md).
+behavior. See tests and live-verification checklist.

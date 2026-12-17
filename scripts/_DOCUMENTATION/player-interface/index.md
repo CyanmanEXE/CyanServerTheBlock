@@ -1,15 +1,22 @@
-# 📁 PlayerInterface / modules
-[🏠 Documentation home](../index.md) · [🎮 Current guide](README.md)
+# 📁 `player-interface`
 
-| Component | Source/reference |
+[🏠 Documentation home](../index.md) · [⬆ Parent folder](../index.md)
+
+## 📘 Guides
+
+| Guide | Reference |
 |---|---|
-| `main.lua` | [Open](main/index.md) |
-| `control.lua` | [Open](control/index.md) |
-| `camera-focus.lua` | [Open](camera-focus/index.md) |
-| `Input internals` | [Open](input/index.md) |
-| `Camera internals` | [Open](camera/index.md) |
-| `Resources` | [Open](resources/index.md) |
-| `Tests` | [Open](tests/index.md) |
-| `Earlier guides` | [Open](history/index.md) |
+| `API_REFERENCE` | [Read](API_REFERENCE.md) |
+| `README` | [Read](README.md) |
 
-[📘 API reference](API_REFERENCE.md) · [🔄 Migration](MIGRATION.md) · [🧪 Testing](TESTING.md)
+## 🗂️ Components
+
+| Component | Reference |
+|---|---|
+| `camera` | [Open](camera/index.md) |
+| `camera-focus` | [Open](camera-focus/index.md) |
+| `camera-trace` | [Open](camera-trace/index.md) |
+| `control` | [Open](control/index.md) |
+| `input` | [Open](input/index.md) |
+| `main` | [Open](main/index.md) |
+| `resources` | [Open](resources/index.md) |

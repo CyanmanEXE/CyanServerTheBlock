@@ -1,21 +1,37 @@
-# 📁 `ezlibs-custom/nebulous-liberations/liberations/enemy_config`
+# 📄 `scripts/ezlibs-custom/nebulous-liberations/liberations/enemy_config.lua`
 
-[🏠 Documentation home](../../../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../../ezlibs-custom/nebulous-liberations/liberations/enemy_config.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 12 | `props(object)` |
+| 15 | `trim(value)` |
+| 18 | `defined(value)` |
+| 21 | `numeric(value, allow_zero)` |
+| 27 | `reference_object(area_id, source, key, accepted_types)` |
+| 57 | `index_area_defaults(area_id)` |
+| 83 | `Config.prepare_area(area_id)` |
+| 89 | `Config.clear_area(area_id)` |
+| 93 | `area_defaults(area_id, category)` |
+| 99 | `Config.resolve(area_id, source, legacy_health_property, category)` |
+| 108 | `first(layers, key, allow_zero)` |
+| 118 | `bot(key)` |
+| 119 | `enc(key)` |
+| 120 | `positive(key)` |
+| 121 | `text(value)` |
+| 122 | `bot_text(key)` |
+| 123 | `enc_text(key)` |
+| 181 | `Config.apply(enemy, cfg)` |
+| 206 | `clone(value)` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+Literal imports: `scripts/ezlibs-custom/nebulous-liberations/liberations/logger`
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+No literal Net event subscriptions detected.
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+Net API references: `get_object_by_id`, `list_objects`
+
+> Static source scan: 248 lines, SHA-256 prefix `229d7f927e5e6446`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

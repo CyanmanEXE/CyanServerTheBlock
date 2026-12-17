@@ -1,21 +1,20 @@
-# 📁 `ezlibs-scripts/ezwarps/log_in_animation`
+# 📄 `scripts/ezlibs-scripts/ezwarps/log_in_animation.lua`
 
-[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../ezlibs-scripts/ezwarps/log_in_animation.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 2 | `create_jack_in_out_animation(is_arriving)` |
+| 10 | `animate(player_id)` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+Literal imports: `scripts/logger/logger`
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+No literal Net event subscriptions detected.
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+Net API references: `animate_bot`, `animate_player_properties`, `create_bot`, `exclude_actor_for_player`, `get_player_area`, `get_player_position`, `include_actor_for_player`, `list_players`, `play_sound`, `provide_asset`, `remove_bot`, `unlock_player_camera`
+
+> Static source scan: 81 lines, SHA-256 prefix `5ec9bf0cd188dfc0`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

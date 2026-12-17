@@ -1,21 +1,34 @@
-# 📁 `net-games/dialogue/dialogue`
+# 📄 `scripts/net-games/dialogue/dialogue.lua`
 
-[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../net-games/dialogue/dialogue.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 23 | `draw_backdrop(player_id, ui)` |
+| 27 | `erase_backdrop(player_id)` |
+| 34 | `begin_session(player_id, opts)` |
+| 42 | `guard_session(session, seconds)` |
+| 48 | `session_button(session, action)` |
+| 54 | `default_opts()` |
+| 70 | `merge(a, b)` |
+| 75 | `mk_box_id(player_id, ui)` |
+| 79 | `close_instance(player_id, reason)` |
+| 116 | `finish_instance(player_id, inst)` |
+| 146 | `attach_tick()` |
+| 241 | `Dialogue.is_active(player_id)` |
+| 245 | `Dialogue.prompt_yesno(player_id, opts)` |
+| 249 | `Dialogue.prompt_menu(player_id, opts)` |
+| 253 | `Dialogue.start(player_id, script, opts)` |
+| 432 | `Dialogue.close(player_id)` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+Literal imports: `scripts/net-games/main`, `scripts/net-games/ui/nameplate-service`, `scripts/displayer/displayer`, `scripts/displayer/text-display`, `scripts/net-games/ui/textbox-surface`, `scripts/player-interface/main`, `scripts/net-games/dialogue/constants`, `scripts/net-games/dialogue/prompt`, `scripts/net-games/dialogue/prompt_vertical`, `scripts/net-games/logging`
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+Net event subscriptions: `tick`, `player_disconnect`
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+Net API references: `on`
+
+> Static source scan: 450 lines, SHA-256 prefix `2eeb025bd514aafc`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

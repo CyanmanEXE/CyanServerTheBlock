@@ -1,40 +1,53 @@
 # 📄 `scripts/player-interface/camera/camera-controller.lua`
 
-[⬆️ Modules](../../index.md) · [🎮 API](../../API_REFERENCE.md)
+[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../player-interface/camera/camera-controller.lua)
 
 ## Source-declared functions
 
 | Line | Signature |
 |---:|---|
-| 34 | `dbg(...)` |
-| 43 | `handle_player_controlled_movement(self)` |
-| 106 | `emitter_off(emitter, event, cb)` |
-| 121 | `CameraController:new(player_id, opts)` |
-| 178 | `CameraController:_bind_input()` |
-| 187 | `make_handler(kind)` |
-| 205 | `CameraController:_unbind_input()` |
-| 222 | `CameraController:_apply_repeat_delays()` |
-| 230 | `CameraController:_restore_repeat_delays()` |
-| 236 | `CameraController:set_camera_repeat_delays(first_repeat_delay, repeat_delay)` |
-| 248 | `CameraController:has_input_control()` |
-| 255 | `CameraController:_on_input_event(kind, ev)` |
-| 317 | `CameraController:handle_input()` |
-| 339 | `CameraController:activate(mode, lock_player_input)` |
-| 411 | `CameraController:deactivate(keep_camera_position)` |
-| 432 | `CameraController:destroy()` |
-| 441 | `CameraController:returnToPlayer()` |
-| 456 | `CameraController:setMode(new_mode, custom_handlers)` |
-| 470 | `CameraController:setCustomHandlers(handlers)` |
-| 477 | `CameraController:moveTo(x, y, z)` |
-| 497 | `CameraController:relativeMoveTo(dx, dy, dz)` |
-| 504 | `CameraController:pan(dx, dy, dz)` |
-| 506 | `CameraController:setPosition(new_x, new_y, new_z)` |
-| 514 | `CameraController:getPosition()` |
-| 518 | `CameraController:getPendingPosition()` |
-| 525 | `CameraController:hasPendingMove()` |
-| 530 | `CameraController:slideTo(x, y, z, duration)` |
-| 546 | `CameraController:tick(delta_time)` |
-| 555 | `CameraController:fadePlayerCamera(color, durationInSeconds)` |
-| 560 | `CameraController:shakePlayerCamera(strength, durationInSeconds)` |
+| 28 | `log(message, data)` |
+| 39 | `camera_area(self)` |
+| 44 | `report(self, force)` |
+| 60 | `sample(self, dt)` |
+| 85 | `dbg(...)` |
+| 94 | `handle_player_controlled_movement(self, dt)` |
+| 175 | `emitter_off(emitter, event, cb)` |
+| 190 | `CameraController:new(player_id, opts)` |
+| 254 | `CameraController:_bind_input()` |
+| 263 | `make_handler(kind)` |
+| 281 | `CameraController:_unbind_input()` |
+| 298 | `CameraController:_apply_repeat_delays()` |
+| 306 | `CameraController:_restore_repeat_delays()` |
+| 312 | `CameraController:set_camera_repeat_delays(first_repeat_delay, repeat_delay)` |
+| 324 | `CameraController:has_input_control()` |
+| 331 | `CameraController:_on_input_event(kind, ev)` |
+| 373 | `CameraController:handle_input()` |
+| 395 | `CameraController:activate(mode, lock_player_input)` |
+| 476 | `CameraController:deactivate(keep_camera_position, user_exit)` |
+| 508 | `CameraController:clear_exit_guard()` |
+| 514 | `CameraController:destroy()` |
+| 524 | `CameraController:returnToPlayer()` |
+| 539 | `CameraController:setMode(new_mode, custom_handlers)` |
+| 553 | `CameraController:setCustomHandlers(handlers)` |
+| 560 | `CameraController:moveTo(x, y, z, duration)` |
+| 580 | `CameraController:relativeMoveTo(dx, dy, dz)` |
+| 587 | `CameraController:pan(dx, dy, dz)` |
+| 589 | `CameraController:setPosition(new_x, new_y, new_z)` |
+| 597 | `CameraController:getPosition()` |
+| 601 | `CameraController:getPendingPosition()` |
+| 608 | `CameraController:hasPendingMove()` |
+| 613 | `CameraController:slideTo(x, y, z, duration)` |
+| 629 | `CameraController:tick(delta_time, event_token)` |
+| 670 | `CameraController:fadePlayerCamera(color, durationInSeconds)` |
+| 675 | `CameraController:shakePlayerCamera(strength, durationInSeconds)` |
 
-> Signatures are derived from the uploaded Lua code. Read the source for actual effects and error paths.
+## 🔗 Dependencies and runtime integration
+
+Literal imports: `scripts/player-interface/control`, `scripts/player-interface/camera-focus`, `scripts/player-interface/input/api`, `scripts/enum/predefined-enums`
+
+No literal Net event subscriptions detected.
+
+Net API references: `fade_player_camera`, `get_player_area`, `get_player_position`, `move_player_camera`, `shake_player_camera`, `slide_player_camera`, `track_with_player_camera`, `unlock_player_camera`
+
+> Static source scan: 679 lines, SHA-256 prefix `397c8d2a47487c8b`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

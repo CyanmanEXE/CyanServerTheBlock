@@ -1,7 +1,5 @@
 # Tiled Reference
 
-> 📡 **Verified source update — 2026-11-19:** [🗺️ Current Tiled class catalog](../areas/TILED_OBJECT_REFERENCE.md) · [⚔️ Current Liberation setup](../areas/LIBERATION_TILED_SETUP.md). The referenced source-generated indexes reflect the newly uploaded code; parts of this earlier authored narrative may describe prior versions and should be read alongside the current references.
-
 Auto-generated from `generate-ezlibs-tiled.lua`. Do not edit by hand.
 
 ## Enums
@@ -101,6 +99,7 @@ Auto-generated from `generate-ezlibs-tiled.lua`. Do not edit by hand.
 - `email`
 - `questcheck`
 - `battle_npc`
+- `encounter_chain`
 
 ### Direction
 
@@ -138,6 +137,19 @@ Auto-generated from `generate-ezlibs-tiled.lua`. Do not edit by hand.
 - `simple_charge`
 - `ranged`
 - `shockwave_line`
+- `patterned_attack`
+- `roll_heart_whip`
+- `shademan_ambush`
+- `bladia_strike`
+
+### LiberationAttackShape
+
+- `Auto`
+- `line`
+- `arc`
+- `cone`
+- `cross`
+- `diamond`
 
 ### LiberationBattleScaleScope
 
@@ -165,6 +177,13 @@ Auto-generated from `generate-ezlibs-tiled.lua`. Do not edit by hand.
 - `Dark Hole`
 - `Buffed Virus`
 - `Boss`
+
+### LiberationMovementMode
+
+- `Auto`
+- `stationary`
+- `approach`
+- `reposition`
 
 ### MysteryType
 
@@ -413,7 +432,12 @@ Placed non-player character. Set `Template Only` to use an NPC purely as a refer
 | `Mug Animation Name` | string |  | `""` | appearance | Portrait animation used while talking. |
 | `First Dialogue` | object |  | `""` | dialogue | Reference to the root Dialogue object. |
 | `Cutscene` | string |  | `""` | gameplay | Optional cutscene name. Plays before First Dialogue on the first interaction; subsequent interactions go straight to dialogue. |
+| `Date` | string |  | `""` | gameplay |  |
 | `Next Waypoint 1` | object |  | `""` | gameplay | First waypoint in the NPC's path. |
+| `Party Area` | bool |  | false | gameplay | Enable whole-map recruitment for this NPC unless a region is linked. |
+| `Party Area Trigger` | object |  | 0 | gameplay | Link a same-layer Party Area Trigger rectangle; standard Liberation Mission Prog region is 3x3 tiles. |
+| `Wait Time` | number |  | 0 | gameplay |  |
+| `Waypoint Type` | string (WaypointType) |  | `first` | gameplay |  |
 | `Player Exclusive` | bool |  | false | advanced | Only spawned for the owning player. |
 | `Quest Exclusive` | string |  | `""` | advanced | Quest name; when set, the NPC is created per-player for that quest. |
 | `Quest NPC` | bool |  | false | advanced | NPC is tied to quest state (see Quest Exclusive / Quest State). |
@@ -424,6 +448,71 @@ Placed non-player character. Set `Template Only` to use an NPC purely as a refer
 
 - `Cutscene`: Only used if a Cutscene with this Name exists in the area.
 - `Quest State`: Only used when Quest Exclusive is set. Only meaningful when `Quest Exclusive` is set.
+
+### Liberation Ability Prog
+**Category:** gameplay
+Gold Prog offering a selectable Liberation ability inventory. Uses MenuAPI gold shop, optionally displays Cost N, and marks currently owned ability Owned.
+
+| Property | Type | Required | Default | Category | Description |
+|---|---|---|---|---|---|
+| `Asset Name` | string | yes | `prog-gold` | appearance | Gold Prog OW asset name; use prog-gold. |
+| `Direction` | string (Direction) | yes | `Down` | appearance | Facing direction in the overworld. |
+| `Welcome Text` | string |  | `""` | dialogue | Optional Gold Prog greeting in a gold-tinted BNTextbox, dismissed before the gold shop opens. |
+| `Ability 1` | string | yes | `""` | gameplay | Canonical Liberation ability ID (for example HeroSwrd). Add Ability 2 through Ability 13 for all 13 choices. |
+| `Ability 10` | string |  | `""` | gameplay |  |
+| `Ability 11` | string |  | `""` | gameplay |  |
+| `Ability 12` | string |  | `""` | gameplay |  |
+| `Ability 13` | string |  | `""` | gameplay | Final optional slot for a canonical Liberation ability ID. The Gold Prog catalog currently contains 13 abilities. |
+| `Ability 2` | string |  | `""` | gameplay |  |
+| `Ability 3` | string |  | `""` | gameplay |  |
+| `Ability 4` | string |  | `""` | gameplay |  |
+| `Ability 5` | string |  | `""` | gameplay |  |
+| `Ability 6` | string |  | `""` | gameplay |  |
+| `Ability 7` | string |  | `""` | gameplay |  |
+| `Ability 8` | string |  | `""` | gameplay |  |
+| `Ability 9` | string |  | `""` | gameplay |  |
+| `Animation Name` | string |  | `""` | gameplay |  |
+| `Cost 1` | int |  | 0 | gameplay | Optional nonnegative Zenny price for Ability 1. Zero shows Free when costs enabled. |
+| `Cost 10` | int |  | 0 | gameplay |  |
+| `Cost 11` | int |  | 0 | gameplay |  |
+| `Cost 12` | int |  | 0 | gameplay |  |
+| `Cost 13` | int |  | 0 | gameplay | Optional nonnegative Zenny price for Ability 13. Zero shows Free when costs are enabled. |
+| `Cost 2` | int |  | 0 | gameplay |  |
+| `Cost 3` | int |  | 0 | gameplay |  |
+| `Cost 4` | int |  | 0 | gameplay |  |
+| `Cost 5` | int |  | 0 | gameplay |  |
+| `Cost 6` | int |  | 0 | gameplay |  |
+| `Cost 7` | int |  | 0 | gameplay |  |
+| `Cost 8` | int |  | 0 | gameplay |  |
+| `Cost 9` | int |  | 0 | gameplay |  |
+| `Dont Face Player` | bool |  | false | gameplay |  |
+| `Enable Costs` | bool |  | false | gameplay | If false (default), the cost column is blank except Owned. If true, Cost N is displayed and charged. |
+| `Mug Animation Name` | string |  | `""` | gameplay |  |
+| `Requires Unlock 1` | bool |  | false | gameplay | If true, this slot is locked until a quest awards its ability with AbilityShop.unlock(player_id, ability_id). Previously unlocked abilities can be re-equipped for free. |
+| `Requires Unlock 10` | bool |  | false | gameplay |  |
+| `Requires Unlock 11` | bool |  | false | gameplay |  |
+| `Requires Unlock 12` | bool |  | false | gameplay |  |
+| `Requires Unlock 13` | bool |  | false | gameplay | Optional quest-gated acquisition for Ability 13; requires an external unlock event. |
+| `Requires Unlock 2` | bool |  | false | gameplay |  |
+| `Requires Unlock 3` | bool |  | false | gameplay |  |
+| `Requires Unlock 4` | bool |  | false | gameplay |  |
+| `Requires Unlock 5` | bool |  | false | gameplay |  |
+| `Requires Unlock 6` | bool |  | false | gameplay |  |
+| `Requires Unlock 7` | bool |  | false | gameplay |  |
+| `Requires Unlock 8` | bool |  | false | gameplay |  |
+| `Requires Unlock 9` | bool |  | false | gameplay |  |
+| `Player Exclusive` | bool |  | false | advanced | NPC visible to its owning player. |
+| `Quest Exclusive` | string |  | `""` | advanced | Quest name for quest-gated spawning. |
+| `Quest NPC` | bool |  | false | advanced | NPC quest visibility flag. |
+| `Quest State` | string |  | `active` | advanced | Required quest state. |
+| `Template Only` | bool |  | false | advanced | NPC spawner template; do not create this NPC directly. |
+
+**Template properties:** `Ability N`, `Cost N` — add additional numbered instances manually in Tiled.
+
+**Conditional properties**
+
+- `Cost 1`: Used only when Enable Costs is true. Only meaningful when `Enable Costs` == `true`.
+- `Cost 13`: Used only when Enable Costs is true. Only meaningful when `Enable Costs` == `true`.
 
 ### Pushback NPC
 **Category:** gameplay
@@ -444,7 +533,7 @@ NPC with a moving collision zone that pushes the player.
 | `Next Waypoint 1` | object |  | `""` | gameplay |  |
 | `Player Exclusive` | bool |  | false | gameplay |  |
 | `Push Cooldown` | number |  | 0.75 | gameplay | Seconds before the same player can be pushed again. |
-| `Push Distance` | number |  | 1.0 | gameplay | Distance the player is pushed beyond the rectangle edge. |
+| `Push Distance` | number |  | 1 | gameplay | Distance the player is pushed beyond the rectangle edge. |
 | `Push Duration` | number |  | 0.28 | gameplay | Seconds the push animation lasts. |
 | `Quest Exclusive` | string |  | `""` | gameplay |  |
 | `Quest NPC` | bool |  | false | gameplay |  |
@@ -466,7 +555,7 @@ NPC with a moving collision zone that pushes the player.
 | `Collision Width` | number |  | 1.5 | gameplay | Pushback behavior collision rectangle width in tiles. |
 | `Enabled` | bool |  | true | gameplay | Allows this behavior to be disabled without deleting the behavior object. |
 | `Push Cooldown` | number |  | 0.75 | gameplay | Seconds before this NPC can push the same player again. |
-| `Push Distance` | number |  | 1.0 | gameplay | Distance to push a player beyond the collision rectangle. |
+| `Push Distance` | number |  | 1 | gameplay | Distance to push a player beyond the collision rectangle. |
 | `Push Duration` | number |  | 0.28 | gameplay | Duration of the push movement in seconds. |
 
 **Conditional properties**
@@ -587,6 +676,8 @@ Dialogue node. Many properties are type-specific; see the Conditional section.
 |---|---|---|---|---|---|
 | `Mug Animation Path` | string |  | `""` | appearance |  |
 | `Mug Texture Path` | string |  | `""` | appearance |  |
+| `Battle Lost` | object |  | `""` | dialogue | Dialogue node to follow after an encounter_chain loss or retreat. |
+| `Battle Won` | object |  | `""` | dialogue | Dialogue node to follow after a repeatable encounter_chain victory. |
 | `Body 1` | string |  | `""` | dialogue |  |
 | `Body 10` | string |  | `""` | dialogue |  |
 | `Body 2` | string |  | `""` | dialogue |  |
@@ -632,13 +723,15 @@ Dialogue node. Many properties are type-specific; see the Conditional section.
 
 - `Mug Animation Path`: Only used when Dialogue Type == 'email'. Only meaningful when `Dialogue Type` == `email`.
 - `Mug Texture Path`: Only used when Dialogue Type == 'email'. Only meaningful when `Dialogue Type` == `email`.
+- `Battle Lost`: Only meaningful when `Dialogue Type` == `encounter_chain`.
+- `Battle Won`: Only meaningful when `Dialogue Type` == `encounter_chain`.
 - `Date`: Only used by Dialogue Type 'before' or 'after'. Only meaningful when `Dialogue Type` in {`before`, `after`}.
 - `Dont Notify`: Only used by Dialogue Type 'item' or 'email'. Only meaningful when `Dialogue Type` in {`item`, `email`}.
 - `Email From`: Only used when Dialogue Type == 'email'. Only meaningful when `Dialogue Type` == `email`.
 - `Email Icon`: Only used when Dialogue Type == 'email'. Only meaningful when `Dialogue Type` == `email`.
 - `Email Id`: Only used when Dialogue Type == 'email'. Only meaningful when `Dialogue Type` == `email`.
 - `Email Title`: Only used when Dialogue Type == 'email'. Only meaningful when `Dialogue Type` == `email`.
-- `Encounter Name`: Only used when Dialogue Type == 'battle_npc'. Only meaningful when `Dialogue Type` == `battle_npc`.
+- `Encounter Name`: Used by battle_npc and encounter_chain. Only meaningful when `Dialogue Type` in {`battle_npc`, `encounter_chain`}.
 - `Event Value`: Only used by Dialogue Type 'quest_event'. Only meaningful when `Dialogue Type` == `quest_event`.
 - `Failure Message`: Only used when Dialogue Type == 'battle_npc'. Only meaningful when `Dialogue Type` == `battle_npc`.
 - `Item 1`: Only used by Dialogue Type 'item', 'itemcheck', or 'shop'. Only meaningful when `Dialogue Type` in {`item`, `itemcheck`, `shop`}.
@@ -711,7 +804,7 @@ A pressable button. Unlocks checkpoints through a referenced Unlock Behavior. Op
 | `Button Activated Behavior` | object |  | `""` | gameplay | Optional reference to an Unlock Behavior object that defines which checkpoint this button unlocks. |
 | `Button Behavior` | string (ButtonBehavior) |  | `One-Time` | gameplay | How the button reacts to player presence:<br>• Pressure Plate — active while anyone stands on it.<br>• One-Time — activates once and stays active.<br>• Toggle — flips active/inactive each press.<br>• Custom — runs a map-specific Lua script.<br>• Timed — activates, then auto-deactivates after Activated Time. |
 | `Button Deactivated Behavior` | object |  | `""` | gameplay | Optional reference to a Relock Behavior object that defines which checkpoint this button re-locks when it deactivates. |
-| `Cinematic Duration` | number |  | 1.0 | gameplay | Seconds the camera holds on the checkpoint after the unlock animation completes, before snapping back to the player. Values below 0.3 are clamped to 0.3. |
+| `Cinematic Duration` | number |  | 1 | gameplay | Seconds the camera holds on the checkpoint after the unlock animation completes, before snapping back to the player. Values below 0.3 are clamped to 0.3. |
 | `Cinematic Unlock` | bool |  | false | gameplay | If true, player-triggered unlocks lock input, smoothly pan the player's camera to the checkpoint, hold for the unlock animation, then snap the camera back to the player and release input. Requires Button Activated Behavior to reference a valid Unlock Behavior. Bot-triggered activations skip the cinematic unless `Cinematic on Bot Trigger` is also true. |
 | `Cinematic on Bot Trigger` | bool |  | false | gameplay | If true, bot (NPC) activations also play the cinematic — the camera pans for every live player in the area. Default false suppresses the cinematic on bot activations while still performing the unlock normally. Note: only meaningful when the referenced Unlock Behavior has `Area Wide = true`; a bot triggering a non-area-wide button cannot target a specific player's checkpoint state, so there is nothing for the cinematic to reveal. |
 | `Next 1` | object |  | `""` | gameplay |  |
@@ -795,7 +888,7 @@ Group of OW Button Group Members that share a satisfaction rule; owns its own ch
 | Property | Type | Required | Default | Category | Description |
 |---|---|---|---|---|---|
 | `Button 1` | object | yes | `""` | gameplay | Reference to a required OW Button Group Member. Add Button 2..N as needed in Tiled. |
-| `Cinematic Duration` | number |  | 1.0 | gameplay | Seconds the camera holds on the checkpoint after the unlock animation completes, before snapping back to the player. Values below 0.3 are clamped to 0.3. |
+| `Cinematic Duration` | number |  | 1 | gameplay | Seconds the camera holds on the checkpoint after the unlock animation completes, before snapping back to the player. Values below 0.3 are clamped to 0.3. |
 | `Cinematic Unlock` | bool |  | false | gameplay | If true, player-triggered unlocks lock input, smoothly pan the player's camera to the first Unlock Checkpoint, hold for the unlock animation, then snap the camera back to the player and release input. Requires at least one Unlock Checkpoint. Bot-triggered transitions skip the cinematic unless `Cinematic on Bot Trigger` is also true. |
 | `Cinematic on Bot Trigger` | bool |  | false | gameplay | If true, bot (NPC) transitions to the satisfied state also play the cinematic — the camera pans for every live player in the area. Default false suppresses the cinematic on bot triggers while still performing the unlock normally (via the group's `Unlock Area Wide` setting, or via area-wide fallback when no live contributor is present). |
 | `Forbidden Button 1` | object |  | `""` | gameplay | Reference to a member that must be inactive for the group to satisfy. |
@@ -844,7 +937,7 @@ A set of Button Combos; satisfying any one fires that combo's actions. Optionall
 | Property | Type | Required | Default | Category | Description |
 |---|---|---|---|---|---|
 | `Button Combo 1` | object | yes | `""` | gameplay | Reference to a Button Combo. Add Button Combo 2..N as needed — satisfying ANY one fires its actions. |
-| `Cinematic Duration` | number |  | 1.0 | gameplay | Seconds the camera holds on the checkpoint after the unlock animation completes, before snapping back to the player. Values below 0.3 are clamped to 0.3. |
+| `Cinematic Duration` | number |  | 1 | gameplay | Seconds the camera holds on the checkpoint after the unlock animation completes, before snapping back to the player. Values below 0.3 are clamped to 0.3. |
 | `Cinematic Unlock` | bool |  | false | gameplay | If true, player-triggered unlocks across any of this group's combos lock input, smoothly pan the player's camera to the first checkpoint in the matching combo, hold for the unlock animation, then snap the camera back and release input. Applies to every combo the group manages. Bot-triggered transitions skip the cinematic unless `Cinematic on Bot Trigger` is also true. |
 | `Cinematic on Bot Trigger` | bool |  | false | gameplay | If true, bot (NPC) transitions to the satisfied state also play the cinematic — the camera pans for every live player in the area. Default false suppresses the cinematic on bot triggers while still performing the unlock normally. |
 | `Combo Mode` | string (ButtonComboMode) |  | `Inclusive` | gameplay | How each referenced combo's button matches are evaluated:<br>• Inclusive — required buttons active and forbidden inactive; other group-members may be active too.<br>• Exclusive — same, but no other group-member button may be active. |
@@ -998,11 +1091,11 @@ Configuration object for a liberation mission. Liberation Tileset, Max Order Poi
 | `Liberation Tileset` | string |  | `""` | gameplay |  |
 | `Max Order Points` | number |  | 9 | gameplay | Maximum order points available in this liberation mission. Defaults to 9 when omitted; values below 1 are clamped to 1. |
 | `Minimum Target Phase Count` | number |  | 1 | gameplay |  |
-| `Respawn Area` | string |  | `""` | gameplay |  |
+| `Respawn Area` | string |  | `""` | gameplay | Mission return/respawn destination; does not enable map-wide party recruitment. |
 | `Target Phase Count` | number |  | 13 | gameplay |  |
 | `Target Player Count` | number |  | 3 | gameplay |  |
 | `Victory Lap Song` | string |  | `""` | gameplay |  |
-| `Waiting Area` | string |  | `""` | gameplay |  |
+| `Waiting Area` | string |  | `""` | gameplay | Waiting destination map. Recruitment is configured independently by Liberation Gate or explicit map properties. |
 
 ### Liberation Gate
 **Category:** gameplay
@@ -1011,6 +1104,8 @@ Interactive gate that starts the liberation mission named by `Liberation Map Fil
 | Property | Type | Required | Default | Category | Description |
 |---|---|---|---|---|---|
 | `Liberation Map File Name` | string |  | `""` | gameplay | Area ID of the liberation mission this gate starts. Must match the mission map's area ID. |
+| `Party Area` | bool |  | false | gameplay | Enable party recruitment throughout the gate's source map, unless an object reference is set. Explicit map flags can override whole-area defaults. |
+| `Party Area Trigger` | object |  | 0 | gameplay | Reference a Party Area Trigger rectangle in this same map. Takes precedence over Party Area; invalid references do not enable whole-map recruitment. |
 
 ### Spawn Point
 **Category:** gameplay
@@ -1099,8 +1194,15 @@ Reusable OW bot template, native/persistent HP and scale, AI, damage and per-tur
 | `Heal Percent Per Turn` | float |  | -1 | gameplay | Percentage of max HP to heal on each enemy turn; -1/unset inherits Boss=10% or other=0%, and explicit 0 disables. |
 | `Max HP` | int |  | 0 | gameplay | Zero/unset inherits template HP; explicit positive overrides persistent OW maximum and matching battle HP where character supports it. |
 | `OW Attack Damage` | int |  | 0 | gameplay |  |
+| `OW Attack Range` | int |  | 0 | gameplay |  |
+| `OW Attack Shape` | string (LiberationAttackShape) |  | `Auto` | gameplay |  |
 | `OW Damage Multiplier` | float |  | 0 | gameplay |  |
 | `OW Defense Multiplier` | float |  | 0 | gameplay |  |
+| `OW Movement Mode` | string (LiberationMovementMode) |  | `Auto` | gameplay |  |
+| `OW Movement Tiles` | int |  | -1 | gameplay |  |
+| `OW Step Seconds` | float |  | 0 | gameplay |  |
+| `OW Telegraph Seconds` | float |  | 0 | gameplay |  |
+| `OW Windup Seconds` | float |  | 0 | gameplay |  |
 | `Spawns` | string |  | `""` | gameplay | Enemy template registered in Liberation enemy_templates.lua. |
 | `Starting HP` | int |  | 0 | gameplay | Positive value starts the OW bot partially damaged. |
 
@@ -1130,9 +1232,16 @@ Reusable battle selection. Fixed name, category, or optional numbered Name 1..9 
 | `Heal Percent Per Turn` | float |  | -1 |  |  |
 | `Max HP` | int |  | 0 |  |  |
 | `OW Attack Damage` | int |  | 0 |  |  |
+| `OW Attack Range` | int |  | 0 |  |  |
+| `OW Attack Shape` | string (LiberationAttackShape) |  | `Auto` |  |  |
 | `OW Damage Multiplier` | float |  | 0 |  |  |
 | `OW Defense Multiplier` | float |  | 0 |  |  |
+| `OW Movement Mode` | string (LiberationMovementMode) |  | `Auto` |  |  |
+| `OW Movement Tiles` | int |  | -1 |  |  |
 | `OW Scale` | float |  | 0 |  |  |
+| `OW Step Seconds` | float |  | 0 |  |  |
+| `OW Telegraph Seconds` | float |  | 0 |  |  |
+| `OW Windup Seconds` | float |  | 0 |  |  |
 | `Spawns` | string |  | `""` |  |  |
 | `Starting HP` | int |  | 0 |  |  |
 
@@ -1148,3 +1257,33 @@ Reusable battle selection. Fixed name, category, or optional numbered Name 1..9 
 | Property | Type | Required | Default | Category | Description |
 |---|---|---|---|---|---|
 
+### Party Area
+**Category:** gameplay
+Optional map class. Both map flags default off. Explicit map properties override automatic Liberation waiting-area registration.
+
+| Property | Type | Required | Default | Category | Description |
+|---|---|---|---|---|---|
+| `Party Area` | bool |  | false | gameplay | Enable A-button player-to-player recruitment across the map. |
+| `Party Tile Prompt` | bool |  | false | gameplay | Enable recruitment on all otherwise unclaimed A-button tile interactions; prefer a dedicated Party Recruitment Trigger in maps with other tile actions. |
+
+### Party Recruitment Trigger
+**Category:** gameplay
+Rectangle or ellipse: stand inside on the same floor and press A for local party recruitment. Does not activate on entry or movement. No Party Area property required.
+
+| Property | Type | Required | Default | Category | Description |
+|---|---|---|---|---|---|
+
+### Party Recruitment Board
+**Category:** gameplay
+A-interactable map object for local party recruitment, kept in the map like a Tournament Board. No Party Area property required.
+
+| Property | Type | Required | Default | Category | Description |
+|---|---|---|---|---|---|
+
+### Party Area Trigger
+**Category:** gameplay
+Gate- or NPC-linked rectangle for regional player recruitment (standard Liberation size: 3x3 tiles). Both actors must share a region on its floor. A tile A prompt is optional; register via a Liberation Gate or NPC reference or the shared runtime API.
+
+| Property | Type | Required | Default | Category | Description |
+|---|---|---|---|---|---|
+| `Party Tile Prompt` | bool |  | true | gameplay | Allow A on the ground within the rectangle to join/create/manage a social party. Default true; false permits only player-to-player recruitment. |

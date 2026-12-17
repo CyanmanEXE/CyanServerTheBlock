@@ -1,21 +1,28 @@
-# 📁 `ezlibs-custom/nebulous-liberations/liberations/points_guage`
+# 📄 `scripts/ezlibs-custom/nebulous-liberations/liberations/points_guage.lua`
 
-[🏠 Documentation home](../../../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../../ezlibs-custom/nebulous-liberations/liberations/points_guage.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 46 | `get_styles()` |
+| 65 | `id_safe(value)` |
+| 69 | `PointsGauge:new(player_id, max_points)` |
+| 91 | `PointsGauge:_draw_base()` |
+| 102 | `PointsGauge:_draw_fill()` |
+| 121 | `PointsGauge:_draw_badge()` |
+| 150 | `PointsGauge:show()` |
+| 158 | `PointsGauge:set_value(value)` |
+| 167 | `PointsGauge:hide()` |
+| 178 | `PointsGauge:destroy()` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+Literal imports: `scripts/displayer/displayer`, `scripts/displayer/text-layout`
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+No literal Net event subscriptions detected.
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+Net API references: `player_draw_sprite`
+
+> Static source scan: 183 lines, SHA-256 prefix `0cb0d05ebf569b58`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

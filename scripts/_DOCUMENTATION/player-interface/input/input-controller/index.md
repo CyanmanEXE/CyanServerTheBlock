@@ -1,6 +1,6 @@
 # 📄 `scripts/player-interface/input/input-controller.lua`
 
-[⬆️ Modules](../../index.md) · [🎮 API](../../API_REFERENCE.md)
+[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../player-interface/input/input-controller.lua)
 
 ## Source-declared functions
 
@@ -21,41 +21,52 @@
 | 222 | `InputController:reset()` |
 | 227 | `InputController:reload(button_mappings, direction_raw_names)` |
 | 240 | `InputController:_clear_transient_state()` |
-| 253 | `InputController:destroy()` |
-| 279 | `InputController:set_repeat_delays(first_repeat_delay, repeat_delay)` |
-| 294 | `InputController:restore_repeat_delays()` |
-| 307 | `InputController:set_owned_repeat_delays(owner, first, repeat_delay)` |
-| 321 | `InputController:clear_owned_repeat_delays(owner)` |
-| 330 | `InputController:get_default_repeat_delays()` |
-| 336 | `InputController:_notify(event, payload)` |
-| 344 | `InputController:get_repeat_delays()` |
-| 352 | `InputController:on(event, callback)` |
-| 359 | `InputController:off(event, callback)` |
-| 366 | `InputController:remove_listener(event, callback)` |
-| 373 | `InputController:claim_input(owner, force)` |
-| 411 | `InputController:release_input(owner)` |
-| 438 | `InputController:has_input_control(owner)` |
-| 442 | `InputController:get_input_owner()` |
-| 446 | `InputController:_swallowing()` |
-| 450 | `InputController:_emit_edge(kind, action, state)` |
-| 474 | `InputController:handle_raw_input(events)` |
-| 495 | `InputController:_set_action_down(action, down)` |
-| 508 | `InputController:_update_logical_states()` |
-| 527 | `InputController:_update_direction()` |
-| 556 | `InputController:_synthesize_non_direction_releases()` |
-| 570 | `InputController:_process_holds(dt)` |
-| 590 | `InputController:tick(delta_time)` |
-| 608 | `can_access_input(self, owner)` |
-| 615 | `InputController:is_action_down(action, owner)` |
-| 623 | `InputController:peek_action_pressed(action, owner)` |
-| 630 | `InputController:peek_action_released(action, owner)` |
-| 637 | `InputController:peek_action_repeated(action, owner)` |
-| 644 | `InputController:is_action_pressed(action, owner)` |
-| 653 | `InputController:is_action_released(action, owner)` |
-| 662 | `InputController:is_action_repeated(action, owner)` |
-| 671 | `InputController:get_active_direction(owner)` |
-| 682 | `InputController:require_release(actions, owner)` |
-| 694 | `InputController:swallow(seconds, owner)` |
-| 702 | `InputController:consume(owner)` |
+| 255 | `InputController:destroy()` |
+| 281 | `InputController:set_repeat_delays(first_repeat_delay, repeat_delay)` |
+| 296 | `InputController:restore_repeat_delays()` |
+| 309 | `InputController:set_owned_repeat_delays(owner, first, repeat_delay)` |
+| 323 | `InputController:clear_owned_repeat_delays(owner)` |
+| 332 | `InputController:get_default_repeat_delays()` |
+| 338 | `InputController:_notify(event, payload)` |
+| 346 | `InputController:get_repeat_delays()` |
+| 354 | `InputController:on(event, callback)` |
+| 361 | `InputController:off(event, callback)` |
+| 368 | `InputController:remove_listener(event, callback)` |
+| 375 | `InputController:claim_input(owner, force)` |
+| 413 | `InputController:release_input(owner)` |
+| 440 | `InputController:has_input_control(owner)` |
+| 444 | `InputController:get_input_owner()` |
+| 448 | `InputController:_swallowing()` |
+| 452 | `InputController:_emit_edge(kind, action, state)` |
+| 479 | `InputController:handle_raw_input(events)` |
+| 528 | `InputController:_set_action_down(action, down)` |
+| 541 | `InputController:_update_logical_states()` |
+| 560 | `InputController:_update_direction()` |
+| 589 | `InputController:_synthesize_non_direction_releases()` |
+| 603 | `InputController:_process_holds(dt)` |
+| 624 | `InputController:tick(delta_time)` |
+| 642 | `can_access_input(self, owner)` |
+| 649 | `InputController:is_action_down(action, owner)` |
+| 657 | `InputController:peek_action_pressed(action, owner)` |
+| 664 | `InputController:peek_action_released(action, owner)` |
+| 671 | `InputController:peek_action_repeated(action, owner)` |
+| 678 | `InputController:is_action_pressed(action, owner)` |
+| 687 | `InputController:is_action_released(action, owner)` |
+| 696 | `InputController:is_action_repeated(action, owner)` |
+| 706 | `InputController:begin_camera_guard(seconds, owner)` |
+| 722 | `InputController:get_camera_direction(owner)` |
+| 738 | `InputController:end_camera_guard()` |
+| 743 | `InputController:get_active_direction(owner)` |
+| 754 | `InputController:require_release(actions, owner)` |
+| 766 | `InputController:swallow(seconds, owner)` |
+| 774 | `InputController:consume(owner)` |
 
-> Signatures are derived from the uploaded Lua code. Read the source for actual effects and error paths.
+## 🔗 Dependencies and runtime integration
+
+Literal imports: `scripts/utils/utility`, `scripts/player-interface/input/d-pad`
+
+No literal Net event subscriptions detected.
+
+No direct Net API references detected.
+
+> Static source scan: 782 lines, SHA-256 prefix `92302cda7098aa85`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

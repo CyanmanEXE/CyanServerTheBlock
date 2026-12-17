@@ -1,21 +1,23 @@
-# 📁 `libs/direction`
+# 📄 `scripts/libs/direction.lua`
 
-[🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../libs/direction.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 23 | `Direction.reverse(direction)` |
+| 27 | `Direction.from_points(point_a, point_b)` |
+| 39 | `Direction.diagonal_from_points(point_a, point_b)` |
+| 62 | `Direction.from_offset(x, y)` |
+| 68 | `Direction.diagonal_from_offset(x, y)` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+No literal `require` imports detected.
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+No literal Net event subscriptions detected.
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+No direct Net API references detected.
+
+> Static source scan: 86 lines, SHA-256 prefix `6af17183d741bca5`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

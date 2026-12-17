@@ -1,21 +1,20 @@
-# 📁 `ezlibs-custom/nebulous-liberations/utils/paralyze_effect`
+# 📄 `scripts/ezlibs-custom/nebulous-liberations/utils/paralyze_effect.lua`
 
-[🏠 Documentation home](../../../../index.md) · [⬆ Parent folder](../index.md)
+[🏠 Documentation home](../../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../../ezlibs-custom/nebulous-liberations/utils/paralyze_effect.lua)
 
-## 🗂️ Contents
-- [Child references](#-child-references)
-- [Guides and additional material](#-guides-and-additional-material)
+## Source-declared functions
 
-## 📂 Child references
+| Line | Signature |
+|---:|---|
+| 5 | `ParalyzeEffect:new(actor_id, area_wide_sfx)` |
+| 43 | `ParalyzeEffect:remove()` |
 
-| Folder / Lua script | Reference |
-|---|---|
-| — | No child folders |
+## 🔗 Dependencies and runtime integration
 
-## 📚 Guides and additional material
+No literal `require` imports detected.
 
-| Document | Description |
-|---|---|
-| — | No separate guides |
+No literal Net event subscriptions detected.
 
-> 📅 Rebuilt from the supplied snapshot on 2026-11-19. Source-verified function signatures live in each script reference. Historical guides remain available alongside them.
+Net API references: `create_bot`, `get_bot_area`, `get_bot_position`, `get_player_area`, `get_player_position`, `is_bot`, `is_player`, `play_sound`, `play_sound_for_player`, `remove_bot`
+
+> Static source scan: 47 lines, SHA-256 prefix `84ff932b3320a40d`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

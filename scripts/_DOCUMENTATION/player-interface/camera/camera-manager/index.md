@@ -1,6 +1,6 @@
 # 📄 `scripts/player-interface/camera/camera-manager.lua`
 
-[⬆️ Modules](../../index.md) · [🎮 API](../../API_REFERENCE.md)
+[🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../player-interface/camera/camera-manager.lua)
 
 ## Source-declared functions
 
@@ -21,4 +21,12 @@
 | 149 | `CameraManager:get_camera_position(player_id)` |
 | 162 | `CameraManager:get_pending_camera_position(player_id)` |
 
-> Signatures are derived from the uploaded Lua code. Read the source for actual effects and error paths.
+## 🔗 Dependencies and runtime integration
+
+Literal imports: `scripts/player-interface/camera/camera-controller`, `scripts/enum/predefined-enums`
+
+No literal Net event subscriptions detected.
+
+No direct Net API references detected.
+
+> Static source scan: 175 lines, SHA-256 prefix `a2fc2ee975c8c0f9`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
