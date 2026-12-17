@@ -247,6 +247,8 @@ function InputController:_clear_transient_state()
     self.repeat_actions = {}
     self.release_required = {}
     self.swallow_until = 0.0
+    self.camera_guard_until = 0
+    self.camera_blocked_axes = nil
     -- An input reset clears edges, not the active owner's repeat policy.
 end
 
@@ -450,7 +452,10 @@ end
 function InputController:_emit_edge(kind, action, state)
     if kind == "released" then self.release_required[action] = nil end
     if not self:is_active() then return end
-    if self:_swallowing() then return end
+    if self:_swallowing() then
+        if kind == "pressed" and self.time < (self.camera_guard_until or 0) then self.release_required[action]=true end
+        return
+    end
     if kind == "pressed" then
         if self.release_required[action] then
             return
@@ -474,6 +479,22 @@ end
 function InputController:handle_raw_input(events)
     if not self:is_active() then return end
     local normalized = normalize_events(events)
+    -- Move/UI aliases represent the same physical axis. A fresh edge on
+    -- either alias supersedes stale state on the other. If a packet contains
+    -- both a release and a held/pressed alias, the positive state wins.
+    local direction_updates = {}
+    for _, ev in ipairs(normalized) do
+        for dir, aliases in pairs(DPad.Directions) do
+            for _, alias in ipairs(aliases) do
+                if ev.name == alias and self.direction_raw_names[alias] then
+                    local previous = direction_updates[dir]
+                    if not previous or ev.state ~= 3 then
+                        direction_updates[dir] = ev.state == 3 and 3 or 2
+                    end
+                end
+            end
+        end
+    end
     for _, ev in ipairs(normalized) do
         local name, state = ev.name, ev.state
         self.raw_states[name] = state
@@ -485,6 +506,18 @@ function InputController:handle_raw_input(events)
                 if self.actions[action] and self.actions[action].allow_repeat then
                     self:_emit_edge("repeat", action, 4)
                 end
+            end
+        end
+    end
+    for dir, state in pairs(direction_updates) do
+        if self.camera_blocked_axes then
+            if state == 3 then self.camera_blocked_axes[dir] = nil
+            elseif self.time < (self.camera_guard_until or 0) then self.camera_blocked_axes[dir] = true end
+        end
+        for _, alias in ipairs(DPad.Directions[dir]) do
+            if self.direction_raw_names[alias] then
+                self.raw_states[alias] = state
+                self.raw_last_seen[alias] = self.time
             end
         end
     end
@@ -578,7 +611,8 @@ function InputController:_process_holds(dt)
                     and self.first_repeat_delay
                     or self.repeat_delay
                 if state.hold_time >= threshold then
-                    state.hold_time = state.hold_time - threshold
+                    -- Do not replay accumulated repeats after a slow server tick.
+                    state.hold_time = 0
                     state.repeat_phase = 1
                     self:_emit_edge("repeat", action, 4)
                 end
@@ -666,6 +700,44 @@ function InputController:is_action_repeated(action, owner)
     if self.release_required[action] or self:_swallowing() then return false end
     if self.repeat_actions[action] then self.repeat_actions[action] = nil; return true end
     return false
+end
+
+-- Camera-specific physical-axis guard; never blocks an unrelated axis.
+function InputController:begin_camera_guard(seconds, owner)
+    if not self:has_input_control(owner) then return false end
+    self.camera_guard_until = self.time + math.max(0, seconds)
+    self.camera_blocked_axes = {}
+    for dir, aliases in pairs(DPad.Directions) do
+        for _, raw in ipairs(aliases) do
+            local state = self.raw_states[raw]
+            if state == 1 or state == 2 or state == 4 then
+                self.camera_blocked_axes[dir] = true
+            end
+        end
+    end
+    for _, state in pairs(self.logical) do state.hold_time=0; state.repeat_phase=0 end
+    return true
+end
+
+function InputController:get_camera_direction(owner)
+    if not self:has_input_control(owner) or not self:is_active() or self:_swallowing() then return nil end
+    local pressed = {}
+    for dir, aliases in pairs(DPad.Directions) do
+        if not (self.camera_blocked_axes and self.camera_blocked_axes[dir]) then
+            for _, raw in ipairs(aliases) do
+                local state = self.raw_states[raw]
+                if self.direction_raw_names[raw] and (state == 1 or state == 2 or state == 4) then
+                    pressed[#pressed+1] = {name=raw}
+                end
+            end
+        end
+    end
+    return DPad.getActiveDirection(pressed, self.player_id)
+end
+
+function InputController:end_camera_guard()
+    self.camera_guard_until = 0
+    self.camera_blocked_axes = nil
 end
 
 function InputController:get_active_direction(owner)

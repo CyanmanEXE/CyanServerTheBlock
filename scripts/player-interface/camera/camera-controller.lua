@@ -14,6 +14,57 @@ local PredefinedEnums = require("scripts/enum/predefined-enums")
 local CameraMode = PredefinedEnums.CameraMode
 
 local CameraController = {}
+-- Temporary testing diagnostics, using the existing PlayerControl streams.
+CameraController.DIAGNOSTICS = true
+local logger, combined
+local ok, shared = pcall(require, "scripts/logger/logger")
+if ok then
+    local registered, err = pcall(function()
+        combined = shared.register("player_control", {console=false})
+        logger = combined:register_subsystem("camera", {console=false})
+    end)
+    if not registered then print("[CAM] logger registration failed: "..tostring(err)) end
+else print("[CAM] logger unavailable: "..tostring(shared)) end
+local function log(message, data)
+    if logger then
+        local success, err = pcall(function()
+            logger:debug_data(message, data)
+            local a=logger:flush()
+            local b=combined:flush()
+            if not a or not b then print("[CAM] shared logger flush deferred or failed") end
+        end)
+        if not success then print("[CAM] logging failed: "..tostring(err)) end
+    else print("[CAM] "..message.." area="..tostring(data.area)) end
+end
+local function camera_area(self)
+    if type(Net.get_player_area) ~= "function" then return "unknown" end
+    local ok, area = pcall(Net.get_player_area, self.player_id)
+    return ok and tostring(area) or "unknown"
+end
+local function report(self, force)
+    local t = self._timing
+    if not t or t.ticks == 0 or (not force and t.elapsed < 2) then return end
+    log("camera movement timing", {area=camera_area(self),player_id=self.player_id,
+        session_id=self.input_session and self.input_session.id,
+        interpolation="move",
+        avg_api_cpu_ms=t.commands>0 and 1000*t.api_cpu/t.commands or 0,
+        max_api_cpu_ms=1000*t.api_max,
+        ticks=t.ticks, elapsed_seconds=t.elapsed, avg_tick_ms=1000*t.elapsed/t.ticks,
+        max_tick_ms=1000*t.max, commands=t.commands,
+        commands_per_sec=t.elapsed>0 and t.commands/t.elapsed or 0,
+        max_command_gap_ms=1000*t.max_gap, focus_blocked=t.blocked,
+        pending_slide_ticks=t.pending, errors=t.errors, duplicate_ticks=t.duplicates,
+        managed_tick_listener_count=self._tick_listener_count or 0})
+    self._timing=nil
+end
+local function sample(self, dt)
+    if not (self.debug_timing or CameraController.DIAGNOSTICS) then return end
+    local t=self._timing or {elapsed=0,ticks=0,max=0,commands=0,blocked=0,errors=0,pending=0,duplicates=0,max_gap=0,api_cpu=0,api_max=0}
+    self._timing=t
+    t.elapsed=t.elapsed+dt; t.ticks=t.ticks+1; t.max=math.max(t.max,dt)
+    self._command_clock=(self._command_clock or 0)+dt
+end
+
 CameraController.DEBUG = false
 
 -- Movement constants
@@ -40,23 +91,27 @@ end
 -- --------------------------------------------------------------------------
 -- Default direction-driven movement.
 -- --------------------------------------------------------------------------
-local function handle_player_controlled_movement(self)
+local function handle_player_controlled_movement(self, dt)
     if not self.input then
         dbg("movement: no input controller bound")
         return
     end
 
     if not self:has_input_control() then return end
-    local d = self.input:get_active_direction(self.input_session.state.owner)
+    local d = self.mode == CameraMode.PlayerControlled and self.input:get_camera_direction(self.input_session.state.owner)
+        or nil
+    if self.mode ~= CameraMode.PlayerControlled then d = self.input:get_active_direction(self.input_session.state.owner) end
     dbg("movement: dir=", tostring(d),
         "release_required=", tostring(self.input.release_required[d]))
 
     if not d then return end
-    if self.input.release_required[d] then
+    if self.mode ~= CameraMode.PlayerControlled and self.input.release_required[d] then
         dbg("movement: gated by require_release, skipping")
         return
     end
 
+    local X_CAMERA_ADJUST = self.movement_speed * dt
+    local Y_CAMERA_ADJUST = self.movement_speed * dt
     local new_x = self.current_position.x
     local new_y = self.current_position.y
     local moved = false
@@ -97,7 +152,21 @@ local function handle_player_controlled_movement(self)
 
     if moved then
         dbg("movement: moveTo", new_x, new_y, self.current_position.z)
-        self:moveTo(new_x, new_y, self.current_position.z)
+        local started = self._timing and os.clock()
+        local ok = self:moveTo(new_x, new_y, self.current_position.z, self.interpolation_seconds)
+        if started and self._timing then
+            local elapsed = math.max(0, os.clock()-started)
+            self._timing.api_cpu=self._timing.api_cpu+elapsed
+            self._timing.api_max=math.max(self._timing.api_max,elapsed)
+        end
+        if self._timing then
+            if ok then
+                local t=self._timing
+                t.commands=t.commands+1
+                if self._last_command then t.max_gap=math.max(t.max_gap,self._command_clock-self._last_command) end
+                self._last_command=self._command_clock
+            else self._timing.errors=self._timing.errors+1 end
+        end
     else
         dbg("movement: unknown direction", tostring(d))
     end
@@ -157,6 +226,13 @@ function CameraController:new(player_id, opts)
         camera_color = { r = 255, g = 255, b = 255, a = 0 },
         camera_first_repeat_delay = cam_first,
         camera_repeat_delay = cam_repeat,
+        movement_speed = math.max(0, tonumber(opts.movement_speed) or 5),
+        interpolation_seconds = math.max(0, tonumber(opts.interpolation_seconds) or 0.03),
+        activation_settle_seconds = math.max(0, tonumber(opts.activation_settle_seconds) or 0.20),
+        deactivation_settle_seconds = math.max(0, tonumber(opts.deactivation_settle_seconds) or 0.20),
+        settle_remaining = 0,
+        exit_remaining = 0,
+        debug_timing = opts.debug_timing == true,
         _input_bound = false,
         _activating = false,
         _handler_pressed  = nil,
@@ -242,7 +318,7 @@ function CameraController:set_camera_repeat_delays(first_repeat_delay, repeat_de
         local n=tonumber(repeat_delay)
         if n and n>=0 then self.camera_repeat_delay=n end
     end
-    if self.is_active then self:_apply_repeat_delays() end
+    if self.is_active and self.mode==CameraMode.Custom and self.custom_handlers and self.custom_handlers.onInput then self:_apply_repeat_delays() end
 end
 
 function CameraController:has_input_control()
@@ -266,9 +342,11 @@ function CameraController:_on_input_event(kind, ev)
         "mode=", tostring(CameraMode:getName(self.mode)),
         "pending=", tostring(self:hasPendingMove()))
 
-    if ev.action == "Cancel" and kind == "pressed" then
-        dbg("_on_input_event: Cancel pressed -> deactivate")
-        self:deactivate()
+    if self.settle_remaining > 0 then return end
+    if kind == "pressed" and (ev.action == "Cancel"
+        or (ev.action == "ShoulderL" and self.mode == CameraMode.PlayerControlled)) then
+        dbg("_on_input_event: Exit button pressed -> deactivate")
+        self:deactivate(false, true)
         return
     end
 
@@ -287,30 +365,8 @@ function CameraController:_on_input_event(kind, ev)
         return
     end
 
-    -- PlayerControlled (and Custom without a handler) use direction-driven
-    -- movement with two filters:
-    --   1. Skip "released" events — during a transition, prev_direction is
-    --      already the new direction when the release is emitted, so handling
-    --      the release would double-move.
-    --   2. Only respond when ev.action matches the currently active direction,
-    --      so non-direction buttons (ShoulderL, Confirm, ...) don't trigger
-    --      movement in whatever direction happens to be held.
-    if kind == "released" then
-        dbg("_on_input_event: skipping movement for released event")
-        return
-    end
-    local active = self.input and self.input:get_active_direction(self.input_session.state.owner)
-    if not active then
-        dbg("_on_input_event: no active direction, skipping")
-        return
-    end
-    if ev.action ~= active then
-        dbg("_on_input_event: action", tostring(ev.action),
-            "does not match active direction", tostring(active), "- skipping")
-        return
-    end
+    -- Direction state is sampled by tick(), not input repeats.
 
-    handle_player_controlled_movement(self)
 end
 
 -- Legacy entry point.
@@ -319,12 +375,12 @@ function CameraController:handle_input()
     if self:hasPendingMove() then return end
 
     if self.mode == CameraMode.PlayerControlled then
-        handle_player_controlled_movement(self)
+        handle_player_controlled_movement(self, self.camera_repeat_delay or 0.03)
     elseif self.mode == CameraMode.Custom then
         if self.custom_handlers and self.custom_handlers.onInput then
             self.custom_handlers.onInput(self)
         else
-            handle_player_controlled_movement(self)
+            handle_player_controlled_movement(self, self.camera_repeat_delay or 0.03)
         end
     elseif self.mode == CameraMode.MiniMap or self.mode == CameraMode.ServerControlled then
         -- no-op
@@ -337,7 +393,7 @@ end
 -- Activation / Deactivation
 -- --------------------------------------------------------------------------
 function CameraController:activate(mode, lock_player_input)
-    if self._activating or self.is_active then return false end
+    if self._activating or self.is_active or self.exit_remaining > 0 then return false end
     local new_mode=mode or self.mode
     if not CameraMode:isValid(new_mode) then return false, "invalid camera mode" end
     self._activating=true
@@ -346,8 +402,9 @@ function CameraController:activate(mode, lock_player_input)
     -- rolls back partial capture/HUD/camera failures on session begin.
     local session,err=PlayerControl.begin(self.player_id,{
         owner="free_camera", profile="free_camera", camera="exclusive",
-        capture=capture, first_repeat_delay=self.camera_first_repeat_delay,
-        repeat_delay=self.camera_repeat_delay,
+        capture=capture,
+        first_repeat_delay=(new_mode==CameraMode.Custom and self.custom_handlers and self.custom_handlers.onInput) and self.camera_first_repeat_delay or nil,
+        repeat_delay=(new_mode==CameraMode.Custom and self.custom_handlers and self.custom_handlers.onInput) and self.camera_repeat_delay or nil,
     })
     if not session then
         self._activating=false
@@ -392,6 +449,14 @@ function CameraController:activate(mode, lock_player_input)
         self.pending_position=nil
         self.pending_seconds=0
         self.is_active=true
+        self._timing=nil
+        self._command_clock=0
+        self._last_command=nil
+        if self.mode==CameraMode.PlayerControlled then
+            self.settle_remaining=self.activation_settle_seconds
+            session:guard_input(self.settle_remaining)
+            self.input:begin_camera_guard(self.settle_remaining, session.state.owner)
+        end
         if self.mode==CameraMode.Custom and self.custom_handlers and self.custom_handlers.onActivate then
             self.custom_handlers.onActivate(self)
         end
@@ -408,13 +473,24 @@ function CameraController:activate(mode, lock_player_input)
     return true
 end
 
-function CameraController:deactivate(keep_camera_position)
+function CameraController:deactivate(keep_camera_position, user_exit)
     if not self.is_active and not self.input_session then return false end
+    report(self,true)
     self.is_active=false
     self.pending_position=nil
     self.pending_seconds=0
     local session=self.input_session
     self.input_session=nil
+    self.settle_remaining=0
+    if self.input then self.input:end_camera_guard() end
+    if session and user_exit and session:is_current() then
+        self.exit_remaining=self.deactivation_settle_seconds
+        session:guard_input(self.exit_remaining)
+        self.input:begin_camera_guard(self.exit_remaining, session.state.owner)
+        if self.input_locked and self.exit_remaining>0 then
+            self.exit_capture=PlayerControl.begin_capture_scope(self.player_id,"free_camera:settle")
+        end
+    end
     if session then
         if session.camera_handle and keep_camera_position==true then
             session.camera_handle.restore_on_release=false
@@ -429,7 +505,14 @@ function CameraController:deactivate(keep_camera_position)
     return true
 end
 
+function CameraController:clear_exit_guard()
+    self.exit_remaining=0
+    if self.input then self.input:end_camera_guard() end
+    if self.exit_capture then self.exit_capture:close(); self.exit_capture=nil end
+end
+
 function CameraController:destroy()
+    self:clear_exit_guard()
     self:deactivate(true)
     self:_unbind_input()
     if self.input and self._handler_owner_changed then
@@ -463,7 +546,7 @@ function CameraController:setMode(new_mode, custom_handlers)
     if self.is_active and self.input_session then
         local _,owner=self.input_session:input()
         if owner then self.input:require_release(CAMERA_DIRECTIONS,owner) end
-        self:_apply_repeat_delays()
+        if new_mode==CameraMode.Custom and self.custom_handlers and self.custom_handlers.onInput then self:_apply_repeat_delays() end
     end
 end
 
@@ -474,7 +557,7 @@ end
 -- --------------------------------------------------------------------------
 -- Camera movement API (unchanged)
 -- --------------------------------------------------------------------------
-function CameraController:moveTo(x, y, z)
+function CameraController:moveTo(x, y, z, duration)
     local current=CameraFocus.get_current(self.player_id)
     if (current and (not self.input_session or
         not CameraFocus.is_current(self.input_session.camera_handle))) or
@@ -486,7 +569,7 @@ function CameraController:moveTo(x, y, z)
         y = y,
         z = z or self.current_position.z or 100
     }
-    local ok,err=pcall(Net.move_player_camera,self.player_id,x,y,z or self.current_position.z or 100)
+    local ok,err=pcall(Net.move_player_camera,self.player_id,x,y,z or self.current_position.z or 100,duration or 0)
     if not ok then self.pending_position=nil; return false,err end
     self.current_position = self.pending_position
     self.pending_position = nil
@@ -543,12 +626,44 @@ function CameraController:slideTo(x, y, z, duration)
     return true
 end
 
-function CameraController:tick(delta_time)
-    if not self.pending_position then return end
-    self.pending_seconds=math.max(0,(self.pending_seconds or 0)-math.max(0,tonumber(delta_time) or 0))
-    if self.pending_seconds==0 then
+function CameraController:tick(delta_time, event_token)
+    if event_token ~= nil and self._last_tick_token == event_token then
+        if self._timing then self._timing.duplicates=self._timing.duplicates+1 end
+        return
+    end
+    self._last_tick_token=event_token
+    local dt=math.max(0,tonumber(delta_time) or 0)
+    if self.exit_remaining>0 then
+        self.exit_remaining=math.max(0,self.exit_remaining-dt)
+        if self.exit_remaining==0 then self:clear_exit_guard() end
+    end
+    if self.settle_remaining>0 then
+        self.settle_remaining=math.max(0,self.settle_remaining-dt)
+        if self.settle_remaining==0 and self.input_session and self.input_session:is_current() then
+            self.input_session:guard_input(0)
+        end
+        return
+    end
+    if self.is_active then
+        report(self,false)
+        sample(self,dt)
+        if self._timing and not self:has_input_control() then self._timing.blocked=self._timing.blocked+1 end
+    end
+    -- Retire the previous slide before issuing another; never queue slides.
+    if self.pending_position then
+        self.pending_seconds=math.max(0,(self.pending_seconds or 0)-dt)
+        if self.pending_seconds>0.000001 then
+            if self._timing then self._timing.pending=self._timing.pending+1 end
+            return
+        end
         self.current_position=self.pending_position
         self.pending_position=nil
+        self.pending_seconds=0
+    end
+    if self.is_active and self:has_input_control() and
+        (self.mode==CameraMode.PlayerControlled or (self.mode==CameraMode.Custom and
+        not (self.custom_handlers and self.custom_handlers.onInput))) then
+        if dt>0 then handle_player_controlled_movement(self,math.min(dt,0.075)) end
     end
 end
 

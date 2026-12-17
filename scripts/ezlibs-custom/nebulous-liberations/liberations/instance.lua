@@ -1,4 +1,5 @@
 local PlayerControl = require("scripts/player-interface/main")
+local FreeCamera = require("scripts/ezlibs-custom/nebulous-liberations/liberations/free_camera")
 -- instance.lua
 local SharedLogger = require("scripts/logger/logger")
 local log = SharedLogger.register("nebulous-liberations"):register_subsystem("instance")
@@ -647,6 +648,7 @@ local function convert_indestructible_panels(self)
     end
 
     if #converting == 0 then return end
+    FreeCamera.close_all(self)
 
     local sessions = {}
     for _, session in pairs(self.player_sessions) do
@@ -1216,6 +1218,7 @@ local function liberate_panel(self, player_session)
 end
 
 local function take_enemy_turn(self)
+    FreeCamera.close_all(self)
     local hold_time = .15
     local slide_time = .5
 
@@ -2266,6 +2269,7 @@ function Mission:clean_up()
         return self.disposal_promise
     end
     self.disposed = true
+    FreeCamera.close_all(self)
     log:info_data("Cleaning up liberation instance", {
         base_area_id = self.base_area_id,
         instance_area_id = self.area_id,
@@ -2495,10 +2499,13 @@ end
 
 function Mission:handle_tile_interaction(player_id, x, y, z, button)
     local player_session = self.player_sessions[player_id]
+    if FreeCamera.handle(self, player_session, player_id, button) then return end
+    if button ~= 0 or PlayerControl.is_free_camera_active(player_id) then return end
+    local camera = PlayerControl.get_camera_controller(player_id)
+    if camera and camera.exit_remaining > 0 then return end
     if not player_session or not player_session:is_active() then return end
     local panel = self:get_panel_at(player_session.player.x, player_session.player.y, player_session.player.z)
     if panel then return end
-    if button == 1 then return end
     if player_session.completed_turn or Net.is_player_in_widget(player_id) then return end
     PlayerControl.acquire_capture(player_id, "liberation:turn")
     local quiz_promise = player_session.player:select_mission_option({ "Pass", "Cancel" }, "Panel interaction")
@@ -2518,11 +2525,13 @@ function Mission:handle_tile_interaction(player_id, x, y, z, button)
 end
 
 function Mission:handle_object_interaction(player_id, object_id, button)
+    if button ~= 0 or PlayerControl.is_free_camera_active(player_id) then return end
+    local camera = PlayerControl.get_camera_controller(player_id)
+    if camera and camera.exit_remaining > 0 then return end
     local player_session = self.player_sessions[player_id]
     if not player_session or not player_session:is_active() then return end
     local panel_on_player = self:get_panel_at(player_session.player.x, player_session.player.y, player_session.player.z)
     if panel_on_player then return end
-    if button == 1 then return end
     if player_session.completed_turn or Net.is_player_in_widget(player_id) then return end
     local object = Net.get_object_by_id(self.area_id, object_id)
     if not object then

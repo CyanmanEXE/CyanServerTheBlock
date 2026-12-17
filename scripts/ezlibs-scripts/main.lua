@@ -1,3 +1,5 @@
+-- Only the ezlibs dispatcher owns automatic overworld free-camera activation.
+require("scripts/player-interface/main").enable_overworld_camera()
 local logger = require('scripts/logger/logger').register('ezlibs-main')
 local startup_start = os.clock()
 

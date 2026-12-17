@@ -127,7 +127,7 @@ assert(camera:activate(mode,true),'camera should recover from failed activate')
 local active=camera.input_session
 assert(active and active:is_current(),'camera has no managed input focus')
 local first,interval=playerctrl:get_repeat_delays()
-assert(first~=base_first or interval~=base_interval,'camera repeat policy not active')
+eq(first,base_first,'free camera must preserve first repeat');eq(interval,base_interval,'free camera must preserve repeat interval')
 -- Forced ownership theft is legacy-only, but old camera must not re-track.
 local before_forced=count('track')
 assert(playerctrl:claim_input({rogue=true},true))

@@ -404,11 +404,13 @@ local function schedule_io_retry(logger, detail)
 end
 
 function Logger:flush()
+    if self._flushing then return false end
     if #self.buffer == 0 then return true end
     if self._next_retry_at and wall_time() < self._next_retry_at then
         return false
     end
 
+    self._flushing = true
     local handle, open_error = io.open(self.filePath, 'a')
     if not handle then
         -- Directory creation is a fallback, not a prerequisite for writing.
@@ -418,12 +420,15 @@ function Logger:flush()
         if not handle then
             schedule_io_retry(self, open_error or directory_error
                 or (not directory_ok and 'directory creation failed') or 'file open failed')
+            self._flushing = false
             return false
         end
     end
 
+    local batch = self.buffer
+    self.buffer = {}
     local write_ok, write_error = pcall(function()
-        for _, entry in ipairs(self.buffer) do
+        for _, entry in ipairs(batch) do
             local wrote, err = handle:write(encode_entry(entry, self), '\n')
             if not wrote then error(err or 'write failed') end
         end
@@ -436,12 +441,14 @@ function Logger:flush()
         write_error = close_error or 'close failed'
     end
 
+    self._flushing = false
     if not write_ok then
+        for _, entry in ipairs(self.buffer) do batch[#batch+1]=entry end
+        self.buffer=batch
         schedule_io_retry(self, write_error or 'write failed')
         return false
     end
 
-    self.buffer = {}
     self.lastFlush = os.clock()
     self._io_failures = 0
     self._next_retry_at = nil

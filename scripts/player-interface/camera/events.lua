@@ -5,7 +5,17 @@ local InputAPI = require("scripts/player-interface/input/api")
 local PlayerControl = require("scripts/player-interface/control")
 local CameraMode = PredefinedEnums.CameraMode
 
+-- Protect bootstrap even if this file is explicitly re-executed.
+if CameraManager._camera_events_registered then return CameraManager end
+CameraManager._camera_events_registered = true
 local DBG = false
+CameraManager._overworld_camera_enabled = false
+function CameraManager:enable_overworld_camera()
+    if self._overworld_camera_enabled then return true end
+    self._overworld_camera_enabled = true
+    require("scripts/player-interface/camera-trace").mark_authority()
+    return true
+end
 local function dbg(...)
     if DBG then print("[CAMMAIN]", ...) end
 end
@@ -33,6 +43,7 @@ end
 
 local setupTileInteraction = function()
     Net:on("tile_interaction", function(event)
+        if not CameraManager._overworld_camera_enabled then return end
         local player_id = event.player_id
         local player_camera = CameraManager:get_controller(player_id)
         local input = InputAPI.get_controller(player_id)
@@ -84,7 +95,7 @@ local setupTileInteraction = function()
 
         if player_camera and not player_camera.is_active then
             dbg("tile_interaction: activating camera for player", tostring(player_id))
-            local activated = CameraManager:activate_camera(player_id, CameraMode.Custom, true)
+            local activated = CameraManager:activate_camera(player_id, CameraMode.PlayerControlled, true)
             dbg("tile_interaction: activation result=", tostring(activated))
         else
             dbg("tile_interaction: skipped activation (active=",
@@ -97,8 +108,9 @@ CameraManager:init(setupPlayerJoin, setupTileInteraction)
 
 Net:on("player_area_transfer", function(event)
     local controller = CameraManager.PlayerControllers[event.player_id]
-    if controller and controller.is_active then
-        controller:deactivate(true)
+    if controller then
+        controller:clear_exit_guard()
+        if controller.is_active then controller:deactivate(true) end
     end
 end)
 
@@ -106,7 +118,10 @@ end)
 -- the rendered camera completed at precisely this time.
 Net:on("tick",function(event)
     for _, controller in pairs(CameraManager.PlayerControllers) do
-        if controller and controller.tick then controller:tick(event.delta_time) end
+        if controller and controller.tick then
+            controller._tick_listener_count=1
+            controller:tick(event.delta_time,event)
+        end
     end
 end)
 

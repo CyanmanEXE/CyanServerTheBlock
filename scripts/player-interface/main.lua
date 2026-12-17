@@ -6,6 +6,8 @@
 -- Initialization is deliberately ordered: input events first, scoped player
 -- control second, free-camera listeners last. Internal components never
 -- require this file, so there is no circular module initialization.
+local CameraTrace = require("scripts/player-interface/camera-trace")
+CameraTrace.install()
 local InputAPI = require("scripts/player-interface/input/api")
 local Control = require("scripts/player-interface/control")
 local CameraManager = require("scripts/player-interface/camera/camera-manager")
@@ -92,6 +94,9 @@ end
 
 -- Import this LAST: it installs join/disconnect/tile/tick camera listeners and
 -- its callbacks can now safely use Control and InputAPI initialized above.
-require("scripts/player-interface/camera/events")
+local CameraEvents = require("scripts/player-interface/camera/events")
+function Interface.enable_overworld_camera()
+    return CameraEvents:enable_overworld_camera()
+end
 
 return Interface
