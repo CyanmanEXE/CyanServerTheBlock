@@ -157,6 +157,33 @@ local function draw_rows(st)
         local row = st.rows[index]
         if row then
             local y = L.y + (L.row_y or 0) + (slot - 1) * (L.row_advance or 13)
+            if row.roster then
+                local columns=row.roster_columns or 1
+                local width=(L._panel_width or L.fixed_width or 180)/columns
+                local function cell(c,j)
+                    if not c then return end
+                    local x=L.x+(j-1)*width
+                    local scale=L.row_scale
+                    local font=L.row_font
+                    local label=Dynamic.line(c.text)
+                    local limit=width-29-5
+                    if Dynamic.measure(label,font,scale)>limit then
+                        local suffix=label:sub(-2)==' *' and ' *' or ''
+                        label=label:sub(1,#label-#suffix)
+                        while #label>0 and Dynamic.measure(label..'...'..suffix,font,scale)>limit do
+                            label=label:gsub('[\128-\191]*$',''):sub(1,-2)
+                        end
+                        label=label..'...'..suffix
+                    end
+                    local key='roster_'..slot..'_'..j
+                    if c.icon_texture then
+                        draw_sprite(st,key,c.icon_texture,{anim_path=c.icon_anim,anim_state=c.icon_state,
+                            x=x+13,y=y+(c.icon_y_offset or 0),z=(L.z or 220)+7,scale=c.icon_scale or 0.5})
+                    end
+                    draw_text(st,key,label,x+25,y,tint_options(st.row_tint,{font=font,scale=scale,z=(L.z or 220)+5}))
+                end
+                cell(row,1); cell(row.second_cell,2)
+            else
             local text_x = L.x + (row.text_x or L.row_x or 0)
             if row.icon_texture then
                 draw_sprite(st, "row_icon_" .. slot, row.icon_texture, {
@@ -198,6 +225,7 @@ local function draw_rows(st)
                 draw_text(st, "right_" .. slot, L._scroll_dynamic and Dynamic.line(right) or tostring(right), L.x + L.right_x, y,
                     tint_options(row.right_tint or st.right_tint, { font=row.right_font or L.right_font, scale=row.right_scale and row.right_scale*(L._fit or 1) or L.right_scale, z=(L.z or 220)+5 }))
             end
+            end
         end
     end
 end
@@ -225,7 +253,8 @@ end
 
 local function draw_scroll(st)
     local L = st.scroll_render_layout or st.layout
-    if not L.scroll_texture or #st.rows <= 1 then
+    if not L.scroll_texture or #st.rows <= 1 or (L._scroll_dynamic and not st.scrollable)
+        or (L.fit_all_rows and #st.rows <= L.visible_rows) then
         return
     end
     -- Selection progress, not viewport offset. UISafe pixel-snaps the origin.

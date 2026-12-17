@@ -708,87 +708,69 @@ function TournamentManager.handle_board_interaction(player_id, board_object, are
         end
         prune_busy_queue_participants(queue)
 
-        pcall(Net.message_player, player_id, queue_summary(queue))
-        await(Async.sleep(0.1))
-        if not current_interaction() then done(); return end
-
-        if queue.status == "running" then
-            local choice = await(Async.quiz_player(player_id, "Spectate", "Cancel"))
-            if not still_current() then done(); return end
-            if choice == 0 then
-                local ok, err = spectate_active_tournament(queue, player_id)
-                if not ok then pcall(Net.message_player, player_id, err) end
-            end
-            done()
-            return
-        end
-
-        local registered=waiting_registration(player_id,"player")
-        if registered and registered.id==queue.lobby_id then
-            local options = {"Stay Registered", "Withdraw"}
-            local is_host = (registered.host_id == player_id and queue.board_type == "hosted")
-            if is_host then
-                options[#options + 1] = "Start"
-            else
-                options[#options + 1] = "Cancel"
-            end
-            local choice = await(Async.quiz_player(player_id, table.unpack(options)))
-            if not still_current() then done(); return end
-            local current=waiting_registration(player_id,"player")
-            if not current or current.id~=registered.id or queue.lobby_id~=registered.id then done(); return end
-            if choice == 1 then
-                remove_player_from_queue(player_id, false)
-            elseif choice == 2 and is_host and current.host_id==player_id then
-                pcall(Net.message_player, player_id, "Tournament starting...")
-                start_queue_tournament(queue, true)
-            end
-            done()
-            return
-        end
-
-        local watching=waiting_registration(player_id,"spectator")
-        if watching and watching.id==queue.lobby_id then
-            local choice = await(Async.quiz_player(player_id, "Keep Spectating", "Stop Spectating", "Cancel"))
-            if not still_current() then done(); return end
-            local current=waiting_registration(player_id,"spectator")
-            if choice==1 and current and current.id==watching.id then remove_waiting_spectator(player_id,false) end
-            done()
-            return
-        end
-
-        if not tournament_registration_is_open(queue) then
-            local choice = await(Async.quiz_player(player_id, "Spectate Next", "Cancel"))
-            if not still_current() then done(); return end
-            if choice == 0 then
-                local ok, err = add_waiting_spectator(queue, player_id)
-                if ok then
-                    pcall(Net.message_player, player_id, "You will spectate when the tournament starts.")
-                else
-                    pcall(Net.message_player, player_id, err)
+        local BoardMenu=require("scripts/net-game-tourney/board-menu")
+        local function rows()
+            local lobby=lobby_for(queue)
+            local members=lobby and lobby.player_ids or {}
+            local out={title="Tournament lobby ("..#members.."/8)"}
+            local roster={}
+            for _,pid in ipairs(members) do
+                local name=Net.is_player(pid) and Net.get_player_name(pid) or tostring(pid)
+                local row={id="member:"..tostring(pid),text=tostring(name)..(lobby.host_id==pid and " *" or ""),selectable=false, roster=true, text_x=25, icon_x=13}
+                if Net.is_player(pid) and Net.get_player_mugshot then
+                    local ok,mug=pcall(Net.get_player_mugshot,pid)
+                    if ok and type(mug)=="table" and mug.texture_path then
+                        row.icon_texture=mug.texture_path; row.icon_anim=mug.animation_path; row.icon_state="IDLE"
+                        row.icon_scale=0.5; row.icon_width=40; row.icon_height=40; row.icon_y_offset=-2
+                    end
                 end
+                roster[#roster+1]=row
             end
-            done()
-            return
+            local columns=#roster>4 and 2 or 1
+            for i=1,#roster,columns do
+                local row=roster[i]
+                row.roster_columns=columns
+                if columns==2 then row.second_cell=roster[i+1] end
+                out[#out+1]=row
+            end
+            local function action(id,text) out[#out+1]={id=id,text=text,highlight_tint={r=35,g=90,b=180,color_mode=2}} end
+            local registered=waiting_registration(player_id,"player")
+            local watching=waiting_registration(player_id,"spectator")
+            if queue.status=="running" then action("spectate","Spectate")
+            elseif registered and registered.id==queue.lobby_id then
+                if registered.host_id==player_id and queue.board_type=="hosted" then action("start","Start") end
+                action("withdraw","Withdraw")
+            elseif watching and watching.id==queue.lobby_id then
+                action("stay","Keep Spectating"); action("stop","Stop Spectating")
+            else
+                if tournament_registration_is_open(queue) then action("register","Register") end
+                action("next","Spectate Next")
+            end
+            action("cancel","Cancel")
+            if queue.status~="running" and SETTINGS.scheduled_enabled and is_scheduled_based(queue.board_type) then
+                out[#out+1]={id="timer",text="Starts in "..format_duration(seconds_until_next_scheduled_tournament(queue)),enabled=false}
+            end
+            return out
         end
-
-        local options = {"Register", "Spectate Next"}
-        options[#options + 1] = "Cancel"
-        local choice = await(Async.quiz_player(player_id, table.unpack(options)))
-            if not still_current() then done(); return end
-
-        if choice == 0 then
-            local ok, err = add_player_to_queue(queue, player_id)
-            if ok then
-                pcall(Net.message_player, player_id, "You are registered for the tournament.")
-            else
-                pcall(Net.message_player, player_id, err)
-            end
-        elseif choice == 1 then
-            local ok, err = add_waiting_spectator(queue, player_id)
-            if ok then
-                pcall(Net.message_player, player_id, "You will spectate when the tournament starts.")
-            else
-                pcall(Net.message_player, player_id, err)
+        while still_current() do
+            local choice=await(BoardMenu.select(player_id,rows,still_current))
+            if not still_current() or not choice or choice=="cancel" or choice=="stay" then break end
+            local allowed=false
+            for _,r in ipairs(rows()) do if r.id==choice and r.enabled~=false then allowed=true end end
+            if allowed then
+                local ok,err
+                if choice=="register" then ok,err=add_player_to_queue(queue,player_id)
+                elseif choice=="next" then ok,err=add_waiting_spectator(queue,player_id)
+                elseif choice=="withdraw" then remove_player_from_queue(player_id,false); ok=true
+                elseif choice=="stop" then remove_waiting_spectator(player_id,false); ok=true
+                elseif choice=="spectate" then
+                    ok,err=spectate_active_tournament(queue,player_id)
+                    if ok then break end
+                elseif choice=="start" then start_queue_tournament(queue,true); break end
+                if choice:sub(1,7)=="member:" then ok=true end
+                if not ok then pcall(Net.message_player,player_id,err or "Tournament action failed."); break end
+                if queue.status=="running" then break end
+                await(Async.sleep(0.15))
             end
         end
 

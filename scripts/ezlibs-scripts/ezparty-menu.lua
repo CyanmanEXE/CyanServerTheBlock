@@ -20,6 +20,8 @@ function M.rows(candidates,opts)
             row.icon_texture=mug.texture_path; row.icon_anim=mug.animation_path
             row.icon_state=opts.mugshot_state or 'IDLE'; row.icon_scale=opts.mugshot_scale or 0.5
             row.icon_width=opts.mugshot_width or 40; row.icon_height=opts.mugshot_height or 40
+            -- Align the mugshot center with the THICK font and selection cursor.
+            row.icon_y_offset=opts.mugshot_y_offset or -2
         end
         rows[#rows+1]=row
     end

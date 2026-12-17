@@ -145,7 +145,7 @@ local function geometry(st,inline_mug)
                 rh=math.max(rh,positive(row.icon_height or L.row_icon_height,16)*positive(row.icon_scale or L.row_icon_scale,1)/2+math.abs(row.icon_y_offset or L.row_icon_y_offset or 0))
             end
             local f=M.field(st,i)
-            labels=math.max(labels,x+measure(f and f.label or row.text or row.label or row.name or row.id,row.font or L.row_font,positive(row.scale,row_scale)*fit))
+            if not row.roster then labels=math.max(labels,x+measure(f and f.label or row.text or row.label or row.name or row.id,row.font or L.row_font,positive(row.scale,row_scale)*fit)) end
             rh=math.max(rh,height(row.font or L.row_font,positive(row.scale,row_scale)*fit))
             local v=right(row)
             if f then
@@ -208,6 +208,11 @@ local function geometry(st,inline_mug)
     assert(w<=available,'menu cannot fit available width')
     if fixed_width then w=available end
     local advance=ceil(math.max(L.row_advance or 13,rh+2))
+    if L.fit_all_rows then
+        local room=sh-2*margin-ceil(math.max(header.min_h,th+2*header.pad_y))-2*pad_y
+        advance=math.min(advance,math.floor(room/math.max(1,#st.rows)*2)/2)
+        assert(advance>=rh, "roster cannot fit screen height")
+    end
     local hh=ceil(math.max(header.min_h,th+2*header.pad_y))
     local max_visible=math.max(1,math.min(st.scroll_limit or 8,math.max(1,#st.rows)))
     local visible=math.min(max_visible,math.floor((sh-2*margin-hh-2*pad_y)/advance))
@@ -243,6 +248,7 @@ local function geometry(st,inline_mug)
         M.thumb_geometry(R,x,y,hh,bh,track_x,track_y,track_w,track_h,border,thumb_scale,#st.rows)
     end
     R.x,R.y,R.visible_rows=x,y,visible
+    R._panel_width=w
     R.title_text=M.title(st,visible)
     R.title_x=(w-measure(R.title_text,L.title_font,title_scale*fit))/2
     R.adjust_fields=fields
