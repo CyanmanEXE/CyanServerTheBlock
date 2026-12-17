@@ -38,6 +38,9 @@ The tournament system is a server-side Lua feature that discovers Tiled objects 
 ```text
 scripts/net-game-tourney/
   main.lua                  -- startup, Net event listeners, periodic cleanup
+  board-menu.lua            -- live MenuAPI registration and settings views
+  host-settings.lua         -- validated host choices, defaults and rule labels
+  match-rules.lua           -- shared match format, battle counts and cleanup budget
   tournament-constants.lua  -- asset paths, UI defaults, colors, audio paths
   tournament-core.lua       -- tournament rule facade and bracket initialization
   tournament-flow.lua       -- board viewers, battle execution, round progression
@@ -55,7 +58,7 @@ scripts/net-game-tourney/
 | `scripts/net-games/main` | Required by `main.lua`; initializes the net-games/displayer/input stack. Also imported as `games` by tournament UI/flow. |
 | `scripts/displayer/displayer` | Used by `tournament-ui.lua` to create text display objects via `Displayer.Text`. |
 | `Net` | Player state, areas/objects, assets, player messaging, input lock, camera fade, HUD/song/sound, and event callbacks. |
-| `Async` | Promise/coroutine support, sleeping, quiz/message prompts, encounters, PvP initiation, and awaiting. |
+| `Async` | Promise/coroutine support, sleeping, MenuAPI selection promises, encounters, PvP initiation, and awaiting. |
 | Lua standard libraries | `math`, `os`, `string`, `table`, `coroutine`, and `tonumber`/`tostring`/`pairs`/`ipairs`/`pcall`/`type` are used in ordinary Lua code. |
 
 `Async` and the local `async`/`await` wrappers are not interchangeable names. The flow and UI modules define local wrappers using `Async.promisify(coroutine.create(fn))` and `Async.await(value)`; calls such as `Async.sleep(...)` remain direct runtime calls.
@@ -122,7 +125,9 @@ The board interaction listener obtains the area using `Net.get_player_area(playe
 | `tournament-constants.lua` | Shared paths and UI configuration | Returns a constants table |
 | `tournament-core.lua` | Bracket initialization and rule-facing facade | `create_tournament`, `add_participant`, `initialize_tournament`, `record_battle`, `advance_round`, `get_winner`, cleanup/query functions |
 | `tournament-flow.lua` | Live display coordination and battles | `show_board_to_all`, `hide_board_from_all`, `run_round_battles`, `start_player_battle`, `run_tournament`, champion indicator/audio, disconnect handling |
-| `tournament-manager.lua` | Board queues, properties, join/leave/spectate, scheduled starts and rewards | `init`, `handle_board_interaction`, disconnect/transfer/battle handlers, queue queries and cleanup |
+| `tournament-manager.lua` | Board queues, properties, join/leave/spectate, hosted settings, scheduled starts and rewards | `init`, `handle_board_interaction`, `set_host_setting`, `reset_host_settings`, queue queries and cleanup |
+| `host-settings.lua` | Host-editable settings schema, validation, effective rules and menu rows | `validate`, `resolve`, `rows`, `choice_rows` |
+| `board-menu.lua` | Live MenuAPI selection and refresh | `select` |
 | `tournament-npcs.lua` | Weighted metadata roster and unique selection tracking | `get_unique_random_npc(s)`, `get_random_npc(s)`, `cleanup_tournament_npcs` |
 | `tournament-state.lua` | Central state storage, participant mapping, match results and positions | `create_tournament`, `add_participant`, `record_battle`, round and spectator functions |
 | `tournament-ui.lua` | Per-player UI rendering and visual lifecycle | `show_board`, `cleanup`, `tint_loser`, mugshot movement/squash, progress bars, music/fades, `prewarm_player` |
@@ -148,7 +153,7 @@ The modules are required by explicit paths such as `scripts/net-game-tourney/tou
 
 ### 4.2 Tournament record
 
-`State.create_tournament(config)` normalizes `config.best_of` to an integer of at least `1`, allocates an ID, and creates a record with these fields:
+`State.create_tournament(config)` normalizes `config.best_of` to a positive odd integer (even values round down), allocates an ID, and creates a record with these fields:
 
 | Field | Initial value / meaning |
 |---|---|
@@ -210,7 +215,7 @@ Returns `true` on success or `false, reason` for rejected additions. The reasons
 
 ### 4.5 Battle and match state
 
-Matches are indexed through `tournament.matches.round1`, `round2`, and `round3`. `record_battle` chooses the matching round table, rejects missing tournaments/matches and already-completed matches, and finds winner/loser participant objects by ID before recording a battle. NPC result cache keys are scoped with tournament, round, match index, and battle index; the code's cache is therefore not just keyed by an NPC's reusable ID.
+Matches are indexed through `tournament.matches.round1`, `round2`, and `round3`. `record_battle` chooses the matching round table, rejects missing tournaments/matches and already-completed matches, and verifies winner/loser IDs against the two match participants before recording a battle. The match retains participant references even when a disconnected player is no longer in the active roster. NPC result cache keys are scoped with tournament, round, match index, and battle index; the code's cache is therefore not just keyed by an NPC's reusable ID.
 
 The module also implements:
 
@@ -222,7 +227,7 @@ The module also implements:
 - `initialize_positions(...)`, `calculate_round_positions(...)`, and `update_positions(...)` — calculate and store bracket participant positions.
 - `cleanup_orphaned_tournaments(max_age_seconds)` — remove old/orphaned tournament state according to the code's age/status checks.
 
-The precise win-count and advancement conditions are implemented in the source; callers should use these state/core APIs instead of duplicating match mutations in a separate module.
+Single battle resolves after one fight. Best-of N plays exactly max(1,N−1) initial fights, then awards the series to the side with more wins; only a tied score triggers one deciding fight. First-to wins instead completes at its configured win target. Both NPC and actual battle loops use a maximum of N fights (2×target−1 for first-to). The format and length propagate to every round. The precise win-count and advancement conditions are implemented in the source; callers should use these state/core APIs instead of duplicating match mutations in a separate module.
 
 ### 4.6 Important lifecycle distinction
 
@@ -247,7 +252,11 @@ Removing a player from `player_tournaments` does not by itself prove that every 
 | `winner_money_reward` | Non-negative floored number; defaults to `0` |
 | `winner_gp_reward` | Non-negative floored number; defaults to `0` |
 | `deduct_opposing_team_gp` | True only when exactly `true` |
-| `best_of` | Floored integer of at least `1`; defaults to `1` |
+| `best_of` | Positive odd integer; even values round down, default 1 |
+| `match_format` | single, best_of or first_to; inferred from best_of if absent |
+| `first_to` | Win target for first_to; max battles is 2×target−1 |
+| `pvp_hp` | Numeric HP override (100–3000, step 100); force_pvp_hp controls application |
+| `allowed_npc_ids` | Snapshot of catalog IDs allowed in this bracket |
 
 Other configuration keys are retained in the supplied table.
 
@@ -306,9 +315,7 @@ A queue key is generated from `(area_id, object_id)` by the local `board_key` he
     key = key,
     board_id = tostring(object_id),
     area_id = area_id,
-    players = {},
-    waiting_spectators = {},
-    host_id = nil,
+    lobby_id = nil,     -- EzLobby owns host, roster, spectators and overrides
     status = "waiting",
     active_tournament_id = nil,
     created_time = os.time(),
@@ -316,7 +323,7 @@ A queue key is generated from `(area_id, object_id)` by the local `board_key` he
 }
 ```
 
-The board's area and object ID therefore distinguish queues. `get_or_create_queue` refreshes its settings from the object's `custom_properties` whenever called.
+The board's area and object ID therefore distinguish queues. `get_or_create_queue` refreshes its settings from the object's `custom_properties` whenever called. These values are board defaults; hosted overrides reside separately in EzLobby and are resolved at launch.
 
 ### 6.2 Board properties read by the manager
 
@@ -331,6 +338,7 @@ The implementation supports aliases so existing maps can use alternate property 
 | NPC pool key | `Tournament NPC Pool`, `NPC Pool` | Existing key, then `default` |
 | PvP mode | `Tournament PVP Mode`, `PVP Mode` | Existing mode, then `auto` |
 | Force PvP HP | `Tournament Force PVP HP`, `Force PVP HP` | Boolean conversion with existing setting fallback |
+| Forced HP amount | `Tournament PVP HP`, `PVP HP` | 100–3000, step 100; default 1000 |
 | Schedule period in hours | `Tournament Every Hours`, `Every Hours`, `Schedule Every Hours` | Existing value, then configured default |
 | Schedule hour offset | `Tournament Hour Offset`, `Schedule Hour Offset`, `Hour Offset` | Existing value, then configured default |
 | Schedule start minute | `Tournament Start Minute`, `Start Minute` | Existing value, then configured default |
@@ -340,7 +348,7 @@ The implementation supports aliases so existing maps can use alternate property 
 | Winner money | `Tournament Money Reward`, `Money Reward`, `Winner Money` | Existing value or `0`; floored and clamped to non-negative |
 | Winner GP | `Tournament GP Reward`, `GP Reward`, `Winner GP` | Existing value or `0`; floored and clamped to non-negative |
 | GP stakes | `Tournament GP Stakes`, `Deduct Opposing Team GP`, `GP Stakes` | Boolean conversion with existing value or `false` |
-| Best-of length | `Tournament Best Of`, `Best Of`, `Match Best Of` | Existing value or `1`; floored and clamped to at least `1` |
+| Best-of length | `Tournament Best Of`, `Best Of`, `Match Best Of` | Existing value or `1`; positive odd integer, even values round down |
 | Board behavior type | `Board Type`, `board_type`, `Type` | Lowercased string; `nil` if absent |
 
 Numeric settings are converted with `tonumber`. Boolean settings go through the local `to_bool_or` helper; consult that helper for the exact accepted string/number forms before relying on a Tiled value representation.
@@ -356,19 +364,40 @@ The source includes scheduled-based and auto-start checks. The observed behavior
 
 The scheduled path calculates a period and candidate start times using `schedule_every_hours`, `schedule_hour_offset`, start minute/second, and registration lead time. The manager also has a registration-open predicate and a scheduler loop. Exact timing should be confirmed against the implementation before configuring a live map, particularly when using custom offsets.
 
-### 6.4 Manager public functions
+### 6.4 Hosted settings and launch
+
+On a hosted board, the current waiting host may choose single battle, best-of (1, 3, 5, 7, 9), or first-to wins (2–5); select per-battle timeout (60–1800 seconds from supported presets), current or forced PvP HP (100–3000 in increments of 100), eligible NPC IDs, bracket theme and title banner. The [board menu guide](BOARD_MENU.md) lists each choice. Other players see the rules read-only. Money/GP rewards, GP stakes, scheduler and bracket capacity are not editable.
+
+Code should use the manager API rather than mutate the board queue or call EzLobby settings directly:
+
+```lua
+local Manager = require("scripts/net-game-tourney/tournament-manager")
+local ok, err = Manager.set_host_setting(area_id, board_id, host_id, "best_of", 5)
+-- nil clears an override and restores its board default:
+Manager.set_host_setting(area_id, board_id, host_id, "pvp_hp", 1700)
+Manager.set_host_setting(area_id, board_id, host_id, "pvp_hp", nil)
+local board = Manager.get_queue(area_id, board_id)
+print(board.effective_settings.best_of) -- merged defaults and overrides
+```
+
+Both mutation APIs verify the board, open lobby, host, area and availability; setting values are validated by `host-settings.lua`. Use `reset_host_settings` to clear every override. Each call returns `true` or `false, reason`. No setting changes are accepted once the tournament launches. Setting pvp_hp to a number enables the override, false retains current HP, and nil restores the board default. Setting best_of or first_to selects its corresponding format (best_of=1 selects single battle). Set allowed_npc_ids to an array of exact catalog IDs, an empty array to disallow NPCs, or nil to restore the full default pool. Overrides survive host transfer, and an empty waiting group starts fresh on its next first registration.
+
+The launch config is built from the frozen EzLobby launch roster's settings, not the latest menu selection or mutable Tiled properties. See [Host settings API](host-settings/index.md).
+
+### 6.5 Manager public functions
 
 | Function | Purpose |
 |---|---|
 | `TournamentManager.handle_board_interaction(player_id, board_object, area_id)` | Main board interaction entry point; routes the player through the queue/tournament interaction logic. |
 | `handle_player_disconnect(player_id)` | Removes/updates the player's queue and tournament participation/spectating state. |
-| `handle_player_area_transfer(player_id)` | Updates queue/tournament presence when the player changes areas. |
+| `set_host_setting(area_id, object_id, pid, key, value)` | Validates and applies one host setting; nil restores the board default. |
+| `reset_host_settings(area_id, object_id, pid)` | Clears all waiting-host overrides. |
 | `cleanup_orphaned_tournaments()` | Cleans stale tournament records and related state. |
 | `cleanup_expired_queues()` | Removes or resets expired waiting queues according to manager logic. |
 | `handle_battle_result(player_id, battle_data)` | Routes a battle-result event to the relevant tournament flow. |
 | `configure(values)` | Updates manager settings from a supplied table, according to its implementation. |
 | `scan_tournament_boards()` | Public wrapper for scanning board objects. |
-| `get_queue(area_id, object_id)` | Returns the queue for the board key when present. |
+| `get_queue(area_id, object_id)` | Returns a queue snapshot with `lobby` and `effective_settings` when present. |
 | `init()` | Initializes manager scheduling/board scanning behavior. |
 
 The file has many local helpers for queue indexing/removal, busy participant pruning, messaging, reward handling, scheduled starts, active tournament spectators, and board scanning. They are implementation details rather than public module methods.
@@ -450,7 +479,7 @@ The source includes `await_with_timeout`, enemy-survival/stat helpers, HP snapsh
 
 ### 7.6 Timeouts and readiness
 
-The manager/core configuration includes `battle_timeout_seconds`, defaulting to ten minutes in `tournament-core.lua`. The flow's `await_with_timeout` and battle readiness logic are the mechanisms to inspect when debugging hangs or stalled matches. `Net.is_player_battling` is used as a state check; the flow also validates player existence through `Net.is_player` at relevant call sites.
+The manager/core configuration includes `battle_timeout_seconds`, defaulting to ten minutes in `tournament-core.lua`. The timer starts anew for every battle, including a decider. Default orphan cleanup age is max(1800, 3 × maximum battles per match × timeout per battle + 600) seconds, covering three rounds and presentation overhead. An explicit cleanup-age override remains available. The flow's `await_with_timeout` and battle readiness logic are the mechanisms to inspect when debugging hangs or stalled matches. `Net.is_player_battling` is used as a state check; the flow also validates player existence through `Net.is_player` at relevant call sites.
 
 ---
 
@@ -538,13 +567,15 @@ The roster in this archive contains AirMan, BlastMan, BurnerMan, Colonel, Circus
 
 | Function | Behavior |
 |---|---|
-| `get_unique_random_npc(tournament_id)` | Selects an NPC not yet used by that tournament, records it, and returns a participant record with `type = "npc"`. Without a tournament ID, falls back to `get_random_npc()`. If all roster entries are used, resets that tournament's used list. |
-| `get_unique_random_npcs(tournament_id, count)` | Calls the unique selector `count` times and returns an array. |
+| `get_unique_random_npc(tournament_id, allowed_ids)` | Selects one eligible unused NPC or returns nil/reason. |
+| `get_unique_random_npcs(tournament_id, count, allowed_ids)` | Atomically samples distinct eligible NPCs without replacement; returns nil/reason when insufficient. |
+| `get_allowed_pool(ids)` | Validates an array of unique catalog IDs and returns the matching NPC records; nil means all. |
+| `get_all_ids()` | Returns a fresh array of all registered NPC IDs. |
 | `get_random_npc()` | Picks any roster entry and returns `{id, name, mugshot, weight, type="npc"}`. If the list is empty, returns the AirMan fallback record. |
 | `get_random_npcs(count)` | Returns `count` independent random selections; duplicates are possible. |
 | `cleanup_tournament_npcs(tournament_id)` | Clears that tournament's used-NPC list. Called by state deletion. |
 
-The unique selection tracker is keyed by tournament ID, not globally shared between all tournaments.
+The unique selection tracker is keyed by tournament ID, not globally shared between all tournaments. The host can allow any subset of the catalog. Launch validates that at least 8 minus the number of registered players are allowed; it never replaces excluded NPCs or duplicates them.
 
 ---
 
@@ -708,11 +739,11 @@ The argument details shown here reflect observed call sites. Optional argument t
 | `Async.promisify(co)` | Converts a coroutine into the promise form used by local `async` wrappers. |
 | `Async.await(value)` | Awaits a promise/value in local `await` wrappers. |
 | `Async.sleep(seconds)` | Yields between animation/flow steps without a blocking busy loop. |
-| `Async.quiz_player(...)` | Used for player prompts/choices in tournament interactions. |
+| `Async.create_promise(...)` | Used by the live board selection adapter. |
 | `Async.initiate_pvp(...)` | Starts a PvP battle from flow logic. |
 | `Async.initiate_encounter(...)` | Starts an encounter for a player-versus-NPC match. |
 
-Do not substitute a bare `quiz_player` for `Async.quiz_player` in these call sites. The code explicitly uses the `Async` namespace for the quiz operation.
+Board interactions use MenuAPI, not quiz prompts.
 
 ### 13.3 `games` and `Displayer`
 
@@ -833,4 +864,4 @@ This sequence summarizes the architecture; exact branches differ by board type, 
 
 ## 🏆 Registration interface
 
-Use the [live tournament board menu](BOARD_MENU.md) for the current roster and registration interface. Activity registration uses [EzLobby](../PARTY_API.md); social party membership is separate.
+Use the [live tournament board menu](BOARD_MENU.md) for the current roster, registration interface, and host settings. Activity registration uses [EzLobby](../PARTY_API.md); social party membership is separate.

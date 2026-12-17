@@ -3,6 +3,7 @@
 -- All mutation of tournament state must go through this module.
 
 local State = {}
+local MatchRules = require("scripts/net-game-tourney/match-rules")
 local EzLobby = require("scripts/ezlibs-scripts/ezlobby")
 
 -- Core tables
@@ -17,7 +18,7 @@ local next_tournament_id = 1
 
 function State.create_tournament(config)
     config = config or {}
-    config.best_of = math.max(1, math.floor(tonumber(config.best_of) or 1))
+    MatchRules.normalize(config)
 
     local id = next_tournament_id
     next_tournament_id = next_tournament_id + 1
@@ -178,14 +179,11 @@ function State.record_battle(tournament_id, round, match_index, winner_id, loser
     if not match then return false end
     if match.completed then return false end   -- already decided
 
-    -- Find participant objects
-    local winner, loser
-    for _, p in ipairs(tournament.participants) do
-        if p.id == winner_id then winner = p end
-        if p.id == loser_id then loser = p end
-        if winner and loser then break end
-    end
-    if not winner or not loser then return false end
+    if not ((winner_id==match.player1.id and loser_id==match.player2.id)
+        or (winner_id==match.player2.id and loser_id==match.player1.id)) then return false end
+
+    -- Match references are authoritative, including a disconnected player
+    -- who has already been removed from the active participant index.
 
     -- Store battle result
     match.battles = match.battles or {}
@@ -199,37 +197,11 @@ function State.record_battle(tournament_id, round, match_index, winner_id, loser
         match.wins.p2 = match.wins.p2 + 1
     end
 
-    -- Check if series is over
-    local best_of = match.best_of or 1
-    local needed = math.floor(best_of / 2) + 1
-    if match.wins.p1 >= needed then
-        match.winner = match.player1
-        match.loser = match.player2
-        match.completed = true
-    elseif match.wins.p2 >= needed then
-        match.winner = match.player2
-        match.loser = match.player1
-        match.completed = true
-    elseif #match.battles >= best_of then
-        -- If all battles played but no majority (should not happen with odd best_of)
-        -- Fallback: winner is the one with more wins
-        if match.wins.p1 > match.wins.p2 then
-            match.winner = match.player1
-            match.loser = match.player2
-        elseif match.wins.p2 > match.wins.p1 then
-            match.winner = match.player2
-            match.loser = match.player1
-        else
-            -- Tie – pick random
-            if math.random(1,2) == 1 then
-                match.winner = match.player1
-                match.loser = match.player2
-            else
-                match.winner = match.player2
-                match.loser = match.player1
-            end
-        end
-        match.completed = true
+    local side=MatchRules.winning_side(match)
+    if side then
+        match.winner=side==1 and match.player1 or match.player2
+        match.loser=side==1 and match.player2 or match.player1
+        match.completed=true
     end
 
     -- If match just became completed, mark loser eliminated
@@ -318,6 +290,7 @@ function State.advance_round(tournament_id)
                 loser = nil,
                 completed = false,
                 best_of = best_of,
+                match_format = tournament.config.match_format,
                 battles = {},
                 wins = { p1 = 0, p2 = 0 },
             },
@@ -328,6 +301,7 @@ function State.advance_round(tournament_id)
                 loser = nil,
                 completed = false,
                 best_of = best_of,
+                match_format = tournament.config.match_format,
                 battles = {},
                 wins = { p1 = 0, p2 = 0 },
             },
@@ -354,6 +328,7 @@ function State.advance_round(tournament_id)
                 loser = nil,
                 completed = false,
                 best_of = best_of,
+                match_format = tournament.config.match_format,
                 battles = {},
                 wins = { p1 = 0, p2 = 0 },
             },
@@ -507,10 +482,9 @@ end
 -- -------------------------------------------------------------------------
 
 function State.cleanup_orphaned_tournaments(max_age_seconds)
-    max_age_seconds = max_age_seconds or 1800
     local now = os.time()
     for id, tournament in pairs(tournaments) do
-        if now - tournament.created_time > max_age_seconds then
+        if now - tournament.created_time > (max_age_seconds or MatchRules.cleanup_age(tournament.config)) then
             State.delete_tournament(id)
         end
     end

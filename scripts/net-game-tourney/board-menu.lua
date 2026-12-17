@@ -26,7 +26,7 @@ Net:on('tick',function(e)
         if not ok then print('[tournament-board-menu] '..tostring(err)); if Menu.get_state(pid)==s.root then Menu.close(pid,{reason='error'}) end end
     end
 end)
-function M.select(pid,build,valid)
+function M.select(pid,build,valid,on_action)
     return Async.create_promise(function(resolve)
         if Menu.is_open(pid) then resolve(nil); return end
         local s={}; local result,finished
@@ -41,17 +41,18 @@ function M.select(pid,build,valid)
             local next_rows=build(); local key=signature(next_rows)
             if key~=last then
                 s.root.title=next_rows.title or "Tournament board"
-                Menu.set_rows(pid,next_rows,true); s.root.top_index=1; last=key
+                Menu.set_rows(pid,next_rows,true); last=key
             end
         end
         s.root=Menu.open(pid,{type='option_menu',theme='liberation',title=rows.title or 'Tournament board',rows=rows,
-            visible_rows=9,anchor='center',scrollbar=true,auto_cancel=true,close_on_select=false,
-            layout={fixed_width=180,row_advance=15,fit_all_rows=true},
+            visible_rows=rows.visible_rows or 9,anchor='center',scrollbar=true,auto_cancel=true,close_on_select=false,
+            layout={fixed_width=180,row_advance=15,fit_all_rows=rows.fit_all_rows~=false},
             on_confirm=function(row)
                 if not valid() then Menu.close(pid,{reason='scope_changed'}); return true end
                 for _,current in ipairs(build()) do
                     if current.id==row.id and current.enabled~=false and current.selectable~=false then
                         if tostring(row.id):sub(1,7)=="member:" then return true end
+                        if on_action and on_action(current) then s.refresh(); return true end
                         result=row.id; Menu.close(pid,{reason='select'}); break
                     end
                 end

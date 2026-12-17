@@ -31,57 +31,57 @@ function tournament_npcs.cleanup_tournament_npcs(tournament_id)
     used_npcs_by_tournament[tournament_id] = nil
 end
 
-function tournament_npcs.get_unique_random_npc(tournament_id)
-    if not tournament_id then
-        return tournament_npcs.get_random_npc()
+-- Returns the canonical catalog subset. nil means every registered NPC.
+-- Reject malformed lists, duplicate IDs and unknown IDs; never silently expand a filter.
+function tournament_npcs.get_allowed_pool(ids)
+    if ids==nil then ids=tournament_npcs.get_all_ids() end
+    if type(ids)~="table" then return nil,"NPC selection must be an array." end
+    local catalog,seen,pool={}, {}, {}
+    for _,npc in ipairs(tournament_npcs.NPC_LIST) do catalog[npc.id]=npc end
+    local count=0
+    for k,id in pairs(ids) do
+        if type(k)~="number" or k%1~=0 or k<1 or k>#ids or type(id)~="string"
+            or not catalog[id] or seen[id] then return nil,"Invalid or duplicate NPC selection." end
+        seen[id]=true; count=count+1
     end
-
-    if not used_npcs_by_tournament[tournament_id] then
-        used_npcs_by_tournament[tournament_id] = {}
+    if count~=#ids then return nil,"NPC selection must be a dense array." end
+    for _,npc in ipairs(tournament_npcs.NPC_LIST) do
+        if seen[npc.id] then pool[#pool+1]=npc end
     end
-
-    local used_npcs = used_npcs_by_tournament[tournament_id]
-    local available_npcs = {}
-
-    for _, npc in ipairs(tournament_npcs.NPC_LIST) do
-        local already_used = false
-        for _, used_npc in ipairs(used_npcs) do
-            if used_npc.id == npc.id then
-                already_used = true
-                break
-            end
-        end
-
-        if not already_used then
-            available_npcs[#available_npcs + 1] = npc
-        end
-    end
-
-    if #available_npcs == 0 then
-        print("[NPCs] All NPCs used for tournament " .. tournament_id .. ", resetting list")
-        used_npcs_by_tournament[tournament_id] = {}
-        used_npcs = used_npcs_by_tournament[tournament_id]
-        available_npcs = tournament_npcs.NPC_LIST
-    end
-
-    local selected_npc = available_npcs[math.random(1, #available_npcs)]
-    used_npcs[#used_npcs + 1] = selected_npc
-
-    return {
-        id = selected_npc.id,
-        name = selected_npc.name,
-        mugshot = selected_npc.mugshot,
-        weight = selected_npc.weight,
-        type = "npc",
-    }
+    return pool
 end
 
-function tournament_npcs.get_unique_random_npcs(tournament_id, count)
-    local npcs = {}
-    for _ = 1, count do
-        npcs[#npcs + 1] = tournament_npcs.get_unique_random_npc(tournament_id)
+function tournament_npcs.get_all_ids()
+    local ids={}
+    for _,npc in ipairs(tournament_npcs.NPC_LIST) do ids[#ids+1]=npc.id end
+    return ids
+end
+
+-- Atomic selection without replacement. Never falls back to excluded NPCs.
+function tournament_npcs.get_unique_random_npcs(tournament_id,count,allowed_ids)
+    if type(count)~="number" or count%1~=0 or count<0 then return nil,"Invalid NPC count." end
+    local pool,err=tournament_npcs.get_allowed_pool(allowed_ids)
+    if not pool then return nil,err end
+    local used=tournament_id and used_npcs_by_tournament[tournament_id] or {}
+    used=used or {}
+    local available={}
+    for _,npc in ipairs(pool) do
+        if not used[npc.id] then available[#available+1]=npc end
     end
+    if #available<count then return nil,"Not enough eligible NPCs to fill the bracket." end
+    local npcs={}
+    for _=1,count do
+        local npc=table.remove(available,math.random(1,#available))
+        used[npc.id]=true
+        npcs[#npcs+1]={id=npc.id,name=npc.name,mugshot=npc.mugshot,weight=npc.weight,type="npc"}
+    end
+    if tournament_id then used_npcs_by_tournament[tournament_id]=used end
     return npcs
+end
+
+function tournament_npcs.get_unique_random_npc(tournament_id,allowed_ids)
+    local selected,err=tournament_npcs.get_unique_random_npcs(tournament_id,1,allowed_ids)
+    return selected and selected[1],err
 end
 
 function tournament_npcs.get_random_npc()

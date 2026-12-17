@@ -14,6 +14,8 @@
 | Component | Reference |
 |---|---|
 | `board-menu` | [Open](board-menu/index.md) |
+| `host-settings` | [Open](host-settings/index.md) |
+| `match-rules` | [Open](match-rules/index.md) |
 | `main` | [Open](main/index.md) |
 | `tournament-constants` | [Open](tournament-constants/index.md) |
 | `tournament-core` | [Open](tournament-core/index.md) |

@@ -17,7 +17,8 @@ local await = function(value)
 end
 
 local BATTLE_TIMEOUT_SECONDS = 10 * 60
-local TOURNAMENT_PVP_HP = 1000
+local HostSettings = require("scripts/net-game-tourney/host-settings")
+local MatchRules = require("scripts/net-game-tourney/match-rules")
 local FADE_SECONDS = 0.3
 
 local presentation_state = {}
@@ -326,9 +327,9 @@ local function restore_hp(player_id, state)
     end
 end
 
-local function force_pvp_hp(player_id)
-    pcall(Net.set_player_max_health, player_id, TOURNAMENT_PVP_HP)
-    pcall(Net.set_player_health, player_id, TOURNAMENT_PVP_HP)
+local function force_pvp_hp(player_id, hp)
+    pcall(Net.set_player_max_health, player_id, hp)
+    pcall(Net.set_player_health, player_id, hp)
 end
 
 local function tournament_should_force_pvp_hp(tournament)
@@ -393,8 +394,10 @@ local function run_player_vs_player(tournament, match)
         local hp2 = get_hp_state(p2)
 
         if force_hp then
-            force_pvp_hp(p1)
-            force_pvp_hp(p2)
+            local hp=tournament.config.pvp_hp
+            if type(hp)~="number" or not HostSettings.validate("pvp_hp",hp) then hp=HostSettings.PVP_HP_DEFAULT end
+            force_pvp_hp(p1,hp)
+            force_pvp_hp(p2,hp)
         end
 
         pcall(PlayerControl.acquire_capture, p1, "net-game-tourney/tournament-flow")
@@ -526,8 +529,9 @@ function TournamentFlow.resolve_npc_battle(tournament_id, round, match_index, ma
         local tournament = State.get_tournament(tournament_id)
         if not tournament then return end
 
-        local best_of = match.best_of or 1
-        for battle_index = 1, best_of do
+        local max_battles = MatchRules.max_battles(match)
+        for battle_index = 1, max_battles do
+            if match.completed then break end
             local result = TournamentCore.get_npc_battle_result(
                 tournament_id,
                 round,
@@ -547,7 +551,7 @@ function TournamentFlow.resolve_npc_battle(tournament_id, round, match_index, ma
                 )
             end
             -- Small delay between battles if requested
-            if battle_index < best_of then
+            if not match.completed and battle_index < max_battles then
                 await(Async.sleep(0.25))
             end
         end
@@ -559,9 +563,8 @@ function TournamentFlow.start_player_battle(tournament_id, round, match_index, m
         local tournament = State.get_tournament(tournament_id)
         if not tournament then return end
 
-        local best_of = match.best_of or 1
-
-        for battle_index = 1, best_of do
+        local max_battles = MatchRules.max_battles(match)
+        for battle_index = 1, max_battles do
             -- Skip if match already completed (should not happen)
             if match.completed then break end
 
@@ -593,7 +596,7 @@ function TournamentFlow.start_player_battle(tournament_id, round, match_index, m
             if match.completed then break end
 
             -- Short pause between battles
-            if battle_index < best_of then
+            if not match.completed and battle_index < max_battles then
                 await(Async.sleep(0.5))
             end
         end

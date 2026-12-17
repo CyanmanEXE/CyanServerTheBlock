@@ -200,3 +200,50 @@ for _,kind in ipairs({'scroll_list','compact_menu','info_window','confirm_prompt
     close()
 end
 print('PASS: all stock dynamic types, profile panel, fixed-track seam alignment, cleanup')
+
+-- Tournament settings use the real board menu adapter and real dynamic renderer.
+local Host=require('scripts/net-game-tourney/host-settings')
+local Board=require('scripts/net-game-tourney/board-menu')
+local config=Host.resolve({board_type='hosted',best_of=3,theme='red_orange_bn4'}, {})
+local function check_board_geometry()
+    local st=assert(Menu.get_state(p))
+    local geo=assert(st.scroll_geometry)
+    equal(geo.w,180)
+    assert(geo.x>=0 and geo.y>=0 and geo.x+geo.w<=240 and geo.y+geo.hh+geo.bh<=160)
+    assert(st.scrollable and geo.layout.visible_rows<=6)
+    return st,geo
+end
+local settings=Board.select(p,function() return Host.rows(config,true) end,function() return true end)
+local st=check_board_geometry()
+assert(st.rows[2].right=='3')
+config.best_of=5; emit('tick',{delta_time=.25})
+assert(st.rows[2].right=='5')
+close(); assert(settings.state=='fulfilled')
+local choices=Board.select(p,function() return Host.choice_rows('best_of',config,{best_of=5}) end,function() return true end)
+st,g=check_board_geometry()
+assert(#st.rows==7 and g.layout.visible_rows<#st.rows)
+st.cursor=6; st.top_index=2; Menu.refresh(p); tick()
+assert(Menu.get_state(p)==st)
+st.on_confirm(st.rows[6]); tick()
+assert(choices.state=='fulfilled' and not Menu.is_open(p))
+assert(next(live)==nil and next(glyphs)==nil and next(sprites)==nil)
+print('PASS: tournament settings live refresh, fixed width, scrollable best-of choices, confirm and cleanup')
+
+-- Real board-menu inline action does not close or reset the NPC list.
+local npcpool=require('scripts/net-game-tourney/tournament-npcs')
+local npcids=npcpool.get_all_ids()
+local toggles=0
+local npcpromise=Board.select(p,function() return Host.npc_rows(config,1) end,function() return true end,function(row)
+    if row.id:sub(1,4)~='npc:' then return false end
+    local id=row.id:sub(5)
+    for i,v in ipairs(config.allowed_npc_ids) do if v==id then table.remove(config.allowed_npc_ids,i); break end end
+    toggles=toggles+1
+    return true
+end)
+st,g=check_board_geometry()
+assert(#st.rows==#npcids+4 and st.rows[4].right=='On')
+st.cursor=10; st.top_index=6; Menu.refresh(p); tick()
+st.on_confirm(st.rows[10]); tick()
+assert(toggles==1 and Menu.get_state(p)==st and st.cursor==10 and st.rows[10].right=='Off')
+close(); assert(npcpromise.state=='fulfilled')
+print('PASS: NPC toggle, live counter, retained scroll, fixed width and cleanup')

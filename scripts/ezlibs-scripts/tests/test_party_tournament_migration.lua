@@ -1,8 +1,12 @@
--- Actual tournament manager, core, and state; mock UI/battle and authored board.
-local choice,started
+-- Real manager, EzLobby, core, state and flow. Mock only runtime/UI.
+local started, choices, check_rows
 local area={A="hub",B="hub",C="hub",D="hub"}
 local live={A=true,B=true,C=true,D=true}
-local board={id=1,type="Tournament Board",custom_properties={["Board Type"]="hosted"}}
+local board={id=1,type="Tournament Board",custom_properties={
+    ["Board Type"]="hosted",["Tournament Best Of"]=3,["Tournament Force PVP HP"]=false,
+    ["Tournament Battle Timeout Seconds"]=600
+}}
+local board2={id=2,type="Tournament Board",custom_properties={["Board Type"]="scheduled",["Tournament Best Of"]=5}}
 Net={
     is_player=function(pid) return live[pid]==true end,
     get_player_area=function(pid) return area[pid] end,
@@ -10,47 +14,236 @@ Net={
     get_player_secret=function(pid) return "secret-"..pid end,
     get_player_mugshot=function() return {} end,
     list_areas=function() return {"hub"} end,
-    list_objects=function() return {1} end,
-    get_object_by_id=function() return board end,
+    list_objects=function() return {1,2} end,
+    get_object_by_id=function(_,id) return id==1 and board or board2 end,
     message_player=function() end,
     on=function() end
 }
 Async={
-    promisify=function(co) local ok,err=coroutine.resume(co); assert(ok,err) end,
-    await=function(v) return v end, sleep=function() end,
-    quiz_player=function() return choice end
+    promisify=function(co) local ok,v,w=coroutine.resume(co); assert(ok,v); return {mock_promise=true,v=v,w=w} end,
+    await=function(v) if type(v)=="table" and v.mock_promise then return v.v,v.w end; return v end, sleep=function() end
 }
-package.preload["scripts/net-game-tourney/tournament-flow"]=function() return {
-    run_tournament=function(id) started=id end,handle_player_disconnect=function() end
-} end
-package.preload["scripts/net-game-tourney/tournament-ui"]=function() return {} end
-package.preload["scripts/net-game-tourney/tournament-npcs"]=function() return {
-    get_unique_random_npcs=function(_,n) local a={} for i=1,n do a[i]={id="NPC"..i,name="NPC"..i,type="npc"} end return a end,
-    cleanup_tournament_npcs=function() end
-} end
-package.preload["scripts/net-game-tourney/ui-pos"]=function() return {
+package.loaded["scripts/ezlibs-scripts/ezmapinstance"]={get_for_player=function() end}
+package.loaded["scripts/player-interface/main"]={}
+package.loaded["scripts/net-game-tourney/tournament-ui"]={}
+package.loaded["scripts/net-game-tourney/ui-pos"]={
     get_mugshot_positions=function() local a={} for i=1,8 do a[i]={x=i,y=1} end return a end
-} end
+}
+local function find(rows,id)
+    for _,r in ipairs(rows) do if r.id==id then return r end end
+end
+package.loaded["scripts/net-game-tourney/board-menu"]={
+    select=function(pid,build,valid,on_action)
+        while valid() do
+        local rows=build()
+        if check_rows then check_rows(pid,rows) end
+        local chosen=table.remove(choices,1)
+        if type(chosen)=="function" then return chosen(pid,rows,valid) end
+        if not chosen then return nil end
+        local row=assert(find(rows,chosen),"Missing menu action: "..chosen)
+        assert(row.selectable~=false and row.enabled~=false,"Disabled action: "..chosen)
+        if not on_action or not on_action(row) then return chosen end
+        end
+    end
+}
 local L=require("scripts/ezlibs-scripts/ezlobby")
 local Manager=require("scripts/net-game-tourney/tournament-manager")
 local State=require("scripts/net-game-tourney/tournament-state")
+local Core=require("scripts/net-game-tourney/tournament-core")
+local NPCs=require("scripts/net-game-tourney/tournament-npcs")
+local Rules=require("scripts/net-game-tourney/match-rules")
+local Flow=require("scripts/net-game-tourney/tournament-flow")
+Flow.run_tournament=function(id) started=id end
 Manager.init()
-local function interact(pid,response) choice=response; Manager.handle_board_interaction(pid,board,"hub") end
-local function lobby() return Manager.get_queue("hub",1).lobby end
--- Hosted board config uses "Board Type"; accept actual authored spelling below.
-assert(Manager.get_queue("hub",1).board_type=="hosted")
-interact("A",0); interact("B",0); interact("C",1)
+local function interact(pid,...)
+    choices={...}
+    Manager.handle_board_interaction(pid,board,"hub")
+    assert(#choices==0,"Unconsumed menu actions: "..#choices)
+end
+local function queue() return Manager.get_queue("hub",1) end
+local function lobby() return queue().lobby end
+local function config() return queue().effective_settings end
+local function set(pid,key,value,id) return Manager.set_host_setting("hub",id or 1,pid,key,value) end
+
+assert(config().best_of==3 and config().force_pvp_hp==false)
+interact("A","register"); interact("B","register"); interact("C","next")
 assert(lobby().host_id=="A" and #lobby().player_ids==2 and #lobby().spectator_ids==1)
+assert(not set("B","best_of",5)); assert(not set("C","best_of",5))
+assert(not set("A","best_of",4)); assert(not set("A","best_of",0)); assert(not set("A","best_of",2.5))
+assert(not set("A","winner_money_reward",1000000))
+assert(not set("A","theme","unknown"))
+assert(not set("A","best_of",5,2))
 local other=assert(L.create("footbomb")); assert(not L.join(other.id,"A"))
-interact("A",1); assert(lobby().host_id=="B")
-interact("B",2); assert(started)
+interact("A","settings","best_of","value:3","pvp_hp","value:16","battle_timeout_seconds","value:4","theme","value:2","title_banner_key","value:3","cancel","cancel")
+assert(config().best_of==5 and config().force_pvp_hp==true and config().pvp_hp==1500 and config().battle_timeout_seconds==300)
+assert(config().theme=="blue_bn4" and config().title_banner_key=="eagle")
+-- A rescan must not overwrite the active lobby overrides.
+Manager.scan_tournament_boards()
+assert(config().best_of==5 and queue().best_of==3)
+check_rows=function(_,rows)
+    if rows.title=="Tournament rules" then
+        local r=assert(find(rows,"best_of")); assert(r.right=="5" and r.selectable==false)
+        assert(not find(rows,"reset"))
+    elseif rows.title:match("Tournament lobby") then
+        assert(find(rows,"settings").right=="BO5")
+        assert(find(rows,"settings").text=="View Rules")
+        assert(not find(rows,"start"))
+    end
+end
+interact("B","settings","cancel","cancel"); interact("C","settings","cancel","cancel")
+check_rows=nil
+assert(set("A","force_pvp_hp",false)); assert(config().force_pvp_hp==false)
+assert(set("A","force_pvp_hp",nil)); assert(config().force_pvp_hp==false)
+-- Simulate host transfer while a choice menu is open. The stale choice cannot mutate.
+interact("A","settings","best_of",function(_,_,valid)
+    assert(L.set_host(lobby().id,"A","B")); assert(not valid()); return "value:5"
+end,"cancel")
+assert(config().best_of==5 and lobby().host_id=="B")
+assert(not set("A","best_of",9))
+interact("A","withdraw")
+assert(lobby().host_id=="B" and config().best_of==5)
+interact("B","settings","reset","cancel","cancel")
+assert(config().best_of==3 and config().theme=="red_orange_bn4")
+assert(set("B","best_of",5)); assert(set("B","pvp_hp",1700))
+assert(not set("B","pvp_hp",1750)); assert(not set("B","pvp_hp",3100))
+assert(set("B","match_format","single") and config().best_of==1)
+assert(set("B","first_to",4) and config().best_of==7 and config().match_format=="first_to")
+assert(set("B","match_format","best_of") and config().best_of==5)
+local ids=NPCs.get_all_ids()
+assert(not set("A","allowed_npc_ids",{}))
+assert(not set("B","allowed_npc_ids",{ids[1],ids[1]}))
+assert(not set("B","allowed_npc_ids",{"unknown"}))
+interact("B","settings","allowed_npc_ids","npc_none","npc:"..ids[1],"npc:"..ids[2],"npc:"..ids[3],"npc:"..ids[4],"npc:"..ids[5],"npc:"..ids[6],"cancel","cancel","cancel")
+assert(#config().allowed_npc_ids==6)
+interact("B","start"); assert(not started and lobby().state=="open")
+interact("B","settings","allowed_npc_ids","npc:"..ids[7],"cancel","cancel","cancel")
+assert(#config().allowed_npc_ids==7)
+assert(set("B","theme","blue_bn4")); assert(set("B","battle_timeout_seconds",300))
+interact("B","start"); assert(started)
 local t=assert(State.get_tournament(started)); assert(#t.participants==8 and t.spectators.C)
-assert(lobby().state=="active")
-interact("D",0); assert(t.spectators.D)
+assert(t.config.best_of==5 and t.config.force_pvp_hp==true and t.config.pvp_hp==1700 and t.config.theme=="blue_bn4" and t.config.battle_timeout_seconds==300)
+assert(lobby().state=="active" and not set("B","best_of",9))
+local eligible={}; for i=1,7 do eligible[ids[i]]=true end
+for _,p in ipairs(t.participants) do if p.type=="npc" then assert(eligible[p.id]); eligible[p.id]=nil end end
+assert(next(eligible)==nil)
+assert(Rules.odd_best_of(4)==3 and Rules.odd_best_of(2)==1 and Rules.cleanup_age(t.config)==5100)
+t.created_time=os.time()-1900
+State.cleanup_orphaned_tournaments(); assert(State.get_tournament(started)==t)
+interact("D","spectate"); assert(t.spectators.D)
 assert(not L.join(other.id,"D"))
+-- Every round receives the configured best-of. Exercise the real NPC battle loop
+-- with deterministic results, including a deciding fifth battle.
+local match
+for _,m in ipairs(t.matches.round1) do if m.player1.type=="npc" and m.player2.type=="npc" then match=m; break end end
+assert(match)
+local mi
+for i,m in ipairs(t.matches.round1) do if m==match then mi=i end end
+local old=Core.get_npc_battle_result
+Core.get_npc_battle_result=function(_,_,_,p1,p2,n)
+    assert(n<=5)
+    if n%2==1 then return {winner_id=p1,loser_id=p2} end
+    return {winner_id=p2,loser_id=p1}
+end
+Flow.resolve_npc_battle(started,1,mi,match)
+assert(match.completed and match.winner==match.player1 and #match.battles==5)
+Core.get_npc_battle_result=old
+-- Exercise the real player-vs-NPC flow with alternating mock battle results.
+local player_match,player_index
+for i,m in ipairs(t.matches.round1) do
+    if m.player1.type=="player" or m.player2.type=="player" then player_match=m; player_index=i; break end
+end
+assert(player_match)
+local encounters=0
+Async.initiate_encounter=function()
+    encounters=encounters+1
+    local result={reason=encounters%2==1 and 1 or 2}
+    return {and_then=function(callback) callback(result) end}
+end
+Flow.start_player_battle(started,1,player_index,player_match)
+assert(encounters==5 and player_match.completed and player_match.winner.id=="B")
+for i,m in ipairs(t.matches.round1) do
+    assert(m.best_of==5)
+    if not m.completed then
+        assert(not State.record_battle(started,1,i,m.player1.id,m.player1.id,1))
+        for n=1,4 do assert(State.record_battle(started,1,i,m.player1.id,m.player2.id,n)) end
+        assert(m.completed and #m.battles==4)
+    end
+end
+t.current_round=1
+assert(State.advance_round(started))
+for i,m in ipairs(t.matches.round2) do
+    assert(m.best_of==5)
+    for n=1,4 do assert(State.record_battle(started,2,i,m.player1.id,m.player2.id,n)) end
+end
+assert(State.advance_round(started) and t.matches.round3[1].best_of==5)
 t.config.on_complete(started,nil,nil)
 assert(lobby().state=="open" and #lobby().player_ids==0 and not L.get_for_player("B") and not L.get_for_player("C"))
 State.delete_tournament(started)
-assert(L.join(other.id,"B"))
-L.finish(other.id)
-print("PASS: actual tournament board registration, spectators, host migration, NPC fill, launch and completion")
+assert(config().best_of==3 and #config().allowed_npc_ids==#ids)
+assert(L.join(other.id,"B")); L.finish(other.id)
+interact("B","register"); assert(set("B","best_of",9)); interact("B","withdraw")
+assert(config().best_of==3)
+interact("A","register"); assert(config().best_of==3)
+print("PASS: hosted board settings, read-only rules, rescan, permissions, host migration, launch snapshot, odd-series decider, NPC whitelist, adjustable HP, format and cleanup budget, round propagation and reset")
+-- A second tournament uses the real PvP execution path. Pair the two mock
+-- human participants explicitly so the randomized bracket cannot hide this test.
+interact("B","register")
+assert(set("A","match_format","single"))
+assert(set("A","pvp_hp",2300))
+interact("A","start")
+local second=assert(State.get_tournament(started))
+local p1,p2
+for _,p in ipairs(second.participants) do
+    if p.id=="A" then p1=p elseif p.id=="B" then p2=p end
+end
+assert(p1 and p2)
+local pm=second.matches.round1[1]
+pm.player1,pm.player2=p1,p2
+assert(pm.best_of==1 and pm.match_format=="single")
+local hp,maxhp={A=350,B=650},{A=500,B=800}
+Net.get_player_health=function(pid)return hp[pid]end
+Net.get_player_max_health=function(pid)return maxhp[pid]end
+Net.set_player_health=function(pid,n)hp[pid]=n end
+Net.set_player_max_health=function(pid,n)maxhp[pid]=n end
+local fights=0
+Async.initiate_pvp=function(a,b)
+    fights=fights+1
+    assert(hp[a]==2300 and hp[b]==2300 and maxhp[a]==2300 and maxhp[b]==2300)
+    return {and_then=function(fn)fn({health=1})end}
+end
+Flow.start_player_battle(started,1,1,pm)
+assert(pm.completed and fights==1)
+assert(hp.A==350 and hp.B==650 and maxhp.A==500 and maxhp.B==800)
+-- Fixed-count best-of and conventional first-to are distinct.
+local sample={best_of=5,match_format="best_of",wins={p1=3,p2=0}}
+assert(not Rules.winning_side(sample))
+sample.wins.p1=4; assert(Rules.winning_side(sample)==1)
+sample.wins={p1=2,p2=2}; assert(not Rules.winning_side(sample))
+sample.wins.p2=3; assert(Rules.winning_side(sample)==2)
+sample.match_format="first_to"; sample.wins={p1=3,p2=0}; assert(Rules.winning_side(sample)==1)
+print("PASS: one-battle PvP, selected HP applied/restored, fixed initial count vs first-to")
+-- Each battle gets a fresh timeout. Five delayed results take ten seconds
+-- total even though the test's per-battle limit is two seconds.
+local series=second.matches.round1[2]
+series.player1,series.player2=p1,p2
+series.match_format,series.best_of="best_of",5
+second.config.battle_timeout_seconds=2
+local callbacks,elapsed,series_fights,total_wait=nil,0,0,0
+Async.initiate_pvp=function()
+    series_fights=series_fights+1
+    callbacks={}; elapsed=0
+    return {and_then=function(fn)callbacks[#callbacks+1]=fn end}
+end
+Async.sleep=function(seconds)
+    if callbacks then
+        elapsed=elapsed+seconds; total_wait=total_wait+seconds
+        if elapsed>=2 then
+            local cbs=callbacks; callbacks=nil
+            for _,fn in ipairs(cbs) do fn({health=series_fights%2==1 and 1 or 0}) end
+        end
+    end
+end
+Flow.start_player_battle(started,1,2,series)
+assert(series.completed and series.winner.id=="A" and series_fights==5 and total_wait==10)
+assert(hp.A==350 and hp.B==650 and maxhp.A==500 and maxhp.B==800)
+print("PASS: timeout restarts per battle across a five-battle series")

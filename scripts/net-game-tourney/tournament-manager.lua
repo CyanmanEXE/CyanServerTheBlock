@@ -7,6 +7,8 @@ local TournamentUI = require("scripts/net-game-tourney/tournament-ui")
 local tournament_npcs = require("scripts/net-game-tourney/tournament-npcs")
 local State = require("scripts/net-game-tourney/tournament-state")
 local EzLobby = require("scripts/ezlibs-scripts/ezlobby")
+local MatchRules = require("scripts/net-game-tourney/match-rules")
+local HostSettings = require("scripts/net-game-tourney/host-settings")
 
 local async = function(fn)
     local co = coroutine.create(fn)
@@ -107,10 +109,10 @@ local function apply_board_properties(queue, object)
         or queue.pvp_mode
         or "auto"
 
-    queue.force_pvp_hp = to_bool_or(
-        props["Tournament Force PVP HP"] or props["Force PVP HP"],
-        queue.force_pvp_hp
-    )
+    local force_hp = props["Tournament Force PVP HP"]
+    if force_hp == nil then force_hp = props["Force PVP HP"] end
+    queue.force_pvp_hp = to_bool_or(force_hp, queue.force_pvp_hp)
+    queue.pvp_hp = tonumber(props["Tournament PVP HP"] or props["PVP HP"]) or queue.pvp_hp
 
     queue.schedule_every_hours = tonumber(
         props["Tournament Every Hours"]
@@ -166,11 +168,11 @@ local function apply_board_properties(queue, object)
     )
 
     -- Best‑of setting
-    queue.best_of = math.max(1, math.floor(tonumber(
+    queue.best_of = MatchRules.odd_best_of(tonumber(
         props["Tournament Best Of"]
         or props["Best Of"]
         or props["Match Best Of"]
-    ) or queue.best_of or 1))
+    ) or queue.best_of or 1)
 
     local board_type_raw = props["Board Type"]
         or props["board_type"]
@@ -299,6 +301,45 @@ end
 local function lobby_for(queue)
     return EzLobby.get(queue.lobby_id)
 end
+-- Hosted settings belong to the actual EzLobby, not the re-scanned map object.
+local function effective_settings(queue, lobby)
+    local overrides = lobby and #lobby.player_ids>0 and lobby.settings or {}
+    return HostSettings.resolve(queue, overrides)
+end
+
+local function can_edit_settings(queue, pid)
+    local lobby = queue and lobby_for(queue)
+    return queue and queue.board_type=="hosted" and queue.status=="waiting"
+        and lobby and lobby.state=="open" and lobby.host_id==pid and pid~=nil
+        and EzLobby.is_available(pid,{lobby_id=lobby.id,area_id=queue.area_id})
+end
+
+-- Public server-side host configuration API. A nil value restores the board default.
+function TournamentManager.set_host_setting(area_id, object_id, pid, key, value)
+    local queue=waiting_queues[board_key(area_id,object_id)]
+    if not can_edit_settings(queue,pid) then return false,"Only the waiting host can change settings." end
+    local ok,err=HostSettings.validate(key,value)
+    if not ok then return false,err end
+    local lobby=lobby_for(queue)
+    local settings=lobby.settings
+    if key=="pvp_hp" then
+        settings.pvp_hp=type(value)=="number" and value or nil
+        if value==nil then settings.force_pvp_hp=nil
+        else settings.force_pvp_hp=value~=false end
+    else
+        settings[key]=value
+        if key=="best_of" and value~=nil then settings.match_format=value==1 and "single" or "best_of"
+        elseif key=="first_to" and value~=nil then settings.match_format="first_to" end
+    end
+    return EzLobby.set_settings(lobby.id,pid,settings)
+end
+
+function TournamentManager.reset_host_settings(area_id, object_id, pid)
+    local queue=waiting_queues[board_key(area_id,object_id)]
+    if not can_edit_settings(queue,pid) then return false,"Only the waiting host can change settings." end
+    return EzLobby.set_settings(queue.lobby_id,pid,{})
+end
+
 local function waiting_registration(pid,role)
     local lobby,actual=EzLobby.get_for_player(pid)
     if lobby and lobby.activity=="tournament" and lobby.state=="open" and actual==role then
@@ -435,6 +476,12 @@ local function create_tournament_from_queue(queue, automatic)
         print("UNIMPLEMENTED")
     end
 
+    local rules = effective_settings(queue, lobby)
+    local needed=8-#lobby.player_ids
+    if #rules.allowed_npc_ids<needed then
+        return nil, "Need "..needed.." allowed NPCs; only "..#rules.allowed_npc_ids.." selected."
+    end
+
     local roster,err=EzLobby.begin(lobby.id,lobby.host_id,{system=true})
     if not roster then return nil,err end
     local function failed(message,tournament_id)
@@ -442,24 +489,29 @@ local function create_tournament_from_queue(queue, automatic)
         EzLobby.rollback(roster.id,"setup_failed")
         return nil,message
     end
+    rules = effective_settings(queue, roster)
     local tournament_id = TournamentCore.create_tournament({
         host_id = roster.host_id,
         lobby_id = roster.id,
         name = queue.name,
-        theme = queue.theme,
+        theme = rules.theme,
         title = queue.title,
-        title_banner_key = queue.title_banner_key,
+        title_banner_key = rules.title_banner_key,
         type = "scheduled",
         board_id = queue.board_id,
         area_id = queue.area_id,
         pvp_mode = queue.pvp_mode or "auto",
-        force_pvp_hp = queue.force_pvp_hp,
-        battle_timeout_seconds = queue.battle_timeout_seconds or SETTINGS.battle_timeout_seconds,
+        force_pvp_hp = rules.force_pvp_hp,
+        pvp_hp = rules.pvp_hp,
+        match_format = rules.match_format,
+        first_to = rules.first_to,
+        allowed_npc_ids = rules.allowed_npc_ids,
+        battle_timeout_seconds = rules.battle_timeout_seconds,
         winner_money_reward = queue.winner_money_reward or 0,
         winner_gp_reward = queue.winner_gp_reward or 0,
         deduct_opposing_team_gp = queue.deduct_opposing_team_gp == true,
         npc_only = npc_only,
-        best_of = queue.best_of or 1,
+        best_of = rules.best_of,
     })
 
     if not tournament_id then
@@ -487,7 +539,8 @@ local function create_tournament_from_queue(queue, automatic)
     local slots_needed = 8 - #tournament.participants
 
     if slots_needed > 0 then
-        local npcs = tournament_npcs.get_unique_random_npcs(tournament_id, slots_needed)
+        local npcs, npc_err = tournament_npcs.get_unique_random_npcs(tournament_id, slots_needed, rules.allowed_npc_ids)
+        if not npcs then return failed(npc_err,tournament_id) end
         for _, npc in ipairs(npcs) do
             if not TournamentCore.add_participant(tournament_id, npc) then
                 return failed("Could not fill tournament with NPCs.",tournament_id)
@@ -523,7 +576,7 @@ local function start_queue_tournament(queue, automatic)
     local tournament_id, err = create_tournament_from_queue(queue, automatic)
     if not tournament_id then
         print("[Tournament Manager] Start failed: " .. tostring(err))
-        return false
+        return false,err
     end
 
     print(string.format(
@@ -540,8 +593,16 @@ local function add_player_to_queue(queue,player_id)
     if queue.status~="waiting" then return false,"This tournament has already started." end
     if not tournament_registration_is_open(queue) then return false,"Registration is closed." end
     if TournamentCore.is_player_in_tournament(player_id) or spectator_tournaments[player_id] then return false,"You are already in a tournament." end
+    local lobby=lobby_for(queue)
+    if not lobby then return false,"Registration unavailable." end
+    local was_empty=#lobby.player_ids==0
     local ok,err=EzLobby.join(queue.lobby_id,player_id,{ready=true})
     if not ok then return false,err end
+    if was_empty and queue.board_type=="hosted" then
+        -- Persistent board lobbies can outlive all of their players.
+        -- A fresh host starts from Tiled defaults, not the previous group's overrides.
+        EzLobby.set_settings(queue.lobby_id,player_id,{})
+    end
     local board_type=queue.board_type
     local player_count=#lobby_for(queue).player_ids
     if board_type=="instant" and player_count>=1 then
@@ -746,17 +807,87 @@ function TournamentManager.handle_board_interaction(player_id, board_object, are
                 if tournament_registration_is_open(queue) then action("register","Register") end
                 action("next","Spectate Next")
             end
+            if queue.status=="waiting" then
+                local editable=can_edit_settings(queue,player_id)
+                action("settings",editable and "Settings" or "View Rules")
+                local rules=effective_settings(queue,lobby)
+                out[#out].right=rules.match_format=="single" and "Single"
+                    or (rules.match_format=="first_to" and "FT"..rules.first_to or "BO"..rules.best_of)
+            end
             action("cancel","Cancel")
             if queue.status~="running" and SETTINGS.scheduled_enabled and is_scheduled_based(queue.board_type) then
                 out[#out+1]={id="timer",text="Starts in "..format_duration(seconds_until_next_scheduled_tournament(queue)),enabled=false}
             end
             return out
         end
+        local function open_settings()
+            local function waiting()
+                local lobby=lobby_for(queue)
+                return still_current() and queue.status=="waiting" and lobby and lobby.state=="open"
+            end
+            local function editable()
+                return waiting() and can_edit_settings(queue,player_id)
+            end
+            while waiting() do
+                local choice=await(BoardMenu.select(player_id,function()
+                    return HostSettings.rows(effective_settings(queue,lobby_for(queue)),editable())
+                end,waiting))
+                if not choice or choice=="cancel" or not editable() then return true end
+                local ok,err
+                if choice=="reset" then
+                    ok,err=TournamentManager.reset_host_settings(area_id,board_object.id,player_id)
+                elseif choice=="allowed_npc_ids" then
+                    await(BoardMenu.select(player_id,function()
+                        local lobby=lobby_for(queue)
+                        return HostSettings.npc_rows(effective_settings(queue,lobby),#lobby.player_ids)
+                    end,editable,function(row)
+                        if not editable() then return false end
+                        local lobby=lobby_for(queue)
+                        local ids=effective_settings(queue,lobby).allowed_npc_ids
+                        local value,handled
+                        if row.id=="npc_all" then value=tournament_npcs.get_all_ids(); handled=true
+                        elseif row.id=="npc_none" then value={}; handled=true
+                        elseif row.id=="npc_default" then handled=true
+                        elseif row.id:sub(1,4)=="npc:" then
+                            local id=row.id:sub(5)
+                            local found=false
+                            for i,v in ipairs(ids) do if v==id then table.remove(ids,i); found=true; break end end
+                            if not found then ids[#ids+1]=id end
+                            value=ids; handled=true
+                        end
+                        if not handled then return false end
+                        local changed,reason=TournamentManager.set_host_setting(area_id,board_object.id,player_id,choice,value)
+                        if not changed then print("[Tournament Manager] NPC selection: "..tostring(reason)) end
+                        return true
+                    end))
+                    ok=true
+                elseif HostSettings.field(choice) then
+                    local field=HostSettings.field(choice)
+                    local selected=await(BoardMenu.select(player_id,function()
+                        local lobby=lobby_for(queue)
+                        return HostSettings.choice_rows(choice,effective_settings(queue,lobby),lobby.settings)
+                    end,editable))
+                    if not editable() then return true end
+                    if selected=="default" then
+                        ok,err=TournamentManager.set_host_setting(area_id,board_object.id,player_id,choice,nil)
+                    elseif selected then
+                        local index=tonumber(selected:match("^value:(%d+)$"))
+                        local option=index and field.choices[index]
+                        if option then
+                            ok,err=TournamentManager.set_host_setting(area_id,board_object.id,player_id,choice,option.value)
+                        end
+                    end
+                end
+                if ok==false then return false,err end
+                await(Async.sleep(0.15))
+            end
+            return true
+        end
         while still_current() do
             local choice=await(BoardMenu.select(player_id,rows,still_current))
             if not still_current() or not choice or choice=="cancel" or choice=="stay" then break end
             local allowed=false
-            for _,r in ipairs(rows()) do if r.id==choice and r.enabled~=false then allowed=true end end
+            for _,r in ipairs(rows()) do if r.id==choice and r.enabled~=false and r.selectable~=false then allowed=true end end
             if allowed then
                 local ok,err
                 if choice=="register" then ok,err=add_player_to_queue(queue,player_id)
@@ -766,7 +897,14 @@ function TournamentManager.handle_board_interaction(player_id, board_object, are
                 elseif choice=="spectate" then
                     ok,err=spectate_active_tournament(queue,player_id)
                     if ok then break end
-                elseif choice=="start" then start_queue_tournament(queue,true); break end
+                elseif choice=="settings" then ok,err=open_settings()
+                elseif choice=="start" then
+                    if can_edit_settings(queue,player_id) then
+                        local started,reason=start_queue_tournament(queue,false)
+                        if started then break end
+                        ok,err=false,reason or "Could not start tournament."
+                    else ok,err=false,"Only the waiting host can start." end
+                end
                 if choice:sub(1,7)=="member:" then ok=true end
                 if not ok then pcall(Net.message_player,player_id,err or "Tournament action failed."); break end
                 if queue.status=="running" then break end
@@ -831,6 +969,7 @@ function TournamentManager.get_queue(area_id, object_id)
     local view={}
     for k,v in pairs(queue) do view[k]=v end
     view.lobby=lobby_for(queue)
+    view.effective_settings=effective_settings(queue,view.lobby)
     return view
 end
 

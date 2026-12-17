@@ -24,7 +24,7 @@ local function normalize_config(config)
     config.winner_money_reward = math.max(0, math.floor(tonumber(config.winner_money_reward) or 0))
     config.winner_gp_reward = math.max(0, math.floor(tonumber(config.winner_gp_reward) or 0))
     config.deduct_opposing_team_gp = config.deduct_opposing_team_gp == true
-    config.best_of = math.max(1, math.floor(tonumber(config.best_of) or 1))
+    -- State normalizes series rules for every creation path.
     return config
 end
 
@@ -70,6 +70,7 @@ function TournamentCore.initialize_tournament(tournament_id)
             loser = nil,
             completed = false,
             best_of = best_of,
+            match_format = tournament.config.match_format,
             battles = {},
             wins = { p1 = 0, p2 = 0 },
         }
