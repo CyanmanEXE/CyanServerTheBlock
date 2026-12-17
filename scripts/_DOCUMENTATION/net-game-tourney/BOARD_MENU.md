@@ -16,16 +16,16 @@ Waiting non-hosts, unregistered players and spectators can select **View Rules**
 | Best of | 1, 3, 5, 7, 9; play N−1 initial battles (one when N=1), then a deciding battle only if tied |
 | Wins required | 2–5 wins in First to wins format; stops as soon as the target is reached |
 | Timeout / battle | 1, 2, 3, 5, 10, 15, 20 or 30 minutes per actual battle |
-| PvP HP | Current HP, or 100–3000 HP in steps of 100 (temporarily force both players to the chosen amount) |
+| Battle HP | Current HP, or 100–3000 HP in steps of 100 (temporarily force every human fighter to the chosen amount) |
 | NPC opponents | Toggle individual registered NPCs, Allow all, Allow none, or Board default |
 | Bracket color | Red orange, Blue, Green, Pink yellow, Pink, Lemon lime, Green blue |
 | Title banner | Free Tourney, Den Battle, Eagle, Red Sun |
 
-Authored map settings are defaults. Even authored best-of values normalize to the preceding odd number; authored HP defaults use the same supported 100-step range. Reward amounts, GP stakes, schedule and player cap remain server-controlled. Existing timeout result policies are unchanged; a PvP timeout may still use the existing random-battle-result fallback. HP configuration applies only to PvP, not NPC encounters. The original current and maximum HP are restored after each completed PvP battle. Each fight gets the configured timeout, including any decider. The tournament orphan cleanup limit scales to the three-round maximum battle budget.
+Authored map settings are defaults. Even authored best-of values normalize to the preceding odd number; authored HP defaults use the same supported 100-step range. Reward amounts, GP stakes, schedule and player cap remain server-controlled. Existing timeout result policies are unchanged; a PvP timeout may still use the existing random-battle-result fallback. Battle HP applies to every human fighter in both PvP and player-versus-NPC encounters. NPC health is unchanged. The original current and maximum HP are restored after each completed battle or failed initiation; when a battle times out but is still running, restoration waits for the actual battle-completion callback. Current HP mode does not force or restore HP. The existing pvp_hp/force_pvp_hp API and Tiled property names are retained. Each fight gets the configured timeout, including any decider. The tournament orphan cleanup limit scales to the three-round maximum battle budget.
 
 ## Selecting NPC opponents
 
-Choose **NPC opponents** in Settings. Press A on an NPC to toggle On/Off without closing the list, or use Allow all/Allow none/Board default. The header displays allowed count and number needed for the live roster. The default pool is the entire registered NPC catalog. A full eight-player bracket needs zero NPCs. A partial bracket can start only if enough distinct allowed NPCs exist to fill its empty slots; excluded NPCs are never added as a fallback.
+Choose **NPC opponents** in Settings. Each NPC row shows its catalog mugshot to the left of its name at the same quarter-size scale as the EZParty browser (0.5 sprite scale relative to normal 2.0), with the name vertically aligned and On/Off status on the right. Portraits use the tournament bracket’s existing shared `mug.anim` UI state; action rows have no portrait. The existing MenuAPI sprite lifecycle replaces portraits as the list scrolls and clears them when closed. Press A on an NPC to toggle On/Off without closing the list, or use Allow all/Allow none/Board default. The header displays the allowed count and the additional NPCs needed (max(0, 8 − registered players − enabled NPCs)) for the live roster. The start error reports the same shortage. The default pool is the entire registered NPC catalog. A full eight-player bracket needs zero NPCs. A partial bracket can start only if enough distinct allowed NPCs exist to fill its empty slots; excluded NPCs are never added as a fallback.
 
 ## Layout and updates
 

@@ -4,9 +4,9 @@
 
 ## Host settings API
 
-`set_host_setting(area_id, object_id, pid, key, value)` validates host, board, waiting state and setting. Keys include match_format (single/best_of/first_to), best_of (1,3,5,7,9), first_to (2–5), pvp_hp (100–3000 in 100 steps, false for current HP), force_pvp_hp (boolean), allowed_npc_ids (array of exact catalog IDs), battle_timeout_seconds, theme and title_banner_key. Setting a count selects its match format. Setting pvp_hp enables forcing; false disables it; nil restores board default. Nil on other keys clears the override. `reset_host_settings(area_id, object_id, pid)` clears all overrides. Returns true or false/reason.
+`set_host_setting(area_id, object_id, pid, key, value)` validates host, board, waiting state and setting. Keys include match_format (single/best_of/first_to), best_of (1,3,5,7,9), first_to (2–5), pvp_hp (100–3000 in 100 steps, false for current HP), force_pvp_hp (boolean), allowed_npc_ids (array of exact catalog IDs), battle_timeout_seconds, theme and title_banner_key. Setting a count selects its match format. Setting pvp_hp enables forcing for human fighters in PvP and NPC encounters; false disables it; nil restores board default. Nil on other keys clears the override. `reset_host_settings(area_id, object_id, pid)` clears all overrides. Returns true or false/reason.
 
-`get_queue(area_id, object_id).effective_settings` returns resolved rules; `lobby.settings` holds overrides. Launch validates the NPC pool before taking the roster and uses only selected NPCs, without duplicates. Settings become immutable in the launch config. See [board menu](../BOARD_MENU.md).
+`get_queue(area_id, object_id).effective_settings` returns resolved rules; `lobby.settings` holds overrides. Launch validates the NPC pool before taking the roster and uses only selected NPCs, without duplicates. If insufficient, reports the number of additional NPCs needed, matching the live selector. Settings become immutable in the launch config. See [board menu](../BOARD_MENU.md).
 
 ## Source-declared functions
 
@@ -76,4 +76,4 @@ Net event subscriptions: `tick`
 
 Net API references: `get_object_by_id`, `get_player_area`, `get_player_money`, `get_player_mugshot`, `get_player_name`, `is_player`, `list_areas`, `list_objects`, `message_player`, `on`, `set_player_money`
 
-> Static source scan: 989 lines, SHA-256 prefix `91b75df2185ddfa3`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 989 lines, SHA-256 prefix `36613edbe1bb84a3`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

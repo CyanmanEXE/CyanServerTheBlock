@@ -366,7 +366,7 @@ The scheduled path calculates a period and candidate start times using `schedule
 
 ### 6.4 Hosted settings and launch
 
-On a hosted board, the current waiting host may choose single battle, best-of (1, 3, 5, 7, 9), or first-to wins (2–5); select per-battle timeout (60–1800 seconds from supported presets), current or forced PvP HP (100–3000 in increments of 100), eligible NPC IDs, bracket theme and title banner. The [board menu guide](BOARD_MENU.md) lists each choice. Other players see the rules read-only. Money/GP rewards, GP stakes, scheduler and bracket capacity are not editable.
+On a hosted board, the current waiting host may choose single battle, best-of (1, 3, 5, 7, 9), or first-to wins (2–5); select per-battle timeout (60–1800 seconds from supported presets), current or forced Battle HP (100–3000 in increments of 100, applied to human PvP and PvE fighters), eligible NPC IDs, bracket theme and title banner. The [board menu guide](BOARD_MENU.md) lists each choice. Other players see the rules read-only. Money/GP rewards, GP stakes, scheduler and bracket capacity are not editable.
 
 Code should use the manager API rather than mutate the board queue or call EzLobby settings directly:
 
@@ -380,7 +380,7 @@ local board = Manager.get_queue(area_id, board_id)
 print(board.effective_settings.best_of) -- merged defaults and overrides
 ```
 
-Both mutation APIs verify the board, open lobby, host, area and availability; setting values are validated by `host-settings.lua`. Use `reset_host_settings` to clear every override. Each call returns `true` or `false, reason`. No setting changes are accepted once the tournament launches. Setting pvp_hp to a number enables the override, false retains current HP, and nil restores the board default. Setting best_of or first_to selects its corresponding format (best_of=1 selects single battle). Set allowed_npc_ids to an array of exact catalog IDs, an empty array to disallow NPCs, or nil to restore the full default pool. Overrides survive host transfer, and an empty waiting group starts fresh on its next first registration.
+Both mutation APIs verify the board, open lobby, host, area and availability; setting values are validated by `host-settings.lua`. Use `reset_host_settings` to clear every override. Each call returns `true` or `false, reason`. No setting changes are accepted once the tournament launches. Setting pvp_hp to a number enables the battle HP override for all human fighters (PvP and NPC encounters), false retains current HP without restoration, and nil restores the board default. The existing field and Tiled property names are unchanged. Setting best_of or first_to selects its corresponding format (best_of=1 selects single battle). Set allowed_npc_ids to an array of exact catalog IDs, an empty array to disallow NPCs, or nil to restore the full default pool. Overrides survive host transfer, and an empty waiting group starts fresh on its next first registration.
 
 The launch config is built from the frozen EzLobby launch roster's settings, not the latest menu selection or mutable Tiled properties. See [Host settings API](host-settings/index.md).
 
@@ -450,7 +450,7 @@ The runtime entry point observed in this module is `Async.initiate_pvp(...)`. It
 
 ### 7.3 Player-versus-NPC flow
 
-`run_player_vs_npc(tournament, player, npc)` coordinates a player against an NPC participant. The code uses `Async.initiate_encounter(...)`, player readiness/health helpers, and tournament battle state. The exact encounter argument structure is defined by the call sites in this module and the engine API; this README does not infer an external API contract beyond those call sites.
+`run_player_vs_npc(tournament, player, npc)` coordinates a player against an NPC participant. The code uses `Async.initiate_encounter(...)`, the same shared temporary HP override and restoration helpers as PvP, and tournament battle state. Numeric Battle HP is applied before every encounter, including repeat fights. An NPC’s own HP is unchanged. Original human HP and max HP are restored on completion or failed initiation; if an encounter timed out but remains live, restoration occurs on its actual completion callback. The exact encounter argument structure is defined by the call sites in this module and the engine API; this README does not infer an external API contract beyond those call sites.
 
 ### 7.4 NPC-versus-NPC result handling
 
@@ -575,7 +575,7 @@ The roster in this archive contains AirMan, BlastMan, BurnerMan, Colonel, Circus
 | `get_random_npcs(count)` | Returns `count` independent random selections; duplicates are possible. |
 | `cleanup_tournament_npcs(tournament_id)` | Clears that tournament's used-NPC list. Called by state deletion. |
 
-The unique selection tracker is keyed by tournament ID, not globally shared between all tournaments. The host can allow any subset of the catalog. Launch validates that at least 8 minus the number of registered players are allowed; it never replaces excluded NPCs or duplicates them.
+The unique selection tracker is keyed by tournament ID, not globally shared between all tournaments. The host can allow any subset of the catalog. Launch validates that at least 8 minus the number of registered players are allowed; it never replaces excluded NPCs or duplicates them. The selector header and launch error show only the shortage, max(0, 8 − registered players − enabled NPCs).
 
 ---
 

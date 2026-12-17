@@ -327,18 +327,37 @@ local function restore_hp(player_id, state)
     end
 end
 
-local function force_pvp_hp(player_id, hp)
-    pcall(Net.set_player_max_health, player_id, hp)
-    pcall(Net.set_player_health, player_id, hp)
+-- The existing pvp_hp/force_pvp_hp config keys now define the temporary
+-- HP rule for every human tournament fighter, including NPC encounters.
+local function tournament_battle_hp(tournament)
+    local force_hp=tournament.config.force_pvp_hp
+    if force_hp==nil then
+        force_hp=tostring(tournament.config.pvp_mode or "auto"):lower()~="wcity"
+    end
+    if force_hp~=true then return nil end
+    local hp=tournament.config.pvp_hp
+    if type(hp)~="number" or not HostSettings.validate("pvp_hp",hp) then
+        hp=HostSettings.PVP_HP_DEFAULT
+    end
+    return hp
 end
 
-local function tournament_should_force_pvp_hp(tournament)
-    if tournament.config.force_pvp_hp ~= nil then
-        return tournament.config.force_pvp_hp == true
+local function apply_battle_hp(player_id,hp)
+    if not hp then return nil end
+    local original=get_hp_state(player_id)
+    -- If there is no restorable snapshot, don't permanently change live HP.
+    if original.max<=0 then
+        print("[Flow] Could not snapshot tournament HP for "..tostring(player_id))
+        return nil
     end
-
-    local mode = tostring(tournament.config.pvp_mode or "auto"):lower()
-    return mode ~= "wcity"
+    local max_ok,max_result=pcall(Net.set_player_max_health,player_id,hp)
+    local hp_ok,hp_result=pcall(Net.set_player_health,player_id,hp)
+    if not max_ok or max_result==false or not hp_ok or hp_result==false then
+        restore_hp(player_id,original)
+        print("[Flow] Could not apply tournament HP for "..tostring(player_id))
+        return nil
+    end
+    return original
 end
 
 local function wait_until_players_ready(player_ids)
@@ -389,16 +408,9 @@ local function run_player_vs_player(tournament, match)
         await(close_board_if_open(p1))
         await(close_board_if_open(p2))
 
-        local force_hp = tournament_should_force_pvp_hp(tournament)
-        local hp1 = get_hp_state(p1)
-        local hp2 = get_hp_state(p2)
-
-        if force_hp then
-            local hp=tournament.config.pvp_hp
-            if type(hp)~="number" or not HostSettings.validate("pvp_hp",hp) then hp=HostSettings.PVP_HP_DEFAULT end
-            force_pvp_hp(p1,hp)
-            force_pvp_hp(p2,hp)
-        end
+        local hp=tournament_battle_hp(tournament)
+        local hp1=apply_battle_hp(p1,hp)
+        local hp2=apply_battle_hp(p2,hp)
 
         pcall(PlayerControl.acquire_capture, p1, "net-game-tourney/tournament-flow")
         pcall(PlayerControl.acquire_capture, p2, "net-game-tourney/tournament-flow")
@@ -410,16 +422,21 @@ local function run_player_vs_player(tournament, match)
 
             if Net.is_player(p1) then
                 pcall(PlayerControl.release_capture, p1, "net-game-tourney/tournament-flow")
-                if force_hp then restore_hp(p1, hp1) end
+                restore_hp(p1,hp1)
             end
 
             if Net.is_player(p2) then
                 pcall(PlayerControl.release_capture, p2, "net-game-tourney/tournament-flow")
-                if force_hp then restore_hp(p2, hp2) end
+                restore_hp(p2,hp2)
             end
         end
 
-        local battle_promise = Async.initiate_pvp(p1, p2)
+        local ok,battle_promise=pcall(Async.initiate_pvp,p1,p2)
+        if not ok then
+            cleanup()
+            print("[Flow] Could not initiate PvP: "..tostring(battle_promise))
+            return p2,p1
+        end
         if battle_promise and battle_promise.and_then then
             battle_promise.and_then(function()
                 cleanup()
@@ -478,6 +495,7 @@ local function run_player_vs_npc(tournament, player, npc)
 
         await(wait_until_players_ready({ player_id }))
         await(close_board_if_open(player_id))
+        local original_hp=apply_battle_hp(player_id,tournament_battle_hp(tournament))
         pcall(PlayerControl.acquire_capture, player_id, "net-game-tourney/tournament-flow")
 
         local cleanup_done = false
@@ -486,6 +504,7 @@ local function run_player_vs_npc(tournament, player, npc)
             cleanup_done = true
             if Net.is_player(player_id) then
                 pcall(PlayerControl.release_capture, player_id, "net-game-tourney/tournament-flow")
+                restore_hp(player_id,original_hp)
             end
         end
 
@@ -493,7 +512,12 @@ local function run_player_vs_npc(tournament, player, npc)
         -- That dependency is intentionally excluded from this conversion.
         print("UNIMPLEMENTED")
 
-        local battle_promise = Async.initiate_encounter(player_id, npc.id)
+        local ok,battle_promise=pcall(Async.initiate_encounter,player_id,npc.id)
+        if not ok then
+            cleanup()
+            print("[Flow] Could not initiate NPC encounter: "..tostring(battle_promise))
+            return npc.id,player_id
+        end
         if battle_promise and battle_promise.and_then then
             battle_promise.and_then(function()
                 cleanup()

@@ -477,9 +477,9 @@ local function create_tournament_from_queue(queue, automatic)
     end
 
     local rules = effective_settings(queue, lobby)
-    local needed=8-#lobby.player_ids
-    if #rules.allowed_npc_ids<needed then
-        return nil, "Need "..needed.." allowed NPCs; only "..#rules.allowed_npc_ids.." selected."
+    local missing=HostSettings.npcs_needed(rules,#lobby.player_ids)
+    if missing>0 then
+        return nil, "Need "..missing.." more NPC"..(missing==1 and "." or "s.")
     end
 
     local roster,err=EzLobby.begin(lobby.id,lobby.host_id,{system=true})

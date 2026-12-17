@@ -21,7 +21,7 @@ local fields = {
     }},
     {key="best_of", label="Best of", choices=series},
     {key="first_to", label="Wins required", choices=first_to},
-    {key="pvp_hp", label="PvP HP", choices=hp_choices},
+    {key="pvp_hp", label="Battle HP", choices=hp_choices},
     {key="allowed_npc_ids",label="NPC opponents"},
 
     {key="battle_timeout_seconds", label="Timeout / battle", choices={
@@ -147,16 +147,33 @@ end
 
 -- Live checkbox-style list. Host may temporarily select fewer NPCs than needed;
 -- launch validation is authoritative and never adds an unapproved NPC.
+function M.npcs_needed(config,player_count)
+    return math.max(0,8-player_count-#config.allowed_npc_ids)
+end
+
 function M.npc_rows(config,player_count)
     local selected={}
     for _,id in ipairs(config.allowed_npc_ids) do selected[id]=true end
-    local rows={title="NPCs "..#config.allowed_npc_ids.." (need "..math.max(0,8-player_count)..")",
+    local rows={title="NPCs "..#config.allowed_npc_ids.." (need "..M.npcs_needed(config,player_count).." more)",
         fit_all_rows=false,visible_rows=6}
     rows[#rows+1]={id="npc_all",text="Allow all"}
     rows[#rows+1]={id="npc_none",text="Allow none"}
     rows[#rows+1]={id="npc_default",text="Board default"}
     for _,npc in ipairs(NPCs.NPC_LIST) do
-        rows[#rows+1]={id="npc:"..npc.id,text=npc.name,right=selected[npc.id] and "On" or "Off"}
+        local row={id="npc:"..npc.id,text=npc.name,right=selected[npc.id] and "On" or "Off",
+            text_x=25}
+        if type(npc.mugshot)=="string" and npc.mugshot~="" then
+            -- Match EZParty's quarter-size portrait and baseline. Tournament
+            -- mugs use the bracket's shared UI frame rather than avatar IDLE.
+            row.icon_texture=npc.mugshot
+            row.icon_anim=Constants.default_mug_anim
+            row.icon_state="UI"
+            row.icon_scale=0.5
+            row.icon_width=40
+            row.icon_height=40
+            row.icon_y_offset=-2
+        end
+        rows[#rows+1]=row
     end
     rows[#rows+1]={id="cancel",text="Back"}
     return rows

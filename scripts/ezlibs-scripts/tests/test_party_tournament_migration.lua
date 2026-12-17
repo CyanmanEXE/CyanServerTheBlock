@@ -1,5 +1,6 @@
 -- Real manager, EzLobby, core, state and flow. Mock only runtime/UI.
 local started, choices, check_rows
+local messages={}
 local area={A="hub",B="hub",C="hub",D="hub"}
 local live={A=true,B=true,C=true,D=true}
 local board={id=1,type="Tournament Board",custom_properties={
@@ -16,7 +17,7 @@ Net={
     list_areas=function() return {"hub"} end,
     list_objects=function() return {1,2} end,
     get_object_by_id=function(_,id) return id==1 and board or board2 end,
-    message_player=function() end,
+    message_player=function(_,text) messages[#messages+1]=text end,
     on=function() end
 }
 Async={
@@ -115,7 +116,7 @@ assert(not set("B","allowed_npc_ids",{ids[1],ids[1]}))
 assert(not set("B","allowed_npc_ids",{"unknown"}))
 interact("B","settings","allowed_npc_ids","npc_none","npc:"..ids[1],"npc:"..ids[2],"npc:"..ids[3],"npc:"..ids[4],"npc:"..ids[5],"npc:"..ids[6],"cancel","cancel","cancel")
 assert(#config().allowed_npc_ids==6)
-interact("B","start"); assert(not started and lobby().state=="open")
+interact("B","start"); assert(not started and lobby().state=="open" and messages[#messages]=="Need 1 more NPC.")
 interact("B","settings","allowed_npc_ids","npc:"..ids[7],"cancel","cancel","cancel")
 assert(#config().allowed_npc_ids==7)
 assert(set("B","theme","blue_bn4")); assert(set("B","battle_timeout_seconds",300))
@@ -154,13 +155,22 @@ for i,m in ipairs(t.matches.round1) do
 end
 assert(player_match)
 local encounters=0
-Async.initiate_encounter=function()
+local pve_hp,pve_max=650,800
+Net.get_player_health=function() return pve_hp end
+Net.get_player_max_health=function() return pve_max end
+Net.set_player_health=function(_,n) pve_hp=n end
+Net.set_player_max_health=function(_,n) pve_max=n end
+Async.initiate_encounter=function(pid,npc_id)
+    assert(pid=="B" and type(npc_id)=="string")
+    assert(pve_hp==1700 and pve_max==1700,"PvE HP override missing")
     encounters=encounters+1
+    pve_hp=0 -- simulate damage in both wins and losses
     local result={reason=encounters%2==1 and 1 or 2}
     return {and_then=function(callback) callback(result) end}
 end
 Flow.start_player_battle(started,1,player_index,player_match)
 assert(encounters==5 and player_match.completed and player_match.winner.id=="B")
+assert(pve_hp==650 and pve_max==800,"PvE HP not restored after series")
 for i,m in ipairs(t.matches.round1) do
     assert(m.best_of==5)
     if not m.completed then
@@ -247,3 +257,39 @@ Flow.start_player_battle(started,1,2,series)
 assert(series.completed and series.winner.id=="A" and series_fights==5 and total_wait==10)
 assert(hp.A==350 and hp.B==650 and maxhp.A==500 and maxhp.B==800)
 print("PASS: timeout restarts per battle across a five-battle series")
+
+
+-- Current HP remains unforced in PvE, with normal encounter damage retained.
+local npc
+for _,p in ipairs(second.participants) do if p.type=="npc" then npc=p;break end end
+local current=second.matches.round1[3]
+current.player1,current.player2=p1,npc
+second.config.force_pvp_hp=false
+Async.initiate_encounter=function(pid)
+    assert(pid=="A" and hp.A==350 and maxhp.A==500)
+    hp.A=275
+    return {and_then=function(cb)cb({reason=1})end}
+end
+Flow.start_player_battle(started,1,3,current)
+assert(current.completed and hp.A==275 and maxhp.A==500)
+-- A failed initiation must not leave the temporary HP applied.
+local failed=second.matches.round1[4]
+failed.player1,failed.player2=p1,npc
+second.config.force_pvp_hp=true
+Async.initiate_encounter=function() assert(hp.A==2300 and maxhp.A==2300);error("mock initiation failure") end
+Flow.start_player_battle(started,1,4,failed)
+assert(failed.completed and failed.winner.id==npc.id and hp.A==275 and maxhp.A==500)
+-- On timeout keep the override until the actual pending encounter finishes.
+local pending={player1=p1,player2=npc,best_of=1,match_format="single",battles={},wins={p1=0,p2=0}}
+second.matches.round2[1]=pending
+local finish_callbacks={}
+Async.initiate_encounter=function()
+    assert(hp.A==2300 and maxhp.A==2300)
+    return {and_then=function(cb)finish_callbacks[#finish_callbacks+1]=cb end}
+end
+Async.sleep=function()end
+Flow.start_player_battle(started,2,1,pending)
+assert(pending.completed and pending.winner.id==npc.id and hp.A==2300)
+for _,cb in ipairs(finish_callbacks) do cb({reason=2}) end
+assert(hp.A==275 and maxhp.A==500)
+print("PASS: PvE HP override each fight, restoration on loss/failed launch/late completion, Current HP preserved")

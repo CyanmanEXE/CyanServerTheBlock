@@ -4,6 +4,7 @@
 package.path = './?.lua;./?/init.lua;' .. package.path
 local live, allocated, glyphs, sprites, listeners = {}, {}, {}, {}, {}
 local draws = 0
+local sprite_textures = {}
 Net = {}
 function Net:on(name, cb) listeners[name]=listeners[name] or {}; table.insert(listeners[name],cb) end
 local function emit(name,event) for _,cb in ipairs(listeners[name] or {}) do cb(event or {}) end end
@@ -33,8 +34,8 @@ mock('scripts/displayer/font-system',{
     getVirtualAdvance=function(_,_,char,scale) return (char==' ' and 3 or 5)*(scale or 2)/2 end,
 })
 mock('scripts/net-games/ui-safe',{
-    draw=function(_,id,texture,opts) sprites[id]=opts; return true end,
-    erase=function(_,id) sprites[id]=nil; return true end,
+    draw=function(_,id,texture,opts) sprites[id]=opts; sprite_textures[id]=texture; return true end,
+    erase=function(_,id) sprites[id]=nil; sprite_textures[id]=nil; return true end,
     safe_provide=function() return true end,
 })
 local states={top_left='CORNER_UL',top='EDGE_UC',top_right='CORNER_UR',left='EDGE_CL',center='CENTER',right='EDGE_RC',bottom_left='CORNER_LL',bottom='EDGE_LC',bottom_right='CORNER_LR'}
@@ -233,6 +234,15 @@ print('PASS: tournament settings live refresh, fixed width, scrollable best-of c
 local npcpool=require('scripts/net-game-tourney/tournament-npcs')
 local npcids=npcpool.get_all_ids()
 local toggles=0
+local function npc_title(count,humans)
+    local ids={}; for i=1,count do ids[i]=npcids[i] end
+    return Host.npc_rows({allowed_npc_ids=ids},humans).title
+end
+assert(npc_title(0,1)=="NPCs 0 (need 7 more)")
+assert(npc_title(6,1)=="NPCs 6 (need 1 more)")
+assert(npc_title(7,1)=="NPCs 7 (need 0 more)")
+assert(npc_title(19,1)=="NPCs 19 (need 0 more)")
+assert(npc_title(0,8)=="NPCs 0 (need 0 more)")
 local npcpromise=Board.select(p,function() return Host.npc_rows(config,1) end,function() return true end,function(row)
     if row.id:sub(1,4)~='npc:' then return false end
     local id=row.id:sub(5)
@@ -241,9 +251,47 @@ local npcpromise=Board.select(p,function() return Host.npc_rows(config,1) end,fu
     return true
 end)
 st,g=check_board_geometry()
-assert(#st.rows==#npcids+4 and st.rows[4].right=='On')
+assert(#st.rows==#npcids+4 and st.rows[4].right=='On' and st.title=='NPCs 19 (need 0 more)')
+local party_menu=require('scripts/ezlibs-scripts/ezparty-menu')
+-- Compare the NPC row with a real party-menu row configured with a 40px mug.
+Net.get_player_mugshot=function()return {texture_path='party.png',animation_path='party.animation'}end
+local party=party_menu.rows({{party={id='mock',leader_id=p,members={p},max_members=4}}})[1]
+local constants=require('scripts/net-game-tourney/tournament-constants')
+for i,npc in ipairs(npcpool.NPC_LIST) do
+    local row=st.rows[i+3]
+    assert(row.icon_texture==npc.mugshot and row.icon_anim==constants.default_mug_anim and row.icon_state=='UI')
+    for _,key in ipairs({'icon_scale','icon_width','icon_height','icon_y_offset','text_x'}) do
+        assert(row[key]==party[key],key..' differs from party mugshot')
+    end
+end
+local function check_npc_mugs()
+    local L=st.scroll_render_layout
+    for slot=1,L.visible_rows do
+        local row=st.rows[st.top_index+slot-1]
+        local key=st.prefix..'_row_icon_'..slot
+        if row and row.icon_texture then
+            local icon=assert(sprites[key], 'missing visible portrait')
+            assert(sprite_textures[key]==row.icon_texture, 'stale portrait')
+            assert(icon.scale==0.5 and icon.anim_state=='UI')
+            local text=assert(st.text_slots['row_'..slot])
+            equal(icon.y,text.y-2)
+            assert(text.x>=icon.x+10+2,'portrait overlaps name')
+        else
+            assert(not sprites[key],'action row retained an NPC portrait')
+        end
+    end
+end
+check_npc_mugs()
 st.cursor=10; st.top_index=6; Menu.refresh(p); tick()
+check_npc_mugs()
 st.on_confirm(st.rows[10]); tick()
 assert(toggles==1 and Menu.get_state(p)==st and st.cursor==10 and st.rows[10].right=='Off')
+check_npc_mugs()
+config.allowed_npc_ids={}; for i=1,6 do config.allowed_npc_ids[i]=npcids[i] end
+emit('tick',{delta_time=.25})
+assert(st.title=='NPCs 6 (need 1 more)' and st.cursor==10)
+check_npc_mugs()
+st.cursor=#st.rows; st.top_index=#st.rows-g.layout.visible_rows+1
+Menu.refresh(p); tick(); check_npc_mugs()
 close(); assert(npcpromise.state=='fulfilled')
-print('PASS: NPC toggle, live counter, retained scroll, fixed width and cleanup')
+print('PASS: NPC mugshot scale/alignment, sprite replacement, live toggle, retained scroll, action rows and cleanup')
