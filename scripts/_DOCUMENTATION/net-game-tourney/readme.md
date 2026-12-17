@@ -527,8 +527,8 @@ Public UI methods include:
 | `cleanup_ui_elements(player_id)` | Removes tracked UI elements. |
 | `cleanup(player_id)` | Performs player UI cleanup. |
 | `tint_loser(player_id, tournament_data, participant_id)` | Applies the loser/elimination tint. |
-| `squash_mugshot(...)` / `unsquash_mugshot(...)` | Animates a participant mugshot's presentation. |
-| `move_participant(player_id, tournament_data, participant_id, to_pos)` | Moves a participant visual. |
+| `squash_mugshot(...)` / `unsquash_mugshot(...)` | Compresses or restores the portrait and frame vertically around their shared frame center. |
+| `move_participant(player_id, tournament_data, participant_id, to_pos)` | Moves the participant to a new bracket slot, preserving its current compression and shared pivot. |
 | `add_progress_bar_with_overlay(...)` | Adds a progress bar and overlay for a match. |
 | `remove_progress_bar_overlay(player_id, overlay_id)` | Removes a temporary overlay. |
 | `update_battling_frames(player_id, tournament_data)` | Updates frame state for currently battling participants. |
@@ -537,7 +537,17 @@ Public UI methods include:
 | `acquire_tournament_music(area_id)` / `release_tournament_music(area_id)` | Manages tournament announcement music relative to the area's current song. |
 | `prewarm_player(player_id)` | Prepares/provides relevant UI assets for a joining player. |
 
-### 8.4 UI lifecycle and cleanup
+### 8.4 Centered winner transitions and cleanup
+
+Each spectator owns a separate pair of portrait/frame transforms for each participant. The full-size slot coordinates from `ui-pos.lua` remain unchanged. The UI reads the vertical bounds and origin of the animation frames through `boom.load`; the frame's full-size visual center becomes the shared vertical pivot for both sprites. The portrait remains at scale 1 and the frame at scale 2 when fully expanded. Both are multiplied by the same compression fraction through five 0.05-second steps; each scale change is submitted together with the corrected virtual Y coordinate.
+
+At zero compression the portrait and frame meet at the same center. Moving a compressed participant changes its unscaled slot coordinate without losing compression, and restoring the sprites returns them to their normal full-size positions at the destination. The horizontal position, width, layering, progress overlays and winner reveal sequence are unchanged. Animation-state changes preserve the pivot; animated frames should use consistent visual centers within each state for the most exact result. If metadata cannot be measured, a raw PNG's height or the existing 26-virtual-pixel bracket slot supplies a fallback pivot.
+
+The per-viewer transforms are discarded on board cleanup. Visual jobs check both the existing epoch and the specific layer instances to avoid stale updates after a board rebuild. A newly opened board that is already full-size does not replay an unnecessary unsquash.
+
+Regression fixture: `scripts/net-game-tourney/tests/test_centered_squash.lua` (run from the server root with Lua). It exercises unequal sprite scales/origins, shared pivot geometry, movement while collapsed, repeated restoration, battle-frame state changes, viewer isolation and stale-job cancellation.
+
+
 
 The module tracks element IDs and text IDs. Removal functions are called during cleanup so a board can be closed without leaving its tournament overlays behind. The epoch mechanism separately guards async work; removing visible elements and invalidating delayed work solve different problems.
 

@@ -5,6 +5,7 @@ local constants = require("scripts/net-game-tourney/tournament-constants")
 local ui_positions = require("scripts/net-game-tourney/ui-pos")
 local games = require("scripts/net-games/main")
 local Displayer = require("scripts/displayer/displayer")
+local boom = require("scripts/boom/main")
 
 local async = function(fn)
     local co = coroutine.create(fn)
@@ -17,6 +18,8 @@ end
 
 local tracked_visual_ids = {}
 local tracked_text_ids = {}
+local mugshot_layers = {}
+local animation_metrics = {}
 local player_visual_epoch = {}
 local tournament_area_music = {}
 
@@ -101,7 +104,7 @@ local function draw_ui(player_id, id, texture, animation, state, x, y, z, sx, sy
 
     if ok then
         remember_visual_id(player_id, id)
-        return true
+        return true, animation or ""
     end
 
     if animation and animation ~= "" then
@@ -121,7 +124,7 @@ local function draw_ui(player_id, id, texture, animation, state, x, y, z, sx, sy
 
         if ok then
             remember_visual_id(player_id, id)
-            return true
+            return true, ""
         end
     end
 
@@ -134,6 +137,9 @@ local function remove_ui(player_id, id)
 
     if tracked_visual_ids[player_id] then
         tracked_visual_ids[player_id][id] = nil
+    end
+    if mugshot_layers[player_id] then
+        mugshot_layers[player_id][id] = nil
     end
 end
 
@@ -198,6 +204,84 @@ local function get_current_position(tournament_data, participant_id)
     return nil
 end
 
+-- Net-games uses virtual 240x160 positions, but sprite scales apply to
+-- native texture pixels. The animation origin is relative to its source frame.
+-- Use the union of animated frame bounds so blinking frames share a stable pivot.
+local function animation_center_y(animation, state)
+    if not animation or animation == "" then return nil end
+    local key = animation .. "|" .. state:lower()
+    if animation_metrics[key] ~= nil then
+        return animation_metrics[key] or nil
+    end
+
+    local ok, data = pcall(boom.load, animation:gsub("^/server/", ""))
+    local states = ok and data and data.states
+    local top, bottom
+    for name, entry in pairs(states or {}) do
+        if name:lower() == state:lower() then
+            for _, frame in ipairs(entry.framelist or {}) do
+                local height = tonumber(frame.h)
+                local origin = tonumber(frame.originy) or 0
+                if height and height > 0 then
+                    top = math.min(top or -origin, -origin)
+                    bottom = math.max(bottom or height-origin, height-origin)
+                end
+            end
+            break
+        end
+    end
+    local center = top and (top + bottom) / 2
+    -- Cache successful measurements only; unavailable assets can be retried.
+    if center then animation_metrics[key] = center end
+    return center
+end
+
+local function raw_texture_center_y(texture)
+    local file = io.open(texture:gsub("^/server/", ""), "rb")
+    if not file then return nil end
+    local header = file:read(24)
+    file:close()
+    if not header or #header ~= 24 or header:sub(1, 8) ~= "\137PNG\r\n\26\n" then return nil end
+    local a, b, c, d = header:byte(21, 24)
+    local height = ((a * 256 + b) * 256 + c) * 256 + d
+    return height > 0 and height / 2 or nil
+end
+
+local function add_mugshot_layer(player_id, id, texture, animation, state, pos, z, scale)
+    local drawn, actual_animation = draw_ui(player_id, id, texture, animation, state,
+        pos.x, pos.y, z, scale, scale)
+    if not drawn then return end
+
+    local center = animation_center_y(actual_animation, state)
+    if not center and actual_animation == "" then center = raw_texture_center_y(texture) end
+    -- Last-resort pivot for the existing 26-virtual-pixel bracket slot.
+    center = center or 26 / scale
+
+    mugshot_layers[player_id] = mugshot_layers[player_id] or {}
+    mugshot_layers[player_id][id] = {
+        x = pos.x, y = pos.y, z = z,
+        full_scale = scale, fraction = 1,
+        animation = actual_animation,
+        center = center, full_center = center, pivot_y = scale * center / 2,
+    }
+end
+
+local function get_mugshot_layer(player_id, id)
+    return mugshot_layers[player_id] and mugshot_layers[player_id][id]
+end
+
+-- Position and scale are submitted together. The unscaled slot position never
+-- changes during a squash, so repeated animations cannot accumulate offsets.
+local function apply_mugshot_layer(player_id, id, layer, properties)
+    local sy = layer.full_scale * layer.fraction
+    local draw_y = layer.y + layer.pivot_y * (1 - layer.fraction)
+        + sy * (layer.full_center - layer.center) / 2
+    properties = properties or {}
+    properties.y = draw_y
+    properties.sy = sy
+    pcall(games.update_ui_element, id, player_id, properties)
+end
+
 local function add_mugshot(player_id, tournament_data, participant, index, pos)
     if not participant or not pos then return false end
 
@@ -207,31 +291,16 @@ local function add_mugshot(player_id, tournament_data, participant, index, pos)
     local frame_id = visual_id(tournament_data.id, "MUG_FRAME_" .. tostring(index))
     local mug_id = visual_id(tournament_data.id, "MUG_" .. tostring(index))
 
-    draw_ui(
-        player_id,
-        frame_id,
-        constants.mug_frame_texture_path,
-        constants.mug_frame_anim_path,
-        "ACTIVE",
-        pos.x,
-        pos.y,
-        (pos.z or 3) + 1,
-        2.0,
-        2.0
-    )
+    add_mugshot_layer(player_id, frame_id, constants.mug_frame_texture_path,
+        constants.mug_frame_anim_path, "ACTIVE", pos, (pos.z or 3) + 1, 2.0)
+    add_mugshot_layer(player_id, mug_id, texture, constants.default_mug_anim,
+        "UI", pos, pos.z or 3, 1.0)
 
-    draw_ui(
-        player_id,
-        mug_id,
-        texture,
-        constants.default_mug_anim,
-        "UI",
-        pos.x,
-        pos.y,
-        pos.z or 3,
-        1.0,
-        1.0
-    )
+    -- Treat both sprites as one composite. Even if the art has asymmetric
+    -- padding, its original inset scales with the frame around a shared pivot.
+    local border = get_mugshot_layer(player_id, frame_id)
+    local mug = get_mugshot_layer(player_id, mug_id)
+    if mug and border then mug.pivot_y = border.pivot_y end
 
     return true
 end
@@ -518,6 +587,7 @@ function TournamentUI.show_board(player_id, tournament_data)
 end
 
 function TournamentUI.cleanup_ui_elements(player_id)
+    if player_id then mugshot_layers[player_id] = nil end
     if not player_id or not Net.is_player(player_id) then
         tracked_visual_ids[player_id] = nil
         tracked_text_ids[player_id] = nil
@@ -568,17 +638,34 @@ function TournamentUI.tint_loser(player_id, tournament_data, participant_id)
     return true
 end
 
-function TournamentUI.squash_mugshot(player_id, tournament_id, index, visual_epoch)
+local function animate_mugshot(player_id, tournament_id, index, visual_epoch, target)
     return async(function()
-        local mug_steps = { 0.8, 0.6, 0.4, 0.2, 0.0 }
-        local frame_steps = { 1.7, 1.3, 0.9, 0.5, 0.0 }
         local mug_id = visual_id(tournament_id, "MUG_" .. tostring(index))
         local frame_id = visual_id(tournament_id, "MUG_FRAME_" .. tostring(index))
+        local mug = get_mugshot_layer(player_id, mug_id)
+        local border = get_mugshot_layer(player_id, frame_id)
+        if not mug and not border then return false end
 
-        for i = 1, #mug_steps do
+        local mug_start = mug and mug.fraction
+        local frame_start = border and border.fraction
+        if (not mug or mug_start == target) and (not border or frame_start == target) then
+            return TournamentUI.visual_job_is_valid(player_id, visual_epoch)
+        end
+
+        for i = 1, 5 do
             if not TournamentUI.visual_job_is_valid(player_id, visual_epoch) then return false end
-            pcall(games.update_ui_element, mug_id, player_id, { sy = mug_steps[i] })
-            pcall(games.update_ui_element, frame_id, player_id, { sy = frame_steps[i] })
+            -- Do not mutate a newly rebuilt board from an old visual job.
+            if mug ~= get_mugshot_layer(player_id, mug_id)
+                or border ~= get_mugshot_layer(player_id, frame_id) then return false end
+            local progress = i / 5
+            if mug then
+                mug.fraction = i == 5 and target or mug_start + (target - mug_start) * progress
+                apply_mugshot_layer(player_id, mug_id, mug)
+            end
+            if border then
+                border.fraction = i == 5 and target or frame_start + (target - frame_start) * progress
+                apply_mugshot_layer(player_id, frame_id, border)
+            end
             await(Async.sleep(0.05))
         end
 
@@ -586,22 +673,12 @@ function TournamentUI.squash_mugshot(player_id, tournament_id, index, visual_epo
     end)
 end
 
+function TournamentUI.squash_mugshot(player_id, tournament_id, index, visual_epoch)
+    return animate_mugshot(player_id, tournament_id, index, visual_epoch, 0)
+end
+
 function TournamentUI.unsquash_mugshot(player_id, tournament_id, index, visual_epoch)
-    return async(function()
-        local mug_steps = { 0.2, 0.4, 0.6, 0.8, 1.0 }
-        local frame_steps = { 0.5, 0.9, 1.3, 1.7, 2.0 }
-        local mug_id = visual_id(tournament_id, "MUG_" .. tostring(index))
-        local frame_id = visual_id(tournament_id, "MUG_FRAME_" .. tostring(index))
-
-        for i = 1, #mug_steps do
-            if not TournamentUI.visual_job_is_valid(player_id, visual_epoch) then return false end
-            pcall(games.update_ui_element, mug_id, player_id, { sy = mug_steps[i] })
-            pcall(games.update_ui_element, frame_id, player_id, { sy = frame_steps[i] })
-            await(Async.sleep(0.05))
-        end
-
-        return TournamentUI.visual_job_is_valid(player_id, visual_epoch)
-    end)
+    return animate_mugshot(player_id, tournament_id, index, visual_epoch, 1)
 end
 
 function TournamentUI.move_participant(player_id, tournament_data, participant_id, to_pos)
@@ -610,17 +687,15 @@ function TournamentUI.move_participant(player_id, tournament_data, participant_i
     local index = TournamentUI.get_participant_original_index(tournament_data, participant_id)
     if not index then return false end
 
-    pcall(games.update_ui_element, visual_id(tournament_data.id, "MUG_" .. tostring(index)), player_id, {
-        x = to_pos.x,
-        y = to_pos.y,
-        z = to_pos.z or 3,
-    })
+    local function move_layer(id, z)
+        local layer = get_mugshot_layer(player_id, id)
+        if not layer then return end
+        layer.x, layer.y, layer.z = to_pos.x, to_pos.y, z
+        apply_mugshot_layer(player_id, id, layer, { x = layer.x, z = layer.z })
+    end
 
-    pcall(games.update_ui_element, visual_id(tournament_data.id, "MUG_FRAME_" .. tostring(index)), player_id, {
-        x = to_pos.x,
-        y = to_pos.y,
-        z = (to_pos.z or 3) + 1,
-    })
+    move_layer(visual_id(tournament_data.id, "MUG_" .. tostring(index)), to_pos.z or 3)
+    move_layer(visual_id(tournament_data.id, "MUG_FRAME_" .. tostring(index)), (to_pos.z or 3) + 1)
 
     return true
 end
@@ -645,9 +720,13 @@ function TournamentUI.update_battling_frames(player_id, tournament_data)
     end
 
     for index, participant in ipairs(tournament_data.participants or {}) do
-        pcall(games.update_ui_element, visual_id(tournament_data.id, "MUG_FRAME_" .. tostring(index)), player_id, {
-            animation_state = battling[participant.id] and "MOVING" or "ACTIVE",
-        })
+        local id = visual_id(tournament_data.id, "MUG_FRAME_" .. tostring(index))
+        local state = battling[participant.id] and "MOVING" or "ACTIVE"
+        local layer = get_mugshot_layer(player_id, id)
+        if layer then
+            layer.center = animation_center_y(layer.animation, state) or layer.full_center
+            apply_mugshot_layer(player_id, id, layer, { animation_state = state })
+        end
     end
 end
 
