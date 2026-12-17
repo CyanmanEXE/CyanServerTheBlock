@@ -8,8 +8,11 @@
   <property name="Background Vel Y" value="0"/>
   <property name="Mystery Data Maximum" type="int" value="3"/>
   <property name="Mystery Data Minimum" type="int" value="2"/>
-  <property name="Name" value="PondDr1"/>
+  <property name="Name" value="PondTwn1"/>
   <property name="Song" value="/server/assets/music/BN2 Internet.ogg"/>
+  <property name="Weather_condition" value="rain"/>
+  <property name="Weather_intensity" value="high"/>
+  <property name="Weather_mode" value="cus"/>
  </properties>
  <tileset firstgid="1" source="../assets/tiles/portpanels.tsx"/>
  <tileset firstgid="9" source="../assets/tiles/Cyber_Rail.tsx"/>

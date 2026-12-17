@@ -507,7 +507,7 @@
   </object>
   <object id="24" gid="2147483746" x="1563.5" y="1312" width="44" height="71">
    <properties>
-    <property name="Flavor" value="SERVER IN HEAVY MAITNENTS RN"/>
+    <property name="Flavor" value="SERVER IN HEAVY MAITNENTS RN 12/17/26"/>
    </properties>
   </object>
   <object id="33" name="Prog-356" type="NPC" x="1608.5" y="1575">
@@ -1302,7 +1302,7 @@
    </properties>
    <point/>
   </object>
-  <object id="180" name="Ula" type="NPC" x="1424" y="848">
+  <object id="180" name="Ula" type="NPC" x="1376" y="488">
    <properties>
     <property name="Asset Name" value="normal-navi-bn4_green"/>
     <property name="Date" value="* * 18 * * *"/>
@@ -1395,14 +1395,14 @@
     <property name="Unlock Item" value=""/>
    </properties>
   </object>
-  <object id="193" gid="218" x="1336" y="1496" width="47" height="58">
+  <object id="193" gid="218" x="960" y="1528" width="47" height="58">
    <properties>
     <property name="Flavor" value="Hm..."/>
    </properties>
   </object>
   <object id="194" gid="2147483867" x="1744" y="2232" width="55" height="54"/>
   <object id="195" gid="219" x="1784" y="2200" width="55" height="54"/>
-  <object id="196" name="bacon" type="Dialogue" x="1776" y="1456">
+  <object id="196" name="TEXT" type="Dialogue" x="1776" y="1456">
    <properties>
     <property name="Dialogue Type" value="first"/>
     <property name="Text 1" value="hello, the server is under maitnents but for now u can go try out the liberations back over there!"/>
@@ -2003,7 +2003,7 @@ DO YOU WANT THEM?</property>
    </properties>
    <point/>
   </object>
-  <object id="271" gid="218" x="1272" y="1432" width="47" height="58">
+  <object id="271" gid="218" x="960" y="1528" width="47" height="58">
    <properties>
     <property name="Flavor" value="Hm..."/>
    </properties>
@@ -2028,7 +2028,7 @@ DO YOU WANT THEM?</property>
   <object id="275" name="Golden Liberation Prog" type="NPC" x="1776" y="1552">
    <properties>
     <property name="Asset Name" value="prog-gold"/>
-    <property name="Direction" propertytype="Direction" value="Down Left"/>
+    <property name="Direction" value="Down Left"/>
     <property name="Dont Face Player" type="int" value="0"/>
     <property name="First Dialogue" type="object" value="276"/>
     <property name="Mug Animation Name" value="prog-gold"/>
