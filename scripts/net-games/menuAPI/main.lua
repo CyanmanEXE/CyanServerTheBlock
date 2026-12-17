@@ -356,7 +356,10 @@ function MenuAPI.open(player_id, spec)
         if st.on_close then pending_close[st]=true end
     end)
     stack[#stack+1]=st
-    if previous then cleanup(previous); previous.dirty = true; previous.focus_lost = true end
+    if previous then
+        if previous.hide_on_suspend then cleanup(previous); previous.dirty = true end
+        previous.focus_lost = true
+    end
     session:on_suspend(function()
         st.focus_lost = true
         if st.hide_on_suspend then cleanup(st); st.dirty=true end

@@ -167,7 +167,7 @@ local function run(pid, opts, action)
     if not area or prompts[pid] or not available(pid, area, not opts.npc_dialogue) then return nil end
     local region_id = opts.region_id and tostring(opts.region_id)
     if region_id and not region_contains(area, region_id, pid) then return nil end
-    local ctx = {pid=pid, area=area, mug=opts.mug, region_id=region_id}
+    local ctx = {pid=pid, area=area, mug=opts.mug, region_id=region_id, party_filter=opts.party_filter, menu_options=opts.menu_options}
     prompts[pid] = ctx
     return Async.promisify(coroutine.create(function()
         local ok, err = pcall(action, ctx)
@@ -199,82 +199,93 @@ local function join(ctx, party_id)
     else message(ctx, err or "Unable to join.") end
 end
 
-local function manage(ctx, initial)
-    local leader = initial.leader_id == ctx.pid
-    local visibility = initial.visibility
-    local choice
-    if leader then
-        choice = quiz(ctx, "Leave party",
-            visibility == "public" and "Go private" or "Go public", "Cancel")
-    else choice = quiz(ctx, "Leave party", "Cancel") end
-    if choice == nil then return end
-    local current = Party.get_for_player(ctx.pid)
-    if not current or current.id ~= initial.id then return end
-    -- Management applies to the exact party shown, not one joined meanwhile.
-    -- Leader/location are required only for recruitment, not voluntary leaving.
-    if choice == 0 then
-        if not confirm(ctx, "Leave your current party?") then return end
-        current = Party.get_for_player(ctx.pid)
-        if not current or current.id ~= initial.id then return end
-        for _, m in ipairs(current.members) do
-            if m.online and not available(m.player_id, nil, false) then
-                message(ctx, "Your party is busy. Try again after the activity."); return
-            end
-        end
-        local ok, err = Party.leave(ctx.pid)
-        message(ctx, ok and "You left the party." or (err or "Unable to leave."))
-    elseif choice == 1 and leader then
-        if not party_available(current, ctx.area) or current.leader_id ~= ctx.pid
-            or current.visibility ~= visibility then message(ctx, "Party details changed."); return end
-        local ok, err = Party.set_visibility(ctx.pid, visibility == "public" and "private" or "public")
-        message(ctx, ok and (visibility == "public" and "Recruitment closed." or "Recruitment open!")
-            or (err or "Unable to change recruitment."))
+-- Public parties and explicitly invited private parties in the current scope.
+function I.list_visible(player_id, region_id, filter)
+    local area=area_of(player_id)
+    local candidates,seen={},{}
+    if not area or (region_id and not region_contains(area,region_id,player_id)) then return candidates end
+    local function add(p,invite)
+        if not p or seen[p.id] or not p.leader_id or (area_of(p.leader_id)~=area and not Party.same_party(player_id,p.leader_id))
+            or (region_id and not region_contains(area,region_id,p.leader_id) and not Party.same_party(player_id,p.leader_id))
+            or (filter and not filter(p)) then return end
+        seen[p.id]=true
+        candidates[#candidates+1]={party=p,invite=invite,joinable=not Party.get_for_player(player_id)
+            and available(player_id,area,false) and #p.members<p.max_members and party_available(p,area)}
     end
+    for _,invite in ipairs(Party.list_invites()) do
+        if invite.to==player_id and invite_in_scope(invite,area,player_id,region_id) then
+            local p=Party.get(invite.party_id)
+            if p and p.leader_id==invite.from then add(p,invite) end
+        end
+    end
+    local own=Party.get_for_player(player_id)
+    if own then add(own) end
+    for _,p in ipairs(Party.list('public')) do add(p) end
+    table.sort(candidates,function(a,b) return a.party.id<b.party.id end)
+    return candidates
 end
-
 local function browse(ctx)
-    local candidates = {}
-    for _, invite in ipairs(Party.list_invites()) do
-        if invite.to == ctx.pid and invite_in_scope(invite, ctx.area, ctx.pid, ctx.region_id) then
-            local p = Party.get(invite.party_id)
-            if p and p.leader_id == invite.from and #p.members < p.max_members
-                and party_available(p, ctx.area) then
-                candidates[#candidates+1] = {invite=invite, party=p}
+    local function candidates() return I.list_visible(ctx.pid,ctx.region_id,ctx.party_filter) end
+    local function current(id)
+        if not valid(ctx) then return nil end
+        for _,item in ipairs(candidates()) do if item.party.id==id then return item end end
+    end
+    local options={}
+    for k,v in pairs(ctx.menu_options or {}) do options[k]=v end
+    options.valid=function() return valid(ctx) end
+    options.candidates=candidates
+    options.get_actions=function()
+        if Party.get_for_player(ctx.pid) then return {} end
+        return {{id='__create',text='Create party',action=true}}
+    end
+    options.options_for=function(id)
+        local rows={}
+        if not valid(ctx) then return rows end
+        local own=Party.get_for_player(ctx.pid)
+        local item=current(id)
+        if id=='__create' and not own then rows[1]={id='create',text='Create party'}
+        elseif item and own and own.id==id then
+            rows[1]={id='leave',text='Leave party'}
+            if own.leader_id==ctx.pid then rows[2]={id=own.visibility=='public' and 'private' or 'public',text=own.visibility=='public' and 'Go private' or 'Go public'} end
+        elseif item and item.joinable then rows[1]={id='join',text='Join party'}
+        else rows[1]={id='unavailable',text='Unavailable',enabled=false} end
+        return rows
+    end
+    options.apply=function(id,choice)
+        if not valid(ctx) then return false,'Recruitment area or availability changed.' end
+        local own=Party.get_for_player(ctx.pid)
+        local item=current(id)
+        if choice=='create' and id=='__create' and not own then
+            return Party.create(ctx.pid,{visibility='public'})
+        elseif choice=='join' then
+            if own then return false,'Leave your current party first.' end
+            if not item then return false,'That party is no longer in recruitment range.' end
+            if #item.party.members>=item.party.max_members then return false,'Party is full.' end
+            if not item.joinable then return false,'Party or player is unavailable.' end
+            local joined,err
+            if item.invite then joined,err=Party.accept(ctx.pid,item.invite.id)
+            elseif joinable(item.party,ctx.area,ctx.region_id) then joined,err=Party.join(ctx.pid,id)
+            else return false,'That party is no longer joinable.' end
+            if not joined then return false,err or 'Unable to join party.' end
+            local actual=Party.get_for_player(ctx.pid)
+            if not actual or actual.id~=id then return false,'Party membership was not registered.' end
+            cheer(ctx.pid,item.party.leader_id)
+            return true
+        elseif own and own.id==id and item then
+            for _,m in ipairs(own.members) do
+                if m.online and not available(m.player_id,nil,false) then return false,'A party member is busy.' end
+            end
+            if choice=='leave' then return Party.leave(ctx.pid)
+            elseif (choice=='public' or choice=='private') and own.leader_id==ctx.pid and party_available(own,ctx.area) then
+                return Party.set_visibility(ctx.pid,choice)
             end
         end
+        return false,'Party action is no longer available.'
     end
-    table.sort(candidates, function(a,b) return a.invite.id < b.invite.id end)
-    local seen = {}
-    for _, item in ipairs(candidates) do seen[item.party.id] = true end
-    for _, p in ipairs(I.list_joinable(ctx.pid, ctx.region_id)) do
-        if not seen[p.id] then candidates[#candidates+1] = {party=p} end
-    end
-    if #candidates == 0 then message(ctx, "No available parties nearby."); return end
-    -- Native three-choice pages, not a persistent universal party menu.
-    for index, item in ipairs(candidates) do
-        local p = item.party
-        if not message(ctx, name(p.leader_id).."'s party ("..#p.members.."/"..p.max_members..")"
-            ..(item.invite and " - Invitation" or "").." ["..index.."/"..#candidates.."]") then return end
-        local choice = quiz(ctx, "Join", index < #candidates and "Next" or "Close", "Cancel")
-        if choice == 0 then
-            if item.invite then accept(ctx, item.invite) else join(ctx, p.id) end
-            return
-        end
-        if choice ~= 1 then return end
-    end
+    Async.await(require('scripts/ezlibs-scripts/ezparty-menu').select(ctx.pid,candidates(),options))
 end
-function I.prompt(player_id, opts)
-    return run(player_id, opts, function(ctx)
-        local own = Party.get_for_player(ctx.pid)
-        if own then manage(ctx, own); return end
-        local choice = quiz(ctx, "Join party", "Create party", "Cancel")
-        if choice == 0 then browse(ctx)
-        elseif choice == 1 then
-            local p, err = Party.create(ctx.pid, {visibility="public"})
-            message(ctx, p and "Party created! Nearby players can join." or (err or "Unable to create party."))
-        end
-    end)
-end
+function I.browse(player_id,opts) return run(player_id,opts,browse) end
+function I.prompt(player_id,opts) return run(player_id,opts,browse) end
 
 local function nearby_players(pid, actor)
     local a, b = net("get_player_position", pid), net("get_player_position", actor)

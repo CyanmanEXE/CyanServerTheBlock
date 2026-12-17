@@ -188,6 +188,8 @@ local function geometry(st,inline_mug)
         end
         return w,right_x,ceil(rh),ceil(th),nil,fields
     end
+    local fixed_width=tonumber(L.fixed_width)
+    if fixed_width then available=math.min(available,math.max(2*border+1,fixed_width)) end
     local fit=1
     local w,rx,rh,th,confirm,fields=dimensions(fit)
     local function confirm_total()
@@ -204,6 +206,7 @@ local function geometry(st,inline_mug)
         fit=fit*0.9; w,rx,rh,th,confirm,fields=dimensions(fit)
     end
     assert(w<=available,'menu cannot fit available width')
+    if fixed_width then w=available end
     local advance=ceil(math.max(L.row_advance or 13,rh+2))
     local hh=ceil(math.max(header.min_h,th+2*header.pad_y))
     local max_visible=math.max(1,math.min(st.scroll_limit or 8,math.max(1,#st.rows)))

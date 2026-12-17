@@ -730,3 +730,26 @@ assert(safe.draw(player_id,'menuapi_retry_test','asset',{x=2,y=2}))
 safe.retry_menu_cleanup(); assert(not live[previous] and next(live),'retry erased replacement or left old sprite')
 assert(safe.erase(player_id,'menuapi_retry_test')); assert(next(live)==nil)
 print('PASS: real 9-slice geometry/assets, slice erase retry, and UISafe stale-generation cleanup')
+
+-- Party browser uses actual MenuAPI stack and guarded input, not a native quiz.
+local Browser=require('scripts/ezlibs-scripts/ezparty-menu')
+Net.get_player_name=function(pid) return pid end
+Net.get_player_mugshot=function() return {texture_path='mug',animation_path='mug.animation'} end
+local candidates={{party={id='p1',leader_id='Alpha',members={'a'},max_members=4},joinable=true},
+    {party={id='p2',leader_id='Beta',members={'b'},max_members=1},joinable=false}}
+local allowed=true
+local promise=Browser.select(player_id,candidates,{can_join=function() return allowed end})
+local root=assert(MenuAPI.get_state(player_id)); assert(root.rows[1].text=="Alpha's Party" and root.rows[1].icon_scale==0.5)
+assert(root.rows[2].enabled==false and root.rows[2].right=='1/1')
+assert(root.rows[1].highlight_tint and root.scroll_panels.body)
+local root_body=root.scroll_panels.body
+arm(); press('Confirm'); local child=assert(MenuAPI.get_state(player_id)); assert(child~=root and child.title=='Join party?')
+assert(root.scroll_panels.body==root_body and child.layout.z>root.layout.z)
+arm(); press('Cancel'); assert(MenuAPI.get_state(player_id)==root and promise.state=='pending')
+arm(); press('Confirm'); assert(MenuAPI.get_state(player_id)~=root)
+allowed=false; arm(); press('Confirm'); assert(MenuAPI.get_state(player_id)==root and promise.state=='pending')
+allowed=true; arm(); press('Confirm'); arm(); press('Confirm')
+assert(promise.state=='fulfilled' and promise.value[1]=='p1' and not MenuAPI.is_open(player_id)); empty()
+local p=Browser.select(player_id,candidates); arm(); press('Confirm'); emit('player_area_transfer',{player_id=player_id})
+assert(p.state=='fulfilled' and p.value[1]==nil and not MenuAPI.is_open(player_id)); empty()
+print('PASS: party mugshots, disabled full rows, offset child, cancel, stale capacity, confirmed selection, transfer cleanup')

@@ -56,6 +56,20 @@ local function msg(pid, fragment)
     assert(pending[pid] and pending[pid].kind=="message" and pending[pid].text:find(fragment,1,true),
         "expected message "..fragment.." got "..tostring(pending[pid] and pending[pid].text))
 end
+-- Browser rendering is tested separately with real MenuAPI; here model its promise.
+package.loaded['scripts/ezlibs-scripts/ezparty-menu']={select=function(pid,candidates,opts)
+    return {id=pid,kind='browser',candidates=candidates,opts=opts}
+end}
+local function browser(pid,leader,expected)
+    local w=assert(pending[pid]); assert(w.kind=='browser')
+    for _,item in ipairs(w.candidates) do
+        if item.party.leader_id==leader then
+            if expected~=nil then assert(w.opts.can_join(item.party.id)==expected) end
+            respond(pid,item.party.id); return
+        end
+    end
+    error('missing party '..leader)
+end
 local P=require("scripts/ezlibs-scripts/ezparty")
 local L=require("scripts/ezlibs-scripts/ezlobby")
 local I=require("scripts/ezlibs-scripts/ezparty-interactions")
@@ -97,9 +111,9 @@ callbacks["Party Recruitment Trigger"].cb("other",rect)
 assert(not T.handle_tile_interaction("C",1,1,0,1))
 pos.C.z=1; assert(not T.handle_tile_interaction("C",1,1,0,0)); pos.C.z=0
 pos.C.x=4; assert(not T.handle_tile_interaction("C",1,1,0,0)); pos.C.x=1
-assert(T.handle_tile_interaction("C",99,99,0,0)); choice("C",0); msg("C","A's party"); close("C")
+assert(T.handle_tile_interaction("C",99,99,0,0)); choice("C",0); assert(pending.C.kind=="browser")
 -- Fill or close party while a player is viewing the stale entry.
-assert(P.set_visibility("A","private")); choice("C",0); msg("C","no longer available"); close("C")
+assert(P.set_visibility("A","private")); browser("C","A",false); msg("C","That party is no longer available"); close("C")
 assert(not P.get_for_player("C")); assert(P.set_visibility("A","public"))
 -- Board target validated by ID, actual type, floor, and distance.
 local board={id=11,type="Party Recruitment Board",x=1,y=1,z=0,width=1,height=1}
@@ -108,7 +122,7 @@ callbacks["Party Recruitment Board"].cb("other",board)
 assert(not I.handle_object_interaction("C",99,0))
 assert(not I.handle_object_interaction("C",11,1))
 pos.C.x=20; assert(I.handle_object_interaction("C",11,0)); assert(not pending.C); pos.C.x=1
-assert(I.handle_object_interaction("C",11,0)); choice("C",0); close("C"); choice("C",0); close("C")
+assert(I.handle_object_interaction("C",11,0)); choice("C",0); browser("C","A",true); close("C")
 assert(P.same_party("A","C"))
 -- Activity reservations hide a party even if only one member is reserved.
 local l=assert(L.create("test",{min_players=1,max_players=4,area_id="other"}))
@@ -117,8 +131,8 @@ areas.D="other"; assert(#I.list_joinable("D")==0)
 assert(L.finish(l.id,"test complete"))
 assert(#I.list_joinable("D")==1)
 -- Transfer during a pending prompt invalidates the response.
-assert(I.prompt("D")); choice("D",0); close("D")
-areas.D="hub"; I.handle_player_transfer("D"); choice("D",0)
+assert(I.prompt("D")); choice("D",0); assert(pending.D.kind=="browser")
+areas.D="hub"; I.handle_player_transfer("D"); browser("D","A",false)
 assert(not P.get_for_player("D") and not pending.D)
 -- Create public via board/tile; no automatic switching.
 assert(I.prompt("D")); choice("D",1); close("D")
@@ -127,15 +141,18 @@ assert(I.prompt("D")); choice("D",0); close("D"); choice("D",0); close("D")
 assert(not P.get_for_player("D"))
 -- Private invite can be accepted through a recruitment point.
 assert(P.invite("F","G",{area_id="hub",seconds=1}))
-assert(I.prompt("G")); choice("G",0); msg("G","Invitation"); close("G")
-P.on_tick(2); choice("G",0); msg("G","no longer available"); close("G")
+assert(I.prompt("G")); choice("G",0); assert(pending.G.kind=="browser")
+P.on_tick(2); browser("G","F",false); msg("G","no longer available"); close("G")
 assert(not P.get_for_player("G"))
 assert(P.invite("F","G",{area_id="hub"}))
-assert(I.prompt("G")); choice("G",0); close("G"); choice("G",0); close("G")
+assert(I.prompt("G")); choice("G",0); browser("G","F",true); close("G")
 assert(P.same_party("F","G"))
 -- Full parties, busy players, and disconnects cannot join or create.
 assert(P.create("H",{visibility="public",max_members=1}))
 assert(#I.list_joinable("I")==0)
+local visible=I.list_visible("I",nil,function(p) return p.leader_id=="H" end)
+assert(#visible==1 and visible[1].party.leader_id=="H" and not visible[1].joinable)
+assert(#I.list_visible("I",nil,function() return false end)==0)
 busy.I=true; assert(not I.prompt("I")); busy.I=nil
 assert(I.prompt("I")); areas.I=nil; I.handle_player_disconnect("I"); choice("I",1)
 assert(not P.get_for_player("I"))
@@ -214,19 +231,19 @@ Net.exclusive_player_emote=function(viewer,actor,value) if viewer=="N" and actor
 I.on_tick(1); assert(emitted==0)
 pos.N.x=12; pos.N.y=12; I.on_tick(1); assert(emitted==1)
 -- Region-bound invite revalidated even through a regular unscoped point.
-assert(I.prompt("N")); choice("N",0); msg("N","Invitation"); close("N")
-pos.M.x=21; choice("N",0); msg("N","no longer available"); close("N")
+assert(I.prompt("N")); choice("N",0); assert(pending.N.kind=="browser")
+pos.M.x=21; browser("N","M",false); msg("N","no longer available"); close("N")
 assert(not P.get_for_player("N")); pos.M.x=12
-assert(T.handle_tile_interaction("N",0,0,3,0)); choice("N",0); close("N"); choice("N",0); close("N")
+assert(T.handle_tile_interaction("N",0,0,3,0)); choice("N",0); browser("N","M",true); close("N")
 assert(P.same_party("M","N"))
 assert(P.set_visibility("M","public"))
 pos.O.x=31; pos.O.y=31
 assert(#I.list_joinable("O","101")==0)
 pos.O.x=12; pos.O.y=12
 assert(#I.list_joinable("O","100")==1)
-assert(T.handle_tile_interaction("O",0,0,3,0)); choice("O",0); close("O")
+assert(T.handle_tile_interaction("O",0,0,3,0)); choice("O",0); assert(pending.O.kind=="browser")
 pos.M.x=31; pos.M.y=31
-choice("O",0); msg("O","no longer available"); close("O")
+browser("O","M",false); msg("O","no longer available"); close("O")
 assert(not P.get_for_player("O")); pos.M.x=12; pos.M.y=12
 -- Leaving the region during a prompt cannot create a party or change membership.
 assert(T.handle_tile_interaction("O",0,0,3,0)); pos.O.x=20; choice("O",1)

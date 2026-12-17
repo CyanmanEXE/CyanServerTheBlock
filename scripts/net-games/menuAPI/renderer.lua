@@ -174,7 +174,7 @@ local function draw_rows(st)
                 text_x = L.x + (row.text_x or L.row_icon_text_x or L.row_x or 0)
             end
 
-            local tint = row.tint or (row_selectable(row) and st.row_tint or cfg.disabled_tint)
+            local tint = (index == st.cursor and row_selectable(row) and row.highlight_tint) or row.tint or (row_selectable(row) and st.row_tint or cfg.disabled_tint)
             if L._scroll_dynamic then text_x=L.x+Dynamic.row_x(L,row) end
             local field=L._scroll_dynamic and Dynamic.field(st,index)
             local label=field and field.label or row.text or row.label or row.name or row.id or ""
