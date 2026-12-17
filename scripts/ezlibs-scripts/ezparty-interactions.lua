@@ -25,13 +25,13 @@ local function prop(area) return net("get_area_custom_properties", area) or {} e
 local function config(area)
     local p, fallback = prop(area), enabled_areas[area] or {}
     return { actor=bool(p["Party Area"], fallback.actor),
-        tile=bool(p["Party Tile Prompt"], fallback.tile) }
+        tile=bool(p["Party Tile Prompt"], fallback.tile), activity=fallback.activity, mission_area_id=fallback.mission_area_id, selector=fallback.selector }
 end
 -- Runtime opt-in (e.g. Liberation Waiting Area). Explicit map flags win.
 function I.enable_area(area, opts)
     if type(area) ~= "string" or area == "" then return false end
     opts = opts or {}
-    enabled_areas[area] = { actor=opts.actor ~= false, tile=opts.tile == true }
+    enabled_areas[area] = { actor=opts.actor ~= false, tile=opts.tile == true, activity=opts.activity, mission_area_id=opts.mission_area_id, selector=opts.selector }
     return true
 end
 function I.disable_area(area) enabled_areas[area] = nil end
@@ -78,6 +78,14 @@ end
 
 -- The invitation ID stays in EzParty, with optional recruitment-region metadata.
 -- The interaction layer alone interprets the geometry.
+local function scope(area, region_id, opts)
+    local s=region_id and party_regions[area] and party_regions[area][tostring(region_id)] or config(area)
+    opts=opts or {}
+    return {activity=opts.activity or s.activity or "social",mission_area_id=opts.mission_area_id or s.mission_area_id,selector=opts.selector or s.selector}
+end
+local function matches(p,s)
+    return p and (p.activity or "social")==s.activity and (not s.mission_area_id or p.mission_area_id==s.mission_area_id)
+end
 local function invite_in_scope(invite, area, recipient, region_id)
     return (not invite.area_id or invite.area_id == area)
         and (not region_id or region_contains(area, region_id, invite.from))
@@ -107,13 +115,13 @@ local function joinable(party, area, region_id)
 end
 
 -- Return only copies of joinable public parties in this area.
-function I.list_joinable(player_id, region_id)
+function I.list_joinable(player_id, region_id, opts)
     local area = area_of(player_id)
     local result = {}
     if not area or Party.get_for_player(player_id) or not available(player_id, area, false)
         or (region_id and not region_contains(area, region_id, player_id)) then return result end
     for _, p in ipairs(Party.list("public")) do
-        if joinable(p, area, region_id) then result[#result+1] = p end
+        if matches(p,scope(area,region_id,opts)) and joinable(p, area, region_id) then result[#result+1] = p end
     end
     return result
 end
@@ -167,7 +175,7 @@ local function run(pid, opts, action)
     if not area or prompts[pid] or not available(pid, area, not opts.npc_dialogue) then return nil end
     local region_id = opts.region_id and tostring(opts.region_id)
     if region_id and not region_contains(area, region_id, pid) then return nil end
-    local ctx = {pid=pid, area=area, mug=opts.mug, region_id=region_id, party_filter=opts.party_filter, menu_options=opts.menu_options}
+    local ctx = {scope=scope(area,region_id,opts),pid=pid, area=area, mug=opts.mug, region_id=region_id, party_filter=opts.party_filter, menu_options=opts.menu_options}
     prompts[pid] = ctx
     return Async.promisify(coroutine.create(function()
         local ok, err = pcall(action, ctx)
@@ -180,7 +188,7 @@ local function accept(ctx, invite)
     if not valid(ctx) then return end
     local current = Party.get_invite(invite.from, ctx.pid)
     local p = current and Party.get(current.party_id)
-    if not current or current.id ~= invite.id or not party_available(p, ctx.area)
+    if not current or current.id ~= invite.id or not matches(p,ctx.scope) or not party_available(p, ctx.area)
         or not invite_in_scope(current, ctx.area, ctx.pid, ctx.region_id) then
         message(ctx, "That invitation is no longer available.")
         return
@@ -193,20 +201,21 @@ end
 local function join(ctx, party_id)
     if not valid(ctx) then return end
     local p = Party.get(party_id)
-    if not joinable(p, ctx.area, ctx.region_id) then message(ctx, "That party is no longer available."); return end
+    if not matches(p,ctx.scope) or not joinable(p, ctx.area, ctx.region_id) then message(ctx, "That party is no longer available."); return end
     local joined, err = Party.join(ctx.pid, party_id)
     if joined then cheer(ctx.pid, p.leader_id); message(ctx, "Party joined!")
     else message(ctx, err or "Unable to join.") end
 end
 
 -- Public parties and explicitly invited private parties in the current scope.
-function I.list_visible(player_id, region_id, filter)
+function I.list_visible(player_id, region_id, filter, opts)
     local area=area_of(player_id)
     local candidates,seen={},{}
     if not area or (region_id and not region_contains(area,region_id,player_id)) then return candidates end
+    local s=scope(area,region_id,opts)
     local function add(p,invite)
-        if not p or seen[p.id] or not p.leader_id or (area_of(p.leader_id)~=area and not Party.same_party(player_id,p.leader_id))
-            or (region_id and not region_contains(area,region_id,p.leader_id) and not Party.same_party(player_id,p.leader_id))
+        if not matches(p,s) or seen[p.id] or not p.leader_id or (not s.selector and area_of(p.leader_id)~=area and not Party.same_party(player_id,p.leader_id))
+            or (not s.selector and region_id and not region_contains(area,region_id,p.leader_id) and not Party.same_party(player_id,p.leader_id))
             or (filter and not filter(p)) then return end
         seen[p.id]=true
         candidates[#candidates+1]={party=p,invite=invite,joinable=not Party.get_for_player(player_id)
@@ -225,7 +234,7 @@ function I.list_visible(player_id, region_id, filter)
     return candidates
 end
 local function browse(ctx)
-    local function candidates() return I.list_visible(ctx.pid,ctx.region_id,ctx.party_filter) end
+    local function candidates() return I.list_visible(ctx.pid,ctx.region_id,ctx.party_filter,ctx.scope) end
     local function current(id)
         if not valid(ctx) then return nil end
         for _,item in ipairs(candidates()) do if item.party.id==id then return item end end
@@ -235,7 +244,11 @@ local function browse(ctx)
     options.valid=function() return valid(ctx) end
     options.candidates=candidates
     options.get_actions=function()
-        if Party.get_for_player(ctx.pid) then return {} end
+        local own=Party.get_for_player(ctx.pid)
+        if own then
+            if not matches(own,ctx.scope) then return {{id="__leave_other",text="Leave current party",action=true}} end
+            return {}
+        end
         return {{id='__create',text='Create party',action=true}}
     end
     options.options_for=function(id)
@@ -243,7 +256,8 @@ local function browse(ctx)
         if not valid(ctx) then return rows end
         local own=Party.get_for_player(ctx.pid)
         local item=current(id)
-        if id=='__create' and not own then rows[1]={id='create',text='Create party'}
+        if id=='__leave_other' and own then rows[1]={id='leave',text='Leave party'}
+        elseif id=='__create' and not own then rows[1]={id='create',text='Create party'}
         elseif item and own and own.id==id then
             rows[1]={id='leave',text='Leave party'}
             if own.leader_id==ctx.pid then rows[2]={id=own.visibility=='public' and 'private' or 'public',text=own.visibility=='public' and 'Go private' or 'Go public'} end
@@ -256,7 +270,10 @@ local function browse(ctx)
         local own=Party.get_for_player(ctx.pid)
         local item=current(id)
         if choice=='create' and id=='__create' and not own then
-            return Party.create(ctx.pid,{visibility='public'})
+            return Party.create(ctx.pid,{visibility='public',activity=ctx.scope.activity,mission_area_id=ctx.scope.mission_area_id})
+        elseif choice=='leave' and id=='__leave_other' and own then
+            for _,m in ipairs(own.members) do if m.online and not available(m.player_id,nil,false) then return false,'A party member is busy.' end end
+            return Party.leave(ctx.pid)
         elseif choice=='join' then
             if own then return false,'Leave your current party first.' end
             if not item then return false,'That party is no longer in recruitment range.' end
@@ -264,7 +281,7 @@ local function browse(ctx)
             if not item.joinable then return false,'Party or player is unavailable.' end
             local joined,err
             if item.invite then joined,err=Party.accept(ctx.pid,item.invite.id)
-            elseif joinable(item.party,ctx.area,ctx.region_id) then joined,err=Party.join(ctx.pid,id)
+            elseif joinable(item.party,ctx.area,not ctx.scope.selector and ctx.region_id or nil) then joined,err=Party.join(ctx.pid,id)
             else return false,'That party is no longer joinable.' end
             if not joined then return false,err or 'Unable to join party.' end
             local actual=Party.get_for_player(ctx.pid)
@@ -299,11 +316,8 @@ function I.handle_actor_interaction(pid, actor, button)
     local area = area_of(pid)
     if button ~= 0 or not area or actor == pid
         or area_of(actor) ~= area or not nearby_players(pid, actor) then return false end
-    local region_id
-    if not config(area).actor then
-        region_id = shared_region(area, pid, actor)
-        if not region_id then return false end
-    end
+    local region_id = shared_region(area,pid,actor)
+    if not region_id and not config(area).actor then return false end
     run(pid, {region_id=region_id}, function(ctx)
         if not available(actor, ctx.area, false) then message(ctx, "That player is busy."); return end
         if Party.same_party(pid, actor) then message(ctx, "Already in your party."); return end
@@ -320,24 +334,24 @@ function I.handle_actor_interaction(pid, actor, button)
         if Party.get_invite(pid, actor) then message(ctx, "Invitation already sent."); return end
         local own, other = Party.get_for_player(pid), Party.get_for_player(actor)
         if other then
-            if not own and joinable(other, ctx.area, ctx.region_id) then
+            if not own and matches(other,ctx.scope) and joinable(other, ctx.area, ctx.region_id) then
                 if confirm(ctx, "Join "..name(other.leader_id).."'s party?") then join(ctx, other.id) end
             else message(ctx, "That player already belongs to a party.") end
             return
         end
-        if own and (own.leader_id ~= pid or not party_available(own, ctx.area)
+        if own and (not matches(own,ctx.scope) or own.leader_id ~= pid or not party_available(own, ctx.area)
             or #own.members >= own.max_members) then
             message(ctx, "Your party cannot recruit right now."); return
         end
         if not confirm(ctx, "Recruit "..name(actor).."?") then return end
         local current = Party.get_for_player(pid)
         if (own and (not current or own.id ~= current.id)) or (not own and current)
-            or (current and not party_available(current, ctx.area))
+            or (current and (not matches(current,ctx.scope) or not party_available(current, ctx.area)))
             or not available(actor, ctx.area, false)
             or (ctx.region_id and not region_contains(ctx.area, ctx.region_id, actor)) then
             message(ctx, "Recruitment details changed."); return
         end
-        local invite, err = Party.invite(pid, actor, {area_id=ctx.area, recruitment_region_id=ctx.region_id})
+        local invite, err = Party.invite(pid, actor, {area_id=ctx.area, recruitment_region_id=ctx.region_id,party_options={activity=ctx.scope.activity,mission_area_id=ctx.scope.mission_area_id}})
         if invite then emote(actor, pid, Emotes.QUESTION); message(ctx, "Invitation sent!")
         else message(ctx, err or "Unable to invite.") end
     end)
@@ -384,7 +398,8 @@ end
 
 -- Gate-controlled regional recruitment. An unreferenced Tiled rectangle is
 -- inert; the gate calls this API after resolving its object reference.
-function I.register_party_area(area, object)
+function I.register_party_area(area, object, opts)
+    opts=opts or {}
     if type(area) ~= "string" or area == "" or not object or object.id == nil
         or (object.type ~= "Party Area Trigger" and object.class ~= "Party Area Trigger")
         or not object.data or object.data.type ~= "rect" then
@@ -400,7 +415,7 @@ function I.register_party_area(area, object)
     party_regions[area] = party_regions[area] or {}
     local old = party_regions[area][id]
     if old then
-        if old.x == x and old.y == y and old.w == w and old.h == h and old.z == z and old.tile == tile then
+        if old.x == x and old.y == y and old.w == w and old.h == h and old.z == z and old.tile == tile and old.activity==opts.activity and old.mission_area_id==opts.mission_area_id and old.selector==opts.selector then
             return true -- more than one gate may reference the same region
         end
         return false, "Party Area Trigger already has different geometry or settings."
@@ -414,7 +429,7 @@ function I.register_party_area(area, object)
         end)
         if not ok then return false, err end
     end
-    party_regions[area][id] = {x=x,y=y,w=w,h=h,z=z,tile=tile}
+    party_regions[area][id] = {x=x,y=y,w=w,h=h,z=z,tile=tile,activity=opts.activity,mission_area_id=opts.mission_area_id,selector=opts.selector}
     return true
 end
 

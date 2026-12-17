@@ -245,6 +245,8 @@ function LibPlugin.start_game_for_player(player_id, liberation_id, return_destin
     if not player or player.disconnected then return false,"Player unavailable." end
     local function fail(reason) player:say(tostring(reason)); return false,reason end
     local party = EzParty.get_for_player(player_id)
+    if party and party.activity~="social" and party.activity~="nebulous-liberations" then return fail("Your party is for another activity.") end
+    if party and party.mission_area_id and party.mission_area_id~=liberation_id then return fail("Your party is recruiting for "..party.mission_area_id..".") end
     if party and party.leader_id ~= player_id then return fail("Ask your party leader to select the mission.") end
     local area = Net.get_player_area(player_id)
     local ids = {player_id}
@@ -933,7 +935,7 @@ local function initialize_areas()
                     or properties[Constants.CustomProperties.LiberationMapFileName]
                     or properties[Constants.CustomProperties.LiberationMapName]) then
                     gate_to_area_map[area_id][obj_id] = mission_area
-                    local party_mode, party_error = GateParty.configure(area_id, obj)
+                    local party_mode, party_error = GateParty.configure(area_id, obj, mission_area)
                     if party_error then
                         log:warn_data("Liberation Gate recruitment configuration invalid", {
                             area_id=area_id, object_id=obj_id, error=party_error,

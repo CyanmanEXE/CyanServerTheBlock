@@ -90,7 +90,11 @@ function L.create(activity,opts)
     if type(min)~="number" or type(max)~="number" or min%1~=0 or max%1~=0 or min<0 or max<1 or max<min or max>64 then return nil,"Invalid player limits." end
     local timeout=opts.timeout_seconds
     if timeout~=nil and (type(timeout)~="number" or timeout<=0 or timeout>86400) then return nil,"Invalid lobby timeout." end
-    if opts.party_id and not Party.get(opts.party_id) then return nil,"Party not found." end
+    if opts.party_id then
+        local party=Party.get(opts.party_id)
+        if not party then return nil,"Party not found." end
+        if party.activity~="social" and party.activity~=activity then return nil,"Party is for another activity." end
+    end
     sequence=sequence+1
     local l={id="lobby_"..sequence,activity=activity,key=opts.key,state="open",party_id=opts.party_id,
         area_id=opts.area_id,min=min,max=max,players={},spectators={},ready={},settings=copy(opts.settings or {}),

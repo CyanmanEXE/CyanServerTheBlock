@@ -13,7 +13,9 @@ function M.rows(candidates,opts)
         local p=item.party
         local mug=safe('get_player_mugshot',p.leader_id) or {}
         local full=#p.members>=p.max_members
-        local row={id=p.id,text=label(p.leader_id).."'s Party",right=#p.members..'/'..p.max_members,
+        local text=label(p.leader_id).."'s Party"
+        if p.mission_area_id then text=text.." ["..p.mission_area_id.."]" end
+        local row={id=p.id,text=text,right=#p.members..'/'..p.max_members,
             enabled=true,highlight_tint=opts.highlight_color or {r=35,g=90,b=180,color_mode=2},
             text_x=opts.text_x or 25}
         if type(mug.texture_path)=='string' and mug.texture_path~='' then

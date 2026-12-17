@@ -30,7 +30,7 @@ for Tiled setup, API examples, routing and the deployment checklist.
 
 ## EzParty
 
-A party may have one member and survives normal area changes and game completion. Default capacity 4, privacy private, invitations 30 seconds, reconnect reserve 60 seconds. A player must voluntarily leave an existing party before joining another. Only the leader recruits or changes management settings. Party IDs remain constant for their lifetime, including leader changes. A member's slot stays constant through reconnection; IDs are process-local, not save-file IDs. Offline members count against capacity until expiration or kick. Social membership does not grant a game seat.
+A party may have one member and survives normal area changes and game completion. Default capacity 4, privacy private, invitations 30 seconds, reconnect reserve 60 seconds. A player must voluntarily leave an existing party before joining another. Only the leader recruits or changes management settings. Party IDs remain constant for their lifetime, including leader changes. A member's slot stays constant through reconnection; IDs are process-local, not save-file IDs. Offline members count against capacity until expiration or kick. Social membership does not grant a game seat. Parties carry an immutable `activity` tag (default `social`) and optional `mission_area_id` for `nebulous-liberations`. Activity-specific recruitment filters these tags; generic social parties remain usable by explicit launch APIs. Tournament and FootBomb registrations use their existing activity-keyed EzLobby records.
 
 ### Quick start
 ```lua
@@ -56,11 +56,11 @@ calling its low-level API directly own any additional spatial constraints.
 
 | Method | Returns / purpose |
 |---|---|
-| `create(leader, opts?)` | party, error. Options: max_members integer 1–64, visibility private/public, reconnect_seconds 0–600. |
+| `create(leader, opts?)` | party, error. Options: max_members integer 1–64, visibility private/public, reconnect_seconds 0–600, activity string, mission_area_id optional Liberation destination. |
 | `get(party_id)` | snapshot or nil |
 | `get_for_player(player_id)` | snapshot or nil (offline previous ID can be retained until reconnect) |
 | `get_members(party_id)` | copied member array (empty if unknown) |
-| `list(visibility?)` | copied snapshots, optionally filtered by public/private |
+| `list(visibility?, activity?)` | copied snapshots, optionally filtered by public/private and activity |
 | `is_leader(pid)`, `same_party(a,b)` | bool |
 | `invite(from,to,opts?)` | invite snapshot, error; seconds 0–600 exclusive of 0, area_id optional, party_options used on implicit creation |
 | `get_invite(from,to)` | current, unexpired invitation or nil |

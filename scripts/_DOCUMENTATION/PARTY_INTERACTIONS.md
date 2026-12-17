@@ -227,3 +227,7 @@ unused flat eztriggers module.
 6. Start Liberation/FootBomb/Runner/Tournament with the same party, verify
    readiness flows; ensure a busy party is not discoverable and game
    completion does not clear social membership.
+
+## Activity-scoped recruitment
+
+General recruitment shows `social` parties. Liberation Gate regions create and display `nebulous-liberations` parties tagged with the gate destination `mission_area_id`. The Golden Prog recruitment region displays public Liberation parties for all missions, including remote leaders; remote parties are not joinable until the leader and recruit are in the same map. The selector may recruit a party without a fixed mission; the leader chooses its mission at launch. Gate-tagged parties cannot launch a different mission. A player already in an unrelated party can leave it through the recruitment menu before creating or joining another. Tournament and FootBomb lobbies remain separate. Trusted scripts can pass `activity`, `mission_area_id` and `selector` to `register_party_area(area, object, opts)` or `prompt(pid, opts)`.

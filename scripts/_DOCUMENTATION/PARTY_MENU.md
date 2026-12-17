@@ -25,3 +25,7 @@ Recruitment.browse(player_id, {
 `list_visible(player_id, region_id, filter)` returns candidate records with party, invite and joinable fields. `party_filter` is a synchronous predicate. `EzPartyMenu.select(pid,candidates,opts)` is the lower-level UI promise; `candidates`, `get_actions`, `options_for`, `apply`, and `valid` callbacks support live state. The root polls every 0.2 seconds, updates changed rows via `Menu.set_rows(pid,rows,true)`, and defers refresh while a child owns the stack. Transfer or invalid scope closes the menu. The recruitment service owns mutations; MenuAPI owns rendering and cleanup.
 
 [Browser source reference](ezlibs-scripts/ezparty-menu/index.md) · [Recruitment source reference](ezlibs-scripts/ezparty-interactions/index.md)
+
+## Activity and mission labels
+
+The recruitment browser filters by the activity and optional mission destination supplied by its recruitment context. A tagged Liberation party displays its mission area ID alongside the leader name. Remote parties shown by the Golden Prog cannot be joined until both players are in the same map. Unrelated party membership can be left using the explicit Leave current party action.

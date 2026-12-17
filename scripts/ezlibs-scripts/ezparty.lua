@@ -14,7 +14,7 @@ end
 local function snapshot(p)
     if not p then return nil end
     return {id=p.id,leader_id=p.leader_id,visibility=p.visibility,max_members=p.max_members,
-        revision=p.revision,members=copy_members(p)}
+        activity=p.activity,mission_area_id=p.mission_area_id,revision=p.revision,members=copy_members(p)}
 end
 local function safe_net(name,...)
     if not Net or type(Net[name])~="function" then return nil end
@@ -68,9 +68,9 @@ local function elect(p)
     return old~=p.leader_id,old
 end
 function P.get(party_id) return snapshot(parties[party_id]) end
-function P.list(visibility)
+function P.list(visibility, activity)
     local result={}
-    for _,p in pairs(parties) do if not visibility or p.visibility==visibility then result[#result+1]=snapshot(p) end end
+    for _,p in pairs(parties) do if (not visibility or p.visibility==visibility) and (not activity or p.activity==activity) then result[#result+1]=snapshot(p) end end
     table.sort(result,function(a,b) return a.id<b.id end)
     return result
 end
@@ -94,7 +94,10 @@ function P.create(leader,opts)
     local grace=opts.reconnect_seconds
     if grace==nil then grace=P.DEFAULT_RECONNECT_SECONDS end
     if type(grace)~="number" or grace<0 or grace>600 then return nil,"Invalid reconnect duration." end
-    local p={id=id("party_"),leader_id=leader,max_members=max,visibility=visibility,
+    local activity=opts.activity or "social"
+    local mission=opts.mission_area_id
+    if type(activity)~="string" or activity=="" or (mission~=nil and (activity~="nebulous-liberations" or type(mission)~="string" or mission=="")) then return nil,"Invalid party activity or mission." end
+    local p={activity=activity,mission_area_id=mission,id=id("party_"),leader_id=leader,max_members=max,visibility=visibility,
         reconnect_seconds=grace,members={},revision=0,next_slot=0}
     parties[p.id]=p
     attach(p,leader,s)

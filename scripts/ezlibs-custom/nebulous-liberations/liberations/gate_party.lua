@@ -10,7 +10,8 @@ end
 -- Returns the selected mode ("region", "area", "none") and optional error.
 -- A nonzero reference takes precedence; invalid references fail closed rather
 -- than accidentally enabling actor recruitment throughout a map.
-function G.configure(area, gate)
+function G.configure(area, gate, mission_area_id)
+    local opts={activity="nebulous-liberations",mission_area_id=mission_area_id,selector=mission_area_id==nil}
     local p = gate.custom_properties or {}
     local ref = p["Party Area Trigger"]
     if ref ~= nil and ref ~= "" and tostring(ref) ~= "0" then
@@ -25,12 +26,13 @@ function G.configure(area, gate)
             if ok then object = found end
         end
         if not object then return "none", "Party Area Trigger reference could not be resolved." end
-        local registered, err = Recruit.register_party_area(area, object)
+        local registered, err = Recruit.register_party_area(area, object, opts)
         if not registered then return "none", err end
         return "region"
     end
     if truthy(p["Party Area"]) then
-        Recruit.enable_area(area, {actor=true, tile=true})
+        opts.actor=true; opts.tile=true
+        Recruit.enable_area(area, opts)
         return "area"
     end
     return "none"
