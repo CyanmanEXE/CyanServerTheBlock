@@ -88,9 +88,11 @@ local directions = {
 }
 
 function Direction.from_offset(x, y)
-  local angle = math.atan(y, x)
-  local direction_index = math.floor(angle / math.pi * 4) + 5
-  return directions[direction_index]
+  if x == 0 and y == 0 then return nil end
+  -- Direction order matches the isometric tile axes. Lua 5.2 uses atan2.
+  local angle = (math.atan2 or math.atan)(y, x)
+  local sector = math.floor(angle / math.pi * 4 + 0.5)
+  return directions[((sector + 4) % 8) + 1]
 end
 
 return Direction

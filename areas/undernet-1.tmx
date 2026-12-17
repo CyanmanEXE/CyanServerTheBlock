@@ -1,5 +1,5 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.11.2" orientation="isometric" renderorder="right-down" width="90" height="125" tilewidth="64" tileheight="32" infinite="0" nextlayerid="10" nextobjectid="328">
+<?xml version='1.0' encoding='UTF-8'?>
+<map version="1.10" tiledversion="1.11.2" orientation="isometric" renderorder="right-down" width="90" height="125" tilewidth="64" tileheight="32" infinite="0" nextlayerid="10" nextobjectid="390">
  <properties>
   <property name="Background" value="custom"/>
   <property name="Background Animation" value="/server/assets/custom/backgrounds/area1/GrayBG.animation"/>
@@ -172,130 +172,117 @@
   <object id="2" name="Javal" type="NPC" x="688" y="272">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_purple"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="Hey...Did you feel a disturbance earlier?... Meh could just be me.."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="328"/>
    </properties>
    <point/>
   </object>
   <object id="3" name="Ceeminus minus" type="NPC" x="944" y="496">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_purple"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Text 1" value="Beat it!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="329"/>
    </properties>
    <point/>
   </object>
   <object id="4" name="Badman" type="NPC" x="340.5" y="1141.5">
    <properties>
     <property name="Asset Name" value="punk-navi-exe6_navy"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="Hey, can I bum off some zenny off ya?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="330"/>
    </properties>
    <point/>
   </object>
   <object id="5" name="Rad" type="NPC" x="2129.5" y="742.5">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_red"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="Oh yeah so hot...!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="331"/>
    </properties>
    <point/>
   </object>
   <object id="6" name="Criptoman" type="NPC" x="1584" y="656">
    <properties>
     <property name="Asset Name" value="punk-navi-exe6_lime"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="I remember myself being deleted.... How am I alive?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="332"/>
    </properties>
    <point/>
   </object>
   <object id="7" name="Blizzard" type="NPC" x="401.5" y="1360.5">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_white"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="Leave me be..."/>
     <property name="Waypoint Type" value="first"/>
+    <property name="First Dialogue" type="object" value="333"/>
    </properties>
    <point/>
   </object>
   <object id="8" name="Lost Moloko" type="NPC" x="718" y="1264">
    <properties>
     <property name="Asset Name" value="ow"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Text 1" value="Bah...Bah!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="334"/>
    </properties>
    <point/>
   </object>
   <object id="9" name="Lost Moloko" type="NPC" x="1328" y="1042">
    <properties>
     <property name="Asset Name" value="ow"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Left"/>
-    <property name="Text 1" value=".............."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="335"/>
    </properties>
    <point/>
   </object>
   <object id="10" name="Lost Moloko" type="NPC" x="1012" y="250">
    <properties>
     <property name="Asset Name" value="ow"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Text 1" value=".............."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="336"/>
    </properties>
    <point/>
   </object>
   <object id="11" name="Lost Moloko" type="NPC" x="787" y="337">
    <properties>
     <property name="Asset Name" value="ow"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Text 1" value=".............."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="337"/>
    </properties>
    <point/>
   </object>
   <object id="12" name="Lost Moloko" type="NPC" x="790.5" y="437.5">
    <properties>
     <property name="Asset Name" value="ow"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up"/>
-    <property name="Text 1" value=".............."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="338"/>
    </properties>
    <point/>
   </object>
   <object id="13" name="Steven" type="NPC" x="1073" y="1621">
    <properties>
     <property name="Asset Name" value="punk-navi-exe6_red"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="What?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="339"/>
    </properties>
    <point/>
   </object>
   <object id="14" name="James" type="NPC" x="702" y="1086">
    <properties>
     <property name="Asset Name" value="punk-navi-exe6_red"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="I hate going the wrong way..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="340"/>
    </properties>
    <point/>
   </object>
@@ -324,73 +311,63 @@
   <object id="25" name="Titania" type="NPC" x="1203.5" y="1426.5">
    <properties>
     <property name="Asset Name" value="punk-navi-exe6_lime"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Left"/>
-    <property name="Text 1" value="There used to be more of us. A green customized Heel Navi was with us all the time till he started acting weird... Then he just cut communication from us all togther... Hope he's alright..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="341"/>
    </properties>
    <point/>
   </object>
   <object id="26" name="Oberon" type="NPC" x="1169" y="1425">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_green"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="Welcome to the UnderClub! This is our hang out spot since not many go this far actually...What do we do? We just chat, play games, and make stupid bets every Saturday. We don't bother being rude all the time. Gets tiring; just like being nice all the time can also be tiring ya know?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="342"/>
    </properties>
    <point/>
   </object>
   <object id="27" name="Hyldrin" type="NPC" x="1141" y="1429">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_purple"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Text 1" value="Hey kid, heard about the rumors? Bunches of BugFrags are popping up randomly... weird right?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="343"/>
    </properties>
    <point/>
   </object>
   <object id="28" name="Volt" type="NPC" x="1140" y="1460">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_blue"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="Legends say there's this Crazed Navi who's name starts with Bug or something...Powerful too; so powerful he sorta spawned this area we're standing in right now!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="344"/>
    </properties>
    <point/>
   </object>
   <object id="29" name="Glam" type="NPC" x="1206.5" y="1459.5">
    <properties>
     <property name="Asset Name" value="female-navi-exe5_purple"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="I found this cute Moloko all by itself! Decided to adopt it, and saw it already has a name. Wonder who they belonged too...It speaks sometimes, but no one believes me!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="345"/>
    </properties>
    <point/>
   </object>
   <object id="30" name="Sevagoth" type="NPC" x="1136.5" y="1489.5">
    <properties>
     <property name="Asset Name" value="normal-navi-bn4_bad"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Text 1" value="I heard from some guy; that somehow they brought this area back from extinction! This place was orignally erased by a powerful Navi... And, now it's back from an assumed powerful Navi... Gee maybe I should be a powerful Navi too huh?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="346"/>
    </properties>
    <point/>
   </object>
   <object id="31" name="Cinna" type="NPC" x="1205.5" y="1492.5">
    <properties>
     <property name="Asset Name" value="ow"/>
-    <property name="Dialogue Type" value="random"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="Bah???"/>
-    <property name="Text 2" value="*Stare*"/>
-    <property name="Text 3" value="bah...."/>
-    <property name="Text 4" value="2 bodies found.... 1 buried"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="347"/>
    </properties>
    <point/>
   </object>
@@ -402,10 +379,9 @@
   <object id="38" name="Revived Stranger" type="NPC" x="1266.5" y="497.5">
    <properties>
     <property name="Asset Name" value="ranked-navi-bn3"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="I'm supposed to be deleted.. This land was supposed to be gone. But it's back as if it never happened... And something powerful came with it. Something deep and dark..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="348"/>
    </properties>
    <point/>
   </object>
@@ -418,22 +394,18 @@
   <object id="122" name="Berry Boi" type="NPC" x="2228" y="2068">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_blue"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Left"/>
-    <property name="Text 1" value="Welcome to the CrispySplatoon!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="349"/>
    </properties>
    <point/>
   </object>
   <object id="123" name="Nade" type="NPC" x="2264" y="2136">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_red"/>
-    <property name="Dialogue Type" value="question"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Next 1" type="object" value="126"/>
-    <property name="Next 2" type="object" value="127"/>
     <property name="Next Waypoint 1" type="object" value="125"/>
-    <property name="Text 1" value="How did you get here? Are you a fan of Team COD?"/>
+    <property name="First Dialogue" type="object" value="350"/>
    </properties>
    <point/>
   </object>
@@ -462,61 +434,55 @@
   <object id="128" name="Grape" type="NPC" x="2288" y="2000">
    <properties>
     <property name="Asset Name" value="female-navi-exe5_purple"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="What? Speak up! I don't speak upper people!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="351"/>
    </properties>
    <point/>
   </object>
   <object id="129" name="Hyperian" type="NPC" x="2392" y="2008">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_blue"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Left"/>
-    <property name="Text 1" value="zzz....zzzzzz"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="352"/>
    </properties>
    <point/>
   </object>
   <object id="130" name="Night" type="NPC" x="824" y="888">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_black"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="It's weird... From what I learned about this place; this was the ORIGINAL Undernet1. But, it was put into stasis or destroyed or whatever right? So how'd it come back? It's like someone wanted it to come back. I can't imagine someone from the inside breaking free if it was stasis... But, if it was deleted...how does one come back from the brink of deletion? Something doesn't make sense ya know?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="353"/>
    </properties>
    <point/>
   </object>
   <object id="131" name="Mania" type="NPC" x="1616" y="1392">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_black"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="All these BugFrags started showin up. I can finally afford that LifeAura!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="354"/>
    </properties>
    <point/>
   </object>
   <object id="132" name="Angst" type="NPC" x="1616" y="1432">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_black"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="Where the hell are these BugFrags coming from? Meh, Whatever."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="355"/>
    </properties>
    <point/>
   </object>
   <object id="135" name="Fear" type="NPC" x="752" y="528">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_black"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
     <property name="Next Waypoint 1" type="object" value="136"/>
-    <property name="Text 1" value="What's going on with this place? "/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="356"/>
    </properties>
    <point/>
   </object>
@@ -532,80 +498,72 @@
   <object id="150" name="Lit" type="NPC" x="2165.5" y="692.5">
    <properties>
     <property name="Asset Name" value="punk-navi-exe6_red"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Left"/>
-    <property name="Text 1" value="I need more fire chips to show that I like fire. I should hunt for some Spikey viruses..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="357"/>
    </properties>
    <point/>
   </object>
   <object id="151" name="Hot" type="NPC" x="2226" y="692">
    <properties>
     <property name="Asset Name" value="punk-navi-exe6_red"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="What is it?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="358"/>
    </properties>
    <point/>
   </object>
   <object id="152" name="Bright" type="NPC" x="2260" y="758">
    <properties>
     <property name="Asset Name" value="punk-navi-exe6_red"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Text 1" value="Yo, got a fire chip you can trade me? I'm tryna be my own cool hero protaganist who only uses fire chips! I'll call myself the Burning Ronin Navi!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="359"/>
    </properties>
    <point/>
   </object>
   <object id="153" name="Ferno" type="NPC" x="2198" y="790">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_red"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="What if you can spell sus without the sus?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="360"/>
    </properties>
    <point/>
   </object>
   <object id="154" name="Blaze" type="NPC" x="2193" y="627">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_red"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="Welcome to the Fire Navi Club! We aim to spread far, and wide! And grow while we're at it! If you can't take the heat then get out!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="361"/>
    </properties>
    <point/>
   </object>
   <object id="155" name="Blam" type="NPC" x="2067" y="1525">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_brown"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Left"/>
-    <property name="Text 1" value="So you see me? So I'm not a ghost or something weird...? I'm alive again... What happened to me? I could've sworn I....."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="362"/>
    </properties>
    <point/>
   </object>
   <object id="156" name="Fleetway Follower" type="NPC" x="1683" y="2035">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_super"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Text 1" value="Bow to Lord Fleetway! He will show us the way! Lord Fleetway is the strongest! Not even BugRiser stands a chance!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="363"/>
    </properties>
    <point/>
   </object>
   <object id="157" name="Fleetway Follower" type="NPC" x="1138" y="368">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_super"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Text 1" value="Are you also a follower? Of Lord Fleetway?! Our almighty Lord Fleetway is the strongest! He has returned! If you don't want to  perish then join us in serving the rightful ruler of the undernet!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="364"/>
    </properties>
    <point/>
   </object>
@@ -613,30 +571,27 @@
   <object id="159" name="Tab" type="NPC" x="1431" y="1399">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_purple"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Text 1" value=". . . . What's this tree doing here?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="365"/>
    </properties>
    <point/>
   </object>
   <object id="160" name="Window" type="NPC" x="1496" y="1400">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_purple"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Left"/>
-    <property name="Text 1" value="No point on even trying to cut it down; we don't even have a CybrAxe... But, I guess it's fine where it is..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="366"/>
    </properties>
    <point/>
   </object>
   <object id="161" name="Tressa" type="NPC" x="1462.5" y="1429.5">
    <properties>
     <property name="Asset Name" value="ow"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="Bah? Baah!!!!! Bahhh!!!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="367"/>
    </properties>
    <point/>
   </object>
@@ -657,10 +612,9 @@
   <object id="186" name="Gigbyte" type="NPC" x="1368" y="2328">
    <properties>
     <property name="Asset Name" value="punk-navi-exe6_navy"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="Wonder what's on the other side?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="368"/>
    </properties>
    <point/>
   </object>
@@ -679,10 +633,9 @@
   <object id="189" name="Black" type="NPC" x="2162.5" y="1619.5">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_black"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value=". . .What? What are you looking at?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="369"/>
    </properties>
    <point/>
   </object>
@@ -714,90 +667,81 @@
   <object id="194" name="Prog-???" type="NPC" x="1688" y="1040">
    <properties>
     <property name="Asset Name" value="prog"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Text 1" value="YOU'RE NOT SUPPOSED TO BE IN THIS SPOT"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="370"/>
    </properties>
    <point/>
   </object>
   <object id="195" name="Prog-???" type="NPC" x="1624" y="1080">
    <properties>
     <property name="Asset Name" value="prog"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Left"/>
-    <property name="Text 1" value="YOU'RE NOT SUPPOSED TO BE IN THIS SPOT"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="371"/>
    </properties>
    <point/>
   </object>
   <object id="196" name="Prog-???" type="NPC" x="1686" y="1174">
    <properties>
     <property name="Asset Name" value="prog"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Text 1" value="YOU'RE NOT SUPPOSED TO BE IN THIS SPOT"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="372"/>
    </properties>
    <point/>
   </object>
   <object id="197" name="Prog-???" type="NPC" x="1716" y="1174">
    <properties>
     <property name="Asset Name" value="prog"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="YOU'RE NOT SUPPOSED TO BE IN THIS SPOT"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="373"/>
    </properties>
    <point/>
   </object>
   <object id="198" name="Prog-???" type="NPC" x="1653" y="1043">
    <properties>
     <property name="Asset Name" value="prog"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="YOU'RE NOT SUPPOSED TO BE IN THIS SPOT"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="374"/>
    </properties>
    <point/>
   </object>
   <object id="199" name="Prog-???" type="NPC" x="1587" y="1109">
    <properties>
     <property name="Asset Name" value="prog"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="YOU'RE NOT SUPPOSED TO BE IN THIS SPOT"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="375"/>
    </properties>
    <point/>
   </object>
   <object id="200" name="Prog-???" type="NPC" x="1620.5" y="1169.5">
    <properties>
     <property name="Asset Name" value="prog"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Left"/>
-    <property name="Text 1" value="YOU'RE NOT SUPPOSED TO BE IN THIS SPOT"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="376"/>
    </properties>
    <point/>
   </object>
   <object id="201" name="Magma" type="NPC" x="1652" y="1300">
    <properties>
     <property name="Asset Name" value="punk-navi-exe6_red"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="Dude.... What could those Progs be talking about over there? I'd go in myself, but they got it sealed off... Wonder where the password is for the cubes?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="377"/>
    </properties>
    <point/>
   </object>
   <object id="202" name="Burn guy" type="NPC" x="2360" y="1272">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_red"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Text 1" value="Hey lil ember; this is the Fire Navi Club! You need the password to get in or you're not gettin in... What's the password? You think I'm dumb enough to...ehh why do I care? It's Salamandar... Look; you guard this box 24/7, and get the &quot;Hey man what's the password?&quot; over, and over again...It gets repetitive, and annoying after a whil. I'm the only one to ever be in this position! I'm startin to think they don't like me........"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="378"/>
    </properties>
    <point/>
   </object>
@@ -831,10 +775,9 @@
   <object id="308" name="Lev" type="NPC" x="1560" y="2680">
    <properties>
     <property name="Asset Name" value="punk-navi-exe6_red"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="Wow, somene else figured out how to get over here eh? Good job kid, but im not sure if you want to go further... You see, from what I herd is that this area was deleted because someone wanted to keep somthing away. Wich this area is linked too.... Somthing sinister is beyond this point and every time I felt brave to want to meet it face to face I just get the chills as if whatever is there... It already see's me before I do... Again, I wouldnt go further If if I was you..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="379"/>
    </properties>
    <point/>
   </object>
@@ -864,18 +807,15 @@
   <object id="320" name="Robber" type="NPC" x="561.5" y="1332.5">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_purple"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Item 1" type="object" value="0"/>
-    <property name="Next 1" type="object" value="321"/>
-    <property name="Text 1" value="Huh? What am I doing? Oh you know...Robbing navis!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="380"/>
    </properties>
    <point/>
   </object>
   <object id="321" name="Bruuh" type="Dialogue" x="537" y="1305">
    <properties>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Steal Money"/>
     <property name="Next 1" type="object" value="322"/>
     <property name="No Money" type="object" value="323"/>
@@ -905,7 +845,7 @@
    <properties>
     <property name="Battle Lost" type="object" value="325"/>
     <property name="Battle Won" type="object" value="326"/>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Heel1"/>
    </properties>
    <point/>
@@ -913,30 +853,353 @@
   <object id="325" name="Loser" type="Dialogue" x="425" y="1269">
    <properties>
     <property name="Dialogue Type" value="random"/>
-    <property name="Mug Texture Path" value="heel-navi-exe4_purple"/>
     <property name="Text 1" value="What a joke."/>
     <property name="Text 2" value="Psshh I feel sorry for you.. Eh not really. Now scram!"/>
     <property name="Text 3" value="HA! Try that again punk!"/>
+    <property name="Mugshot" value="heel-navi-exe4_purple"/>
    </properties>
    <point/>
   </object>
   <object id="326" name="Winner" type="Dialogue" x="424" y="1286">
    <properties>
     <property name="Dialogue Type" value="first"/>
-    <property name="Mug Texture Path" value="heel-navi-exe4_purple"/>
     <property name="Next 1" type="object" value="327"/>
     <property name="Text 1" value="P-please no more! H-here!"/>
+    <property name="Mugshot" value="heel-navi-exe4_purple"/>
    </properties>
    <point/>
   </object>
   <object id="327" name="gift zenny" type="Dialogue" x="383.5" y="1240.5">
    <properties>
     <property name="Amount" type="int" value="900"/>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Gift Monies"/>
-    <property name="Next 1" type="object" value="464"/>
    </properties>
    <point/>
+  </object>
+  <object id="328" name="Javal — Dialogue" type="Dialogue" x="704.0" y="272">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Hey...Did you feel a disturbance earlier?... Meh could just be me.."/>
+   </properties>
+  </object>
+  <object id="329" name="Ceeminus minus — Dialogue" type="Dialogue" x="960.0" y="496">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Beat it!"/>
+   </properties>
+  </object>
+  <object id="330" name="Badman — Dialogue" type="Dialogue" x="356.5" y="1141.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Hey, can I bum off some zenny off ya?"/>
+   </properties>
+  </object>
+  <object id="331" name="Rad — Dialogue" type="Dialogue" x="2145.5" y="742.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Oh yeah so hot...!"/>
+   </properties>
+  </object>
+  <object id="332" name="Criptoman — Dialogue" type="Dialogue" x="1600.0" y="656">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="I remember myself being deleted.... How am I alive?"/>
+   </properties>
+  </object>
+  <object id="333" name="Blizzard — Dialogue" type="Dialogue" x="417.5" y="1360.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Leave me be..."/>
+   </properties>
+  </object>
+  <object id="334" name="Lost Moloko — Dialogue" type="Dialogue" x="734.0" y="1264">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Bah...Bah!"/>
+   </properties>
+  </object>
+  <object id="335" name="Lost Moloko — Dialogue" type="Dialogue" x="1344.0" y="1042">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value=".............."/>
+   </properties>
+  </object>
+  <object id="336" name="Lost Moloko — Dialogue" type="Dialogue" x="1028.0" y="250">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value=".............."/>
+   </properties>
+  </object>
+  <object id="337" name="Lost Moloko — Dialogue" type="Dialogue" x="803.0" y="337">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value=".............."/>
+   </properties>
+  </object>
+  <object id="338" name="Lost Moloko — Dialogue" type="Dialogue" x="806.5" y="437.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value=".............."/>
+   </properties>
+  </object>
+  <object id="339" name="Steven — Dialogue" type="Dialogue" x="1089.0" y="1621">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="What?"/>
+   </properties>
+  </object>
+  <object id="340" name="James — Dialogue" type="Dialogue" x="718.0" y="1086">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="I hate going the wrong way..."/>
+   </properties>
+  </object>
+  <object id="341" name="Titania — Dialogue" type="Dialogue" x="1219.5" y="1426.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="There used to be more of us. A green customized Heel Navi was with us all the time till he started acting weird... Then he just cut communication from us all togther... Hope he's alright..."/>
+   </properties>
+  </object>
+  <object id="342" name="Oberon — Dialogue" type="Dialogue" x="1185.0" y="1425">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Welcome to the UnderClub! This is our hang out spot since not many go this far actually...What do we do? We just chat, play games, and make stupid bets every Saturday. We don't bother being rude all the time. Gets tiring; just like being nice all the time can also be tiring ya know?"/>
+   </properties>
+  </object>
+  <object id="343" name="Hyldrin — Dialogue" type="Dialogue" x="1157.0" y="1429">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Hey kid, heard about the rumors? Bunches of BugFrags are popping up randomly... weird right?"/>
+   </properties>
+  </object>
+  <object id="344" name="Volt — Dialogue" type="Dialogue" x="1156.0" y="1460">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Legends say there's this Crazed Navi who's name starts with Bug or something...Powerful too; so powerful he sorta spawned this area we're standing in right now!"/>
+   </properties>
+  </object>
+  <object id="345" name="Glam — Dialogue" type="Dialogue" x="1222.5" y="1459.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="I found this cute Moloko all by itself! Decided to adopt it, and saw it already has a name. Wonder who they belonged too...It speaks sometimes, but no one believes me!"/>
+   </properties>
+  </object>
+  <object id="346" name="Sevagoth — Dialogue" type="Dialogue" x="1152.5" y="1489.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="I heard from some guy; that somehow they brought this area back from extinction! This place was orignally erased by a powerful Navi... And, now it's back from an assumed powerful Navi... Gee maybe I should be a powerful Navi too huh?"/>
+   </properties>
+  </object>
+  <object id="347" name="Cinna — Dialogue" type="Dialogue" x="1221.5" y="1492.5">
+   <properties>
+    <property name="Dialogue Type" value="random"/>
+    <property name="Text 1" value="Bah???"/>
+    <property name="Text 2" value="*Stare*"/>
+    <property name="Text 3" value="bah...."/>
+    <property name="Text 4" value="2 bodies found.... 1 buried"/>
+   </properties>
+  </object>
+  <object id="348" name="Revived Stranger — Dialogue" type="Dialogue" x="1282.5" y="497.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="I'm supposed to be deleted.. This land was supposed to be gone. But it's back as if it never happened... And something powerful came with it. Something deep and dark..."/>
+   </properties>
+  </object>
+  <object id="349" name="Berry Boi — Dialogue" type="Dialogue" x="2244.0" y="2068">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Welcome to the CrispySplatoon!"/>
+   </properties>
+  </object>
+  <object id="350" name="Nade — Dialogue" type="Dialogue" x="2280.0" y="2136">
+   <properties>
+    <property name="Dialogue Type" value="question"/>
+    <property name="Next 1" type="object" value="126"/>
+    <property name="Next 2" type="object" value="127"/>
+    <property name="Text 1" value="How did you get here? Are you a fan of Team COD?"/>
+   </properties>
+  </object>
+  <object id="351" name="Grape — Dialogue" type="Dialogue" x="2304.0" y="2000">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="What? Speak up! I don't speak upper people!"/>
+   </properties>
+  </object>
+  <object id="352" name="Hyperian — Dialogue" type="Dialogue" x="2408.0" y="2008">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="zzz....zzzzzz"/>
+   </properties>
+  </object>
+  <object id="353" name="Night — Dialogue" type="Dialogue" x="840.0" y="888">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="It's weird... From what I learned about this place; this was the ORIGINAL Undernet1. But, it was put into stasis or destroyed or whatever right? So how'd it come back? It's like someone wanted it to come back. I can't imagine someone from the inside breaking free if it was stasis... But, if it was deleted...how does one come back from the brink of deletion? Something doesn't make sense ya know?"/>
+   </properties>
+  </object>
+  <object id="354" name="Mania — Dialogue" type="Dialogue" x="1632.0" y="1392">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="All these BugFrags started showin up. I can finally afford that LifeAura!"/>
+   </properties>
+  </object>
+  <object id="355" name="Angst — Dialogue" type="Dialogue" x="1632.0" y="1432">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Where the hell are these BugFrags coming from? Meh, Whatever."/>
+   </properties>
+  </object>
+  <object id="356" name="Fear — Dialogue" type="Dialogue" x="768.0" y="528">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="What's going on with this place? "/>
+   </properties>
+  </object>
+  <object id="357" name="Lit — Dialogue" type="Dialogue" x="2181.5" y="692.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="I need more fire chips to show that I like fire. I should hunt for some Spikey viruses..."/>
+   </properties>
+  </object>
+  <object id="358" name="Hot — Dialogue" type="Dialogue" x="2242.0" y="692">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="What is it?"/>
+   </properties>
+  </object>
+  <object id="359" name="Bright — Dialogue" type="Dialogue" x="2276.0" y="758">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Yo, got a fire chip you can trade me? I'm tryna be my own cool hero protaganist who only uses fire chips! I'll call myself the Burning Ronin Navi!"/>
+   </properties>
+  </object>
+  <object id="360" name="Ferno — Dialogue" type="Dialogue" x="2214.0" y="790">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="What if you can spell sus without the sus?"/>
+   </properties>
+  </object>
+  <object id="361" name="Blaze — Dialogue" type="Dialogue" x="2209.0" y="627">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Welcome to the Fire Navi Club! We aim to spread far, and wide! And grow while we're at it! If you can't take the heat then get out!"/>
+   </properties>
+  </object>
+  <object id="362" name="Blam — Dialogue" type="Dialogue" x="2083.0" y="1525">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="So you see me? So I'm not a ghost or something weird...? I'm alive again... What happened to me? I could've sworn I....."/>
+   </properties>
+  </object>
+  <object id="363" name="Fleetway Follower — Dialogue" type="Dialogue" x="1699.0" y="2035">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Bow to Lord Fleetway! He will show us the way! Lord Fleetway is the strongest! Not even BugRiser stands a chance!"/>
+   </properties>
+  </object>
+  <object id="364" name="Fleetway Follower — Dialogue" type="Dialogue" x="1154.0" y="368">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Are you also a follower? Of Lord Fleetway?! Our almighty Lord Fleetway is the strongest! He has returned! If you don't want to  perish then join us in serving the rightful ruler of the undernet!"/>
+   </properties>
+  </object>
+  <object id="365" name="Tab — Dialogue" type="Dialogue" x="1447.0" y="1399">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value=". . . . What's this tree doing here?"/>
+   </properties>
+  </object>
+  <object id="366" name="Window — Dialogue" type="Dialogue" x="1512.0" y="1400">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="No point on even trying to cut it down; we don't even have a CybrAxe... But, I guess it's fine where it is..."/>
+   </properties>
+  </object>
+  <object id="367" name="Tressa — Dialogue" type="Dialogue" x="1478.5" y="1429.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Bah? Baah!!!!! Bahhh!!!"/>
+   </properties>
+  </object>
+  <object id="368" name="Gigbyte — Dialogue" type="Dialogue" x="1384.0" y="2328">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Wonder what's on the other side?"/>
+   </properties>
+  </object>
+  <object id="369" name="Black — Dialogue" type="Dialogue" x="2178.5" y="1619.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value=". . .What? What are you looking at?"/>
+   </properties>
+  </object>
+  <object id="370" name="Prog-??? — Dialogue" type="Dialogue" x="1704.0" y="1040">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="YOU'RE NOT SUPPOSED TO BE IN THIS SPOT"/>
+   </properties>
+  </object>
+  <object id="371" name="Prog-??? — Dialogue" type="Dialogue" x="1640.0" y="1080">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="YOU'RE NOT SUPPOSED TO BE IN THIS SPOT"/>
+   </properties>
+  </object>
+  <object id="372" name="Prog-??? — Dialogue" type="Dialogue" x="1702.0" y="1174">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="YOU'RE NOT SUPPOSED TO BE IN THIS SPOT"/>
+   </properties>
+  </object>
+  <object id="373" name="Prog-??? — Dialogue" type="Dialogue" x="1732.0" y="1174">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="YOU'RE NOT SUPPOSED TO BE IN THIS SPOT"/>
+   </properties>
+  </object>
+  <object id="374" name="Prog-??? — Dialogue" type="Dialogue" x="1669.0" y="1043">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="YOU'RE NOT SUPPOSED TO BE IN THIS SPOT"/>
+   </properties>
+  </object>
+  <object id="375" name="Prog-??? — Dialogue" type="Dialogue" x="1603.0" y="1109">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="YOU'RE NOT SUPPOSED TO BE IN THIS SPOT"/>
+   </properties>
+  </object>
+  <object id="376" name="Prog-??? — Dialogue" type="Dialogue" x="1636.5" y="1169.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="YOU'RE NOT SUPPOSED TO BE IN THIS SPOT"/>
+   </properties>
+  </object>
+  <object id="377" name="Magma — Dialogue" type="Dialogue" x="1668.0" y="1300">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Dude.... What could those Progs be talking about over there? I'd go in myself, but they got it sealed off... Wonder where the password is for the cubes?"/>
+   </properties>
+  </object>
+  <object id="378" name="Burn guy — Dialogue" type="Dialogue" x="2376.0" y="1272">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Hey lil ember; this is the Fire Navi Club! You need the password to get in or you're not gettin in... What's the password? You think I'm dumb enough to...ehh why do I care? It's Salamandar... Look; you guard this box 24/7, and get the &quot;Hey man what's the password?&quot; over, and over again...It gets repetitive, and annoying after a whil. I'm the only one to ever be in this position! I'm startin to think they don't like me........"/>
+   </properties>
+  </object>
+  <object id="379" name="Lev — Dialogue" type="Dialogue" x="1576.0" y="2680">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Wow, somene else figured out how to get over here eh? Good job kid, but im not sure if you want to go further... You see, from what I herd is that this area was deleted because someone wanted to keep somthing away. Wich this area is linked too.... Somthing sinister is beyond this point and every time I felt brave to want to meet it face to face I just get the chills as if whatever is there... It already see's me before I do... Again, I wouldnt go further If if I was you..."/>
+   </properties>
+  </object>
+  <object id="380" name="Robber — Dialogue" type="Dialogue" x="577.5" y="1332.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Next 1" type="object" value="321"/>
+    <property name="Text 1" value="Huh? What am I doing? Oh you know...Robbing navis!"/>
+   </properties>
   </object>
  </objectgroup>
  <layer id="4" name="Tile Layer 2" width="90" height="125" offsetx="0" offsety="-16">
@@ -1072,11 +1335,10 @@
   <object id="39" name="String" type="NPC" x="440" y="344">
    <properties>
     <property name="Asset Name" value="normal-navi-bn4_bad"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
     <property name="Next Waypoint 1" type="object" value="40"/>
-    <property name="Text 1" value="I'm trying to find any rare stuff while this place is new!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="381"/>
    </properties>
    <point/>
   </object>
@@ -1100,6 +1362,12 @@
   <object id="251" gid="135" x="468.5" y="211.5" width="28" height="34"/>
   <object id="252" gid="135" x="469" y="221" width="28" height="34"/>
   <object id="253" gid="135" x="480.5" y="211.5" width="28" height="34"/>
+  <object id="381" name="String — Dialogue" type="Dialogue" x="456.0" y="344">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="I'm trying to find any rare stuff while this place is new!"/>
+   </properties>
+  </object>
  </objectgroup>
  <layer id="5" name="Tile Layer 3" width="90" height="125" offsetx="0" offsety="-32">
   <data encoding="csv">
@@ -1372,10 +1640,9 @@
   <object id="37" name="Prog-014" type="NPC" x="1170" y="1684">
    <properties>
     <property name="Asset Name" value="prog"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="I WANNA BE PART OF THEIR CLUB, BUT I DON'T KNOW IF THEY WILL ACCEPT ME.."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="382"/>
    </properties>
    <point/>
   </object>
@@ -1430,11 +1697,10 @@
   <object id="117" name="Ember" type="NPC" x="239.5" y="466.5">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_red"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
     <property name="Next Waypoint 1" type="object" value="118"/>
-    <property name="Text 1" value="Dude, this place is huge! I could start a hang out here!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="383"/>
    </properties>
    <point/>
   </object>
@@ -1449,41 +1715,37 @@
   <object id="119" name="Crazed Navi" type="NPC" x="116" y="756">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_super"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Text 1" value="WEEEEEEEEEEEEEEEEEEEEEE I'M ALIVE BABY! FINALLY I CAN GET BACK AT WHO PUT ME DOWN HERE! THEN IT'S EVERYONES NECKS AFTER!!!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="384"/>
    </properties>
    <point/>
   </object>
   <object id="120" name="Stain" type="NPC" x="178.5" y="787.5">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_brown"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Left"/>
-    <property name="Text 1" value="I just came to find rare chips, but what do I find? A lunatic!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="385"/>
    </properties>
    <point/>
   </object>
   <object id="121" name="Aquos" type="NPC" x="181.5" y="728.5">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_blue"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Left"/>
-    <property name="Text 1" value="Can this clown yell any louder!?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="386"/>
    </properties>
    <point/>
   </object>
   <object id="133" name="Pain" type="NPC" x="304" y="464">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_black"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
     <property name="Next Waypoint 1" type="object" value="134"/>
-    <property name="Text 1" value="All the Molokos started eating the BugFrags on the ground. They don't look so good..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="387"/>
    </properties>
    <point/>
   </object>
@@ -1517,10 +1779,9 @@
   <object id="204" name="Blade" type="NPC" x="1720" y="2168">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_black"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="Trying to get over there too? Yea I'm trying to figure out the same thing... The password I heard is something...Powerful...Some navi's name... Wonder who's?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="388"/>
    </properties>
    <point/>
   </object>
@@ -1592,10 +1853,9 @@
   <object id="294" name="Nade" type="NPC" x="1749.5" y="2166.5">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_black"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="Actually I think the password is something else.. Might be something about dying, but for Navis being killed... What was the word...?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="389"/>
    </properties>
    <point/>
   </object>
@@ -1647,6 +1907,54 @@
   <object id="304" gid="2147483787" x="176" y="2082" width="48" height="40">
    <properties>
     <property name="Flavor" value="Seems like a broken grave stone... But from who?...."/>
+   </properties>
+  </object>
+  <object id="382" name="Prog-014 — Dialogue" type="Dialogue" x="1186.0" y="1684">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="I WANNA BE PART OF THEIR CLUB, BUT I DON'T KNOW IF THEY WILL ACCEPT ME.."/>
+   </properties>
+  </object>
+  <object id="383" name="Ember — Dialogue" type="Dialogue" x="255.5" y="466.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Dude, this place is huge! I could start a hang out here!"/>
+   </properties>
+  </object>
+  <object id="384" name="Crazed Navi — Dialogue" type="Dialogue" x="132.0" y="756">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="WEEEEEEEEEEEEEEEEEEEEEE I'M ALIVE BABY! FINALLY I CAN GET BACK AT WHO PUT ME DOWN HERE! THEN IT'S EVERYONES NECKS AFTER!!!"/>
+   </properties>
+  </object>
+  <object id="385" name="Stain — Dialogue" type="Dialogue" x="194.5" y="787.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="I just came to find rare chips, but what do I find? A lunatic!"/>
+   </properties>
+  </object>
+  <object id="386" name="Aquos — Dialogue" type="Dialogue" x="197.5" y="728.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Can this clown yell any louder!?"/>
+   </properties>
+  </object>
+  <object id="387" name="Pain — Dialogue" type="Dialogue" x="320.0" y="464">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="All the Molokos started eating the BugFrags on the ground. They don't look so good..."/>
+   </properties>
+  </object>
+  <object id="388" name="Blade — Dialogue" type="Dialogue" x="1736.0" y="2168">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Trying to get over there too? Yea I'm trying to figure out the same thing... The password I heard is something...Powerful...Some navi's name... Wonder who's?"/>
+   </properties>
+  </object>
+  <object id="389" name="Nade — Dialogue" type="Dialogue" x="1765.5" y="2166.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Actually I think the password is something else.. Might be something about dying, but for Navis being killed... What was the word...?"/>
    </properties>
   </object>
  </objectgroup>

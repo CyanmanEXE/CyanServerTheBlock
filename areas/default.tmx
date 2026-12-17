@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.11.2" orientation="isometric" renderorder="right-down" width="100" height="100" tilewidth="64" tileheight="32" infinite="0" nextlayerid="9" nextobjectid="279">
+<map version="1.10" tiledversion="1.11.2" orientation="isometric" renderorder="right-down" width="100" height="100" tilewidth="64" tileheight="32" infinite="0" nextlayerid="9" nextobjectid="292">
  <properties>
   <property name="Background" value="custom"/>
   <property name="Background Animation" value="/server/assets/custom/backgrounds/crimsonhp/highway.animation"/>
@@ -483,10 +483,8 @@
   <object id="3" name="Prog-743" type="NPC" x="1707.5" y="1480">
    <properties>
     <property name="Asset Name" value="prog"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Next 1" type="object" value="168"/>
-    <property name="Text 1" value="HELLO, WELCOME TO NETOPIA HIGHWAY! HERES FRREE MONEY, DONT GAMBLE WITH IT!"/>
+    <property name="First Dialogue" type="object" value="279"/>
     <property name="Wait Time" value="2"/>
    </properties>
    <point/>
@@ -513,12 +511,9 @@
   <object id="33" name="Prog-356" type="NPC" x="1608.5" y="1575">
    <properties>
     <property name="Asset Name" value="prog"/>
-    <property name="Dialogue Type" value="question"/>
     <property name="Direction" value="Down Right"/>
     <property name="Dont Face Player" type="bool" value="true"/>
-    <property name="Next 1" type="object" value="34"/>
-    <property name="Next 2" type="object" value="35"/>
-    <property name="Text 1" value="HI DID I WORK?"/>
+    <property name="First Dialogue" type="object" value="280"/>
     <property name="Wait Time" value="2"/>
    </properties>
    <point/>
@@ -635,10 +630,8 @@
   <object id="90" name="Prog-633" type="NPC" x="1553.94" y="1397.69">
    <properties>
     <property name="Asset Name" value="prog"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Next 1" type="object" value="91"/>
-    <property name="Text 1" value="HI, HOW MAY I HELP YOU?"/>
+    <property name="First Dialogue" type="object" value="281"/>
     <property name="Wait Time" value="2"/>
    </properties>
    <point/>
@@ -683,9 +676,8 @@
   <object id="95" name="Unna" type="NPC" x="1944" y="2024">
    <properties>
     <property name="Asset Name" value="female-navi-exe6_pink"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="Hi! #:##pm in server time"/>
+    <property name="First Dialogue" type="object" value="282"/>
     <property name="Wait Time" value="2"/>
    </properties>
    <point/>
@@ -1061,11 +1053,9 @@
    <properties>
     <property name="Animation Name" value="Kit-Navi"/>
     <property name="Asset Name" value="Kit-Navi"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Left"/>
+    <property name="First Dialogue" type="object" value="283"/>
     <property name="Mug Animation Name" value="Kit"/>
-    <property name="Mugshot" value="Kit"/>
-    <property name="Text 1" value="Hmm where is it?"/>
     <property name="Wait Time" value="2"/>
    </properties>
    <point/>
@@ -1086,12 +1076,9 @@
   <object id="154" name="Kit" type="NPC" x="1456" y="1696">
    <properties>
     <property name="Asset Name" value="Kit-Navi"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Left"/>
+    <property name="First Dialogue" type="object" value="284"/>
     <property name="Mug Animation Name" value="Kit"/>
-    <property name="Mugshot" value="Kit"/>
-    <property name="Take Item" type="bool" value="false"/>
-    <property name="Text 1" value="Hmm where is it?"/>
     <property name="Wait Time" value="2"/>
    </properties>
    <point/>
@@ -1100,13 +1087,10 @@
    <properties>
     <property name="Animation Name" value="Navi_ow.out"/>
     <property name="Asset Name" value="Kit-Navi"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Left"/>
+    <property name="First Dialogue" type="object" value="285"/>
     <property name="Mug Animation Name" value="Kit"/>
-    <property name="Mugshot" value="Kit"/>
     <property name="Player Exclusive" type="bool" value="false"/>
-    <property name="Take Item" type="bool" value="false"/>
-    <property name="Text 1" value="What do you mean you found me? You were looking for me?? Uh, well congrats I guess. Have whatever these things are, you earned it. Now leave me alone."/>
     <property name="Wait Time" value="2"/>
    </properties>
    <point/>
@@ -1114,10 +1098,8 @@
   <object id="156" name="Jack" type="NPC" x="2540.8" y="2304.83">
    <properties>
     <property name="Asset Name" value="normal-navi-bn4_green"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Next 1" type="object" value="160"/>
-    <property name="Text 1" value="..."/>
+    <property name="First Dialogue" type="object" value="286"/>
     <property name="Wait Time" value="2"/>
    </properties>
    <point/>
@@ -1133,7 +1115,7 @@
   </object>
   <object id="158" name="yes" type="Dialogue" x="1904" y="1720">
    <properties>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Punch"/>
     <property name="Next 1" type="object" value="161"/>
    </properties>
@@ -1207,39 +1189,31 @@
   <object id="167" name="Quest Giver" type="NPC" x="2627.23" y="2302.87">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_black"/>
-    <property name="Dialogue Type" value="quest_switch"/>
     <property name="Direction" value="Down"/>
-    <property name="Quest Name" value="Get Punched"/>
-    <property name="accepted" type="object" value="166"/>
-    <property name="punched" type="object" value="164"/>
-    <property name="unaccepted" type="object" value="163"/>
+    <property name="First Dialogue" type="object" value="287"/>
    </properties>
    <point/>
   </object>
   <object id="168" name="gift zenny" type="Dialogue" x="1664" y="1424">
    <properties>
     <property name="Amount" type="int" value="5"/>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Gift Monies"/>
-    <property name="Next 1" type="object" value="464"/>
    </properties>
    <point/>
   </object>
   <object id="169" name="Robber" type="NPC" x="1472" y="1608">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_purple"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Item 1" type="object" value="0"/>
-    <property name="Next 1" type="object" value="171"/>
-    <property name="Text 1" value="Nice wallet, dummy."/>
+    <property name="First Dialogue" type="object" value="288"/>
     <property name="Wait Time" value="2"/>
    </properties>
    <point/>
   </object>
   <object id="171" name="Bruuh" type="Dialogue" x="1675.5" y="1512.5">
    <properties>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Steal Money"/>
     <property name="Next 1" type="object" value="172"/>
     <property name="No Money" type="object" value="173"/>
@@ -1269,7 +1243,7 @@
    <properties>
     <property name="Battle Lost" type="object" value="175"/>
     <property name="Battle Won" type="object" value="176"/>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Heel1"/>
    </properties>
    <point/>
@@ -1277,7 +1251,7 @@
   <object id="175" name="Loser" type="Dialogue" x="1563.5" y="1476.5">
    <properties>
     <property name="Dialogue Type" value="random"/>
-    <property name="Mug Texture Path" value="heel-navi-exe4_purple"/>
+    <property name="Mugshot" value="heel-navi-exe4_purple"/>
     <property name="Text 1" value="What a joke."/>
     <property name="Text 2" value="Psshh I feel sorry for you.. Eh not really. Now scram!"/>
     <property name="Text 3" value="HA! Try that again punk!"/>
@@ -1287,7 +1261,7 @@
   <object id="176" name="Winner" type="Dialogue" x="1562.5" y="1493.5">
    <properties>
     <property name="Dialogue Type" value="first"/>
-    <property name="Mug Texture Path" value="heel-navi-exe4_purple"/>
+    <property name="Mugshot" value="heel-navi-exe4_purple"/>
     <property name="Next 1" type="object" value="177"/>
     <property name="Text 1" value="Ok ok im sorry! H-here!"/>
    </properties>
@@ -1296,20 +1270,16 @@
   <object id="177" name="gift zenny" type="Dialogue" x="1522" y="1448">
    <properties>
     <property name="Amount" type="int" value="300"/>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Gift Monies"/>
-    <property name="Next 1" type="object" value="464"/>
    </properties>
    <point/>
   </object>
   <object id="180" name="Ula" type="NPC" x="1376" y="488">
    <properties>
     <property name="Asset Name" value="normal-navi-bn4_green"/>
-    <property name="Date" value="* * 18 * * *"/>
-    <property name="Dialogue Type" value="before"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="This train to Electopia isnt ready yet!"/>
-    <property name="Text 2" value="Hey, this side isnt ready yet."/>
+    <property name="First Dialogue" type="object" value="289"/>
     <property name="Wait Time" value="2"/>
    </properties>
    <point/>
@@ -1352,11 +1322,8 @@
   <object id="188" name="Rematch Prog" type="NPC" x="1880" y="2008">
    <properties>
     <property name="Asset Name" value="prog-gold"/>
-    <property name="Dialogue Type" value="question"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Next 1" type="object" value="190"/>
-    <property name="Next 2" type="object" value="189"/>
-    <property name="Text 1" value="A GREAT BATTLE TOOK PLACE HERE. DO YOU HAVE WHAT IT TAKES TO RELIVE IT?"/>
+    <property name="First Dialogue" type="object" value="290"/>
    </properties>
    <point/>
   </object>
@@ -1377,7 +1344,7 @@
   </object>
   <object id="191" name="Trigger Refight" type="Dialogue" x="1896" y="2152">
    <properties>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Refight Liberation"/>
     <property name="Liberation Map" value="DEBUGLIB"/>
    </properties>
@@ -1418,11 +1385,8 @@
   <object id="198" name="Rematch Prog" type="NPC" x="2072" y="2320">
    <properties>
     <property name="Asset Name" value="prog-gold"/>
-    <property name="Dialogue Type" value="question"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Next 1" type="object" value="200"/>
-    <property name="Next 2" type="object" value="199"/>
-    <property name="Text 1" value="A GREAT BATTLE TOOK PLACE HERE. DO YOU HAVE WHAT IT TAKES TO RELIVE IT?"/>
+    <property name="First Dialogue" type="object" value="291"/>
    </properties>
    <point/>
   </object>
@@ -1443,13 +1407,13 @@
   </object>
   <object id="201" name="Trigger Refight" type="Dialogue" x="2120" y="2512">
    <properties>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Refight Liberation"/>
     <property name="Liberation Map" value="NewLiberation1"/>
    </properties>
    <point/>
   </object>
-  <object id="203" name="Ability Quiz 1" type="dialogue" x="1880" y="2712">
+  <object id="203" name="Ability Quiz 1" type="Dialogue" x="1880" y="2712">
    <properties>
     <property name="Dialogue Type" value="quiz"/>
     <property name="Next 1" type="object" value="204"/>
@@ -1502,7 +1466,7 @@ DO YOU WANT IT?</property>
   <object id="207" name="Give guts hammer" type="Dialogue" x="2064" y="2552">
    <properties>
     <property name="Ability Item" value="GutsHamr"/>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Grant Liberation Mission Ability"/>
    </properties>
    <point/>
@@ -1510,7 +1474,7 @@ DO YOU WANT IT?</property>
   <object id="208" name="Give old saber" type="Dialogue" x="2056" y="2480">
    <properties>
     <property name="Ability Item" value="OldSaber"/>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Grant Liberation Mission Ability"/>
    </properties>
    <point/>
@@ -1523,7 +1487,7 @@ DO YOU WANT IT?</property>
    </properties>
    <point/>
   </object>
-  <object id="210" name="Ability Quiz 2" type="dialogue" x="2016" y="2632">
+  <object id="210" name="Ability Quiz 2" type="Dialogue" x="2016" y="2632">
    <properties>
     <property name="Dialogue Type" value="quiz"/>
     <property name="Next 1" type="object" value="211"/>
@@ -1562,7 +1526,7 @@ DO YOU WANT THEM?</property>
   <object id="213" name="Give number gadget" type="Dialogue" x="2112" y="2696">
    <properties>
     <property name="Ability Item" value="NumGadgt"/>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Grant Liberation Mission Ability"/>
    </properties>
    <point/>
@@ -1601,7 +1565,7 @@ WHAT WOULD YOU LIKE?</property>
    </properties>
    <point/>
   </object>
-  <object id="216" name="Ability Quiz 1" type="dialogue" x="1528" y="2320">
+  <object id="216" name="Ability Quiz 1" type="Dialogue" x="1528" y="2320">
    <properties>
     <property name="Dialogue Type" value="quiz"/>
     <property name="Next 1" type="object" value="217"/>
@@ -1652,7 +1616,7 @@ DO YOU WANT IT?</property>
   <object id="220" name="Give hero sword" type="Dialogue" x="1448" y="2464">
    <properties>
     <property name="Ability Item" value="HeroSwrd"/>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Grant Liberation Mission Ability"/>
    </properties>
    <point/>
@@ -1660,7 +1624,7 @@ DO YOU WANT IT?</property>
   <object id="221" name="Give Wide Sword" type="Dialogue" x="1672" y="2528">
    <properties>
     <property name="Ability Item" value="WideSwrd"/>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Grant Liberation Mission Ability"/>
    </properties>
    <point/>
@@ -1673,7 +1637,7 @@ DO YOU WANT IT?</property>
    </properties>
    <point/>
   </object>
-  <object id="223" name="Ability Quiz 2" type="dialogue" x="1536" y="2416">
+  <object id="223" name="Ability Quiz 2" type="Dialogue" x="1536" y="2416">
    <properties>
     <property name="Dialogue Type" value="quiz"/>
     <property name="Next 1" type="object" value="224"/>
@@ -1712,7 +1676,7 @@ DO YOU WANT THEM?</property>
   <object id="226" name="Give Shadow Shoe" type="Dialogue" x="1512" y="2528">
    <properties>
     <property name="Ability Item" value="ShdwShoe"/>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Grant Liberation Mission Ability"/>
    </properties>
    <point/>
@@ -1724,7 +1688,7 @@ DO YOU WANT THEM?</property>
    </properties>
    <point/>
   </object>
-  <object id="229" name="Ability Quiz 1" type="dialogue" x="1440.39" y="2055.01">
+  <object id="229" name="Ability Quiz 1" type="Dialogue" x="1440.39" y="2055.01">
    <properties>
     <property name="Dialogue Type" value="quiz"/>
     <property name="Next 1" type="object" value="230"/>
@@ -1775,7 +1739,7 @@ DO YOU WANT IT?</property>
   <object id="233" name="give burner" type="Dialogue" x="1352.39" y="2039.01">
    <properties>
     <property name="Ability Item" value="Burner"/>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Grant Liberation Mission Ability"/>
    </properties>
    <point/>
@@ -1783,7 +1747,7 @@ DO YOU WANT IT?</property>
   <object id="234" name="Give hex" type="Dialogue" x="1384.39" y="2199.01">
    <properties>
     <property name="Ability Item" value="HexSickle"/>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Grant Liberation Mission Ability"/>
    </properties>
    <point/>
@@ -1796,7 +1760,7 @@ DO YOU WANT IT?</property>
    </properties>
    <point/>
   </object>
-  <object id="236" name="Ability Quiz 2" type="dialogue" x="1272" y="2032.97">
+  <object id="236" name="Ability Quiz 2" type="Dialogue" x="1272" y="2032.97">
    <properties>
     <property name="Dialogue Type" value="quiz"/>
     <property name="Next 1" type="object" value="237"/>
@@ -1831,7 +1795,7 @@ DO YOU WANT THEM?</property>
   <object id="239" name="give blaster" type="Dialogue" x="1352.39" y="2103.01">
    <properties>
     <property name="Ability Item" value="Blaster"/>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Grant Liberation Mission Ability"/>
    </properties>
    <point/>
@@ -1873,7 +1837,7 @@ DO YOU WANT THEM?</property>
   </object>
   <object id="253" name="Trigger Refight" type="Dialogue" x="2256" y="1608">
    <properties>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Refight Liberation"/>
     <property name="Liberation Map" value="LiberationEasyMode"/>
    </properties>
@@ -1918,7 +1882,7 @@ DO YOU WANT THEM?</property>
   </object>
   <object id="259" name="Trigger Refight" type="Dialogue" x="2392" y="1544">
    <properties>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Refight Liberation"/>
     <property name="Liberation Map" value="LiberationNormalMode"/>
    </properties>
@@ -1954,7 +1918,7 @@ DO YOU WANT THEM?</property>
   </object>
   <object id="265" name="Trigger Refight" type="Dialogue" x="2544" y="1632">
    <properties>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Refight Liberation"/>
     <property name="Liberation Map" value="LiberationHardMode"/>
    </properties>
@@ -2037,9 +2001,108 @@ DO YOU WANT THEM?</property>
   </object>
   <object id="276" name="Golden Liberation Mission Selector" type="Dialogue" x="1792" y="1552">
    <properties>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Liberation Mission Selector"/>
    </properties>
    <point/>
+  </object>
+  <object id="279" name="Prog-743 — Dialogue" type="Dialogue" x="1723.5" y="1480">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Next 1" type="object" value="168"/>
+    <property name="Text 1" value="HELLO, WELCOME TO NETOPIA HIGHWAY! HERES FRREE MONEY, DONT GAMBLE WITH IT!"/>
+   </properties>
+  </object>
+  <object id="280" name="Prog-356 — Dialogue" type="Dialogue" x="1624.5" y="1575">
+   <properties>
+    <property name="Dialogue Type" value="question"/>
+    <property name="Next 1" type="object" value="34"/>
+    <property name="Next 2" type="object" value="35"/>
+    <property name="Text 1" value="HI DID I WORK?"/>
+   </properties>
+  </object>
+  <object id="281" name="Prog-633 — Dialogue" type="Dialogue" x="1569.94" y="1397.69">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Next 1" type="object" value="91"/>
+    <property name="Text 1" value="HI, HOW MAY I HELP YOU?"/>
+   </properties>
+  </object>
+  <object id="282" name="Unna — Dialogue" type="Dialogue" x="1960" y="2024">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Hi! #:##pm in server time"/>
+   </properties>
+  </object>
+  <object id="283" name="Kit — Dialogue" type="Dialogue" x="1504" y="1704">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Mugshot" value="Kit"/>
+    <property name="Text 1" value="Hmm where is it?"/>
+   </properties>
+  </object>
+  <object id="284" name="Kit — Dialogue" type="Dialogue" x="1472" y="1696">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Mugshot" value="Kit"/>
+    <property name="Take Item" type="bool" value="false"/>
+    <property name="Text 1" value="Hmm where is it?"/>
+   </properties>
+  </object>
+  <object id="285" name="Kit — Dialogue" type="Dialogue" x="1673.5" y="1966.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Mugshot" value="Kit"/>
+    <property name="Take Item" type="bool" value="false"/>
+    <property name="Text 1" value="What do you mean you found me? You were looking for me?? Uh, well congrats I guess. Have whatever these things are, you earned it. Now leave me alone."/>
+   </properties>
+  </object>
+  <object id="286" name="Jack — Dialogue" type="Dialogue" x="2556.8" y="2304.83">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Next 1" type="object" value="160"/>
+    <property name="Text 1" value="..."/>
+   </properties>
+  </object>
+  <object id="287" name="Quest Giver — Dialogue" type="Dialogue" x="2643.23" y="2302.87">
+   <properties>
+    <property name="Dialogue Type" value="quest_switch"/>
+    <property name="Quest Name" value="Get Punched"/>
+    <property name="accepted" type="object" value="166"/>
+    <property name="punched" type="object" value="164"/>
+    <property name="unaccepted" type="object" value="163"/>
+   </properties>
+  </object>
+  <object id="288" name="Robber — Dialogue" type="Dialogue" x="1488" y="1608">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Next 1" type="object" value="171"/>
+    <property name="Text 1" value="Nice wallet, dummy."/>
+   </properties>
+  </object>
+  <object id="289" name="Ula — Dialogue" type="Dialogue" x="1392" y="488">
+   <properties>
+    <property name="Date" value="* * 18 * * *"/>
+    <property name="Dialogue Type" value="before"/>
+    <property name="Text 1" value="This train to Electopia isnt ready yet!"/>
+    <property name="Text 2" value="Hey, this side isnt ready yet."/>
+   </properties>
+  </object>
+  <object id="290" name="Rematch Prog — Dialogue" type="Dialogue" x="1896" y="2008">
+   <properties>
+    <property name="Dialogue Type" value="question"/>
+    <property name="Next 1" type="object" value="190"/>
+    <property name="Next 2" type="object" value="189"/>
+    <property name="Text 1" value="A GREAT BATTLE TOOK PLACE HERE. DO YOU HAVE WHAT IT TAKES TO RELIVE IT?"/>
+   </properties>
+  </object>
+  <object id="291" name="Rematch Prog — Dialogue" type="Dialogue" x="2088" y="2320">
+   <properties>
+    <property name="Dialogue Type" value="question"/>
+    <property name="Next 1" type="object" value="200"/>
+    <property name="Next 2" type="object" value="199"/>
+    <property name="Text 1" value="A GREAT BATTLE TOOK PLACE HERE. DO YOU HAVE WHAT IT TAKES TO RELIVE IT?"/>
+   </properties>
   </object>
  </objectgroup>
 </map>

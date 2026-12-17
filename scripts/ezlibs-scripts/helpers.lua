@@ -14,10 +14,14 @@ end
 function await(v) return Async.await(v) end
 
 function first_value_from_table(tbl)
+    local first_index
     for i, value in pairs(tbl) do
-        return value
+        if type(i) == "number" and (first_index == nil or i < first_index) then
+            first_index = i
+        end
     end
-    return nil
+    if first_index then return tbl[first_index] end
+    return next(tbl) and select(2, next(tbl)) or nil
 end
 
 function get_table_length(tbl)
@@ -35,10 +39,12 @@ end
 
 function helpers.extract_numbered_properties(object,property_prefix)
     local out_table = {}
-    for i=1,20 do
-        local text = object.custom_properties[property_prefix..i]
-        if text then
-            out_table[i] = text
+    for key, value in pairs(object.custom_properties or {}) do
+        if type(key) == "string" and key:sub(1, #property_prefix) == property_prefix then
+            local index = tonumber(key:sub(#property_prefix + 1))
+            if index and index >= 1 and index % 1 == 0 and value ~= "" and value ~= nil then
+                out_table[index] = value
+            end
         end
     end
     return out_table
@@ -109,7 +115,7 @@ end
 function helpers.is_now_before_date(date_string)
     local timestamp_a = os.time()
     local timestamp_b = helpers.date_string_to_timestamp(date_string)
-    if timestamp_a < timestamp_b then
+    if timestamp_b and timestamp_a < timestamp_b then
         return true
     end
     return false
@@ -159,12 +165,16 @@ end
 
 function helpers.read_item_information(area_id, item_object_id)
     local item_info_object = ezcache.get_object_by_id_cached(area_id,item_object_id)
-    local item_props = item_info_object.custom_properties
+    if not item_info_object then
+        logger:warn("[helpers] missing item object " .. tostring(item_object_id) .. " in " .. tostring(area_id))
+        return false
+    end
+    local item_props = item_info_object.custom_properties or {}
     local item = {}
     item.name = item_props["Name"]
     item.amount = tonumber(item_props["Amount"] or 1)
     item.description = item_props["Description"] or "???"
-    item.type = item_props["Type"] or "item"
+    item.type = item_props["Type"] or (item_info_object.type == "keyitem" and "keyitem" or "item")
     item.price = tonumber(item_props["Price"] or 999999)
     if (item.type == "keyitem" or item.type == "item" ) and not item.name then
         logger:warn("[helpers] item "..item_object_id.." needs a 'Name'")

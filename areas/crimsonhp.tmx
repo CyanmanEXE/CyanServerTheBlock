@@ -1,5 +1,5 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<map version="1.8" tiledversion="1.8.6" orientation="isometric" renderorder="right-down" width="80" height="94" tilewidth="64" tileheight="32" infinite="0" nextlayerid="9" nextobjectid="336">
+<?xml version='1.0' encoding='UTF-8'?>
+<map version="1.8" tiledversion="1.8.6" orientation="isometric" renderorder="right-down" width="80" height="94" tilewidth="64" tileheight="32" infinite="0" nextlayerid="9" nextobjectid="402">
  <properties>
   <property name="Background" value="custom"/>
   <property name="Background Animation" value="/server/assets/custom/backgrounds/crimsonhp/bg.animation"/>
@@ -167,10 +167,9 @@
   <object id="6" name="Rad Prog" type="NPC" x="1743.5" y="2224.5">
    <properties>
     <property name="Asset Name" value="prog"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Text 1" value="HEYYY THERE ROCKIN NAVI! WELCOME TO THE ONE AND ONLY CRIMSON'S HOME PAGE! SHE LOVES TO ROCK FOR AN AUDIANCE! HER SINGING WILL SET YOU ABLAZE AND HER RAGE WILL INFLAME YOU! ENJOY YOUR WARM STAY AND WELCOME!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="336"/>
    </properties>
    <point/>
   </object>
@@ -295,11 +294,10 @@
   <object id="129" name="Scorch" type="NPC" x="1713" y="2323">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_red"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
     <property name="Next Waypoint 1" type="object" value="130"/>
-    <property name="Text 1" value="Huh? You're a fan of Crimson too? Rad man!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="337"/>
    </properties>
    <point/>
   </object>
@@ -314,71 +312,64 @@
   <object id="131" name="Redman" type="NPC" x="1904" y="2352">
    <properties>
     <property name="Asset Name" value="punk-navi-exe6_red"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="I heard Crimson is a great singer, but what's a gal like her doing in the Undernet? And she set up a friggen concert stage IN the UNDERNET?! She must know no fear..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="338"/>
    </properties>
    <point/>
   </object>
   <object id="132" name="Net" type="NPC" x="1904" y="2320">
    <properties>
     <property name="Asset Name" value="punk-navi-exe6_red"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="Tell me about it... She must see this place as a playground..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="339"/>
    </properties>
    <point/>
   </object>
   <object id="133" name="Painman" type="NPC" x="1424" y="2224">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_black"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Text 1" value="What? No no no, &quot;On your knees&quot; is a way better song. You must be out of your mind if you think that isn't peak!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="340"/>
    </properties>
    <point/>
   </object>
   <object id="134" name="Black" type="NPC" x="1456" y="2224">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_black"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Left"/>
-    <property name="Text 1" value="Dude, her song &quot;Crimson Dragoon&quot; is peak!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="341"/>
    </properties>
    <point/>
   </object>
   <object id="135" name="Hole" type="NPC" x="1264" y="2032">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_black"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="I heard Crimson used to be an offical battler navi, but retired and became a singer... But why retire?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="342"/>
    </properties>
    <point/>
   </object>
   <object id="136" name="Maple" type="NPC" x="976" y="2192">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_brown"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Left"/>
-    <property name="Text 1" value="Hm?  What am I doing? Just enjoying the vibes here..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="343"/>
    </properties>
    <point/>
   </object>
   <object id="137" name="Indegoman" type="NPC" x="1328" y="2288">
    <properties>
     <property name="Asset Name" value="normal-navi-bn4_bad"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
     <property name="Next Waypoint 1" type="object" value="138"/>
-    <property name="Text 1" value="Do you think I'd have a chance to score a date with Crimson?....Yea I probably wouldn't land that.."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="344"/>
    </properties>
    <point/>
   </object>
@@ -393,71 +384,64 @@
   <object id="139" name="Octo Chris" type="NPC" x="1392" y="1424">
    <properties>
     <property name="Asset Name" value="ow"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Left"/>
-    <property name="Text 1" value="????????????????????????????"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="345"/>
    </properties>
    <point/>
   </object>
   <object id="140" name="Headmaster DM" type="NPC" x="1392" y="1392">
    <properties>
     <property name="Asset Name" value="ow"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Text 1" value="bbaahhh! brrr!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="346"/>
    </properties>
    <point/>
   </object>
   <object id="141" name="Lankey" type="NPC" x="1360" y="1808">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_blue"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Left"/>
-    <property name="Text 1" value="Man what I'd give to have a few words with her... Huh? Ack! Scram! I wasn't talking! Stop being a creep!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="347"/>
    </properties>
    <point/>
   </object>
   <object id="142" name="Potatoe" type="NPC" x="1456" y="2032">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_blue"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Text 1" value="Did you know that the server owner hates Asymmetry? So logically; he would hate it here!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="348"/>
    </properties>
    <point/>
   </object>
   <object id="143" name="Magnum" type="NPC" x="1456" y="1872">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_orange"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Left"/>
-    <property name="Text 1" value="Here's somthing funny I witnessed a few days ago... Some navi squad tried to assassinate Crimson while she was performing... Little did they know that her Microphone has an attack mode, she effortlessly just screamed and took them down! She's no ordinary navi thats for sure!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="349"/>
    </properties>
    <point/>
   </object>
   <object id="144" name="Prog-092" type="NPC" x="1232" y="1968">
    <properties>
     <property name="Asset Name" value="prog"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="WHAT AM I DOING HERE? I'M ON BREAK! WE AREN'T SLAVES THAT WORK 24/7 YA KNOW? I HEARD CRIMSON IS A GREAT SINGER THAT WILL BLOW MY PROCESSORS SO I CAME TO SEE! I JUST NEED TO FIND HER STAGE...HMMM..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="350"/>
    </properties>
    <point/>
   </object>
   <object id="145" name="Rocky" type="NPC" x="1296" y="2192">
    <properties>
     <property name="Asset Name" value="female-navi-exe5_purple"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
     <property name="Next Waypoint 1" type="object" value="146"/>
-    <property name="Text 1" value="The amount of people here makes me happy~ I know down here is a gloomy place, but seems like we can still have a good time!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="351"/>
    </properties>
    <point/>
   </object>
@@ -472,40 +456,36 @@
   <object id="147" name="Bolt" type="NPC" x="1296" y="1904">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_blue"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Text 1" value="I should've brought snacks from the food vendor outside... I should go get them before it's too late..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="352"/>
    </properties>
    <point/>
   </object>
   <object id="148" name="Wan" type="NPC" x="1325" y="1901">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_purple"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Left"/>
-    <property name="Text 1" value="Wait you didn't bring snacks! DUDE you're incharge of that! I gave you zenny for that reason!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="353"/>
    </properties>
    <point/>
   </object>
   <object id="149" name="Lit" type="NPC" x="1168" y="2224">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_red"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="Do you think viruses dream about becoming a navi? Can viruses even dream?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="354"/>
    </properties>
    <point/>
   </object>
   <object id="150" name="Booma" type="NPC" x="976" y="2288">
    <properties>
     <property name="Asset Name" value="punk-navi-exe6_navy"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Left"/>
-    <property name="Text 1" value="I wonder if I can score some fire chips here..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="355"/>
    </properties>
    <point/>
   </object>
@@ -515,439 +495,378 @@
   <object id="158" name="Pepperment" type="NPC" x="1055.5" y="2174.5">
    <properties>
     <property name="Asset Name" value="punk-navi-exe6_navy"/>
-    <property name="Dialogue Type" value="random"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="Welcome to Burn Burn! We have a new special today! Crimson Fries! They're literally red to show its HOT! For only 200 zenny!"/>
-    <property name="Text 2" value="Welcome to Burn Burn! We have Crimson Shaker Soda for 170 zenny! "/>
-    <property name="Text 3" value="Welcome to Burn Burn! We got a deal that if you buy Cyan Jaw Breakers; you get a free soft drink for 100 zenny!"/>
-    <property name="Text 4" value="Welcome to Burn Burn! We got a new shipment of specials! The Crimson Nugget Dagger for 250 zenny! It's big and chunkey like the Twister virus!"/>
-    <property name="Text 5" value="Welcome to Burn Burn! When Crimson is giving a performance, we'll have a deal on Cyberdawgs for 100 Zenny each! Buy some!"/>
-    <property name="Text 6" value="Welcome to Burn Burn! We recently added Cyber Grinders on the men.... Huh? What's a Grinder? It's a hamburger sandwich thats long.... Subway???? We don't call it that here hun, if it's gonna bother you then why don't you sti- ahem... sorry about that valued customer... Y-yes that would be 300 zenny..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="356"/>
    </properties>
    <point/>
   </object>
   <object id="159" name="Linkman" type="NPC" x="1808" y="976">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_green"/>
-    <property name="Dialogue Type" value="random"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="Man this blows, I can't see anything!"/>
-    <property name="Text 2" value="Get out of my way! I can't see!"/>
-    <property name="Text 3" value="What?"/>
-    <property name="Text 4" value="Shut up! I'm trying to listen!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="357"/>
    </properties>
    <point/>
   </object>
   <object id="160" name="LanLine" type="NPC" x="1840" y="976">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_purple"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="YEA! WHOOOOOOOOOOO"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="358"/>
    </properties>
    <point/>
   </object>
   <object id="161" name="Brick" type="NPC" x="1872" y="976">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_purple"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="YEA TELL EM!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="359"/>
    </properties>
    <point/>
   </object>
   <object id="162" name="Fry" type="NPC" x="1904" y="976">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_yellow"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="They're yelling so loud I can't hear her sing properly.."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="360"/>
    </properties>
    <point/>
   </object>
   <object id="163" name="Kan" type="NPC" x="1936" y="976">
    <properties>
     <property name="Asset Name" value="punk-navi-exe6_red"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="I wonder if she accepts donations..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="361"/>
    </properties>
    <point/>
   </object>
   <object id="164" name="Bun" type="NPC" x="1968" y="976">
    <properties>
     <property name="Asset Name" value="female-navi-exe5_purple"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="Tell It! TELL IT HOW IT IS GIRL! WOOOOOO!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="362"/>
    </properties>
    <point/>
   </object>
   <object id="165" name="Nicey" type="NPC" x="2000" y="976">
    <properties>
     <property name="Asset Name" value="female-navi-exe5_purple"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="My friends are so happy to be here!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="363"/>
    </properties>
    <point/>
   </object>
   <object id="166" name="Looloo" type="NPC" x="2032" y="976">
    <properties>
     <property name="Asset Name" value="female-navi-exe5_purple"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="I'm so recording this! I shall remember this day forever!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="364"/>
    </properties>
    <point/>
   </object>
   <object id="167" name="Boola" type="NPC" x="2064" y="976">
    <properties>
     <property name="Asset Name" value="female-navi-exe5_purple"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="My friends didn't come, but I couldn't care if you paid me! I wouldn't miss her shows for anyone! Everyone else is just missing out!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="365"/>
    </properties>
    <point/>
   </object>
   <object id="168" name="Fleetway Follower" type="NPC" x="2096" y="976">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_super"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="What? Her music is just so good that I calmed down!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="366"/>
    </properties>
    <point/>
   </object>
   <object id="169" name="Marker" type="NPC" x="2128" y="976">
    <properties>
     <property name="Asset Name" value="female-navi-exe5_lime"/>
-    <property name="Dialogue Type" value="random"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="Hi!"/>
-    <property name="Text 2" value="Hello!"/>
-    <property name="Text 3" value="Im trying to listen to the show! C'mon!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="367"/>
    </properties>
    <point/>
   </object>
   <object id="170" name="Prog-546" type="NPC" x="1808" y="944">
    <properties>
     <property name="Asset Name" value="prog"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="YAAAYYY!!!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="368"/>
    </properties>
    <point/>
   </object>
   <object id="171" name="Prog-735" type="NPC" x="1840" y="944">
    <properties>
     <property name="Asset Name" value="prog"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="I SHOULD BE WORKING RIGHT NOW, AND SWEEPING... BUT MY FRIEND DRAGGED ME ALONG!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="369"/>
    </properties>
    <point/>
   </object>
   <object id="172" name="Lordman" type="NPC" x="1872" y="944">
    <properties>
     <property name="Asset Name" value="normal-navi-bn4_bad"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="This is the bomb!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="370"/>
    </properties>
    <point/>
   </object>
   <object id="173" name="Krystal" type="NPC" x="1936" y="944">
    <properties>
     <property name="Asset Name" value="normal-navi-bn4_bad"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="What?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="371"/>
    </properties>
    <point/>
   </object>
   <object id="174" name="Kite" type="NPC" x="1904" y="944">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_green"/>
-    <property name="Dialogue Type" value="random"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="Rock! Rock! Rock!"/>
-    <property name="Text 2" value="She's so hot..."/>
-    <property name="Text 3" value="So hot..."/>
-    <property name="Text 4" value="......huh? Why are you staring at me?!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="372"/>
    </properties>
    <point/>
   </object>
   <object id="175" name="Umbrella" type="NPC" x="1968" y="944">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_green"/>
-    <property name="Dialogue Type" value="random"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="unz unz unz unz unz unz!"/>
-    <property name="Text 2" value="Hey... Want a Dark Chip?~"/>
-    <property name="Text 3" value="Someone here is a liar."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="373"/>
    </properties>
    <point/>
   </object>
   <object id="176" name="Pancake" type="NPC" x="2000" y="944">
    <properties>
     <property name="Asset Name" value="punk-navi-exe6_navy"/>
-    <property name="Dialogue Type" value="random"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="I'm actually supposed to be at work to fix somthing... But here I am, and probably gonna get fired..."/>
-    <property name="Text 2" value="Why are you talking to me?"/>
-    <property name="Text 3" value="Did you seriously come all the way out to this crowded area, and start talking to specifically me? Are you ok?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="374"/>
    </properties>
    <point/>
   </object>
   <object id="177" name="Pie" type="NPC" x="2032" y="944">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_orange"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="*Ignores you*"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="375"/>
    </properties>
    <point/>
   </object>
   <object id="178" name="Texta" type="NPC" x="2096" y="944">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_orange"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="Do you wanna die? No? Then leave me alone!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="376"/>
    </properties>
    <point/>
   </object>
   <object id="179" name="Crust" type="NPC" x="2064" y="944">
    <properties>
     <property name="Asset Name" value="punk-navi-exe6_red"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="*twinkle twinkle*"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="377"/>
    </properties>
    <point/>
   </object>
   <object id="180" name="Egg-boy" type="NPC" x="2128" y="944">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_yellow"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="*jamming hard*"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="378"/>
    </properties>
    <point/>
   </object>
   <object id="181" name="Bed" type="NPC" x="1840" y="912">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_black"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="Stop asking about my name!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="379"/>
    </properties>
    <point/>
   </object>
   <object id="182" name="O-man" type="NPC" x="1872" y="912">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_black"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="What? What's some edge guy doing here? It's a free space let me live alright?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="380"/>
    </properties>
    <point/>
   </object>
   <object id="183" name="Randal" type="NPC" x="1904" y="912">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_black"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="*Ignores you*..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="381"/>
    </properties>
    <point/>
   </object>
   <object id="184" name="Bag" type="NPC" x="1936" y="912">
    <properties>
     <property name="Asset Name" value="normal-navi-bn4_bad"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="WE LOVE YOU, CRIMSON!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="382"/>
    </properties>
    <point/>
   </object>
   <object id="185" name="Vexkai" type="NPC" x="1968" y="912">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_blue"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="I'm a easter egg but for only one person!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="383"/>
    </properties>
    <point/>
   </object>
   <object id="186" name="Bayla" type="NPC" x="2000" y="912">
    <properties>
     <property name="Asset Name" value="female-navi-exe5_purple"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="WE LOVE YOUR VOICE , CRIMSON!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="384"/>
    </properties>
    <point/>
   </object>
   <object id="187" name="Bite" type="NPC" x="2032" y="912">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_white"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="Wish my friends came with me... Feels weird going alone..."/>
     <property name="Waypoint Type" value="first"/>
+    <property name="First Dialogue" type="object" value="385"/>
    </properties>
    <point/>
   </object>
   <object id="188" name="Plain" type="NPC" x="2064" y="912">
    <properties>
     <property name="Asset Name" value="female-navi-exe5_lime"/>
-    <property name="Dialogue Type" value="random"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="More!"/>
-    <property name="Text 2" value="Huh? Who are you?"/>
-    <property name="Text 3" value="Yay!!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="386"/>
    </properties>
    <point/>
   </object>
   <object id="189" name="Plug" type="NPC" x="2032" y="880">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_yellow"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="Where did the Molokos come from???"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="387"/>
    </properties>
    <point/>
   </object>
   <object id="190" name="Wifa" type="NPC" x="2000" y="880">
    <properties>
     <property name="Asset Name" value="punk-navi-exe6_red"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value=". . . *Glare* Why are you disturbing me?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="388"/>
    </properties>
    <point/>
   </object>
   <object id="191" name="Beam" type="NPC" x="1968" y="880">
    <properties>
     <property name="Asset Name" value="normal-navi-bn4_bad"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="GO GIRL GO!!!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="389"/>
    </properties>
    <point/>
   </object>
   <object id="192" name="Pearl" type="NPC" x="1936" y="880">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_green"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="Honestly I prefer the Elec brothers..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="390"/>
    </properties>
    <point/>
   </object>
   <object id="193" name="Bombo" type="NPC" x="1904" y="880">
    <properties>
     <property name="Asset Name" value="punk-navi-exe6_navy"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="PLEASE GO ON A DATE WITH ME!!!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="391"/>
    </properties>
    <point/>
   </object>
   <object id="194" name="Nintengo" type="NPC" x="1872" y="880">
    <properties>
     <property name="Asset Name" value="punk-navi-exe6_navy"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="CRIMSON! I GOT A CYBER TATTOO OF YOU ON MY BACK!... Huh? Hey get away from me creep!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="392"/>
    </properties>
    <point/>
   </object>
   <object id="195" name="Playplay" type="NPC" x="2000" y="848">
    <properties>
     <property name="Asset Name" value="ow"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="*jamming to the music*"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="393"/>
    </properties>
    <point/>
   </object>
   <object id="196" name="Cream" type="NPC" x="1968" y="848">
    <properties>
     <property name="Asset Name" value="ow"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="BAHH!!!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="394"/>
    </properties>
    <point/>
   </object>
   <object id="197" name="Toast" type="NPC" x="1936" y="848">
    <properties>
     <property name="Asset Name" value="ow"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="*nudges you out the way*"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="395"/>
    </properties>
    <point/>
   </object>
   <object id="198" name="Soda" type="NPC" x="1904" y="848">
    <properties>
     <property name="Asset Name" value="ow"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="!!!!!!!!!!!!!!!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="396"/>
    </properties>
    <point/>
   </object>
   <object id="199" name="Rad Prog2" type="NPC" x="1807.5" y="2352.5">
    <properties>
     <property name="Asset Name" value="prog"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Left"/>
-    <property name="Text 1" value="THIS MUSIC IS BY DjentManEXE! Check out his amazing work!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="397"/>
    </properties>
    <point/>
   </object>
@@ -1104,35 +1023,441 @@
   <object id="327" name="Nanobyte" type="NPC" x="272" y="1488">
    <properties>
     <property name="Asset Name" value="punk-navi-exe6_navy"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="Wich way is the right way..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="398"/>
    </properties>
    <point/>
   </object>
   <object id="328" name="Break" type="NPC" x="816" y="912">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_black"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="Im so lost..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="399"/>
    </properties>
    <point/>
   </object>
   <object id="329" name="GalaxyMan EXE" type="NPC" x="2096" y="912">
    <properties>
     <property name="Asset Name" value="galaxy"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="Hm? Confused why a heavily customized Navi is down here? Well if you must know, I was sent here to learn more about this rumour of &quot;Crimson&quot; being somewhere in the Undernet, luckily it was just a false alarm. Heh, Perhaps you understand what I'm really talking about. Huh, Why haven't I left yet? Well to be honest I'm just enjoying the music. I'm more of a neoclassical guy myself, but I'd be lying if this music didn't get me pumped up!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="400"/>
    </properties>
    <point/>
   </object>
   <object id="334" gid="187" x="2003" y="751" width="91" height="77"/>
   <object id="335" gid="187" x="1947.5" y="752.5" width="91" height="77"/>
+  <object id="336" name="Rad Prog — Dialogue" type="Dialogue" x="1759.5" y="2224.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="HEYYY THERE ROCKIN NAVI! WELCOME TO THE ONE AND ONLY CRIMSON'S HOME PAGE! SHE LOVES TO ROCK FOR AN AUDIANCE! HER SINGING WILL SET YOU ABLAZE AND HER RAGE WILL INFLAME YOU! ENJOY YOUR WARM STAY AND WELCOME!"/>
+   </properties>
+  </object>
+  <object id="337" name="Scorch — Dialogue" type="Dialogue" x="1729.0" y="2323">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Huh? You're a fan of Crimson too? Rad man!"/>
+   </properties>
+  </object>
+  <object id="338" name="Redman — Dialogue" type="Dialogue" x="1920.0" y="2352">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="I heard Crimson is a great singer, but what's a gal like her doing in the Undernet? And she set up a friggen concert stage IN the UNDERNET?! She must know no fear..."/>
+   </properties>
+  </object>
+  <object id="339" name="Net — Dialogue" type="Dialogue" x="1920.0" y="2320">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Tell me about it... She must see this place as a playground..."/>
+   </properties>
+  </object>
+  <object id="340" name="Painman — Dialogue" type="Dialogue" x="1440.0" y="2224">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="What? No no no, &quot;On your knees&quot; is a way better song. You must be out of your mind if you think that isn't peak!"/>
+   </properties>
+  </object>
+  <object id="341" name="Black — Dialogue" type="Dialogue" x="1472.0" y="2224">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Dude, her song &quot;Crimson Dragoon&quot; is peak!"/>
+   </properties>
+  </object>
+  <object id="342" name="Hole — Dialogue" type="Dialogue" x="1280.0" y="2032">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="I heard Crimson used to be an offical battler navi, but retired and became a singer... But why retire?"/>
+   </properties>
+  </object>
+  <object id="343" name="Maple — Dialogue" type="Dialogue" x="992.0" y="2192">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Hm?  What am I doing? Just enjoying the vibes here..."/>
+   </properties>
+  </object>
+  <object id="344" name="Indegoman — Dialogue" type="Dialogue" x="1344.0" y="2288">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Do you think I'd have a chance to score a date with Crimson?....Yea I probably wouldn't land that.."/>
+   </properties>
+  </object>
+  <object id="345" name="Octo Chris — Dialogue" type="Dialogue" x="1408.0" y="1424">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="????????????????????????????"/>
+   </properties>
+  </object>
+  <object id="346" name="Headmaster DM — Dialogue" type="Dialogue" x="1408.0" y="1392">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="bbaahhh! brrr!"/>
+   </properties>
+  </object>
+  <object id="347" name="Lankey — Dialogue" type="Dialogue" x="1376.0" y="1808">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Man what I'd give to have a few words with her... Huh? Ack! Scram! I wasn't talking! Stop being a creep!"/>
+   </properties>
+  </object>
+  <object id="348" name="Potatoe — Dialogue" type="Dialogue" x="1472.0" y="2032">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Did you know that the server owner hates Asymmetry? So logically; he would hate it here!"/>
+   </properties>
+  </object>
+  <object id="349" name="Magnum — Dialogue" type="Dialogue" x="1472.0" y="1872">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Here's somthing funny I witnessed a few days ago... Some navi squad tried to assassinate Crimson while she was performing... Little did they know that her Microphone has an attack mode, she effortlessly just screamed and took them down! She's no ordinary navi thats for sure!"/>
+   </properties>
+  </object>
+  <object id="350" name="Prog-092 — Dialogue" type="Dialogue" x="1248.0" y="1968">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="WHAT AM I DOING HERE? I'M ON BREAK! WE AREN'T SLAVES THAT WORK 24/7 YA KNOW? I HEARD CRIMSON IS A GREAT SINGER THAT WILL BLOW MY PROCESSORS SO I CAME TO SEE! I JUST NEED TO FIND HER STAGE...HMMM..."/>
+   </properties>
+  </object>
+  <object id="351" name="Rocky — Dialogue" type="Dialogue" x="1312.0" y="2192">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="The amount of people here makes me happy~ I know down here is a gloomy place, but seems like we can still have a good time!"/>
+   </properties>
+  </object>
+  <object id="352" name="Bolt — Dialogue" type="Dialogue" x="1312.0" y="1904">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="I should've brought snacks from the food vendor outside... I should go get them before it's too late..."/>
+   </properties>
+  </object>
+  <object id="353" name="Wan — Dialogue" type="Dialogue" x="1341.0" y="1901">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Wait you didn't bring snacks! DUDE you're incharge of that! I gave you zenny for that reason!"/>
+   </properties>
+  </object>
+  <object id="354" name="Lit — Dialogue" type="Dialogue" x="1184.0" y="2224">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Do you think viruses dream about becoming a navi? Can viruses even dream?"/>
+   </properties>
+  </object>
+  <object id="355" name="Booma — Dialogue" type="Dialogue" x="992.0" y="2288">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="I wonder if I can score some fire chips here..."/>
+   </properties>
+  </object>
+  <object id="356" name="Pepperment — Dialogue" type="Dialogue" x="1071.5" y="2174.5">
+   <properties>
+    <property name="Dialogue Type" value="random"/>
+    <property name="Text 1" value="Welcome to Burn Burn! We have a new special today! Crimson Fries! They're literally red to show its HOT! For only 200 zenny!"/>
+    <property name="Text 2" value="Welcome to Burn Burn! We have Crimson Shaker Soda for 170 zenny! "/>
+    <property name="Text 3" value="Welcome to Burn Burn! We got a deal that if you buy Cyan Jaw Breakers; you get a free soft drink for 100 zenny!"/>
+    <property name="Text 4" value="Welcome to Burn Burn! We got a new shipment of specials! The Crimson Nugget Dagger for 250 zenny! It's big and chunkey like the Twister virus!"/>
+    <property name="Text 5" value="Welcome to Burn Burn! When Crimson is giving a performance, we'll have a deal on Cyberdawgs for 100 Zenny each! Buy some!"/>
+    <property name="Text 6" value="Welcome to Burn Burn! We recently added Cyber Grinders on the men.... Huh? What's a Grinder? It's a hamburger sandwich thats long.... Subway???? We don't call it that here hun, if it's gonna bother you then why don't you sti- ahem... sorry about that valued customer... Y-yes that would be 300 zenny..."/>
+   </properties>
+  </object>
+  <object id="357" name="Linkman — Dialogue" type="Dialogue" x="1824.0" y="976">
+   <properties>
+    <property name="Dialogue Type" value="random"/>
+    <property name="Text 1" value="Man this blows, I can't see anything!"/>
+    <property name="Text 2" value="Get out of my way! I can't see!"/>
+    <property name="Text 3" value="What?"/>
+    <property name="Text 4" value="Shut up! I'm trying to listen!"/>
+   </properties>
+  </object>
+  <object id="358" name="LanLine — Dialogue" type="Dialogue" x="1856.0" y="976">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="YEA! WHOOOOOOOOOOO"/>
+   </properties>
+  </object>
+  <object id="359" name="Brick — Dialogue" type="Dialogue" x="1888.0" y="976">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="YEA TELL EM!"/>
+   </properties>
+  </object>
+  <object id="360" name="Fry — Dialogue" type="Dialogue" x="1920.0" y="976">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="They're yelling so loud I can't hear her sing properly.."/>
+   </properties>
+  </object>
+  <object id="361" name="Kan — Dialogue" type="Dialogue" x="1952.0" y="976">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="I wonder if she accepts donations..."/>
+   </properties>
+  </object>
+  <object id="362" name="Bun — Dialogue" type="Dialogue" x="1984.0" y="976">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Tell It! TELL IT HOW IT IS GIRL! WOOOOOO!"/>
+   </properties>
+  </object>
+  <object id="363" name="Nicey — Dialogue" type="Dialogue" x="2016.0" y="976">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="My friends are so happy to be here!"/>
+   </properties>
+  </object>
+  <object id="364" name="Looloo — Dialogue" type="Dialogue" x="2048.0" y="976">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="I'm so recording this! I shall remember this day forever!"/>
+   </properties>
+  </object>
+  <object id="365" name="Boola — Dialogue" type="Dialogue" x="2080.0" y="976">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="My friends didn't come, but I couldn't care if you paid me! I wouldn't miss her shows for anyone! Everyone else is just missing out!"/>
+   </properties>
+  </object>
+  <object id="366" name="Fleetway Follower — Dialogue" type="Dialogue" x="2112.0" y="976">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="What? Her music is just so good that I calmed down!"/>
+   </properties>
+  </object>
+  <object id="367" name="Marker — Dialogue" type="Dialogue" x="2144.0" y="976">
+   <properties>
+    <property name="Dialogue Type" value="random"/>
+    <property name="Text 1" value="Hi!"/>
+    <property name="Text 2" value="Hello!"/>
+    <property name="Text 3" value="Im trying to listen to the show! C'mon!"/>
+   </properties>
+  </object>
+  <object id="368" name="Prog-546 — Dialogue" type="Dialogue" x="1824.0" y="944">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="YAAAYYY!!!"/>
+   </properties>
+  </object>
+  <object id="369" name="Prog-735 — Dialogue" type="Dialogue" x="1856.0" y="944">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="I SHOULD BE WORKING RIGHT NOW, AND SWEEPING... BUT MY FRIEND DRAGGED ME ALONG!"/>
+   </properties>
+  </object>
+  <object id="370" name="Lordman — Dialogue" type="Dialogue" x="1888.0" y="944">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="This is the bomb!"/>
+   </properties>
+  </object>
+  <object id="371" name="Krystal — Dialogue" type="Dialogue" x="1952.0" y="944">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="What?"/>
+   </properties>
+  </object>
+  <object id="372" name="Kite — Dialogue" type="Dialogue" x="1920.0" y="944">
+   <properties>
+    <property name="Dialogue Type" value="random"/>
+    <property name="Text 1" value="Rock! Rock! Rock!"/>
+    <property name="Text 2" value="She's so hot..."/>
+    <property name="Text 3" value="So hot..."/>
+    <property name="Text 4" value="......huh? Why are you staring at me?!"/>
+   </properties>
+  </object>
+  <object id="373" name="Umbrella — Dialogue" type="Dialogue" x="1984.0" y="944">
+   <properties>
+    <property name="Dialogue Type" value="random"/>
+    <property name="Text 1" value="unz unz unz unz unz unz!"/>
+    <property name="Text 2" value="Hey... Want a Dark Chip?~"/>
+    <property name="Text 3" value="Someone here is a liar."/>
+   </properties>
+  </object>
+  <object id="374" name="Pancake — Dialogue" type="Dialogue" x="2016.0" y="944">
+   <properties>
+    <property name="Dialogue Type" value="random"/>
+    <property name="Text 1" value="I'm actually supposed to be at work to fix somthing... But here I am, and probably gonna get fired..."/>
+    <property name="Text 2" value="Why are you talking to me?"/>
+    <property name="Text 3" value="Did you seriously come all the way out to this crowded area, and start talking to specifically me? Are you ok?"/>
+   </properties>
+  </object>
+  <object id="375" name="Pie — Dialogue" type="Dialogue" x="2048.0" y="944">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="*Ignores you*"/>
+   </properties>
+  </object>
+  <object id="376" name="Texta — Dialogue" type="Dialogue" x="2112.0" y="944">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Do you wanna die? No? Then leave me alone!"/>
+   </properties>
+  </object>
+  <object id="377" name="Crust — Dialogue" type="Dialogue" x="2080.0" y="944">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="*twinkle twinkle*"/>
+   </properties>
+  </object>
+  <object id="378" name="Egg-boy — Dialogue" type="Dialogue" x="2144.0" y="944">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="*jamming hard*"/>
+   </properties>
+  </object>
+  <object id="379" name="Bed — Dialogue" type="Dialogue" x="1856.0" y="912">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Stop asking about my name!"/>
+   </properties>
+  </object>
+  <object id="380" name="O-man — Dialogue" type="Dialogue" x="1888.0" y="912">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="What? What's some edge guy doing here? It's a free space let me live alright?"/>
+   </properties>
+  </object>
+  <object id="381" name="Randal — Dialogue" type="Dialogue" x="1920.0" y="912">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="*Ignores you*..."/>
+   </properties>
+  </object>
+  <object id="382" name="Bag — Dialogue" type="Dialogue" x="1952.0" y="912">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="WE LOVE YOU, CRIMSON!"/>
+   </properties>
+  </object>
+  <object id="383" name="Vexkai — Dialogue" type="Dialogue" x="1984.0" y="912">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="I'm a easter egg but for only one person!"/>
+   </properties>
+  </object>
+  <object id="384" name="Bayla — Dialogue" type="Dialogue" x="2016.0" y="912">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="WE LOVE YOUR VOICE , CRIMSON!"/>
+   </properties>
+  </object>
+  <object id="385" name="Bite — Dialogue" type="Dialogue" x="2048.0" y="912">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Wish my friends came with me... Feels weird going alone..."/>
+   </properties>
+  </object>
+  <object id="386" name="Plain — Dialogue" type="Dialogue" x="2080.0" y="912">
+   <properties>
+    <property name="Dialogue Type" value="random"/>
+    <property name="Text 1" value="More!"/>
+    <property name="Text 2" value="Huh? Who are you?"/>
+    <property name="Text 3" value="Yay!!"/>
+   </properties>
+  </object>
+  <object id="387" name="Plug — Dialogue" type="Dialogue" x="2048.0" y="880">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Where did the Molokos come from???"/>
+   </properties>
+  </object>
+  <object id="388" name="Wifa — Dialogue" type="Dialogue" x="2016.0" y="880">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value=". . . *Glare* Why are you disturbing me?"/>
+   </properties>
+  </object>
+  <object id="389" name="Beam — Dialogue" type="Dialogue" x="1984.0" y="880">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="GO GIRL GO!!!"/>
+   </properties>
+  </object>
+  <object id="390" name="Pearl — Dialogue" type="Dialogue" x="1952.0" y="880">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Honestly I prefer the Elec brothers..."/>
+   </properties>
+  </object>
+  <object id="391" name="Bombo — Dialogue" type="Dialogue" x="1920.0" y="880">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="PLEASE GO ON A DATE WITH ME!!!"/>
+   </properties>
+  </object>
+  <object id="392" name="Nintengo — Dialogue" type="Dialogue" x="1888.0" y="880">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="CRIMSON! I GOT A CYBER TATTOO OF YOU ON MY BACK!... Huh? Hey get away from me creep!"/>
+   </properties>
+  </object>
+  <object id="393" name="Playplay — Dialogue" type="Dialogue" x="2016.0" y="848">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="*jamming to the music*"/>
+   </properties>
+  </object>
+  <object id="394" name="Cream — Dialogue" type="Dialogue" x="1984.0" y="848">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="BAHH!!!"/>
+   </properties>
+  </object>
+  <object id="395" name="Toast — Dialogue" type="Dialogue" x="1952.0" y="848">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="*nudges you out the way*"/>
+   </properties>
+  </object>
+  <object id="396" name="Soda — Dialogue" type="Dialogue" x="1920.0" y="848">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="!!!!!!!!!!!!!!!"/>
+   </properties>
+  </object>
+  <object id="397" name="Rad Prog2 — Dialogue" type="Dialogue" x="1823.5" y="2352.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="THIS MUSIC IS BY DjentManEXE! Check out his amazing work!"/>
+   </properties>
+  </object>
+  <object id="398" name="Nanobyte — Dialogue" type="Dialogue" x="288.0" y="1488">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Wich way is the right way..."/>
+   </properties>
+  </object>
+  <object id="399" name="Break — Dialogue" type="Dialogue" x="832.0" y="912">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Im so lost..."/>
+   </properties>
+  </object>
+  <object id="400" name="GalaxyMan EXE — Dialogue" type="Dialogue" x="2112.0" y="912">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Hm? Confused why a heavily customized Navi is down here? Well if you must know, I was sent here to learn more about this rumour of &quot;Crimson&quot; being somewhere in the Undernet, luckily it was just a false alarm. Heh, Perhaps you understand what I'm really talking about. Huh, Why haven't I left yet? Well to be honest I'm just enjoying the music. I'm more of a neoclassical guy myself, but I'd be lying if this music didn't get me pumped up!"/>
+   </properties>
+  </object>
  </objectgroup>
  <layer id="3" name="Tile Layer 2" width="80" height="94" offsetx="0" offsety="-16">
   <data encoding="csv">
@@ -1434,14 +1759,19 @@
   <object id="200" name="Crimson" type="NPC" x="1968" y="688">
    <properties>
     <property name="Asset Name" value="crimson"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="Heya! How did you get up here? Eh no matter, welcome to my HP! Anyone is welcome here; especially the ugliest and baddest Navis! You're pretty brave to even be speaking to me right now...Say; did you know I used to be an Offical? I retired after my 30 years of service. It's nice to kick back, and enjoy life ya know? Who knows? Maybe I'll find trouble makers, and put their face in the dirt!~ Maybe I'll even feel like battling you too! When I'm feelin it you WILL know!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="401"/>
    </properties>
    <point/>
   </object>
   <object id="332" gid="187" x="2007.5" y="712.5" width="91" height="77"/>
   <object id="333" gid="187" x="1898.5" y="711.5" width="91" height="77"/>
+  <object id="401" name="Crimson — Dialogue" type="Dialogue" x="1984.0" y="688">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Heya! How did you get up here? Eh no matter, welcome to my HP! Anyone is welcome here; especially the ugliest and baddest Navis! You're pretty brave to even be speaking to me right now...Say; did you know I used to be an Offical? I retired after my 30 years of service. It's nice to kick back, and enjoy life ya know? Who knows? Maybe I'll find trouble makers, and put their face in the dirt!~ Maybe I'll even feel like battling you too! When I'm feelin it you WILL know!"/>
+   </properties>
+  </object>
  </objectgroup>
 </map>

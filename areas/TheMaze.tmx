@@ -1,5 +1,5 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.11.2" orientation="isometric" renderorder="right-down" width="100" height="150" tilewidth="64" tileheight="32" infinite="0" nextlayerid="9" nextobjectid="544">
+<?xml version='1.0' encoding='UTF-8'?>
+<map version="1.10" tiledversion="1.11.2" orientation="isometric" renderorder="right-down" width="100" height="150" tilewidth="64" tileheight="32" infinite="0" nextlayerid="9" nextobjectid="546">
  <properties>
   <property name="Name" value="DeepNet1"/>
   <property name="Song" value="/server/assets/music/undernet4theme.ogg"/>
@@ -3698,7 +3698,7 @@
     <property name="Flavor">Oh? A book...
 Cleave grins with anticipation as he pulls out his deck, giving it one last look-over before the big game.
 
-	His NetNavi, SmithMan, chimes in. “Despite my insistence otherwise, you continue to participate in this child’s game...&quot; SmithMan sighs. “It is too late to quit now. If you truly intend to become champion of this tournament, then there shall be no restraint! Show no mercy to your opponent!”
+	His NetNavi, SmithMan, chimes in. “Despite my insistence otherwise, you continue to participate in this child’s game..." SmithMan sighs. “It is too late to quit now. If you truly intend to become champion of this tournament, then there shall be no restraint! Show no mercy to your opponent!”
 
 	Cleave merely grins in response, the light gleaming off of his glasses as he deftly sifts through his cards. “Oh, don’t worry, SmithMan,” he assures him. “I don’t intend to lose.”
 
@@ -3736,8 +3736,8 @@ Cleave grins with anticipation as he pulls out his deck, giving it one last look
   </object>
   <object id="514" gid="115" x="813.635" y="2703.99" width="28" height="24">
    <properties>
-    <property name="Flavor">&quot;Why does a mr.prog’s head hurt after a long day of work?
-It’s because of all the prog-ramming&quot; Heh..</property>
+    <property name="Flavor">"Why does a mr.prog’s head hurt after a long day of work?
+It’s because of all the prog-ramming" Heh..</property>
    </properties>
   </object>
   <object id="515" gid="115" x="210.322" y="1789.16" width="28" height="24">
@@ -3753,11 +3753,9 @@ It’s because of all the prog-ramming&quot; Heh..</property>
   <object id="517" name="Prog-245" type="NPC" x="127.298" y="4737.47">
    <properties>
     <property name="Asset Name" value="prog"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Next 1" type="object" value="518"/>
-    <property name="Text 1" value="HI, ARE YOU GOING IN THE MAZE?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="544"/>
    </properties>
    <point/>
   </object>
@@ -3808,11 +3806,9 @@ It’s because of all the prog-ramming&quot; Heh..</property>
   <object id="524" name="Gold, the Moloko of Legends" type="NPC" x="1438.49" y="529.668">
    <properties>
     <property name="Asset Name" value="owGold"/>
-    <property name="Dialogue Type" value="first"/>
-    <property name="Direction" value="Left Down"/>
-    <property name="Next 1" type="object" value="525"/>
-    <property name="Text 1" value="Welcome, I see you seek something to come down this far... What is that you desire?"/>
+    <property name="Direction" value="Down Left"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="545"/>
    </properties>
    <point/>
   </object>
@@ -3856,7 +3852,7 @@ It’s because of all the prog-ramming&quot; Heh..</property>
   <object id="529" name="Give Bazooka" type="Dialogue" x="1334.56" y="472.893">
    <properties>
     <property name="Ability Item" value="Bazooka"/>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Grant Liberation Mission Ability"/>
    </properties>
    <point/>
@@ -3896,6 +3892,20 @@ It’s because of all the prog-ramming&quot; Heh..</property>
   <object id="543" gid="123" x="1476.87" y="3395.54" width="32" height="24">
    <properties>
     <property name="Flavor" value="Many humans was kidnapped and tested on to created a potential adaptable navi that can opperate themselfs, but was quickly changed to if humans had better handling on raw power of a beast... But this was stopped as it had a 99.87% chance too fail... The humans mind was lost if it failed."/>
+   </properties>
+  </object>
+  <object id="544" name="Prog-245 — Dialogue" type="Dialogue" x="143.298" y="4737.47">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Next 1" type="object" value="518"/>
+    <property name="Text 1" value="HI, ARE YOU GOING IN THE MAZE?"/>
+   </properties>
+  </object>
+  <object id="545" name="Gold, the Moloko of Legends — Dialogue" type="Dialogue" x="1454.49" y="529.668">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Next 1" type="object" value="525"/>
+    <property name="Text 1" value="Welcome, I see you seek something to come down this far... What is that you desire?"/>
    </properties>
   </object>
  </objectgroup>

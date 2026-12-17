@@ -84,7 +84,7 @@ function ezquests.quest_event(player_id,quest_name,event_value)
     local quest = ezquests.get_quest(quest_name)
     if not quest then
         logger:warn('[ezquests] cannot send event: quest "' .. tostring(quest_name) .. '" not found')
-        return async(function() end)()  -- return empty promise
+        return async(function() end)  -- return empty promise
     end
     logger:info('[ezquests] quest event dispatched', quest_name)
     return quest:handle_event_async(player_id,event_value)
@@ -118,5 +118,32 @@ local quest_get_punched = {
     end
 }
 ezquests.add_quest(quest_get_punched)
+
+-- Restore the two quest chains authored in PortTown and Mall maps.
+-- Their event/state names come directly from the existing Tiled dialogue.
+local function register_hunter(name, completed)
+    ezquests.add_quest({
+        name = name,
+        determine_state = function(self, player_id)
+            if ezquests.get_player_quest_flag(player_id, self.name, completed) then return completed end
+            if ezquests.get_player_quest_flag(player_id, self.name, "accepted") then return "accepted" end
+            return "unaccepted"
+        end,
+        handle_event_async = function(self, player_id, event_value)
+            return async(function()
+                local state = self:determine_state(player_id)
+                if event_value == "accepted" and state == "unaccepted" then
+                    ezquests.set_player_quest_flag(player_id, self.name, "accepted", true)
+                elseif event_value == completed and state == "accepted" then
+                    ezquests.set_player_quest_flag(player_id, self.name, completed, true)
+                elseif event_value == "reset" and state == completed then
+                    ezquests.clear_player_quest_flags(player_id, self.name)
+                end
+            end)
+        end,
+    })
+end
+register_hunter("Villan Hunter", "WaitingForU")
+register_hunter("Villan Hunter2", "WaitingForU2")
 
 return ezquests

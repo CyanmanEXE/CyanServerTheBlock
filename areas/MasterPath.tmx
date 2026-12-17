@@ -1,5 +1,5 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.11.2" orientation="isometric" renderorder="right-down" width="40" height="50" tilewidth="64" tileheight="32" infinite="0" nextlayerid="3" nextobjectid="147">
+<?xml version='1.0' encoding='UTF-8'?>
+<map version="1.10" tiledversion="1.11.2" orientation="isometric" renderorder="right-down" width="40" height="50" tilewidth="64" tileheight="32" infinite="0" nextlayerid="3" nextobjectid="149">
  <properties>
   <property name="Background" value="custom"/>
   <property name="Background Animation" value="/server/assets/custom/backgrounds/area1/GrayBG.animation"/>
@@ -140,10 +140,9 @@
   <object id="111" name="Placeholder" type="NPC" x="656" y="56">
    <properties>
     <property name="Asset Name" value="owGold"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="Their rage is vehement... Yet their focus is impressive! Dance with these viruses with respect! When you are ready, yell &quot;Execute&quot;."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="147"/>
    </properties>
    <point/>
   </object>
@@ -193,12 +192,9 @@
   <object id="118" name="Jena" type="NPC" x="658" y="1362">
    <properties>
     <property name="Asset Name" value="normal-navi-bn4_green"/>
-    <property name="Dialogue Type" value="question"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Next 1" type="object" value="119"/>
-    <property name="Next 2" type="object" value="120"/>
-    <property name="Text 1" value="Welcome, I see you come to my dojo to hone your skills? You must take on 10 waves of viruses or else I will deem your training a failure..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="148"/>
    </properties>
    <point/>
   </object>
@@ -206,7 +202,6 @@
    <properties>
     <property name="Dialogue Type" value="first"/>
     <property name="Next 1" type="object" value="121"/>
-    <property name="Next 2" type="object" value="0"/>
     <property name="Text 1" value="Good... These viruses are survivors of countless onslaughts and trained themselves to measure the navi arsenal. The lessons they learned made them wise, their hatred for you has made them strong. Their rage is vehement, yet their focus is impressive! Begin! "/>
    </properties>
    <point/>
@@ -222,9 +217,8 @@
    <properties>
     <property name="Battle Lost" type="object" value="123"/>
     <property name="Battle Won" type="object" value="122"/>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="encounter_chain"/>
     <property name="Encounter Name" value="FirstBattle"/>
-    <property name="Event Name" value=""/>
    </properties>
    <point/>
   </object>
@@ -251,9 +245,8 @@
    <properties>
     <property name="Battle Lost" type="object" value="123"/>
     <property name="Battle Won" type="object" value="125"/>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="encounter_chain"/>
     <property name="Encounter Name" value="FireBattle"/>
-    <property name="Event Name" value=""/>
    </properties>
    <point/>
   </object>
@@ -270,9 +263,8 @@
    <properties>
     <property name="Battle Lost" type="object" value="123"/>
     <property name="Battle Won" type="object" value="128"/>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="encounter_chain"/>
     <property name="Encounter Name" value="AquaBattle"/>
-    <property name="Event Name" value=""/>
    </properties>
    <point/>
   </object>
@@ -289,9 +281,8 @@
    <properties>
     <property name="Battle Lost" type="object" value="123"/>
     <property name="Battle Won" type="object" value="132"/>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="encounter_chain"/>
     <property name="Encounter Name" value="ElecBattle"/>
-    <property name="Event Name" value=""/>
    </properties>
    <point/>
   </object>
@@ -308,9 +299,8 @@
    <properties>
     <property name="Battle Lost" type="object" value="123"/>
     <property name="Battle Won" type="object" value="134"/>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="encounter_chain"/>
     <property name="Encounter Name" value="WoodBattle"/>
-    <property name="Event Name" value=""/>
    </properties>
    <point/>
   </object>
@@ -327,9 +317,8 @@
    <properties>
     <property name="Battle Lost" type="object" value="123"/>
     <property name="Battle Won" type="object" value="136"/>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="encounter_chain"/>
     <property name="Encounter Name" value="BreakBattle"/>
-    <property name="Event Name" value=""/>
    </properties>
    <point/>
   </object>
@@ -347,8 +336,7 @@
     <property name="Battle Lost" type="object" value="123"/>
     <property name="Battle Won" type="object" value="138"/>
     <property name="Encounter Name" value="SwordBattle"/>
-    <property name="Dialogue Type" value="none"/>
-    <property name="Event Name" value=""/>
+    <property name="Dialogue Type" value="encounter_chain"/>
    </properties>
    <point/>
   </object>
@@ -365,9 +353,8 @@
    <properties>
     <property name="Battle Lost" type="object" value="123"/>
     <property name="Battle Won" type="object" value="140"/>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="encounter_chain"/>
     <property name="Encounter Name" value="WindBattle"/>
-    <property name="Event Name" value=""/>
    </properties>
    <point/>
   </object>
@@ -384,9 +371,8 @@
    <properties>
     <property name="Battle Lost" type="object" value="123"/>
     <property name="Battle Won" type="object" value="142"/>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="encounter_chain"/>
     <property name="Encounter Name" value="CursorBattle"/>
-    <property name="Event Name" value=""/>
    </properties>
    <point/>
   </object>
@@ -403,9 +389,8 @@
    <properties>
     <property name="Battle Lost" type="object" value="123"/>
     <property name="Battle Won" type="object" value="144"/>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="encounter_chain"/>
     <property name="Encounter Name" value="FinalBattle"/>
-    <property name="Event Name" value=""/>
    </properties>
    <point/>
   </object>
@@ -431,11 +416,24 @@
   <object id="146" name="gift zenny" type="Dialogue" x="640" y="832">
    <properties>
     <property name="Amount" type="int" value="9000"/>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Gift Monies"/>
-    <property name="Next 1" type="object" value="464"/>
    </properties>
    <point/>
+  </object>
+  <object id="147" name="Placeholder — Dialogue" type="Dialogue" x="672.0" y="56">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Their rage is vehement... Yet their focus is impressive! Dance with these viruses with respect! When you are ready, yell &quot;Execute&quot;."/>
+   </properties>
+  </object>
+  <object id="148" name="Jena — Dialogue" type="Dialogue" x="674.0" y="1362">
+   <properties>
+    <property name="Dialogue Type" value="question"/>
+    <property name="Next 1" type="object" value="119"/>
+    <property name="Next 2" type="object" value="120"/>
+    <property name="Text 1" value="Welcome, I see you come to my dojo to hone your skills? You must take on 10 waves of viruses or else I will deem your training a failure..."/>
+   </properties>
   </object>
  </objectgroup>
 </map>

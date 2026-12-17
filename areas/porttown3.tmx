@@ -1,5 +1,5 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.11.2" orientation="isometric" renderorder="right-down" width="30" height="30" tilewidth="64" tileheight="32" infinite="0" nextlayerid="10" nextobjectid="202">
+<?xml version='1.0' encoding='UTF-8'?>
+<map version="1.10" tiledversion="1.11.2" orientation="isometric" renderorder="right-down" width="30" height="30" tilewidth="64" tileheight="32" infinite="0" nextlayerid="10" nextobjectid="211">
  <properties>
   <property name="Background" value="custom"/>
   <property name="Background Animation" value="/server/assets/custom/backgrounds/crimsonhp/port.animation"/>
@@ -594,12 +594,9 @@
   <object id="49" name="Offical-015" type="NPC" x="688" y="104">
    <properties>
     <property name="Asset Name" value="official-navi-exe4_orange"/>
-    <property name="Date" value="* * 05 * * *"/>
-    <property name="Dialogue Type" value="before"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="Welcome! We are under construction... So im just here..."/>
-    <property name="Text 2" value="Zzzzzzz.....Zzzzz..."/>
     <property name="Wait Time" value="0"/>
+    <property name="First Dialogue" type="object" value="202"/>
    </properties>
    <point/>
   </object>
@@ -621,10 +618,9 @@
   <object id="63" name="Omolo" type="NPC" x="848" y="752">
    <properties>
     <property name="Asset Name" value="female-navi-exe6_yellow"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="Where is grandpa... He told me to meet him here..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="203"/>
    </properties>
    <point/>
   </object>
@@ -651,24 +647,20 @@
   <object id="83" name="Omolo" type="NPC" x="840" y="432">
    <properties>
     <property name="Asset Name" value="female-navi-exe6_yellow"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Left"/>
     <property name="Dont Face Player" type="bool" value="true"/>
-    <property name="Next 1" type="object" value="86"/>
-    <property name="Text 1" value="What?! Waddya mean &quot;Causing a disturbance&quot;?! It's just my loot! Leave me alone you dumb cop!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="204"/>
    </properties>
    <point/>
   </object>
   <object id="84" name="Prog-268" type="NPC" x="808" y="432">
    <properties>
     <property name="Asset Name" value="prog"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
     <property name="Dont Face Player" type="bool" value="true"/>
-    <property name="Next 1" type="object" value="85"/>
-    <property name="Text 1" value="M-MISS I'M JUST DOING MY JOB AND THIS HAS BEEN REPORTED BY MANY OTHERS WHO DONT WANT TO SEE ALL OF THAT JUNK AND COULD POTENTIALLY SPREAD..."/>
     <property name="Wait Time" value="4"/>
+    <property name="First Dialogue" type="object" value="205"/>
    </properties>
    <point/>
   </object>
@@ -693,11 +685,10 @@
   <object id="87" name="Walker" type="NPC" x="688" y="624">
    <properties>
     <property name="Asset Name" value="male-navi-exe6_teal"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
     <property name="Next Waypoint 1" type="object" value="94"/>
-    <property name="Text 1" value="Where is my chip..."/>
     <property name="Wait Time" value="0"/>
+    <property name="First Dialogue" type="object" value="206"/>
    </properties>
    <point/>
   </object>
@@ -735,7 +726,7 @@
   </object>
   <object id="92" name="Waypoint 2E" type="Waypoint" x="784" y="432">
    <properties>
-    <property name="Direction" value="Up Righ"/>
+    <property name="Direction" value="Up Right"/>
     <property name="Next Waypoint 3" type="object" value="93"/>
     <property name="Wait Time" value="0"/>
    </properties>
@@ -762,11 +753,10 @@
   <object id="95" name="Offical-20" type="NPC" x="688" y="176">
    <properties>
     <property name="Asset Name" value="official-navi-exe4_orange"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
     <property name="Next Waypoint 1" type="object" value="98"/>
-    <property name="Text 1" value="Hello Citizen!"/>
     <property name="Wait Time" value="0"/>
+    <property name="First Dialogue" type="object" value="207"/>
    </properties>
    <point/>
   </object>
@@ -894,12 +884,9 @@
   <object id="113" name="Mik" type="NPC" x="464" y="528">
    <properties>
     <property name="Asset Name" value="normal-navi-bn4_brown"/>
-    <property name="Date" value="* * 8 * * *"/>
-    <property name="Dialogue Type" value="before"/>
     <property name="Direction" value="Up Left"/>
-    <property name="Text 1" value="Zzzz.......zzZ......"/>
-    <property name="Text 2" value="Where is that darn kid? He told me to wait here!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="208"/>
    </properties>
    <point/>
   </object>
@@ -916,11 +903,10 @@
   <object id="115" name="Lane" type="NPC" x="626" y="720">
    <properties>
     <property name="Asset Name" value="normal-navi-bn4_red"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
     <property name="Next Waypoint 1" type="object" value="116"/>
-    <property name="Text 1" value="I should go shopping.. Or maybe the spa..."/>
     <property name="Wait Time" value="0"/>
+    <property name="First Dialogue" type="object" value="209"/>
    </properties>
    <point/>
   </object>
@@ -1220,12 +1206,10 @@
   <object id="176" name="Librarian Rookie" type="NPC" x="433.5" y="882.5">
    <properties>
     <property name="Asset Name" value="normal-navi-bn4_brown"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Left"/>
     <property name="Dont Face Player" type="bool" value="true"/>
-    <property name="Next 1" type="object" value="182"/>
-    <property name="Text 1" value="LAGATHAN AND RAMAL! Are you both sleeping on the job?!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="210"/>
    </properties>
    <point/>
   </object>
@@ -1309,6 +1293,67 @@
   <object id="201" gid="121" x="792" y="184" width="40" height="36">
    <properties>
     <property name="Flavor" value="She seem's to be asleep..."/>
+   </properties>
+  </object>
+  <object id="202" name="Offical-015 — Dialogue" type="Dialogue" x="704.0" y="104">
+   <properties>
+    <property name="Date" value="* * 05 * * *"/>
+    <property name="Dialogue Type" value="before"/>
+    <property name="Text 1" value="Welcome! We are under construction... So im just here..."/>
+    <property name="Text 2" value="Zzzzzzz.....Zzzzz..."/>
+   </properties>
+  </object>
+  <object id="203" name="Omolo — Dialogue" type="Dialogue" x="864.0" y="752">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Where is grandpa... He told me to meet him here..."/>
+   </properties>
+  </object>
+  <object id="204" name="Omolo — Dialogue" type="Dialogue" x="856.0" y="432">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Next 1" type="object" value="86"/>
+    <property name="Text 1" value="What?! Waddya mean &quot;Causing a disturbance&quot;?! It's just my loot! Leave me alone you dumb cop!"/>
+   </properties>
+  </object>
+  <object id="205" name="Prog-268 — Dialogue" type="Dialogue" x="824.0" y="432">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Next 1" type="object" value="85"/>
+    <property name="Text 1" value="M-MISS I'M JUST DOING MY JOB AND THIS HAS BEEN REPORTED BY MANY OTHERS WHO DONT WANT TO SEE ALL OF THAT JUNK AND COULD POTENTIALLY SPREAD..."/>
+   </properties>
+  </object>
+  <object id="206" name="Walker — Dialogue" type="Dialogue" x="704.0" y="624">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Where is my chip..."/>
+   </properties>
+  </object>
+  <object id="207" name="Offical-20 — Dialogue" type="Dialogue" x="704.0" y="176">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Hello Citizen!"/>
+   </properties>
+  </object>
+  <object id="208" name="Mik — Dialogue" type="Dialogue" x="480.0" y="528">
+   <properties>
+    <property name="Date" value="* * 8 * * *"/>
+    <property name="Dialogue Type" value="before"/>
+    <property name="Text 1" value="Zzzz.......zzZ......"/>
+    <property name="Text 2" value="Where is that darn kid? He told me to wait here!"/>
+   </properties>
+  </object>
+  <object id="209" name="Lane — Dialogue" type="Dialogue" x="642.0" y="720">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="I should go shopping.. Or maybe the spa..."/>
+   </properties>
+  </object>
+  <object id="210" name="Librarian Rookie — Dialogue" type="Dialogue" x="449.5" y="882.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Next 1" type="object" value="182"/>
+    <property name="Text 1" value="LAGATHAN AND RAMAL! Are you both sleeping on the job?!"/>
    </properties>
   </object>
  </objectgroup>

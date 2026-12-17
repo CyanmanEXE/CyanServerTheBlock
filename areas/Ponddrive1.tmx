@@ -1,5 +1,5 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.11.2" orientation="isometric" renderorder="right-down" width="50" height="50" tilewidth="64" tileheight="32" infinite="0" nextlayerid="11" nextobjectid="136">
+<?xml version='1.0' encoding='UTF-8'?>
+<map version="1.10" tiledversion="1.11.2" orientation="isometric" renderorder="right-down" width="50" height="50" tilewidth="64" tileheight="32" infinite="0" nextlayerid="11" nextobjectid="143">
  <properties>
   <property name="Background" value="custom"/>
   <property name="Background Animation" value="/server/assets/custom/backgrounds/Pond/pond.animation"/>
@@ -409,22 +409,18 @@
   <object id="47" name="Prog-067" type="NPC" x="601" y="595">
    <properties>
     <property name="Asset Name" value="prog"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="SOMETIMES I WONDER WHAT IS THE PURPOSE OF LIFE..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="136"/>
    </properties>
    <point/>
   </object>
   <object id="48" name="Prog-099" type="NPC" x="785.5" y="884.5">
    <properties>
     <property name="Asset Name" value="prog"/>
-    <property name="Date" value="* * 9 * * *"/>
-    <property name="Dialogue Type" value="before"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="I WONDER IF ANYONE FELL IN THE WATER YET?"/>
-    <property name="Text 2" value="HEY! I HERD THIS AREA ONCE WAS A SWAMP! BUT I'M STARTING TO THINK THAT ISNT TRUE..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="137"/>
    </properties>
    <point/>
   </object>
@@ -444,12 +440,9 @@
   <object id="50" name="Offical-012" type="NPC" x="269" y="67">
    <properties>
     <property name="Asset Name" value="official-navi-exe4_orange"/>
-    <property name="Date" value="* * 07 * * *"/>
-    <property name="Dialogue Type" value="before"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="Welcome!"/>
-    <property name="Text 2" value="Zzzzzzz.....Zzzzz..."/>
     <property name="Wait Time" value="0"/>
+    <property name="First Dialogue" type="object" value="138"/>
    </properties>
    <point/>
   </object>
@@ -471,11 +464,10 @@
   <object id="54" name="Gus" type="NPC" x="624" y="752">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_orange"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
     <property name="Next Waypoint 1" type="object" value="55"/>
-    <property name="Text 1" value="800 money just to be able to walk in a straight line?! That's a rip off!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="139"/>
    </properties>
    <point/>
   </object>
@@ -490,25 +482,18 @@
   <object id="57" name="Hal" type="NPC" x="784" y="656">
    <properties>
     <property name="Asset Name" value="normal-navi-bn4_green"/>
-    <property name="Date" value="* * 18 * * *"/>
-    <property name="Dialogue Type" value="before"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1">This place feel's like it's trying to get all of my money...
-</property>
-    <property name="Text 2" value="The block's undernet is pretty scary... I was jumped by so many viruses!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="140"/>
    </properties>
    <point/>
   </object>
   <object id="58" name="Bal" type="NPC" x="784" y="688">
    <properties>
     <property name="Asset Name" value="normal-navi-bn4_green"/>
-    <property name="Date" value="* * 18 * * *"/>
-    <property name="Dialogue Type" value="before"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="It really does feel that way..."/>
-    <property name="Text 2" value="Man that's why I never went down there..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="141"/>
    </properties>
    <point/>
   </object>
@@ -541,12 +526,10 @@
   <object id="83" name="Chief Baba" type="NPC" x="1038.5" y="625.5">
    <properties>
     <property name="Asset Name" value="male-navi-exe6_teal"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
     <property name="Dont Face Player" type="bool" value="true"/>
-    <property name="Next 1" type="object" value="85"/>
-    <property name="Text 1" value="Hey, want some fried bunnies?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="142"/>
    </properties>
    <point/>
   </object>
@@ -965,5 +948,57 @@
    </properties>
   </object>
   <object id="135" gid="195" x="1292.81" y="1414.68" width="44" height="34"/>
+  <object id="136" name="Prog-067 — Dialogue" type="Dialogue" x="617.0" y="595">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="SOMETIMES I WONDER WHAT IS THE PURPOSE OF LIFE..."/>
+   </properties>
+  </object>
+  <object id="137" name="Prog-099 — Dialogue" type="Dialogue" x="801.5" y="884.5">
+   <properties>
+    <property name="Date" value="* * 9 * * *"/>
+    <property name="Dialogue Type" value="before"/>
+    <property name="Text 1" value="I WONDER IF ANYONE FELL IN THE WATER YET?"/>
+    <property name="Text 2" value="HEY! I HERD THIS AREA ONCE WAS A SWAMP! BUT I'M STARTING TO THINK THAT ISNT TRUE..."/>
+   </properties>
+  </object>
+  <object id="138" name="Offical-012 — Dialogue" type="Dialogue" x="285.0" y="67">
+   <properties>
+    <property name="Date" value="* * 07 * * *"/>
+    <property name="Dialogue Type" value="before"/>
+    <property name="Text 1" value="Welcome!"/>
+    <property name="Text 2" value="Zzzzzzz.....Zzzzz..."/>
+   </properties>
+  </object>
+  <object id="139" name="Gus — Dialogue" type="Dialogue" x="640.0" y="752">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="800 money just to be able to walk in a straight line?! That's a rip off!"/>
+   </properties>
+  </object>
+  <object id="140" name="Hal — Dialogue" type="Dialogue" x="800.0" y="656">
+   <properties>
+    <property name="Date" value="* * 18 * * *"/>
+    <property name="Dialogue Type" value="before"/>
+    <property name="Text 1">This place feel's like it's trying to get all of my money...
+</property>
+    <property name="Text 2" value="The block's undernet is pretty scary... I was jumped by so many viruses!"/>
+   </properties>
+  </object>
+  <object id="141" name="Bal — Dialogue" type="Dialogue" x="800.0" y="688">
+   <properties>
+    <property name="Date" value="* * 18 * * *"/>
+    <property name="Dialogue Type" value="before"/>
+    <property name="Text 1" value="It really does feel that way..."/>
+    <property name="Text 2" value="Man that's why I never went down there..."/>
+   </properties>
+  </object>
+  <object id="142" name="Chief Baba — Dialogue" type="Dialogue" x="1054.5" y="625.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Next 1" type="object" value="85"/>
+    <property name="Text 1" value="Hey, want some fried bunnies?"/>
+   </properties>
+  </object>
  </objectgroup>
 </map>

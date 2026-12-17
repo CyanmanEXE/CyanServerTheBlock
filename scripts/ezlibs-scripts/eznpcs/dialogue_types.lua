@@ -14,6 +14,18 @@ local tu = require('scripts/ezlibs-scripts/utils/eztiledutils')
 -- is_property_true; centralized in tiled_utils so eznpcs, eznpcs/dialogue_types,
 -- ezpushback, and FootBomb all agree on how Tiled properties are read.
 local is_property_true = tu.is_true
+local function valid_ref(id)
+    return id ~= nil and id ~= "" and id ~= 0 and id ~= "0"
+end
+local function text_present(text)
+    return type(text) == "string" and #text > 0
+end
+local function sorted_indices(tbl)
+    local indices = {}
+    for index in pairs(tbl) do indices[#indices + 1] = index end
+    table.sort(indices)
+    return indices
+end
 
 -- ==========================================================================
 -- Server clock for diagnostic timing
@@ -119,7 +131,9 @@ local dialogue_types = {
                 local dialogue_texts = helpers.extract_numbered_properties(dialogue,"Text ")
                 local next_dialogues = helpers.extract_numbered_properties(dialogue,"Next ")
                 local mugshot = eznpcs.get_dialogue_mugshot(npc,player_id,dialogue)
-                local res = await(Async.message_player(player_id, dialogue_texts[1], mugshot.texture_path, mugshot.animation_path))
+                if text_present(dialogue_texts[1]) then
+                    await(Async.message_player(player_id, dialogue_texts[1], mugshot.texture_path, mugshot.animation_path))
+                end
                 local next_id = first_value_from_table(next_dialogues)
                 return next_id
             end)
@@ -132,9 +146,14 @@ local dialogue_types = {
                 local dialogue_texts = helpers.extract_numbered_properties(dialogue,"Text ")
                 local next_dialogues = helpers.extract_numbered_properties(dialogue,"Next ")
                 local mugshot = eznpcs.get_dialogue_mugshot(npc,player_id,dialogue)
-                local res = await(Async.question_player(player_id, dialogue_texts[1], mugshot.texture_path, mugshot.animation_path))
-                local next_id = next_dialogues[2-res]
-                return next_id
+                -- Match the cutscene module's engine workaround: show prompt
+                -- separately from choices, especially for long text.
+                if text_present(dialogue_texts[1]) then
+                    await(Async.message_player(player_id, dialogue_texts[1], mugshot.texture_path, mugshot.animation_path))
+                end
+                local res = await(Async.question_player(player_id, "", mugshot.texture_path, mugshot.animation_path))
+                if res == 1 then return next_dialogues[1] end
+                if res == 0 then return next_dialogues[2] end
             end)
         end
     },
@@ -145,9 +164,19 @@ local dialogue_types = {
                 local dialogue_texts = helpers.extract_numbered_properties(dialogue,"Text ")
                 local next_dialogues = helpers.extract_numbered_properties(dialogue,"Next ")
                 local mugshot = eznpcs.get_dialogue_mugshot(npc,player_id,dialogue)
-                local res = await(Async.quiz_player(player_id, dialogue_texts[1],dialogue_texts[2],dialogue_texts[3], mugshot.texture_path, mugshot.animation_path))
-                local next_id = next_dialogues[res+1]
-                return next_id
+                if not text_present(dialogue_texts[1]) then return end
+                local res
+                if not text_present(dialogue_texts[3]) then
+                    -- TheMaze has a two-option quiz. Use the native two-option
+                    -- form rather than passing nil as an explicit third label.
+                    if not text_present(dialogue_texts[2]) then return end
+                    res = await(Async.quiz_player(player_id, dialogue_texts[1], dialogue_texts[2]))
+                else
+                    res = await(Async.quiz_player(player_id, dialogue_texts[1], dialogue_texts[2], dialogue_texts[3], mugshot.texture_path, mugshot.animation_path))
+                end
+                if type(res) == "number" and res >= 0 and res <= 2 then
+                    return next_dialogues[res + 1]
+                end
             end)
         end
     },
@@ -158,8 +187,10 @@ local dialogue_types = {
                 local dialogue_texts = helpers.extract_numbered_properties(dialogue,"Text ")
                 local next_dialogues = helpers.extract_numbered_properties(dialogue,"Next ")
                 local mugshot = eznpcs.get_dialogue_mugshot(npc,player_id,dialogue)
-                local rnd_text_index = math.random( #dialogue_texts)
-                local res = await(Async.message_player(player_id, dialogue_texts[rnd_text_index], mugshot.texture_path, mugshot.animation_path))
+                local indices = sorted_indices(dialogue_texts)
+                if #indices == 0 then return end
+                local rnd_text_index = indices[math.random(#indices)]
+                await(Async.message_player(player_id, dialogue_texts[rnd_text_index], mugshot.texture_path, mugshot.animation_path))
                 local next_id = next_dialogues[rnd_text_index] or next_dialogues[1]
                 return next_id
             end)
@@ -173,26 +204,42 @@ local dialogue_types = {
                 local required_items = helpers.extract_numbered_properties(dialogue,"Item ")
                 local next_dialogues = helpers.extract_numbered_properties(dialogue,"Next ")
                 local take_item = tu.is_true(dialogue.custom_properties["Take Item"])
-                local next_dialogue_id = nil
-
-                local all_passed = true
-                for index, item_object_id in ipairs(required_items) do
-                    local item_info = helpers.read_item_information(area_id, item_object_id)
-                    if item_info then
-                        if item_info.type == "money" then
-                            if not condition.money(player_id, item_info.amount, take_item) then
-                                all_passed = false
-                            end
-                        else
-                            if not condition.item(player_id, item_info.name, item_info.amount, take_item) then
-                                all_passed = false
-                            end
+                local intro = dialogue.custom_properties["Text 1"]
+                if text_present(intro) then
+                    local mug = eznpcs.get_dialogue_mugshot(npc, player_id, dialogue)
+                    await(Async.message_player(player_id, intro, mug.texture_path, mug.animation_path))
+                end
+                local totals = {}
+                local all_passed = false
+                -- Check all requirements before consuming anything; sparse
+                -- Item N fields are valid and must not bypass the check.
+                for _, item_object_id in pairs(required_items) do
+                    if valid_ref(item_object_id) then
+                        local info = helpers.read_item_information(area_id, item_object_id)
+                        if not info or not info.amount or info.amount <= 0 then
+                            return next_dialogues[2]
                         end
+                        local key = info.type == "money" and "money" or ("item:" .. tostring(info.name))
+                        local entry = totals[key] or {type=info.type, name=info.name, amount=0}
+                        entry.amount = entry.amount + info.amount
+                        totals[key] = entry
+                        all_passed = true
                     end
                 end
-
-                next_dialogue_id = all_passed and next_dialogues[1] or next_dialogues[2]
-                return next_dialogue_id
+                for _, entry in pairs(totals) do
+                    local passed
+                    if entry.type == "money" then passed = condition.money(player_id, entry.amount, false)
+                    else passed = condition.item(player_id, entry.name, entry.amount, false) end
+                    if not passed then all_passed = false; break end
+                end
+                if all_passed and take_item then
+                    for _, entry in pairs(totals) do
+                        if entry.type == "money" then condition.money(player_id, entry.amount, true)
+                        else condition.item(player_id, entry.name, entry.amount, true) end
+                    end
+                end
+                if all_passed then return next_dialogues[1] end
+                return next_dialogues[2]
             end)
         end
     },
@@ -211,7 +258,8 @@ local dialogue_types = {
                 local invert = tu.is_true(dialogue.custom_properties["Invert"])
                 local passed = condition.evaluate(player_id, cond)
                 if invert then passed = not passed end
-                return passed and next_dialogues[1] or next_dialogues[2]
+                if passed then return next_dialogues[1] end
+                return next_dialogues[2]
             end)
         end
     },
@@ -224,8 +272,9 @@ local dialogue_types = {
                 local mugshot = eznpcs.get_dialogue_mugshot(npc,player_id,dialogue)
                 local date_str = dialogue.custom_properties['Date']
                 local is_before = condition.date_before(date_str)
-                local message = is_before and dialogue_texts[1] or dialogue_texts[2]
-                local next_id = is_before and next_dialogues[1] or next_dialogues[2]
+                local index = is_before and 1 or 2
+                local message = dialogue_texts[index]
+                local next_id = next_dialogues[index]
                 if message then
                     await(Async.message_player(player_id, message, mugshot.texture_path, mugshot.animation_path))
                 end
@@ -242,8 +291,9 @@ local dialogue_types = {
                 local mugshot = eznpcs.get_dialogue_mugshot(npc,player_id,dialogue)
                 local date_str = dialogue.custom_properties['Date']
                 local is_after = condition.date_after(date_str)
-                local message = is_after and dialogue_texts[1] or dialogue_texts[2]
-                local next_id = is_after and next_dialogues[1] or next_dialogues[2]
+                local index = is_after and 1 or 2
+                local message = dialogue_texts[index]
+                local next_id = next_dialogues[index]
                 if message then
                     await(Async.message_player(player_id, message, mugshot.texture_path, mugshot.animation_path))
                 end
@@ -260,9 +310,14 @@ local dialogue_types = {
                 local next_dialogues = helpers.extract_numbered_properties(dialogue,"Next ")
                 local mugshot = eznpcs.get_dialogue_mugshot(npc,player_id,dialogue)
                 local shop_items = {}
+                local intro = dialogue.custom_properties["Text 1"]
+                if text_present(intro) then
+                    await(Async.message_player(player_id, intro, mugshot.texture_path, mugshot.animation_path))
+                end
 
-                for i, item_object_id in ipairs(shop_item_object_ids) do
-                    local item_info = helpers.read_item_information(area_id,item_object_id)
+                for _, index in ipairs(sorted_indices(shop_item_object_ids)) do
+                    local item_object_id = shop_item_object_ids[index]
+                    local item_info = valid_ref(item_object_id) and helpers.read_item_information(area_id,item_object_id)
                     if item_info then
                         local shop_item = {
                             name=item_info.name,
@@ -274,7 +329,11 @@ local dialogue_types = {
                     end
                 end
 
-                await(ezmemory.open_shop_async(player_id,shop_items,mugshot.texture_path,mugshot.animation_path))
+                if #shop_items > 0 then
+                    await(ezmemory.open_shop_async(player_id,shop_items,mugshot.texture_path,mugshot.animation_path))
+                else
+                    await(Async.message_player(player_id, "There's nothing available right now.", mugshot.texture_path, mugshot.animation_path))
+                end
                 local next_id = first_value_from_table(next_dialogues)
                 return next_id
             end)
@@ -300,8 +359,10 @@ local dialogue_types = {
             return async(function ()
                 local quest_name = dialogue.custom_properties["Quest Name"]
                 local quest_state = ezquests.get_player_quest_state(player_id,quest_name)
-                if dialogue.custom_properties[quest_state] then
+                if quest_state and valid_ref(dialogue.custom_properties[quest_state]) then
                     return dialogue.custom_properties[quest_state]
+                elseif quest_state and valid_ref(dialogue.custom_properties["unaccepted"]) then
+                    return dialogue.custom_properties["unaccepted"]
                 else
                     logger:warn('[eznpcs] dialogue node',dialogue.id,'has no custom property for quest state',quest_state)
                 end
@@ -332,8 +393,11 @@ local dialogue_types = {
                 local area_id = Net.get_player_area(player_id)
                 local gift_item_ids = helpers.extract_numbered_properties(dialogue,"Item ")
                 local notify_player = not tu.is_true(dialogue.custom_properties["Dont Notify"])
-                for index, item_id in ipairs(gift_item_ids) do
-                    ezmemory.give_item_with_optional_notify(player_id,area_id,item_id,nil,notify_player)
+                for _, index in ipairs(sorted_indices(gift_item_ids)) do
+                    local item_id = gift_item_ids[index]
+                    if valid_ref(item_id) and helpers.read_item_information(area_id,item_id) then
+                        ezmemory.give_item_with_optional_notify(player_id,area_id,item_id,nil,notify_player)
+                    end
                 end
                 return dialogue.custom_properties["Next 1"]
             end)
@@ -455,6 +519,30 @@ local dialogue_types = {
             end)
         end
     },
+    -- Repeatable encounter branches (dojo/quest battles). Unlike battle_npc,
+    -- these never delete the map NPC or kick the player on a loss.
+    encounter_chain = {
+        name = "encounter_chain",
+        action = function(npc, player_id, dialogue)
+            return async(function()
+                local props = dialogue.custom_properties or {}
+                local name = props["Encounter Name"]
+                if not text_present(name) then return end
+                eznpcs.prepare_battle_exit_wait(player_id)
+                local stats = await(ezencounters.begin_encounter_by_name(player_id, name))
+                if not stats or stats.missing_battle_results then
+                    eznpcs.cancel_battle_exit_wait(player_id)
+                    await(Async.message_player(player_id, "This challenge is currently unavailable."))
+                    return
+                end
+                local exit_results, exit_event = await(eznpcs.wait_for_battle_exit(player_id))
+                merge_result_fields(stats, exit_results)
+                if not exit_event and not exit_results and tonumber(stats.reason or 0) ~= 1 then return end
+                if player_won_from_stats(stats) then return props["Battle Won"] end
+                return props["Battle Lost"]
+            end)
+        end
+    },
     battle_npc={
         name = "battle_npc",
         action = function(npc, player_id, dialogue, relay_object)
@@ -480,15 +568,16 @@ local dialogue_types = {
                     await(Async.message_player(player_id, intro_message, mugshot.texture_path, mugshot.animation_path))
                 end
 
-                local choice = await(Async.question_player(player_id, question))
-                if choice == 0 then
+                await(Async.message_player(player_id, question))
+                local choice = await(Async.question_player(player_id, ""))
+                if choice ~= 1 then
                     return
                 end
 
                 eznpcs.prepare_battle_exit_wait(player_id)
 
                 local stats = await(ezencounters.begin_encounter_by_name(player_id, encounter_name))
-                if not stats then
+                if not stats or stats.missing_battle_results then
                     eznpcs.cancel_battle_exit_wait(player_id)
                     await(Async.message_player(player_id, "The challenge could not be initiated."))
                     return
@@ -571,7 +660,7 @@ local dialogue_types = {
 
                     local npc_properties = npc.placeholder_custom_properties or {}
                     if is_property_true(npc_properties["Player Exclusive"]) then
-                        pcall(eznpcs.remove_exclusive_npc, player_id, npc.placeholder_id)
+                        pcall(eznpcs.remove_exclusive_npc, player_id, npc.placeholder_id, area_id)
                     end
                     pcall(ezmemory.hide_object_from_player, player_id, area_id, npc.placeholder_id)
                 else

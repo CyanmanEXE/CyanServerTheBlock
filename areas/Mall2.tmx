@@ -1,5 +1,5 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.11.2" orientation="isometric" renderorder="right-down" width="23" height="40" tilewidth="64" tileheight="32" infinite="0" nextlayerid="3" nextobjectid="114">
+<?xml version='1.0' encoding='UTF-8'?>
+<map version="1.10" tiledversion="1.11.2" orientation="isometric" renderorder="right-down" width="23" height="40" tilewidth="64" tileheight="32" infinite="0" nextlayerid="3" nextobjectid="138">
  <properties>
   <property name="Background" value="custom"/>
   <property name="Background Animation" value=""/>
@@ -108,32 +108,28 @@
   <object id="8" name="Prog-945" type="NPC" x="400" y="112">
    <properties>
     <property name="Asset Name" value="prog"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Text 1" value="HEY, YOU BETTER BE OBEYING THE LAW!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="114"/>
    </properties>
    <point/>
   </object>
   <object id="9" name="Prog-488" type="NPC" x="336" y="112">
    <properties>
     <property name="Asset Name" value="prog"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Text 1">HELLO
-</property>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="115"/>
    </properties>
    <point/>
   </object>
   <object id="10" name="EJ" type="NPC" x="400" y="1168">
    <properties>
     <property name="Asset Name" value="female-navi-exe5_lime"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
     <property name="Next Waypoint 1" type="object" value="14"/>
-    <property name="Text 1" value="I dropped my darn pen somewhere..."/>
     <property name="Wait Time" value="0"/>
+    <property name="First Dialogue" type="object" value="116"/>
    </properties>
    <point/>
   </object>
@@ -213,10 +209,9 @@
   <object id="27" name="Nalala" type="NPC" x="240" y="592">
    <properties>
     <property name="Asset Name" value="female-navi-exe6_yellow"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="What a big fountain!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="117"/>
    </properties>
    <point/>
   </object>
@@ -283,11 +278,10 @@
   <object id="42" name="Curve" type="NPC" x="360" y="1160">
    <properties>
     <property name="Asset Name" value="female-navi-exe5_purple"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
     <property name="Next Waypoint 1" type="object" value="43"/>
-    <property name="Text 1" value="Where is he?! We are late!"/>
     <property name="Wait Time" value="0"/>
+    <property name="First Dialogue" type="object" value="118"/>
    </properties>
    <point/>
   </object>
@@ -312,21 +306,19 @@
   <object id="45" name="Wyver" type="NPC" x="494.5" y="1103.5">
    <properties>
     <property name="Asset Name" value="male-navi-exe4_pink"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="I wonder if I could open a shop here... I'd get so much exposure!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="119"/>
    </properties>
    <point/>
   </object>
   <object id="46" name="Ula" type="NPC" x="384" y="1064">
    <properties>
     <property name="Asset Name" value="female-navi-exe6_yellow"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
     <property name="Next Waypoint 1" type="object" value="47"/>
-    <property name="Text 1" value="The coffee at Vanilla's is so good! Why dont more navis go there?"/>
     <property name="Wait Time" value="0"/>
+    <property name="First Dialogue" type="object" value="120"/>
    </properties>
    <point/>
   </object>
@@ -351,21 +343,19 @@
   <object id="49" name="Dran" type="NPC" x="248" y="1040">
    <properties>
     <property name="Asset Name" value="female-navi-exe4_orange"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Text 1" value="It's very busy today,  I wonder what's up?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="121"/>
    </properties>
    <point/>
   </object>
   <object id="50" name="Bub" type="NPC" x="304" y="944">
    <properties>
     <property name="Asset Name" value="normal-navi-bn4_bad"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
     <property name="Next Waypoint 1" type="object" value="51"/>
-    <property name="Text 1" value="Hm? Why am I here? I need stuff that you cant really get in the undernet. I ain't gonna blow something up, get off my case."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="122"/>
    </properties>
    <point/>
   </object>
@@ -380,11 +370,10 @@
   <object id="52" name="Hane" type="NPC" x="336" y="1104">
    <properties>
     <property name="Asset Name" value="female-navi-exe6_pink"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
     <property name="Next Waypoint 1" type="object" value="53"/>
-    <property name="Text 1" value="Howdy!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="123"/>
    </properties>
    <point/>
   </object>
@@ -399,11 +388,10 @@
   <object id="54" name="Grub" type="NPC" x="336" y="976">
    <properties>
     <property name="Asset Name" value="male-navi-exe6_teal"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
     <property name="Next Waypoint 1" type="object" value="55"/>
-    <property name="Text 1" value="Hey! I'm walkin' here!"/>
     <property name="Waypoint Type" value="first"/>
+    <property name="First Dialogue" type="object" value="124"/>
    </properties>
    <point/>
   </object>
@@ -418,11 +406,10 @@
   <object id="64" name="Whirl" type="NPC" x="264" y="696">
    <properties>
     <property name="Asset Name" value="normal-navi-bn4_brown"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
     <property name="Next Waypoint 1" type="object" value="65"/>
-    <property name="Text 1" value="I can do this all day!... No really, I can."/>
     <property name="Wait Time" value="0"/>
+    <property name="First Dialogue" type="object" value="125"/>
    </properties>
    <point/>
   </object>
@@ -453,11 +440,10 @@
   <object id="68" name="Freya" type="NPC" x="323" y="913">
    <properties>
     <property name="Asset Name" value="normal-navi-bn4_green"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
     <property name="Next Waypoint 1" type="object" value="69"/>
-    <property name="Text 1" value="Pizza? No... Maybe tacos..."/>
     <property name="Wait Time" value="0"/>
+    <property name="First Dialogue" type="object" value="126"/>
    </properties>
    <point/>
   </object>
@@ -472,45 +458,37 @@
   <object id="70" name="Ball" type="NPC" x="366.5" y="877.5">
    <properties>
     <property name="Asset Name" value="normal-navi-bn4_red"/>
-    <property name="Date" value="* * 10 * * *"/>
-    <property name="Dialogue Type" value="before"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="Hm.. I should go score some new chips..."/>
-    <property name="Text 2" value="Why cant I find the new store?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="127"/>
    </properties>
    <point/>
   </object>
   <object id="71" name="Chief" type="NPC" x="360" y="528">
    <properties>
     <property name="Asset Name" value="male-navi-exe6_teal"/>
-    <property name="Date" value="* * 5 * * *"/>
-    <property name="Dialogue Type" value="before"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="I wonder how they got this in here?"/>
-    <property name="Text 2" value="Do you think someone is always watching you beyond what your naked eyes are allowed to see?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="128"/>
    </properties>
    <point/>
   </object>
   <object id="80" name="Gen" type="NPC" x="402" y="530">
    <properties>
     <property name="Asset Name" value="normal-navi-bn4_green"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Text 1" value="I herd they made a new store, I should be their first customer!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="129"/>
    </properties>
    <point/>
   </object>
   <object id="84" name="Tik" type="NPC" x="400" y="448">
    <properties>
     <property name="Asset Name" value="normal-navi-bn4_red"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
     <property name="Next Waypoint 1" type="object" value="85"/>
-    <property name="Text 1" value="Excuse me!"/>
     <property name="Wait Time" value="0"/>
+    <property name="First Dialogue" type="object" value="130"/>
    </properties>
    <point/>
   </object>
@@ -535,11 +513,10 @@
   <object id="87" name="Carly" type="NPC" x="302" y="346">
    <properties>
     <property name="Asset Name" value="normal-navi-bn4_bad"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
     <property name="Next Waypoint 1" type="object" value="88"/>
-    <property name="Text 1" value="I cant decide if I want tacos or coffee..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="131"/>
    </properties>
    <point/>
   </object>
@@ -554,11 +531,10 @@
   <object id="89" name="Kya" type="NPC" x="332" y="388">
    <properties>
     <property name="Asset Name" value="normal-navi-bn4_green"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
     <property name="Next Waypoint 1" type="object" value="90"/>
-    <property name="Text 1" value="Do you think they will add yoga here? I herd its popular in Electopia."/>
     <property name="Wait Time" value="0"/>
+    <property name="First Dialogue" type="object" value="132"/>
    </properties>
    <point/>
   </object>
@@ -573,11 +549,10 @@
   <object id="91" name="Bale" type="NPC" x="335" y="489">
    <properties>
     <property name="Asset Name" value="female-navi-exe6_pink"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
     <property name="Next Waypoint 1" type="object" value="92"/>
-    <property name="Text 1" value="Whoa! careful where you are going..."/>
     <property name="Wait Time" value="0"/>
+    <property name="First Dialogue" type="object" value="133"/>
    </properties>
    <point/>
   </object>
@@ -592,11 +567,10 @@
   <object id="93" name="Corner" type="NPC" x="361" y="465">
    <properties>
     <property name="Asset Name" value="female-navi-exe5_purple"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
     <property name="Next Waypoint 1" type="object" value="94"/>
-    <property name="Text 1" value="I keep seeing a weird light when I sleep."/>
     <property name="Wait Time" value="0"/>
+    <property name="First Dialogue" type="object" value="134"/>
    </properties>
    <point/>
   </object>
@@ -626,19 +600,15 @@
   <object id="97" name="Cruel Heel Navi" type="NPC" x="172" y="588">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_purple"/>
-    <property name="Dialogue Type" value="quest_switch"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Item 1" type="object" value="0"/>
-    <property name="Quest Name" value="Villan Hunter2"/>
     <property name="Wait Time" value="2"/>
-    <property name="accepted" type="object" value="110"/>
-    <property name="unaccepted" type="object" value="109"/>
+    <property name="First Dialogue" type="object" value="135"/>
    </properties>
    <point/>
   </object>
   <object id="98" name="Bruuh" type="Dialogue" x="126" y="558">
    <properties>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Steal Money"/>
     <property name="Next 1" type="object" value="99"/>
     <property name="No Money" type="object" value="100"/>
@@ -668,7 +638,7 @@
    <properties>
     <property name="Battle Lost" type="object" value="102"/>
     <property name="Battle Won" type="object" value="103"/>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Heel1"/>
    </properties>
    <point/>
@@ -676,26 +646,26 @@
   <object id="102" name="Loser" type="Dialogue" x="41" y="529">
    <properties>
     <property name="Dialogue Type" value="random"/>
-    <property name="Mug Texture Path" value="heel-navi-exe4_purple"/>
     <property name="Text 1" value="What a joke."/>
     <property name="Text 2" value="Psshh I feel sorry for you.. Eh not really. Now scram!"/>
     <property name="Text 3" value="HA! Try that again punk!"/>
+    <property name="Mugshot" value="heel-navi-exe4_purple"/>
    </properties>
    <point/>
   </object>
   <object id="103" name="Winner" type="Dialogue" x="40" y="546">
    <properties>
     <property name="Dialogue Type" value="first"/>
-    <property name="Mug Texture Path" value="heel-navi-exe4_purple"/>
     <property name="Next 1" type="object" value="104"/>
     <property name="Text 1" value="Ok ok im sorry! H-here!"/>
+    <property name="Mugshot" value="heel-navi-exe4_purple"/>
    </properties>
    <point/>
   </object>
   <object id="104" name="gift zenny" type="Dialogue" x="-0.5" y="500.5">
    <properties>
     <property name="Amount" type="int" value="500"/>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Gift Monies"/>
     <property name="Next 1" type="object" value="111"/>
    </properties>
@@ -709,10 +679,9 @@
   <object id="108" name="Bin" type="NPC" x="398" y="158">
    <properties>
     <property name="Asset Name" value="female-navi-exe6_yellow"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Left"/>
-    <property name="Text 1" value="Phew that's enough walking for me today!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="136"/>
    </properties>
    <point/>
   </object>
@@ -721,7 +690,6 @@
     <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
     <property name="Mugshot" value="heel-navi-exe4_purple"/>
-    <property name="Next 1" type="object" value="0"/>
     <property name="Text 1" value="What are you looking at?"/>
    </properties>
    <point/>
@@ -747,11 +715,10 @@
   <object id="112" name="Offical-102-Captin" type="NPC" x="431" y="657">
    <properties>
     <property name="Asset Name" value="official-navi-exe6_orange"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
     <property name="Next Waypoint 1" type="object" value="113"/>
-    <property name="Text 1" value="I herd there was a troublesome heel navi in the proximity but I cant find them..."/>
     <property name="Wait Time" value="4"/>
+    <property name="First Dialogue" type="object" value="137"/>
    </properties>
    <point/>
   </object>
@@ -762,6 +729,158 @@
     <property name="Wait Time" value="4"/>
    </properties>
    <point/>
+  </object>
+  <object id="114" name="Prog-945 — Dialogue" type="Dialogue" x="416.0" y="112">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="HEY, YOU BETTER BE OBEYING THE LAW!"/>
+   </properties>
+  </object>
+  <object id="115" name="Prog-488 — Dialogue" type="Dialogue" x="352.0" y="112">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1">HELLO
+</property>
+   </properties>
+  </object>
+  <object id="116" name="EJ — Dialogue" type="Dialogue" x="416.0" y="1168">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="I dropped my darn pen somewhere..."/>
+   </properties>
+  </object>
+  <object id="117" name="Nalala — Dialogue" type="Dialogue" x="256.0" y="592">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="What a big fountain!"/>
+   </properties>
+  </object>
+  <object id="118" name="Curve — Dialogue" type="Dialogue" x="376.0" y="1160">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Where is he?! We are late!"/>
+   </properties>
+  </object>
+  <object id="119" name="Wyver — Dialogue" type="Dialogue" x="510.5" y="1103.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="I wonder if I could open a shop here... I'd get so much exposure!"/>
+   </properties>
+  </object>
+  <object id="120" name="Ula — Dialogue" type="Dialogue" x="400.0" y="1064">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="The coffee at Vanilla's is so good! Why dont more navis go there?"/>
+   </properties>
+  </object>
+  <object id="121" name="Dran — Dialogue" type="Dialogue" x="264.0" y="1040">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="It's very busy today,  I wonder what's up?"/>
+   </properties>
+  </object>
+  <object id="122" name="Bub — Dialogue" type="Dialogue" x="320.0" y="944">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Hm? Why am I here? I need stuff that you cant really get in the undernet. I ain't gonna blow something up, get off my case."/>
+   </properties>
+  </object>
+  <object id="123" name="Hane — Dialogue" type="Dialogue" x="352.0" y="1104">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Howdy!"/>
+   </properties>
+  </object>
+  <object id="124" name="Grub — Dialogue" type="Dialogue" x="352.0" y="976">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Hey! I'm walkin' here!"/>
+   </properties>
+  </object>
+  <object id="125" name="Whirl — Dialogue" type="Dialogue" x="280.0" y="696">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="I can do this all day!... No really, I can."/>
+   </properties>
+  </object>
+  <object id="126" name="Freya — Dialogue" type="Dialogue" x="339.0" y="913">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Pizza? No... Maybe tacos..."/>
+   </properties>
+  </object>
+  <object id="127" name="Ball — Dialogue" type="Dialogue" x="382.5" y="877.5">
+   <properties>
+    <property name="Date" value="* * 10 * * *"/>
+    <property name="Dialogue Type" value="before"/>
+    <property name="Text 1" value="Hm.. I should go score some new chips..."/>
+    <property name="Text 2" value="Why cant I find the new store?"/>
+   </properties>
+  </object>
+  <object id="128" name="Chief — Dialogue" type="Dialogue" x="376.0" y="528">
+   <properties>
+    <property name="Date" value="* * 5 * * *"/>
+    <property name="Dialogue Type" value="before"/>
+    <property name="Text 1" value="I wonder how they got this in here?"/>
+    <property name="Text 2" value="Do you think someone is always watching you beyond what your naked eyes are allowed to see?"/>
+   </properties>
+  </object>
+  <object id="129" name="Gen — Dialogue" type="Dialogue" x="418.0" y="530">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="I herd they made a new store, I should be their first customer!"/>
+   </properties>
+  </object>
+  <object id="130" name="Tik — Dialogue" type="Dialogue" x="416.0" y="448">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Excuse me!"/>
+   </properties>
+  </object>
+  <object id="131" name="Carly — Dialogue" type="Dialogue" x="318.0" y="346">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="I cant decide if I want tacos or coffee..."/>
+   </properties>
+  </object>
+  <object id="132" name="Kya — Dialogue" type="Dialogue" x="348.0" y="388">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Do you think they will add yoga here? I herd its popular in Electopia."/>
+   </properties>
+  </object>
+  <object id="133" name="Bale — Dialogue" type="Dialogue" x="351.0" y="489">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Whoa! careful where you are going..."/>
+   </properties>
+  </object>
+  <object id="134" name="Corner — Dialogue" type="Dialogue" x="377.0" y="465">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="I keep seeing a weird light when I sleep."/>
+   </properties>
+  </object>
+  <object id="135" name="Cruel Heel Navi — Dialogue" type="Dialogue" x="188.0" y="588">
+   <properties>
+    <property name="Dialogue Type" value="quest_switch"/>
+    <property name="Quest Name" value="Villan Hunter2"/>
+    <property name="accepted" type="object" value="110"/>
+    <property name="unaccepted" type="object" value="109"/>
+    <property name="WaitingForU2" type="object" value="109"/>
+   </properties>
+  </object>
+  <object id="136" name="Bin — Dialogue" type="Dialogue" x="414.0" y="158">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Phew that's enough walking for me today!"/>
+   </properties>
+  </object>
+  <object id="137" name="Offical-102-Captin — Dialogue" type="Dialogue" x="447.0" y="657">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="I herd there was a troublesome heel navi in the proximity but I cant find them..."/>
+   </properties>
   </object>
  </objectgroup>
 </map>

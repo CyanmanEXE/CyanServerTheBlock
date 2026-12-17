@@ -35,16 +35,23 @@ function object_registry.load_all()
     for _, area_id in ipairs(areas) do
         local objects = Net.list_objects(area_id)
         for _, object_id in ipairs(objects) do
-            local object = Net.get_object_by_id(area_id, object_id)
-            if object and object.type and object_registry.handlers[object.type] then
+            -- Earlier handlers may resolve and cache a later NPC/waypoint reference.
+            -- Recover it from cache instead of silently skipping its own handler.
+            local object = (ezcache.cache[tostring(area_id)] or {})[tostring(object_id)]
+                or Net.get_object_by_id(area_id, object_id)
+            local object_type = object and object.type
+            if object and not object_registry.handlers[object_type] then
+                object_type = object.class
+            end
+            if object and object_registry.handlers[object_type] then
                 -- Run handlers first (they may need the object)
-                local handlers = object_registry.handlers[object.type]
+                local handlers = object_registry.handlers[object_type]
                 for _, callback in ipairs(handlers) do
                     callback(area_id, object)
                 end
 
                 -- Cache only if this type is marked as cacheable
-                if object_registry.types_to_cache[object.type] then
+                if object_registry.types_to_cache[object_type] then
                     ezcache.cache_object(area_id, object)
                 end
             end

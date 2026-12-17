@@ -10,6 +10,10 @@ local ezcache = require('scripts/ezlibs-scripts/ezcache')
 -- before object_registry.load_all() and eznpcs.load_npcs() run.
 -- The first ezcache lookup stores a waypoint and removes its Net object.
 ezcache.add_cacheable_type("Waypoint")
+ezcache.add_cacheable_type("Dialogue")
+ezcache.add_cacheable_type("dialogue")
+ezcache.add_cacheable_type("Item")
+ezcache.add_cacheable_type("keyitem")
 local object_registry = require('scripts/ezlibs-scripts/object_registry')
 local math = require('math')
 local ezbus = require('scripts/ezlibs-scripts/ezbus')
@@ -47,6 +51,31 @@ local npc_spawners = {}
 
 local npcs = {}                           -- global bot ID -> npc data (for all bots, including exclusive)
 local current_player_conversation = {}
+local conversation_token = {}
+local registered_placeholders = {}
+local function valid_ref(value)
+    return value ~= nil and value ~= "" and value ~= 0 and value ~= "0"
+end
+local function nonblank(value)
+    return type(value) == "string" and value:match("%S") ~= nil
+end
+local function exclusive_key(area_id, object_id)
+    return tostring(area_id) .. ":" .. tostring(object_id)
+end
+local function is_dialogue(object)
+    return ezcache.object_is_of_type(object, {"Dialogue", "dialogue", "Shopping question"})
+end
+local function is_npc_object(object)
+    return ezcache.object_is_of_type(object, {"NPC", "Pushback NPC", "Liberation Ability Prog"})
+end
+-- Old maps and custom scripts may still supply a dialogue directly on an NPC.
+-- Separate modern First Dialogue nodes always take precedence.
+local function legacy_dialogue(object)
+    local props = object.custom_properties or {}
+    if not nonblank(props["Dialogue Type"]) and not nonblank(props["Event Name"])
+        and not nonblank(props["Text 1"]) then return nil end
+    return {id = object.id, type = "Dialogue", custom_properties = props}
+end
 -- Report each invalid movement target only once per area/object, rather
 -- than flooding the log on every loop through an incorrectly linked path.
 local warned_invalid_waypoint_targets = {}
@@ -106,7 +135,7 @@ end
 -- change (replace the `logger:warn` block with `return nil`).
 local function validate_npc_object(area_id, object)
     if not tiled_schema then return end
-    local class_name = object.type or "NPC"
+    local class_name = object.type or object.class or "NPC"
     local class_def = tiled_schema.classes[class_name]
     if not class_def then return end
     local ok, report = tu.validate_properties(object, class_def.members, tiled_schema.enums)
@@ -184,11 +213,18 @@ function eznpcs.get_dialogue_mugshot(npc,player_id,dialogue)
     local mugshot_asset_name = npc.asset_name
     local custom_mugshot = dialogue.custom_properties["Mugshot"]
     local mug = {}
-    if custom_mugshot then
+    if nonblank(custom_mugshot) then
         mugshot_asset_name = custom_mugshot
     end
     mug.texture_path = npc_asset_folder.."mug/"..mugshot_asset_name..".png"
     mug.animation_path = npc.mug_animation_path
+    local texture_override = dialogue.custom_properties["Mug Texture Path"]
+    local animation_override = dialogue.custom_properties["Mug Animation Path"]
+    if nonblank(texture_override) then
+        mug.texture_path = texture_override:sub(1, 1) == "/" and texture_override
+            or npc_asset_folder .. "mug/" .. texture_override .. ".png"
+    end
+    if nonblank(animation_override) then mug.animation_path = animation_override end
     if mugshot_asset_name == "player" then
         local player_mugshot = Net.get_player_mugshot(player_id)
         mug.texture_path = player_mugshot.texture_path
@@ -197,36 +233,37 @@ function eznpcs.get_dialogue_mugshot(npc,player_id,dialogue)
     return mug
 end
 
-function do_dialogue(npc,player_id,dialogue,relay_object)
-    return async(function ()
-        local dialogue_promise = nil
-
-        local area_id = Net.get_player_area(player_id)
-        local dialogue_type = dialogue.custom_properties["Dialogue Type"]
-        local event_name = dialogue.custom_properties["Event Name"]
-        if event_name then
-            --legacy override for people still using Event Name
-            dialogue_type = event_name
+function do_dialogue(npc, player_id, dialogue, relay_object)
+    return async(function()
+        local area_id = npc.area_id or Net.get_player_area(player_id)
+        local token = conversation_token[player_id]
+        local steps = 0
+        while dialogue and steps < 256 do
+            if token and conversation_token[player_id] ~= token then return end
+            steps = steps + 1
+            local props = dialogue.custom_properties or {}
+            local dialogue_type = nonblank(props["Event Name"]) and props["Event Name"]
+                or props["Dialogue Type"]
+            if not nonblank(dialogue_type) and nonblank(props["Text 1"]) then dialogue_type = "first" end
+            local event = events[dialogue_type]
+            if not event then
+                printd("Unknown dialogue type/event", tostring(dialogue_type), "in", area_id, "object", tostring(dialogue.id))
+                return
+            end
+            local promise = event.action(npc, player_id, dialogue, relay_object)
+            if promise == nil then return end
+            local next_id = await(promise)
+            if token and conversation_token[player_id] ~= token then return end
+            if not valid_ref(next_id) or not tonumber(next_id) then return end
+            dialogue = ezcache.get_object_by_id_cached(area_id, next_id)
+            if is_npc_object(dialogue) then
+                local link = (dialogue.custom_properties or {})["First Dialogue"]
+                dialogue = valid_ref(link) and ezcache.get_object_by_id_cached(area_id, link)
+                    or legacy_dialogue(dialogue)
+            end
+            if not is_dialogue(dialogue) then return end
         end
-        if dialogue_type == nil then
-            printd("dialogue "..dialogue.id.." has no Dialogue Type specified.")
-            return
-        end
-
-        if events[dialogue_type] then
-            dialogue_promise = events[dialogue_type].action(npc,player_id,dialogue,relay_object)
-        end
-
-        local next_dialogue_id = await(dialogue_promise)
-        if not next_dialogue_id then
-            return
-        end
-
-        local dialogue = ezcache.get_object_by_id_cached(area_id,next_dialogue_id)
-        if not dialogue then
-            return
-        end
-        return await(do_dialogue(npc,player_id,dialogue,relay_object))
+        if steps >= 256 then printd("Dialogue chain step limit reached in", area_id) end
     end)
 end
 
@@ -245,20 +282,26 @@ function create_bot_from_object(area_id, object, player_id, options)
     options = options or {}
     local x = object.x
     local y = object.y
-    local z = object.z
+    local z = object.z or 0
 
     for i, prop_name in pairs(npc_required_properties) do
-        if not object.custom_properties[prop_name] then
+        if not nonblank(object.custom_properties[prop_name]) then
             printd('NPC objects require the custom property '..prop_name)
             return false
         end
     end
 
     local npc_asset_name = object.custom_properties["Asset Name"]
-    local npc_animation_name = object.custom_properties["Animation Name"] or false
-    local npc_mug_animation_name = object.custom_properties["Mug Animation Name"] or false
+    local npc_animation_name = nonblank(object.custom_properties["Animation Name"]) and object.custom_properties["Animation Name"] or false
+    local npc_mug_animation_name = nonblank(object.custom_properties["Mug Animation Name"]) and object.custom_properties["Mug Animation Name"] or false
     local npc_turns_to_talk = is_property_true(object.custom_properties["Dont Face Player"])
     local direction = object.custom_properties.Direction
+    local valid_direction = false
+    for _, candidate in ipairs(Direction.list) do if candidate == direction then valid_direction = true; break end end
+    if not valid_direction then
+        printd("Invalid NPC Direction; using Down Left", area_id, tostring(object.id), tostring(direction))
+        direction = "Down Left"
+    end
 
     -- Debug: print asset paths
     printd("Creating NPC with asset:", npc_asset_name, "texture:", npc_asset_folder.."sheet/"..npc_asset_name..".png")
@@ -274,8 +317,10 @@ function create_bot_from_object(area_id, object, player_id, options)
 
     -- If this is an exclusive NPC for a specific player, hide it from everyone else
     if player_id then
-        if not exclusive_npcs[player_id] then exclusive_npcs[player_id] = {} end
-        exclusive_npcs[player_id][tostring(object.id)] = npc.bot_id
+        npc.owner_player_id = player_id
+        local store = nonblank(object.custom_properties["Quest Exclusive"]) and quest_exclusive_npcs or exclusive_npcs
+        store[player_id] = store[player_id] or {}
+        store[player_id][exclusive_key(area_id, object.id)] = npc.bot_id
         exclude_except_for(player_id, npc.bot_id)
         printd("Exclusive bot", npc.bot_id, "created for player", player_id)
     elseif not options.skip_placeholder_registration then
@@ -296,7 +341,7 @@ function create_bot_from_object(area_id, object, player_id, options)
     -- Liberation Ability Prog is a first-class NPC subtype. It opens its
     -- own gold shop event without requiring legacy Quiz/Dialogue object chains.
     -- Existing First Dialogue links may remain in older maps for rollback.
-    if object.type == "Liberation Ability Prog" then
+    if ezcache.object_is_of_type(object, "Liberation Ability Prog") then
         npc.first_dialogue = {
             id = "liberation_ability_prog:" .. tostring(object.id),
             type = "Dialogue",
@@ -305,10 +350,9 @@ function create_bot_from_object(area_id, object, player_id, options)
     end
 
     local first_dialogue_id = object.custom_properties["First Dialogue"]
-    if object.type ~= "Liberation Ability Prog" and first_dialogue_id ~= nil
-        and tostring(first_dialogue_id) ~= "" then
+    if not npc.first_dialogue and valid_ref(first_dialogue_id) then
         local first_dialogue = ezcache.get_object_by_id_cached(area_id, first_dialogue_id)
-        if first_dialogue and (first_dialogue.type == "Dialogue" or first_dialogue.class == "Dialogue") then
+        if is_dialogue(first_dialogue) then
             npc.first_dialogue = first_dialogue
         else
             printd("NPC " .. tostring(object.id)
@@ -321,13 +365,15 @@ function create_bot_from_object(area_id, object, player_id, options)
     -- Install the interaction handler whenever the NPC has either a
     -- First Dialogue or a Cutscene property. Cutscene-only NPCs use the
     -- same handler so the Once-consumed path has somewhere to fall through.
+    npc.first_dialogue = npc.first_dialogue or legacy_dialogue(object)
     local cutscene_name = object.custom_properties["Cutscene"]
-    local has_cutscene = cutscene_name ~= nil and tostring(cutscene_name) ~= ""
+    local has_cutscene = nonblank(cutscene_name)
     if npc.first_dialogue or has_cutscene then
         add_behaviour(npc, chat_behaviour())
     end
 
-    if object.custom_properties["Next Waypoint 1"] then
+    if valid_ref(object.custom_properties["Next Waypoint 1"]) then
+        npc.wait_time = tonumber(object.custom_properties["Wait Time"]) or 0
         local waypoint_follow = waypoint_follow_behaviour(
             object.custom_properties["Next Waypoint 1"], options)
         add_behaviour(npc, waypoint_follow)
@@ -355,10 +401,10 @@ function create_npc(area_id,asset_name,x,y,z,direction,bot_name,animation_name,m
     local mug_animation_path = generic_npc_mug_animation_path
     local name = bot_name or nil
     --Override animations if they were provided as custom properties
-    if animation_name then
+    if nonblank(animation_name) then
         animation_path = npc_asset_folder..'sheet/'..animation_name..".animation"
     end
-    if mug_animation_name then
+    if nonblank(mug_animation_name) then
         mug_animation_path = npc_asset_folder..'mug/'..mug_animation_name..".animation"
     end
     if npc_turns_to_talk == nil then
@@ -394,7 +440,11 @@ function create_npc(area_id,asset_name,x,y,z,direction,bot_name,animation_name,m
         _scripted_move_active = false,
     }
     printd("Creating bot with texture:", texture_path, "animation:", animation_path)
-    local lastBotId = Net.create_bot(npc_data)
+    local ok, lastBotId = pcall(Net.create_bot, npc_data)
+    if not ok then
+        printd("NPC creation failed", area_id, tostring(name), tostring(lastBotId))
+        return nil
+    end
     if not lastBotId then
         printd("Net.create_bot returned nil for", asset_name)
         return nil
@@ -424,12 +474,13 @@ function add_behaviour(npc,behaviour)
 end
 
 function clear_player_conversation(player_id)
+    conversation_token[player_id] = nil
     PlayerControl.release_capture(player_id, "eznpcs")
     local bot_id = current_player_conversation[player_id]
     if bot_id then
         local npc = npcs[bot_id]
         if npc and not npc.dont_face_player then
-            Net.set_bot_direction(npc.bot_id, npc.direction)
+            pcall(Net.set_bot_direction, npc.bot_id, npc.direction)
         end
         current_player_conversation[player_id] = nil
         ezbus:emit("dialogue_ended", {
@@ -441,60 +492,37 @@ end
 
 --Behaviour factories
 function chat_behaviour()
-    behaviour = {
-        type='on_interact',
-        action=function(npc,player_id,relay_object)
-            return async(function ()
-                -- Optional cutscene prefix. If the NPC has a `Cutscene`
-                -- property set and the referenced cutscene has not already
-                -- been consumed (Once semantics), play it and skip the
-                -- dialogue for this interaction. Subsequent interactions
-                -- fall through to the normal dialogue flow.
-                local cutscene_name = npc.placeholder_custom_properties
-                    and npc.placeholder_custom_properties["Cutscene"]
-                if cutscene_name and cutscene_name ~= "" then
-                    local ezcutscenes = require('scripts/ezlibs-scripts/ezcutscenes/ezcutscenes')
-                    local cutscene_promise = ezcutscenes.start(
-                        player_id,
-                        npc.area_id,
-                        cutscene_name,
-                        {
-                            trigger_object_id = npc.placeholder_id,
-                            trigger_bot_id = npc.bot_id,
+    return {
+        type = 'on_interact',
+        action = function(npc, player_id, relay_object)
+            if current_player_conversation[player_id] then return end
+            local token = {}
+            conversation_token[player_id] = token
+            current_player_conversation[player_id] = npc.bot_id
+            return async(function()
+                local ok, err = pcall(function()
+                    local cutscene_name = (npc.placeholder_custom_properties or {})["Cutscene"]
+                    if nonblank(cutscene_name) then
+                        local ezcutscenes = require('scripts/ezlibs-scripts/ezcutscenes/ezcutscenes')
+                        local promise = ezcutscenes.start(player_id, npc.area_id, cutscene_name, {
+                            trigger_object_id = npc.placeholder_id, trigger_bot_id = npc.bot_id,
                         })
-                    if cutscene_promise then
-                        await(cutscene_promise)
-                        return
+                        if promise then await(promise); return end
                     end
-                    -- Cutscene already played (Once consumed); continue below.
-                end
-
-                if current_player_conversation[player_id] == npc.bot_id then
-                    return
-                end
-                current_player_conversation[player_id] = npc.bot_id
-
-                if not npc.dont_face_player then
-                    local player_pos = Net.get_player_position(player_id)
-                    local dir = player_pos and Direction.from_points(npc, player_pos) or nil
-                    if dir then
-                        Net.set_bot_direction(npc.bot_id, dir)
+                    if not npc.first_dialogue then return end
+                    if not npc.dont_face_player then
+                        local player_pos = Net.get_player_position(player_id)
+                        local dir = player_pos and Direction.from_points(npc, player_pos)
+                        if dir then Net.set_bot_direction(npc.bot_id, dir) end
                     end
-                end
-
-                local dialogue = npc.first_dialogue
-                if not dialogue then
-                    -- Cutscene-only NPC whose Once was already consumed.
-                    current_player_conversation[player_id] = nil
-                    return
-                end
-                PlayerControl.acquire_capture(player_id, "eznpcs")
-                await(do_dialogue(npc,player_id,dialogue,relay_object))
-                clear_player_conversation(player_id)
+                    PlayerControl.acquire_capture(player_id, "eznpcs")
+                    await(do_dialogue(npc, player_id, npc.first_dialogue, relay_object))
+                end)
+                if conversation_token[player_id] == token then clear_player_conversation(player_id) end
+                if not ok then printd("NPC dialogue failed", npc.area_id, tostring(npc.placeholder_id), tostring(err)) end
             end)
         end
     }
-    return behaviour
 end
 
 -- waypoint_follow_behaviour(first_waypoint_id, options)
@@ -505,7 +533,7 @@ end
 --                                                 warp-out or cleanup.
 function waypoint_follow_behaviour(first_waypoint_id, options)
     options = options or {}
-    behaviour = {
+    local behaviour = {
         type='on_tick',
         initialize=function(npc)
             npc._waypoint_path_complete_cb = options.on_path_complete
@@ -536,7 +564,8 @@ end
 
 function do_actor_interaction(player_id,actor_id,relay_object)
     local npc = npcs[actor_id]
-    if npc and npc.on_interact then
+    if npc and npc.on_interact and (not npc.owner_player_id or npc.owner_player_id == player_id)
+        and Net.get_player_area(player_id) == npc.area_id then
         npc.on_interact.action(npc,player_id,relay_object)
     end
 end
@@ -708,14 +737,14 @@ function move_npc(npc,delta_time)
         end
     end
 
-    local angle = math.atan(waypoint.y - npc.y, waypoint.x - npc.x)
-    local vel_x = math.cos(angle) * npc.speed
-    local vel_y = math.sin(angle) * npc.speed
+    local step = math.min(distance, npc.speed * delta_time)
+    local vel_x = (waypoint.x - npc.x) / distance * step
+    local vel_y = (waypoint.y - npc.y) / distance * step
 
     local new_pos = {x=0,y=0,z=npc.z,size=npc.size}
 
-    new_pos.x = npc.x + vel_x * delta_time
-    new_pos.y = npc.y + vel_y * delta_time
+    new_pos.x = npc.x + vel_x
+    new_pos.y = npc.y + vel_y
 
     if helpers.position_overlaps_something(new_pos,area_id) then return end
 
@@ -781,8 +810,11 @@ function on_npc_reached_waypoint(npc,waypoint)
         next_waypoint_id = first_value_from_table(next_waypoints)
     end
     if waypoint_type == "random" then
-        local next_waypoint_index = math.random(#next_waypoints)
-        next_waypoint_id = next_waypoints[next_waypoint_index]
+        local choices = {}
+        for _, id in pairs(next_waypoints) do
+            if valid_ref(id) then choices[#choices + 1] = id end
+        end
+        if #choices > 0 then next_waypoint_id = choices[math.random(#choices)] end
     end
     local date_b = waypoint.custom_properties['Date']
     if waypoint_type == "before" then
@@ -802,7 +834,7 @@ function on_npc_reached_waypoint(npc,waypoint)
         end
     end
 
-    if next_waypoint_id then
+    if valid_ref(next_waypoint_id) then
         npc.next_waypoint = ezcache.get_object_by_id_cached(npc.area_id,next_waypoint_id)
     else
         -- End of path: next_waypoint becomes nil, and the path-complete
@@ -980,6 +1012,9 @@ local function spawn_from_spawner(spawner)
 end
 
 local function register_npc_spawner(area_id, object)
+    local key = exclusive_key(area_id, object.id)
+    if registered_placeholders[key] then return end
+    registered_placeholders[key] = true
     validate_npc_object(area_id, object)
 
     local props = object.custom_properties or {}
@@ -1198,31 +1233,24 @@ end
 
 -- Helper to update quest‑exclusive NPCs for a given player
 local function update_quest_exclusive_for_player(player_id)
-    -- Remove any existing quest exclusive NPCs for this player
-    if quest_exclusive_npcs[player_id] then
-        for placeholder_id, bot_id in pairs(quest_exclusive_npcs[player_id]) do
-            emit_bot_removed(bot_id)
-            Net.remove_bot(bot_id)
-            npcs[bot_id] = nil
-        end
-        quest_exclusive_npcs[player_id] = nil
-    end
-
-    -- For each quest exclusive placeholder, check if the player's quest state matches
+    local owned = quest_exclusive_npcs[player_id] or {}
+    quest_exclusive_npcs[player_id] = owned
     for _, entry in ipairs(quest_exclusive_placeholders) do
+        local key = exclusive_key(entry.area_id, entry.object_id)
         local state = ezquests.get_player_quest_state(player_id, entry.quest_name)
-        if state and state == entry.required_state then
+        local allowed = state == entry.required_state and not ezmemory.object_is_hidden_from_player(
+            player_id, entry.area_id, entry.object_id)
+        if allowed and not owned[key] then
             local object = ezcache.get_object_by_id_cached(entry.area_id, entry.object_id)
-            if object then
-                local npc = create_bot_from_object(entry.area_id, object, player_id)
-                if npc then
-                    if not quest_exclusive_npcs[player_id] then
-                        quest_exclusive_npcs[player_id] = {}
-                    end
-                    quest_exclusive_npcs[player_id][tostring(entry.object_id)] = npc.bot_id
-                    printd("Quest‑exclusive bot", npc.bot_id, "created for player", player_id, "quest", entry.quest_name)
-                end
+            if object then create_bot_from_object(entry.area_id, object, player_id) end
+        elseif not allowed and owned[key] then
+            local bot_id = owned[key]
+            if npcs[bot_id] then
+                emit_bot_removed(bot_id)
+                pcall(Net.remove_bot, bot_id)
+                npcs[bot_id] = nil
             end
+            owned[key] = nil
         end
     end
 end
@@ -1230,6 +1258,9 @@ end
 -- Register regular NPCs and the Pushback-enabled NPC subtype through the same
 -- creation path, so dialogue, waypoints, quest rules, and exclusivity stay consistent.
 local function register_npc_object(area_id, object)
+    local key = exclusive_key(area_id, object.id)
+    if registered_placeholders[key] then return end
+    registered_placeholders[key] = true
     validate_npc_object(area_id, object)
 
     local props = object.custom_properties or {}
@@ -1243,7 +1274,7 @@ local function register_npc_object(area_id, object)
     local is_exclusive = is_property_true(props["Player Exclusive"])
     local quest_exclusive = props["Quest Exclusive"]
 
-    if quest_exclusive then
+    if nonblank(quest_exclusive) then
         local required_state = props["Quest State"] or "active"
         table.insert(quest_exclusive_placeholders, {
             area_id = area_id,
@@ -1262,6 +1293,9 @@ local function register_npc_object(area_id, object)
     end
 end
 
+object_registry.register_handler("Dialogue", function() end)
+object_registry.register_handler("dialogue", function() end)
+object_registry.register_handler("Shopping question", function() end)
 object_registry.register_handler("NPC", register_npc_object)
 object_registry.register_handler("Pushback NPC", register_npc_object)
 object_registry.register_handler("Liberation Ability Prog", register_npc_object)
@@ -1274,6 +1308,10 @@ end
 
 -- Public API
 function eznpcs.load_npcs()
+    if not custom_events_script_loaded then
+        custom_events_script_loaded = true
+        helpers.safe_require(custom_events_script_path)
+    end
     local areas = Net.list_areas()
     for i, area_id in next, areas do
         eznpcs.add_npcs_to_area(area_id)
@@ -1281,40 +1319,11 @@ function eznpcs.load_npcs()
 end
 
 function eznpcs.add_npcs_to_area(area_id)
-    -- Legacy: scan area for NPCs (already handled by registry, but keep for completeness)
-    local objects = Net.list_objects(area_id)
-    for i, object_id in next, objects do
+    -- Fallback for an area added after registry preload; use the same
+    -- deduplicated registration path for every kind of NPC.
+    for _, object_id in ipairs(Net.list_objects(area_id)) do
         local object = ezcache.get_object_by_id_cached(area_id, object_id)
-        if object and (object.type == "NPC" or object.type == "Pushback NPC"
-            or object.type == "Liberation Ability Prog") then
-            local props = object.custom_properties or {}
-            local is_template_only = is_property_true(props["Template Only"])
-            local is_quest = is_property_true(props["Quest NPC"])
-            local is_exclusive = is_property_true(props["Player Exclusive"])
-            local quest_exclusive = props["Quest Exclusive"]
-            if is_template_only then
-                -- Skip; used only as a spawner template.
-            elseif quest_exclusive then
-                -- Already handled by registry, but ensure it's stored (registry runs first)
-                -- (duplicate entries won't hurt)
-                local required_state = props["Quest State"] or "active"
-                table.insert(quest_exclusive_placeholders, {
-                    area_id = area_id,
-                    object_id = object.id,
-                    quest_name = quest_exclusive,
-                    required_state = required_state
-                })
-            elseif not is_quest and not is_exclusive then
-                -- Registry handlers already created ordinary and Pushback NPC bots.
-                -- Avoid creating a duplicate during the legacy second scan.
-                if not eznpcs.get_bot_for_placeholder(area_id, object.id) then
-                    create_bot_from_object(area_id, object)
-                end
-            elseif is_exclusive then
-                -- Also store in exclusive_placeholders in case area was added after startup
-                table.insert(exclusive_placeholders, {area_id = area_id, object_id = object.id})
-            end
-        end
+        if is_npc_object(object) then register_npc_object(area_id, object) end
     end
 end
 
@@ -1335,7 +1344,8 @@ function eznpcs.create_npc_from_object(area_id,object_id)
     return create_bot_from_object(area_id, object)
 end
 
-function eznpcs.handle_actor_interaction(player_id,actor_id)
+function eznpcs.handle_actor_interaction(player_id,actor_id,button)
+    if button ~= nil and button ~= 0 then return end
     return do_actor_interaction(player_id,actor_id)
 end
 
@@ -1372,7 +1382,7 @@ function eznpcs.handle_player_join(player_id)
         if object then
             local hidden = ezmemory.object_is_hidden_from_player(player_id, entry.area_id, entry.object_id)
             if not hidden then
-                if not exclusive_npcs[player_id] or not exclusive_npcs[player_id][tostring(entry.object_id)] then
+                if not exclusive_npcs[player_id] or not exclusive_npcs[player_id][exclusive_key(entry.area_id, entry.object_id)] then
                     create_bot_from_object(entry.area_id, object, player_id)
                 end
             end
@@ -1407,9 +1417,11 @@ function eznpcs.handle_player_disconnect(player_id)
     -- Remove player‑exclusive NPCs
     if exclusive_npcs[player_id] then
         for placeholder_id, bot_id in pairs(exclusive_npcs[player_id]) do
-            emit_bot_removed(bot_id)
-            Net.remove_bot(bot_id)
-            npcs[bot_id] = nil
+            if npcs[bot_id] then
+                emit_bot_removed(bot_id)
+                pcall(Net.remove_bot, bot_id)
+                npcs[bot_id] = nil
+            end
         end
         exclusive_npcs[player_id] = nil
     end
@@ -1417,85 +1429,55 @@ function eznpcs.handle_player_disconnect(player_id)
     -- Remove quest‑exclusive NPCs
     if quest_exclusive_npcs[player_id] then
         for placeholder_id, bot_id in pairs(quest_exclusive_npcs[player_id]) do
-            emit_bot_removed(bot_id)
-            Net.remove_bot(bot_id)
-            npcs[bot_id] = nil
+            if npcs[bot_id] then
+                emit_bot_removed(bot_id)
+                pcall(Net.remove_bot, bot_id)
+                npcs[bot_id] = nil
+            end
         end
         quest_exclusive_npcs[player_id] = nil
     end
 end
 
-function eznpcs.handle_object_interaction(player_id, object_id)
+function eznpcs.handle_object_interaction(player_id, object_id, button)
+    if button ~= nil and button ~= 0 then return end
     local area_id = Net.get_player_area(player_id)
     local object = ezcache.get_object_by_id_cached(area_id, object_id)
-    if not object then
-        printd("handle_object_interaction: object not found in cache", object_id)
-        return
-    end
-
-    -- Check if it's an exclusive NPC placeholder
-    if (object.type == "NPC" or object.type == "Pushback NPC"
-        or object.type == "Liberation Ability Prog") and object.custom_properties then
-        if is_property_true(object.custom_properties["Player Exclusive"]) then
-            printd("Exclusive NPC interaction for player", player_id, "placeholder", object.id)
-            if not exclusive_npcs[player_id] or not exclusive_npcs[player_id][tostring(object.id)] then
+    if not object then return end
+    local props = object.custom_properties or {}
+    if is_npc_object(object) and not is_property_true(props["Template Only"]) then
+        if ezmemory.object_is_hidden_from_player(player_id, area_id, object.id) then return end
+        local quest = props["Quest Exclusive"]
+        local exclusive = is_property_true(props["Player Exclusive"])
+        if nonblank(quest) or exclusive then
+            if nonblank(quest) and ezquests.get_player_quest_state(player_id, quest) ~= (props["Quest State"] or "active") then return end
+            local bot_id = eznpcs.resolve_bot(area_id, object.id, player_id)
+            if not bot_id then
                 local npc = create_bot_from_object(area_id, object, player_id)
-                if npc then
-                    do_actor_interaction(player_id, npc.bot_id, object)
-                end
-            else
-                local bot_id = exclusive_npcs[player_id][tostring(object.id)]
-                do_actor_interaction(player_id, bot_id, object)
+                bot_id = npc and npc.bot_id
             end
-            return
-        end
-
-        -- Check if it's a quest‑exclusive placeholder
-        local quest_exclusive = object.custom_properties["Quest Exclusive"]
-        if quest_exclusive then
-            printd("Quest‑exclusive NPC interaction for player", player_id, "placeholder", object.id)
-            if not quest_exclusive_npcs[player_id] or not quest_exclusive_npcs[player_id][tostring(object.id)] then
-                local required_state = object.custom_properties["Quest State"] or "active"
-                local state = ezquests.get_player_quest_state(player_id, quest_exclusive)
-                if state and state == required_state then
-                    local npc = create_bot_from_object(area_id, object, player_id)
-                    if npc then
-                        if not quest_exclusive_npcs[player_id] then
-                            quest_exclusive_npcs[player_id] = {}
-                        end
-                        quest_exclusive_npcs[player_id][tostring(object.id)] = npc.bot_id
-                        do_actor_interaction(player_id, npc.bot_id, object)
-                    end
-                else
-                    printd("Player", player_id, "does not meet quest state for", quest_exclusive)
-                end
-            else
-                local bot_id = quest_exclusive_npcs[player_id][tostring(object.id)]
-                do_actor_interaction(player_id, bot_id, object)
-            end
+            if bot_id then do_actor_interaction(player_id, bot_id, object) end
             return
         end
     end
-
-    -- Existing relay logic for non-exclusive NPCs
-    if object.custom_properties and object.custom_properties["Interact Relay"] then
-        local placeholder_id = object.custom_properties["Interact Relay"]
-        if placeholder_to_botid[area_id] and placeholder_to_botid[area_id][placeholder_id] then
-            local bot_id = placeholder_to_botid[area_id][placeholder_id]
-            do_actor_interaction(player_id, bot_id, object)
-        end
+    if valid_ref(props["Interact Relay"]) then
+        local bot_id = eznpcs.resolve_bot(area_id, props["Interact Relay"], player_id)
+        if bot_id then do_actor_interaction(player_id, bot_id, object) end
     end
 end
 
 -- Helper to remove an exclusive NPC (called from dialogue_types on win)
-function eznpcs.remove_exclusive_npc(player_id, placeholder_id)
+function eznpcs.remove_exclusive_npc(player_id, placeholder_id, area_id)
+    local key = exclusive_key(area_id or Net.get_player_area(player_id), placeholder_id)
     if exclusive_npcs[player_id] then
-        local bot_id = exclusive_npcs[player_id][tostring(placeholder_id)]
+        local bot_id = exclusive_npcs[player_id][key]
         if bot_id then
-            emit_bot_removed(bot_id)
-            Net.remove_bot(bot_id)
-            npcs[bot_id] = nil
-            exclusive_npcs[player_id][tostring(placeholder_id)] = nil
+            if npcs[bot_id] then
+                emit_bot_removed(bot_id)
+                pcall(Net.remove_bot, bot_id)
+                npcs[bot_id] = nil
+            end
+            exclusive_npcs[player_id][key] = nil
             printd("Removed exclusive NPC bot", bot_id, "for player", player_id)
         end
     end
@@ -1548,14 +1530,17 @@ function eznpcs.handle_battle_results(player_id, stats)
 end
 
 -- Helper to remove a quest‑exclusive NPC (can be called when quest state changes)
-function eznpcs.remove_quest_exclusive_npc(player_id, placeholder_id)
+function eznpcs.remove_quest_exclusive_npc(player_id, placeholder_id, area_id)
+    local key = exclusive_key(area_id or Net.get_player_area(player_id), placeholder_id)
     if quest_exclusive_npcs[player_id] then
-        local bot_id = quest_exclusive_npcs[player_id][tostring(placeholder_id)]
+        local bot_id = quest_exclusive_npcs[player_id][key]
         if bot_id then
-            emit_bot_removed(bot_id)
-            Net.remove_bot(bot_id)
-            npcs[bot_id] = nil
-            quest_exclusive_npcs[player_id][tostring(placeholder_id)] = nil
+            if npcs[bot_id] then
+                emit_bot_removed(bot_id)
+                pcall(Net.remove_bot, bot_id)
+                npcs[bot_id] = nil
+            end
+            quest_exclusive_npcs[player_id][key] = nil
             printd("Removed quest‑exclusive NPC bot", bot_id, "for player", player_id)
         end
     end
@@ -1658,7 +1643,7 @@ end
 -- Tries per-player exclusive, quest-exclusive, then global bots.
 function eznpcs.resolve_bot(area_id, object_id, player_id)
     if object_id == nil or area_id == nil then return nil end
-    local key = tostring(object_id)
+    local key = exclusive_key(area_id, object_id)
     if player_id then
         if exclusive_npcs[player_id] and exclusive_npcs[player_id][key] then
             return exclusive_npcs[player_id][key]
@@ -1667,8 +1652,9 @@ function eznpcs.resolve_bot(area_id, object_id, player_id)
             return quest_exclusive_npcs[player_id][key]
         end
     end
-    if placeholder_to_botid[area_id] and placeholder_to_botid[area_id][key] then
-        return placeholder_to_botid[area_id][key]
+    local global_key = tostring(object_id)
+    if placeholder_to_botid[area_id] and placeholder_to_botid[area_id][global_key] then
+        return placeholder_to_botid[area_id][global_key]
     end
     return nil
 end

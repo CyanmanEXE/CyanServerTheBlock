@@ -1,5 +1,5 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.11.2" orientation="isometric" renderorder="right-down" width="70" height="100" tilewidth="64" tileheight="32" infinite="0" nextlayerid="3" nextobjectid="271">
+<?xml version='1.0' encoding='UTF-8'?>
+<map version="1.10" tiledversion="1.11.2" orientation="isometric" renderorder="right-down" width="70" height="100" tilewidth="64" tileheight="32" infinite="0" nextlayerid="3" nextobjectid="275">
  <properties>
   <property name="Name" value="DeepNet2"/>
   <property name="Song" value="/server/assets/music/undernet4theme.ogg"/>
@@ -147,10 +147,9 @@
   <object id="3" name="Dark" type="NPC" x="624" y="2512">
    <properties>
     <property name="Asset Name" value="ow"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value=". . . Hello stranger, I have been touched by the deep... The deep showed me what the light cannot provide. The deep about domination and destruction.... It is about doing what you normally cannot with a consequense of raw power, knowlage and courage. The Deep gives but it takes...."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="271"/>
    </properties>
    <point/>
   </object>
@@ -175,20 +174,18 @@
   <object id="207" name="Dark2" type="NPC" x="704" y="2576">
    <properties>
     <property name="Asset Name" value="ow"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="No.... Not yet..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="272"/>
    </properties>
    <point/>
   </object>
   <object id="208" name="Loner" type="NPC" x="1146.56" y="2234.66">
    <properties>
     <property name="Asset Name" value="ow"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down"/>
-    <property name="Text 1" value="..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="273"/>
    </properties>
    <point/>
   </object>
@@ -231,10 +228,9 @@
   <object id="245" name="Prog-632" type="NPC" x="1144" y="1944">
    <properties>
     <property name="Asset Name" value="prog"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Text 1" value="ZZZZZ...."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="274"/>
    </properties>
    <point/>
   </object>
@@ -277,5 +273,29 @@
   <object id="268" gid="148" x="811.786" y="1378.55" width="32" height="64"/>
   <object id="269" gid="148" x="812.697" y="1363.79" width="32" height="64"/>
   <object id="270" gid="141" x="811.877" y="1359.15" width="32" height="64"/>
+  <object id="271" name="Dark — Dialogue" type="Dialogue" x="640.0" y="2512">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value=". . . Hello stranger, I have been touched by the deep... The deep showed me what the light cannot provide. The deep about domination and destruction.... It is about doing what you normally cannot with a consequense of raw power, knowlage and courage. The Deep gives but it takes...."/>
+   </properties>
+  </object>
+  <object id="272" name="Dark2 — Dialogue" type="Dialogue" x="720.0" y="2576">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="No.... Not yet..."/>
+   </properties>
+  </object>
+  <object id="273" name="Loner — Dialogue" type="Dialogue" x="1162.56" y="2234.66">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="..."/>
+   </properties>
+  </object>
+  <object id="274" name="Prog-632 — Dialogue" type="Dialogue" x="1160.0" y="1944">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="ZZZZZ...."/>
+   </properties>
+  </object>
  </objectgroup>
 </map>

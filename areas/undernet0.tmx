@@ -1,5 +1,5 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.11.2" orientation="isometric" renderorder="right-down" width="50" height="45" tilewidth="64" tileheight="32" infinite="0" nextlayerid="9" nextobjectid="323">
+<?xml version='1.0' encoding='UTF-8'?>
+<map version="1.10" tiledversion="1.11.2" orientation="isometric" renderorder="right-down" width="50" height="45" tilewidth="64" tileheight="32" infinite="0" nextlayerid="9" nextobjectid="354">
  <properties>
   <property name="Background" value="custom"/>
   <property name="Background Animation" value="/server/assets/custom/backgrounds/area1/GrayBG.animation"/>
@@ -75,30 +75,27 @@
   <object id="1" name="Prog-004" type="NPC" x="274" y="944">
    <properties>
     <property name="Asset Name" value="prog"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="THIS PLACE USED TO BE VERY DIFFRENT... I WONDER HOW DID IT CHANGE?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="323"/>
    </properties>
    <point/>
   </object>
   <object id="2" name="Bandit kek" type="NPC" x="271.5" y="1070.5">
    <properties>
     <property name="Asset Name" value="punk-navi-exe6_lime"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="What?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="324"/>
    </properties>
    <point/>
   </object>
   <object id="3" name="Hakke" type="NPC" x="277.5" y="788.5">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_green"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Text 1" value="Did you know SuperArmr is a........Huh? Who are you? What the heck is a SuperArmr?! SCRAM!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="325"/>
    </properties>
    <point/>
   </object>
@@ -165,67 +162,45 @@
   <object id="19" name="Destroy" type="NPC" x="562.5" y="1231.5">
    <properties>
     <property name="Asset Name" value="ow"/>
-    <property name="Dialogue Type" value="random"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="I am the Dark Moloko, released from the &quot;prank&quot; someone called the Zettabyte Moloko Bomb... But, it released me! The strongest Moloko there is! You talking to me must mean you somehow got through the gate I strageticly placed to withold who is unworthy of talking to me. Or someone leaked the password...In which case I shall smite them with my wool I merely use as armor!... Anyways; what are you even doing here? I'm not looking for more followers at this time since our base of operation isn't even set up properly... So uh.. Just go please?"/>
-    <property name="Text 2" value="Bahh Bahh!!"/>
-    <property name="Text 3" value="Bahh *nuzzle*"/>
-    <property name="Text 4" value="*glare*"/>
-    <property name="Text 5" value="Stop talking to me, or else I'll sick the fans at you!"/>
-    <property name="Text 6" value=".....................ZZzzzzz.........................ZZZZZz......................zzzzzz............."/>
-    <property name="Text 7" value="Don't disturb them! I need them to keep working!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="326"/>
    </properties>
    <point/>
   </object>
   <object id="20" name="UwUta" type="NPC" x="559" y="1297">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_blue"/>
-    <property name="Dialogue Type" value="random"/>
     <property name="Direction" value="Up Left"/>
-    <property name="Text 1" value="Keyan! Why wasn't that draft done!? That was supposed to be done ever since I started this sentence!!!!"/>
-    <property name="Text 2" value="Wait! I thought the primary color for this thing was Maroon! Its freaking Brick?! Brick isnt a color! This isn't a debate!"/>
-    <property name="Text 3" value="No no no! Keyan you're supposed to be doing the key animation, and Trella is doing the coloring; while Drawy gives the sound effects! We planned this yesterday!"/>
-    <property name="Text 4" value="Lets see....one..two....wait.... Oh no I left the supplies in the Dungeon hole! Think you guys can distract him while I go get it?..."/>
-    <property name="Text 5" value="Can't you see we're busy?!... Wait how did you get here...?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="327"/>
    </properties>
    <point/>
   </object>
   <object id="21" name="Trella" type="NPC" x="525" y="1297">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_green"/>
-    <property name="Dialogue Type" value="random"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Text 1" value="This is why I shouldnt talk to sheeps..."/>
-    <property name="Text 2" value="Ok yall I got the coffee and cookies we orderd! Lets take a break to recharge so we dont end up like the rest!"/>
-    <property name="Text 3" value="Huh? A vistor? Well hello, We are kinda busy right now.. How about coming back later so we dont get distracted?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="328"/>
    </properties>
    <point/>
   </object>
   <object id="22" name="Keyan" type="NPC" x="537.5" y="1284.5">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_black"/>
-    <property name="Dialogue Type" value="random"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="Ok this sheet is done, but I noticed I...NO I ACCIDENTLY DELETED IT!!!!!!!!!! Guys just delete me already there's no way I'm doing it again"/>
-    <property name="Text 2" value="The chest area seems too big on her.. Maybe tone it down abit...."/>
-    <property name="Text 3" value="Oba, where's the model we hired snyesyd? We can't just draw willy nilly like this..."/>
-    <property name="Text 4" value="Runey was part of the above group with us but she's stuck on another project I think..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="329"/>
    </properties>
    <point/>
   </object>
   <object id="23" name="Drawy" type="NPC" x="549.5" y="1312.5">
    <properties>
     <property name="Asset Name" value="female-navi-exe5_lime"/>
-    <property name="Dialogue Type" value="random"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="I call him Novaman! He's spikey and cool!~ What do you think Oba??"/>
-    <property name="Text 2" value="Trella, the desk broke again, and I don't like pointing fingers... But, I'm sure I saw you kicking it over..."/>
-    <property name="Text 3" value="Hi... Surprised anyone else is here! These are my friends; Trella, Keyan and Oba. We were recruited by the soft looking Moloko over there who calls himself Destroy or somethig?... What? Yes it can talk! He's randomly shy sometimes.... I think?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="330"/>
    </properties>
    <point/>
   </object>
@@ -275,48 +250,37 @@
   <object id="28" name="Baba" type="NPC" x="242.5" y="529.5">
    <properties>
     <property name="Asset Name" value="female-navi-exe5_purple"/>
-    <property name="Dialogue Type" value="random"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="We spent the entire day under this bridge, I heard that love birds tend to hang under bridges a bunch "/>
-    <property name="Text 2" value="Mine!.. Oh sorry I thought you was someone else...."/>
-    <property name="Text 3" value="I tried a buger in the far other area, and wow it's super hot! Too hot for my taste... But Booey seemed to love it..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="331"/>
    </properties>
    <point/>
   </object>
   <object id="29" name="Booey" type="NPC" x="213.5" y="530.5">
    <properties>
     <property name="Asset Name" value="female-navi-exe5_purple"/>
-    <property name="Dialogue Type" value="random"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="Oh hi! "/>
-    <property name="Text 2" value="Hey! Hey! Think you could take a picture of us? I'll give you 1 zenny!"/>
-    <property name="Text 3" value="I tried that new burger that was on the menu and it claimed that it's hot... Tasted cold to me really..."/>
-    <property name="Text 4" value="I wonder why my friend is so... cuddley today?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="332"/>
    </properties>
    <point/>
   </object>
   <object id="30" name="Tela" type="NPC" x="819.5" y="948.5">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_blue"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Left"/>
-    <property name="Text 1" value="Ya'know, this place isnt half bad.. As long as you don't get robbed.... *wink*"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="333"/>
    </properties>
    <point/>
   </object>
   <object id="31" name="Ral" type="NPC" x="758" y="278">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_blue"/>
-    <property name="Dialogue Type" value="random"/>
     <property name="Direction" value="Up Left"/>
     <property name="Next Waypoint 1" type="object" value="32"/>
-    <property name="Text 1" value="....?"/>
-    <property name="Text 2" value="Hey..."/>
-    <property name="Text 3" value="What... Come to mug me? I got nuffin on me... Go look elsewhere.."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="334"/>
    </properties>
    <point/>
   </object>
@@ -331,30 +295,27 @@
   <object id="39" name="Heat" type="NPC" x="877.5" y="1004.5">
    <properties>
     <property name="Asset Name" value="punk-navi-exe6_red"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="THE WINDBOXES! THE WINDBOXES!!! PLEASE MAKE THEM STOP!!!!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="335"/>
    </properties>
    <point/>
   </object>
   <object id="43" name="Prog-135" type="NPC" x="760" y="1176">
    <properties>
     <property name="Asset Name" value="prog"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="HELLO, THIS AREA IS PRIVATE AS IT BELONGS TO A CUTE FLUFFY MOLOKO! IF YOU WANT ACESS YOU MUST PROVIDE THE PASSWORD... NEED A HINT? IT'S THE MOLOKO'S FAVORITE CHIP! IT TALKS ABOUT DARKNESS CONSTANTLY... SO MAYBE THERE'S A CLUE THERE!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="336"/>
    </properties>
    <point/>
   </object>
   <object id="45" name="Plotter" type="NPC" x="824" y="888">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_yellow"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
-    <property name="Text 1" value="Hm? What am I doing? I'm thinking of making a nice lil area where it's just a giant flat land, and just filled to the brim with viruses! To kill, and squash under your boot! It gets me RILED UP!... Ahem... Sorry virus busting just gets me going ya know?..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="337"/>
    </properties>
    <point/>
   </object>
@@ -396,11 +357,10 @@
   <object id="89" name="Prog-107" type="NPC" x="1208" y="664">
    <properties>
     <property name="Asset Name" value="prog"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Right"/>
     <property name="Next Waypoint 1" type="object" value="90"/>
-    <property name="Text 1" value="*SIGH* IM STUCK ON CLEANING DUTY... WHERE DID ALL OF THESE ROCKS COME FROM ANYWAYS?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="338"/>
    </properties>
    <point/>
   </object>
@@ -439,10 +399,9 @@
   <object id="94" name="Prog-246" type="NPC" x="952" y="536">
    <properties>
     <property name="Asset Name" value="prog"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="YES?... THE PASSWORD FOR WILTMANS CUBE? IM NOT SUPPOSED TO BE PROVIDING SENSETIVE INFORMATION!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="339"/>
    </properties>
    <point/>
   </object>
@@ -597,18 +556,15 @@
   <object id="315" name="Robber" type="NPC" x="468" y="694">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_purple"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Item 1" type="object" value="0"/>
-    <property name="Next 1" type="object" value="316"/>
-    <property name="Text 1" value="Oh? thats some heavy pockets you got there... Yoink!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="340"/>
    </properties>
    <point/>
   </object>
   <object id="316" name="Bruuh" type="Dialogue" x="443.5" y="666.5">
    <properties>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Steal Money"/>
     <property name="Next 1" type="object" value="317"/>
     <property name="No Money" type="object" value="318"/>
@@ -638,7 +594,7 @@
    <properties>
     <property name="Battle Lost" type="object" value="320"/>
     <property name="Battle Won" type="object" value="321"/>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Heel1"/>
    </properties>
    <point/>
@@ -646,30 +602,162 @@
   <object id="320" name="Loser" type="Dialogue" x="331.5" y="630.5">
    <properties>
     <property name="Dialogue Type" value="random"/>
-    <property name="Mug Texture Path" value="heel-navi-exe4_purple"/>
     <property name="Text 1" value="What a joke."/>
     <property name="Text 2" value="Psshh I feel sorry for you.. Eh not really. Now scram!"/>
     <property name="Text 3" value="HA! Try that again punk!"/>
+    <property name="Mugshot" value="heel-navi-exe4_purple"/>
    </properties>
    <point/>
   </object>
   <object id="321" name="Winner" type="Dialogue" x="330.5" y="647.5">
    <properties>
     <property name="Dialogue Type" value="first"/>
-    <property name="Mug Texture Path" value="heel-navi-exe4_purple"/>
     <property name="Next 1" type="object" value="322"/>
     <property name="Text 1" value="Ok ok im sorry! H-here!"/>
+    <property name="Mugshot" value="heel-navi-exe4_purple"/>
    </properties>
    <point/>
   </object>
   <object id="322" name="gift zenny" type="Dialogue" x="290" y="602">
    <properties>
     <property name="Amount" type="int" value="600"/>
-    <property name="Dialogue Type" value="none"/>
+    <property name="Dialogue Type" value="first"/>
     <property name="Event Name" value="Gift Monies"/>
-    <property name="Next 1" type="object" value="464"/>
    </properties>
    <point/>
+  </object>
+  <object id="323" name="Prog-004 — Dialogue" type="Dialogue" x="290.0" y="944">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="THIS PLACE USED TO BE VERY DIFFRENT... I WONDER HOW DID IT CHANGE?"/>
+   </properties>
+  </object>
+  <object id="324" name="Bandit kek — Dialogue" type="Dialogue" x="287.5" y="1070.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="What?"/>
+   </properties>
+  </object>
+  <object id="325" name="Hakke — Dialogue" type="Dialogue" x="293.5" y="788.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Did you know SuperArmr is a........Huh? Who are you? What the heck is a SuperArmr?! SCRAM!"/>
+   </properties>
+  </object>
+  <object id="326" name="Destroy — Dialogue" type="Dialogue" x="578.5" y="1231.5">
+   <properties>
+    <property name="Dialogue Type" value="random"/>
+    <property name="Text 1" value="I am the Dark Moloko, released from the &quot;prank&quot; someone called the Zettabyte Moloko Bomb... But, it released me! The strongest Moloko there is! You talking to me must mean you somehow got through the gate I strageticly placed to withold who is unworthy of talking to me. Or someone leaked the password...In which case I shall smite them with my wool I merely use as armor!... Anyways; what are you even doing here? I'm not looking for more followers at this time since our base of operation isn't even set up properly... So uh.. Just go please?"/>
+    <property name="Text 2" value="Bahh Bahh!!"/>
+    <property name="Text 3" value="Bahh *nuzzle*"/>
+    <property name="Text 4" value="*glare*"/>
+    <property name="Text 5" value="Stop talking to me, or else I'll sick the fans at you!"/>
+    <property name="Text 6" value=".....................ZZzzzzz.........................ZZZZZz......................zzzzzz............."/>
+    <property name="Text 7" value="Don't disturb them! I need them to keep working!"/>
+   </properties>
+  </object>
+  <object id="327" name="UwUta — Dialogue" type="Dialogue" x="575.0" y="1297">
+   <properties>
+    <property name="Dialogue Type" value="random"/>
+    <property name="Text 1" value="Keyan! Why wasn't that draft done!? That was supposed to be done ever since I started this sentence!!!!"/>
+    <property name="Text 2" value="Wait! I thought the primary color for this thing was Maroon! Its freaking Brick?! Brick isnt a color! This isn't a debate!"/>
+    <property name="Text 3" value="No no no! Keyan you're supposed to be doing the key animation, and Trella is doing the coloring; while Drawy gives the sound effects! We planned this yesterday!"/>
+    <property name="Text 4" value="Lets see....one..two....wait.... Oh no I left the supplies in the Dungeon hole! Think you guys can distract him while I go get it?..."/>
+    <property name="Text 5" value="Can't you see we're busy?!... Wait how did you get here...?"/>
+   </properties>
+  </object>
+  <object id="328" name="Trella — Dialogue" type="Dialogue" x="541.0" y="1297">
+   <properties>
+    <property name="Dialogue Type" value="random"/>
+    <property name="Text 1" value="This is why I shouldnt talk to sheeps..."/>
+    <property name="Text 2" value="Ok yall I got the coffee and cookies we orderd! Lets take a break to recharge so we dont end up like the rest!"/>
+    <property name="Text 3" value="Huh? A vistor? Well hello, We are kinda busy right now.. How about coming back later so we dont get distracted?"/>
+   </properties>
+  </object>
+  <object id="329" name="Keyan — Dialogue" type="Dialogue" x="553.5" y="1284.5">
+   <properties>
+    <property name="Dialogue Type" value="random"/>
+    <property name="Text 1" value="Ok this sheet is done, but I noticed I...NO I ACCIDENTLY DELETED IT!!!!!!!!!! Guys just delete me already there's no way I'm doing it again"/>
+    <property name="Text 2" value="The chest area seems too big on her.. Maybe tone it down abit...."/>
+    <property name="Text 3" value="Oba, where's the model we hired snyesyd? We can't just draw willy nilly like this..."/>
+    <property name="Text 4" value="Runey was part of the above group with us but she's stuck on another project I think..."/>
+   </properties>
+  </object>
+  <object id="330" name="Drawy — Dialogue" type="Dialogue" x="565.5" y="1312.5">
+   <properties>
+    <property name="Dialogue Type" value="random"/>
+    <property name="Text 1" value="I call him Novaman! He's spikey and cool!~ What do you think Oba??"/>
+    <property name="Text 2" value="Trella, the desk broke again, and I don't like pointing fingers... But, I'm sure I saw you kicking it over..."/>
+    <property name="Text 3" value="Hi... Surprised anyone else is here! These are my friends; Trella, Keyan and Oba. We were recruited by the soft looking Moloko over there who calls himself Destroy or somethig?... What? Yes it can talk! He's randomly shy sometimes.... I think?"/>
+   </properties>
+  </object>
+  <object id="331" name="Baba — Dialogue" type="Dialogue" x="258.5" y="529.5">
+   <properties>
+    <property name="Dialogue Type" value="random"/>
+    <property name="Text 1" value="We spent the entire day under this bridge, I heard that love birds tend to hang under bridges a bunch "/>
+    <property name="Text 2" value="Mine!.. Oh sorry I thought you was someone else...."/>
+    <property name="Text 3" value="I tried a buger in the far other area, and wow it's super hot! Too hot for my taste... But Booey seemed to love it..."/>
+   </properties>
+  </object>
+  <object id="332" name="Booey — Dialogue" type="Dialogue" x="229.5" y="530.5">
+   <properties>
+    <property name="Dialogue Type" value="random"/>
+    <property name="Text 1" value="Oh hi! "/>
+    <property name="Text 2" value="Hey! Hey! Think you could take a picture of us? I'll give you 1 zenny!"/>
+    <property name="Text 3" value="I tried that new burger that was on the menu and it claimed that it's hot... Tasted cold to me really..."/>
+    <property name="Text 4" value="I wonder why my friend is so... cuddley today?"/>
+   </properties>
+  </object>
+  <object id="333" name="Tela — Dialogue" type="Dialogue" x="835.5" y="948.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Ya'know, this place isnt half bad.. As long as you don't get robbed.... *wink*"/>
+   </properties>
+  </object>
+  <object id="334" name="Ral — Dialogue" type="Dialogue" x="774.0" y="278">
+   <properties>
+    <property name="Dialogue Type" value="random"/>
+    <property name="Text 1" value="....?"/>
+    <property name="Text 2" value="Hey..."/>
+    <property name="Text 3" value="What... Come to mug me? I got nuffin on me... Go look elsewhere.."/>
+   </properties>
+  </object>
+  <object id="335" name="Heat — Dialogue" type="Dialogue" x="893.5" y="1004.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="THE WINDBOXES! THE WINDBOXES!!! PLEASE MAKE THEM STOP!!!!"/>
+   </properties>
+  </object>
+  <object id="336" name="Prog-135 — Dialogue" type="Dialogue" x="776.0" y="1176">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="HELLO, THIS AREA IS PRIVATE AS IT BELONGS TO A CUTE FLUFFY MOLOKO! IF YOU WANT ACESS YOU MUST PROVIDE THE PASSWORD... NEED A HINT? IT'S THE MOLOKO'S FAVORITE CHIP! IT TALKS ABOUT DARKNESS CONSTANTLY... SO MAYBE THERE'S A CLUE THERE!"/>
+   </properties>
+  </object>
+  <object id="337" name="Plotter — Dialogue" type="Dialogue" x="840.0" y="888">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Hm? What am I doing? I'm thinking of making a nice lil area where it's just a giant flat land, and just filled to the brim with viruses! To kill, and squash under your boot! It gets me RILED UP!... Ahem... Sorry virus busting just gets me going ya know?..."/>
+   </properties>
+  </object>
+  <object id="338" name="Prog-107 — Dialogue" type="Dialogue" x="1224.0" y="664">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="*SIGH* IM STUCK ON CLEANING DUTY... WHERE DID ALL OF THESE ROCKS COME FROM ANYWAYS?"/>
+   </properties>
+  </object>
+  <object id="339" name="Prog-246 — Dialogue" type="Dialogue" x="968.0" y="536">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="YES?... THE PASSWORD FOR WILTMANS CUBE? IM NOT SUPPOSED TO BE PROVIDING SENSETIVE INFORMATION!"/>
+   </properties>
+  </object>
+  <object id="340" name="Robber — Dialogue" type="Dialogue" x="484.0" y="694">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Next 1" type="object" value="316"/>
+    <property name="Text 1" value="Oh? thats some heavy pockets you got there... Yoink!"/>
+   </properties>
   </object>
  </objectgroup>
  <layer id="3" name="Tile Layer 2" width="50" height="45" offsetx="0" offsety="-16">
@@ -851,46 +939,36 @@
   <object id="33" name="Pepper" type="NPC" x="788.5" y="949.5">
    <properties>
     <property name="Asset Name" value="punk-navi-exe6_navy"/>
-    <property name="Dialogue Type" value="random"/>
     <property name="Direction" value="Up Left"/>
-    <property name="Text 1" value="I saw somthing weird, but no one believes me... A Golden Moloko! Where? In that area that we all thought didn't exsist anymore.. But it seems to have moved on. Where did it go...?"/>
-    <property name="Text 2" value="Do you ever get the feeling that your not in control of what you say?... Just me?... Hm..."/>
-    <property name="Text 3" value="Some guy called smith down here makes new battle chips. He was cool with everyone till some dark navi abducted him... We all miss him"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="341"/>
    </properties>
    <point/>
   </object>
   <object id="34" name="Cleaver" type="NPC" x="149.5" y="1206.5">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_purple"/>
-    <property name="Dialogue Type" value="random"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="Hm?.."/>
-    <property name="Text 2" value="I wonder how often people get lost down here..."/>
-    <property name="Text 3" value="So bored... I should maybe... I dunno.... Make a robot Navi or something, and take care of it.... What? What's that smile fer? Scram if you're going to be weird about it!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="342"/>
    </properties>
    <point/>
   </object>
   <object id="35" name="Flake" type="NPC" x="819.061" y="116.758">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_white"/>
-    <property name="Dialogue Type" value="random"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="Man his shop is booming! I should learn from him..."/>
-    <property name="Text 2" value="I hate snow."/>
-    <property name="Text 3" value="Wonder if that new area ever finished.."/>
+    <property name="First Dialogue" type="object" value="343"/>
    </properties>
    <point/>
   </object>
   <object id="36" name="Jade" type="NPC" x="566.5" y="277.5">
    <properties>
     <property name="Asset Name" value="female-navi-exe5_purple"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
     <property name="Next Waypoint 1" type="object" value="37"/>
-    <property name="Text 1" value="I'm supposed to be waiting here for someone, but I don't see them yet.. You don't think they stood me up do you...?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="344"/>
    </properties>
    <point/>
   </object>
@@ -905,50 +983,45 @@
   <object id="38" name="Heat" type="NPC" x="1175.5" y="1484.5">
    <properties>
     <property name="Asset Name" value="punk-navi-exe6_red"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="THE WINDBOXES! THE WINDBOXES!!! PLEASE MAKE THEM STOP!!!!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="345"/>
    </properties>
    <point/>
   </object>
   <object id="40" name="Cream" type="NPC" x="1463" y="567">
    <properties>
     <property name="Asset Name" value="ow"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up"/>
-    <property name="Text 1" value="Bahh!! "/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="346"/>
    </properties>
    <point/>
   </object>
   <object id="41" name="Bagel" type="NPC" x="1428.5" y="567.5">
    <properties>
     <property name="Asset Name" value="ow"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down"/>
-    <property name="Text 1" value="Bah? Bah.."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="347"/>
    </properties>
    <point/>
   </object>
   <object id="42" name="Zenny" type="NPC" x="788.5" y="1011.5">
    <properties>
     <property name="Asset Name" value="ow"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Right"/>
-    <property name="Text 1" value="bah! Babah!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="348"/>
    </properties>
    <point/>
   </object>
   <object id="44" name="Ladder" type="NPC" x="1008" y="912">
    <properties>
     <property name="Asset Name" value="heel-navi-exe4_purple"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Left"/>
-    <property name="Text 1" value="Hm? What's the code for that gate? I think a bud of mines said it's a really good defense chip... Started with an &quot;R&quot; I think..."/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="349"/>
    </properties>
    <point/>
   </object>
@@ -998,40 +1071,36 @@
   <object id="86" name="Lay" type="NPC" x="1272" y="1336">
    <properties>
     <property name="Asset Name" value="normal-navi-bn4_bad"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="What is it? trying to get into Wiltmans crib? I was too but I cant crack the code... I just know its some wood chip... There's so many it's hard to think which it could be!... Maybe if you ask other's they might know somthing?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="350"/>
    </properties>
    <point/>
   </object>
   <object id="87" name="Naty" type="NPC" x="1392" y="720">
    <properties>
     <property name="Asset Name" value="female-navi-exe5_purple"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Up Right"/>
-    <property name="Text 1" value="We should start making our own chips! Imagine how rich we could get!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="351"/>
    </properties>
    <point/>
   </object>
   <object id="88" name="Puma" type="NPC" x="1392" y="696">
    <properties>
     <property name="Asset Name" value="punk-navi-exe6_navy"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="I mean yea thats a good idea but... How do we make a chip? Is there even a degree for this?...... Do navis even go to college?"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="352"/>
    </properties>
    <point/>
   </object>
   <object id="95" name="Prog-854" type="NPC" x="1496" y="696">
    <properties>
     <property name="Asset Name" value="prog"/>
-    <property name="Dialogue Type" value="first"/>
     <property name="Direction" value="Down Left"/>
-    <property name="Text 1" value="OH DRAT! IM LOST! I'M SUPPOSED TO DELIVER THIS CHIP TO MR.WLTMAN BUT I CANT FIND HIS PERSONAL HP! I JUST KNOW IT HAS TO BE AROUND HERE!...HUH? YOU KNOW WHERE IT IS? AND YOU WILL DELIVER IT FOR ME TOO? OH MY GOSH THANK YOU! I HAVE TIME TO GO GET SOME GRUB THEN AS WELL! OH! YOU ARE GONNA NEED THE PASSWORD FOR THAT CUBE! IT SHOULD BE LANCE! THANK YOU AGAIN!"/>
     <property name="Wait Time" value="2"/>
+    <property name="First Dialogue" type="object" value="353"/>
    </properties>
    <point/>
   </object>
@@ -1123,6 +1192,90 @@
     <property name="Required Keys" type="int" value="1"/>
     <property name="Take Item" type="bool" value="false"/>
     <property name="Unlock Item" value="Shifting Key"/>
+   </properties>
+  </object>
+  <object id="341" name="Pepper — Dialogue" type="Dialogue" x="804.5" y="949.5">
+   <properties>
+    <property name="Dialogue Type" value="random"/>
+    <property name="Text 1" value="I saw somthing weird, but no one believes me... A Golden Moloko! Where? In that area that we all thought didn't exsist anymore.. But it seems to have moved on. Where did it go...?"/>
+    <property name="Text 2" value="Do you ever get the feeling that your not in control of what you say?... Just me?... Hm..."/>
+    <property name="Text 3" value="Some guy called smith down here makes new battle chips. He was cool with everyone till some dark navi abducted him... We all miss him"/>
+   </properties>
+  </object>
+  <object id="342" name="Cleaver — Dialogue" type="Dialogue" x="165.5" y="1206.5">
+   <properties>
+    <property name="Dialogue Type" value="random"/>
+    <property name="Text 1" value="Hm?.."/>
+    <property name="Text 2" value="I wonder how often people get lost down here..."/>
+    <property name="Text 3" value="So bored... I should maybe... I dunno.... Make a robot Navi or something, and take care of it.... What? What's that smile fer? Scram if you're going to be weird about it!"/>
+   </properties>
+  </object>
+  <object id="343" name="Flake — Dialogue" type="Dialogue" x="835.061" y="116.758">
+   <properties>
+    <property name="Dialogue Type" value="random"/>
+    <property name="Text 1" value="Man his shop is booming! I should learn from him..."/>
+    <property name="Text 2" value="I hate snow."/>
+    <property name="Text 3" value="Wonder if that new area ever finished.."/>
+   </properties>
+  </object>
+  <object id="344" name="Jade — Dialogue" type="Dialogue" x="582.5" y="277.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="I'm supposed to be waiting here for someone, but I don't see them yet.. You don't think they stood me up do you...?"/>
+   </properties>
+  </object>
+  <object id="345" name="Heat — Dialogue" type="Dialogue" x="1191.5" y="1484.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="THE WINDBOXES! THE WINDBOXES!!! PLEASE MAKE THEM STOP!!!!"/>
+   </properties>
+  </object>
+  <object id="346" name="Cream — Dialogue" type="Dialogue" x="1479.0" y="567">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Bahh!! "/>
+   </properties>
+  </object>
+  <object id="347" name="Bagel — Dialogue" type="Dialogue" x="1444.5" y="567.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Bah? Bah.."/>
+   </properties>
+  </object>
+  <object id="348" name="Zenny — Dialogue" type="Dialogue" x="804.5" y="1011.5">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="bah! Babah!"/>
+   </properties>
+  </object>
+  <object id="349" name="Ladder — Dialogue" type="Dialogue" x="1024.0" y="912">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="Hm? What's the code for that gate? I think a bud of mines said it's a really good defense chip... Started with an &quot;R&quot; I think..."/>
+   </properties>
+  </object>
+  <object id="350" name="Lay — Dialogue" type="Dialogue" x="1288.0" y="1336">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="What is it? trying to get into Wiltmans crib? I was too but I cant crack the code... I just know its some wood chip... There's so many it's hard to think which it could be!... Maybe if you ask other's they might know somthing?"/>
+   </properties>
+  </object>
+  <object id="351" name="Naty — Dialogue" type="Dialogue" x="1408.0" y="720">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="We should start making our own chips! Imagine how rich we could get!"/>
+   </properties>
+  </object>
+  <object id="352" name="Puma — Dialogue" type="Dialogue" x="1408.0" y="696">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="I mean yea thats a good idea but... How do we make a chip? Is there even a degree for this?...... Do navis even go to college?"/>
+   </properties>
+  </object>
+  <object id="353" name="Prog-854 — Dialogue" type="Dialogue" x="1512.0" y="696">
+   <properties>
+    <property name="Dialogue Type" value="first"/>
+    <property name="Text 1" value="OH DRAT! IM LOST! I'M SUPPOSED TO DELIVER THIS CHIP TO MR.WLTMAN BUT I CANT FIND HIS PERSONAL HP! I JUST KNOW IT HAS TO BE AROUND HERE!...HUH? YOU KNOW WHERE IT IS? AND YOU WILL DELIVER IT FOR ME TOO? OH MY GOSH THANK YOU! I HAVE TIME TO GO GET SOME GRUB THEN AS WELL! OH! YOU ARE GONNA NEED THE PASSWORD FOR THAT CUBE! IT SHOULD BE LANCE! THANK YOU AGAIN!"/>
    </properties>
   </object>
  </objectgroup>
