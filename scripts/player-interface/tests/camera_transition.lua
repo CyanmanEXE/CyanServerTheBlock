@@ -24,6 +24,7 @@ function Net.get_player_position(pid) return {x=1,y=2,z=0} end
 function Net.get_player_area(pid) return areas[pid] end
 function Net.is_player(pid) return areas[pid]~=nil end
 local Players = require('scripts/player-interface/main')
+assert(Players.enable_overworld_camera())
 assert(Players == require('scripts/player-interface/main'), 'single cached public module')
 assert(Players.Input == require('scripts/player-interface/input/api'), 'one input registry')
 assert(Players.Control == require('scripts/player-interface/control'), 'one control registry')

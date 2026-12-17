@@ -15,7 +15,7 @@ local CameraMode = PredefinedEnums.CameraMode
 
 local CameraController = {}
 -- Temporary testing diagnostics, using the existing PlayerControl streams.
-CameraController.DIAGNOSTICS = true
+CameraController.DIAGNOSTICS = false
 local logger, combined
 local ok, shared = pcall(require, "scripts/logger/logger")
 if ok then

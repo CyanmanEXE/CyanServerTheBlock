@@ -1,12 +1,22 @@
 -- Temporary server-side trace; no movement or input changes.
-local key = '__onb_camera_trace_v18'
-local M = rawget(_G,key) or {enabled=true, installed=false, tick=0, players={}, wrappers={}}
+local key = '__onb_camera_trace_v19'
+local M = rawget(_G,key) or {enabled=false, installed=false, tick=0, players={}, wrappers={}}
 _G[key]=M
-M.runtime_id = M.runtime_id or tostring(M):gsub("%s+", "_")
+-- Optional trace only: allocate a process-independent temporary name when available.
+local function runtime_id()
+    local ok, name = pcall(function() return os.tmpname() end)
+    if ok and type(name)=="string" then
+        pcall(os.remove,name)
+        return name:gsub("[^%w_.%-]","_")
+    end
+    return "local-only-"..tostring(M):gsub("%s+","_")
+end
 local unpack_values=table.unpack or unpack
 local function pack(...) return {n=select('#',...),...} end
 local function safe(v) return tostring(v):gsub('[\r\n\t]',' ') end
 local function emit(s)
+    if not M.enabled then return end
+    M.runtime_id=M.runtime_id or runtime_id()
     local ok,err=pcall(function()
         local f,e=io.open('scripts/_DEBUGGING/_CAMERA_TRACE.log','a')
         if not f then error(e) end
@@ -33,6 +43,7 @@ function M.mark_authority()
     if not M.authority then M.authority=true; emit("overworld_authority enabled") end
 end
 function M.install()
+    if not M.enabled then return false end
     if M.installed then return true end
     M.installed=true
     for _,name in ipairs({'move_player_camera','slide_player_camera','track_with_player_camera','unlock_player_camera','fade_player_camera','shake_player_camera','lock_player_input','unlock_player_input'}) do
@@ -44,15 +55,17 @@ function M.install()
                 local start=os.clock()
                 local info={}
                 if debug and debug.getinfo then
-                    for level=2,12 do
+                    pcall(function()
+                    for level=2,24 do
                         local frame=debug.getinfo(level,'Sl')
                         if not frame then break end
                         if frame.what~='C' and frame.currentline and frame.currentline>0 then info=frame; break end
                     end
+                    end)
                 end
                 local result=pack(original(...))
                 if pid~=nil then pcall(function()
-                    local p=player(pid); local source=name..' source='..safe(info.short_src or '?')..':'..tostring(info.currentline or 0)
+                    local p=player(pid); local source=name..' source='..safe(info.source or info.short_src or 'unavailable')..':'..tostring(info.currentline or 0)
                     local c=p.calls[source] or {n=0,duplicates=0,gap=0,cpu=0}; p.calls[source]=c
                     if c.last then c.gap=math.max(c.gap,M.tick-c.last); if c.last==M.tick then c.duplicates=c.duplicates+1 end end
                     c.last=M.tick; c.n=c.n+1; c.cpu=c.cpu+os.clock()-start
@@ -69,6 +82,6 @@ function M.install()
     local elapsed=0
     Net:on('tick',function(e) M.tick=M.tick+1; if not M.enabled then return end; elapsed=elapsed+(tonumber(e.delta_time) or 0); if elapsed>=2 then elapsed=0; for pid,p in pairs(M.players) do flush(pid,p) end; for name,w in pairs(M.wrappers) do if Net[name]~=w then emit('wrapper replaced '..name) end end end end)
     Net:on('player_disconnect',function(e) local p=M.players[e.player_id]; if p then flush(e.player_id,p); M.players[e.player_id]=nil end end)
-    emit('v1.8 initialized'); return true
+    emit('v1.9 initialized'); if M.authority then emit('overworld_authority enabled') end; return true
 end
 return M
