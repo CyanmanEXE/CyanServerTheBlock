@@ -7,8 +7,19 @@ local ScaleRegistry = require('scripts/ezlibs-scripts/ezencounters/scale_registr
 
 -- private functions
 
+local function player_is_live(self)
+  if self.disconnected then return false end
+  if type(Net.is_player) ~= "function" then return true end
+  local ok, exists = pcall(Net.is_player, self.id)
+  return ok and exists == true
+end
+
+local function cancelled_textbox()
+  return Async.create_promise(function(resolve) resolve(nil) end)
+end
+
 local function create_textbox_promise(self)
-  if self.disconnected then
+  if not player_is_live(self) then
     return Async.create_promise(function(resolve)
       resolve()
     end)
@@ -92,6 +103,7 @@ function Player:new(player_id)
 end
 
 function Player:message(message, texture_path, animation_path)
+  if not player_is_live(self) then return cancelled_textbox() end
   Net.message_player(self.id, message, texture_path, animation_path)
   return create_textbox_promise(self)
 end
@@ -104,7 +116,7 @@ end
 -- cannot hang the caller if the client never renders/dismisses the textbox
 -- (which can happen right after a battle exit). Use this for flavor text.
 function Player:say(message, texture_path, animation_path)
-  if self.disconnected then return end
+  if not player_is_live(self) then return end
   Net.message_player(self.id, message, texture_path, animation_path)
 end
 
@@ -113,6 +125,7 @@ function Player:say_with_mug(message)
 end
 
 function Player:question(question, texture_path, animation_path)
+  if not player_is_live(self) then return cancelled_textbox() end
   Net.question_player(self.id, question, texture_path, animation_path)
   return create_textbox_promise(self)
 end
@@ -122,6 +135,7 @@ function Player:question_with_mug(question)
 end
 
 function Player:quiz(a, b, c, texture_path, animation_path)
+  if not player_is_live(self) then return cancelled_textbox() end
   Net.quiz_player(self.id, a, b, c, texture_path, animation_path)
   return create_textbox_promise(self)
 end
@@ -136,6 +150,7 @@ end
 -- Controller-driven sliced option menu used by mission interactions.
 -- Returns a zero-based index to preserve the existing mission response handling.
 function Player:select_mission_option(options, title)
+  if not player_is_live(self) then return cancelled_textbox() end
   return OptionMenu.select(self.id, options, title)
 end
 
@@ -146,8 +161,10 @@ end
 -- A missing battle_results payload must never be interpreted as a victory,
 -- a run, or a new HP value. The player session retains its current HP when
 -- health is absent and never applies the panic penalty for a missing result.
-local function create_default_results()
+local function create_default_results(cancelled)
   return {
+    cancelled = cancelled == true,
+    success = false,
     reason = BattleReason.DRAW,
     ran = false,
     enemies = {},
@@ -156,14 +173,15 @@ local function create_default_results()
 end
 
 function Player:initiate_encounter(asset_path, data)
-  if self.disconnected then
+  if not player_is_live(self) then
     return Async.create_promise(function(resolve)
-      resolve(create_default_results())
+      resolve(create_default_results(true))
     end)
   end
 
   if self:is_battling() then
-    error("This player is already in a battle")
+    log:warn_data("Ignored duplicate Liberation battle launch", {player_id = self.id})
+    return Async.create_promise(function(resolve) resolve(create_default_results()) end)
   end
 
   -- Provision on the player connection immediately before dispatch, in
@@ -187,7 +205,15 @@ function Player:initiate_encounter(asset_path, data)
   -- Liberation uses Net.initiate_encounter directly (it bypasses
   -- ezencounters.begin_encounter). Enrich the network payload here as well.
   -- `enrich` clones the enemy tables, preserving persistent overworld HP.
+  if not player_is_live(self) then
+    return Async.create_promise(function(resolve) resolve(create_default_results(true)) end)
+  end
   local battle_data = ScaleRegistry.enrich(data, asset_path)
+  -- Install the resolver before dispatch, so even a synchronous battle event
+  -- or disconnect can settle the correct promise. Clear it on launch failure.
+  local battle_promise = Async.create_promise(function(resolve)
+    self.resolve_battle = resolve
+  end)
   local started, dispatch_error = pcall(Net.initiate_encounter, self.id, asset_path, battle_data)
   if not started or dispatch_error == false then
     log:error_data("Battle dispatch failed", {
@@ -195,18 +221,19 @@ function Player:initiate_encounter(asset_path, data)
       error = tostring(dispatch_error),
     })
     print("[EZDBG][SERVER][BATTLE_DISPATCH_FAIL]", tostring(self.id), tostring(asset_path), tostring(dispatch_error))
-    return Async.create_promise(function(resolve)
-      resolve(create_default_results())
-    end)
+    local resolve = self.resolve_battle
+    self.resolve_battle = nil
+    self.pending_battle_stats = nil
+    self.battle_exit_fallback_token = nil
+    if resolve then resolve(create_default_results(not player_is_live(self))) end
+    return battle_promise
   end
   print("[EZDBG][SERVER][BATTLE_DISPATCH_SENT]", tostring(self.id), tostring(asset_path))
-
-  return Async.create_promise(function(resolve)
-    self.resolve_battle = resolve
-  end)
+  return battle_promise
 end
 
 function Player:handle_textbox_response(response)
+  if self.disconnected or not self.textbox_promise_resolvers then return end
   local pending = self.textbox_promise_resolvers and #self.textbox_promise_resolvers or 0
   local resolve = table.remove(self.textbox_promise_resolvers, 1)
   if resolve ~= nil then
@@ -226,6 +253,7 @@ function Player:handle_textbox_response(response)
 end
 
 function Player:handle_battle_results(stats)
+  if self.disconnected or not self.resolve_battle then return end
   -- Print the actual payload before any result handling changes it.
   print("[Battle Debug] battle_results received for player " .. tostring(self.id))
   print("[Battle Debug] stats type = " .. type(stats))
@@ -251,7 +279,7 @@ function Player:handle_battle_results(stats)
   self.battle_exit_fallback_token = token
   local player_id = self.id
   Async.sleep(fallback_delay).and_then(function()
-    if self.battle_exit_fallback_token ~= token then
+    if self.disconnected or self.battle_exit_fallback_token ~= token then
       return
     end
     if not self.resolve_battle then
@@ -272,6 +300,7 @@ function Player:handle_battle_results(stats)
 end
 
 function Player:handle_battle_exit(stats)
+  if self.disconnected then return end
   self.battle_exit_fallback_token = nil
 
   -- battle_exit can contain only an ID or other partial data. Preserve the
@@ -303,27 +332,37 @@ function Player:handle_battle_exit(stats)
 end
 
 function Player:handle_disconnect()
+  if self.disconnected then return end
+  -- Mark and detach FIRST. Promise resolution is synchronous in some engine
+  -- builds: resuming a panel/battle callback before cleanup touches a gone
+  -- player (get_player_secret, health, camera, input) and can mutate a mission.
   self.disconnected = true
   self.pending_return_verification = nil
   self.battle_exit_fallback_token = nil
-
-  for _, resolve in ipairs(self.textbox_promise_resolvers) do
-    resolve()
-  end
-
-  if self.resolve_battle then
-    local resolve = self.resolve_battle
-    self.resolve_battle = nil
-    -- Disconnecting while an encounter promise is pending cannot award an
-    -- encounter victory, even when a results event arrived before the exit.
-    resolve(create_default_results())
-  end
+  local text_resolvers = self.textbox_promise_resolvers or {}
+  local resolve_battle = self.resolve_battle
+  local activity = self.activity
+  self.textbox_promise_resolvers = {}
+  self.resolve_battle = nil
   self.pending_battle_stats = nil
+  self.activity = nil
 
-  self.textbox_promise_resolvers = nil
+  if activity then
+    local ok, err = pcall(activity.handle_player_disconnect, activity, self.id)
+    if not ok then
+      log:error_data("Liberation disconnect cleanup failed", {player_id=self.id, error=tostring(err)})
+    end
+  end
 
-  if self.activity then
-    self.activity:handle_player_disconnect(self.id)
+  -- Settle each outstanding promise exactly once after the session has been
+  -- cancelled. One faulty listener must not block the remaining cleanup.
+  for _, resolve in ipairs(text_resolvers) do
+    local ok, err = pcall(resolve, nil)
+    if not ok then log:error_data("Textbox cancellation callback failed", {player_id=self.id,error=tostring(err)}) end
+  end
+  if resolve_battle then
+    local ok, err = pcall(resolve_battle, create_default_results(true))
+    if not ok then log:error_data("Battle cancellation callback failed", {player_id=self.id,error=tostring(err)}) end
   end
 end
 
@@ -490,9 +529,20 @@ function Player:boot_to_lobby(isVictory, mapName)
       ezmemory.save_player_memory(safe_secret)
     end
   end
-  ezmemory.set_player_max_health(self.id, ezmemory.get_player_max_health(self.id), true)
-  ezmemory.set_player_health(self.id, 9999)
+  -- If transfer completed immediately, ezmemory has already resolved the
+  -- destination health policy. Otherwise main's transfer observer heals
+  -- when the player actually leaves this instance.
+  if self.pending_return_verification and player_is_live(self) and Net.get_player_area(self.id) ~= mission_area then
+    self:heal_after_return()
+  end
   return true
+end
+
+function Player:heal_after_return()
+  if not player_is_live(self) then return end
+  local effective = ezmemory.get_effective_player_health and ezmemory.get_effective_player_health(self.id)
+    or ezmemory.get_player_max_health(self.id)
+  if effective then ezmemory.set_player_health(self.id, effective) end
 end
 
 return Player

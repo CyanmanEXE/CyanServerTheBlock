@@ -378,6 +378,8 @@ local object_types = {
             prop("Mug Animation Name", "string", ""),
             prop("Dont Face Player", "bool", false),
             prop("First Dialogue", "object", ""),
+            prop("Party Area", "bool", false),
+            prop("Party Area Trigger", "object", 0),
             prop("Cutscene", "string", ""),
             prop("Next Waypoint 1", "object", ""),
             prop("Wait Time", "number", 0),
@@ -893,6 +895,8 @@ local object_types = {
         color = "#cc66ff",
         members = {
             prop("Liberation Map File Name", "string", ""),
+            prop("Party Area", "bool", false),
+            prop("Party Area Trigger", "object", 0),
         }
     },
     {
@@ -968,6 +972,27 @@ local object_types = {
         name = "Liberation Encounter Pool", -- legacy schema compatibility
         color = "#bd8844", useAs = { "object" }, members = {},
     },
+    {
+        name = "Party Area",
+        color = "#4488dd", useAs = { "map" },
+        members = {
+            prop("Party Area", "bool", false),
+            prop("Party Tile Prompt", "bool", false),
+        }
+    },
+    {
+        name = "Party Recruitment Trigger",
+        color = "#66bbff", members = {}
+    },
+    {
+        name = "Party Recruitment Board",
+        color = "#4488dd", members = {}
+    },
+    {
+        name = "Party Area Trigger",
+        color = "#70bb44",
+        members = { prop("Party Tile Prompt", "bool", true) }
+    },
 }
 
 -- ----------------------------------------------------------------------
@@ -975,6 +1000,14 @@ local object_types = {
 -- ----------------------------------------------------------------------
 local META = {
     classes = {
+        ["Party Area Trigger"] = { category = "gameplay",
+            description = "Gate- or NPC-linked rectangle for regional player recruitment (standard Liberation size: 3x3 tiles). Both actors must share a region on its floor. A tile A prompt is optional; register via a Liberation Gate or NPC reference or the shared runtime API." },
+        ["Party Area"] = { category = "gameplay",
+            description = "Optional map class. Both map flags default off. Explicit map properties override automatic Liberation waiting-area registration." },
+        ["Party Recruitment Trigger"] = { category = "gameplay",
+            description = "Rectangle or ellipse: stand inside on the same floor and press A for local party recruitment. Does not activate on entry or movement. No Party Area property required." },
+        ["Party Recruitment Board"] = { category = "gameplay",
+            description = "A-interactable map object for local party recruitment, kept in the map like a Tournament Board. No Party Area property required." },
         ["Checkpoint"] = { category = "gameplay",
             description = "Lockable Security Cube that gates progression.",
             numberedTemplates = { "Navi " } },
@@ -1072,6 +1105,13 @@ local META = {
     },
 
     properties = {
+        ["Party Area Trigger"] = {
+            ["Party Tile Prompt"] = { category = "gameplay", description = "Allow A on the ground within the rectangle to join/create/manage a social party. Default true; false permits only player-to-player recruitment." },
+        },
+        ["Party Area"] = {
+            ["Party Area"] = { category = "gameplay", description = "Enable A-button player-to-player recruitment across the map." },
+            ["Party Tile Prompt"] = { category = "gameplay", description = "Enable recruitment on all otherwise unclaimed A-button tile interactions; prefer a dedicated Party Recruitment Trigger in maps with other tile actions." },
+        },
         ["Music Definition"] = {
             ["Path"] = {
                 category = "appearance",
@@ -1087,6 +1127,8 @@ local META = {
             },
         },
         ["Liberation Config"] = {
+            ["Waiting Area"] = { category = "gameplay", description = "Waiting destination map. Recruitment is configured independently by Liberation Gate or explicit map properties." },
+            ["Respawn Area"] = { category = "gameplay", description = "Mission return/respawn destination; does not enable map-wide party recruitment." },
             ["Encounter Music"] = {
                 category = "appearance",
                 description = "Tiled Object reference to a Music Definition used for every encounter in this liberation mission.",
@@ -1097,6 +1139,8 @@ local META = {
             },
         },
         ["Liberation Gate"] = {
+            ["Party Area"] = { category = "gameplay", description = "Enable party recruitment throughout the gate's source map, unless an object reference is set. Explicit map flags can override whole-area defaults." },
+            ["Party Area Trigger"] = { category = "gameplay", description = "Reference a Party Area Trigger rectangle in this same map. Takes precedence over Party Area; invalid references do not enable whole-map recruitment." },
             ["Liberation Map File Name"] = {
                 category = "gameplay",
                 description = "Area ID of the liberation mission this gate starts. Must match the mission map's area ID.",
@@ -1205,6 +1249,8 @@ local META = {
 
         -- NPC / Pushback / FootBomb / Spawner ---------------------------
         ["NPC"] = {
+            ["Party Area"] = { category = "gameplay", description = "Enable whole-map recruitment for this NPC unless a region is linked." },
+            ["Party Area Trigger"] = { category = "gameplay", description = "Link a same-layer Party Area Trigger rectangle; standard Liberation Mission Prog region is 3x3 tiles." },
             ["Direction"] = { category = "appearance",
                 description = "Initial facing (Tiled default populates it).",
                 required = true },
@@ -2330,7 +2376,13 @@ end
 
 if arg and arg[0] and (arg[0]:find("generate%-ezlibs%-tiled%.lua")
                        or arg[0]:find("generate_tiled_types_json.lua")) then
-    main(arg[1])
+    if arg[1] == "--update-party-regions" then
+        main(arg[2])
+        local ok = os.execute("python3 scripts/ezlibs-scripts/update-liberation-party-regions.py --apply")
+        if ok ~= true and ok ~= 0 then error("Party region map migration failed") end
+    else
+        main(arg[1])
+    end
 else
     return { generate = main }
 end

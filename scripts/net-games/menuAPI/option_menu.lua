@@ -1,6 +1,7 @@
 -- Compatibility selection facade: zero-based indices and Cancel row result.
 -- All lifecycle, input, rendering and resource ownership belong to MenuAPI.
 local OptionMenu={}
+local PanelFit=require('scripts/net-games/menuAPI/layouts/slice_fit')
 function OptionMenu.select(player_id, options, title, config)
     config=config or {}
     local labels, cancel = {}, nil
@@ -32,15 +33,17 @@ function OptionMenu.select(player_id, options, title, config)
             end
             return handled==true
         end
+        local slice_config={centered=config.centered,mugshot=config.mugshot,width_samples=config.width_samples,
+            aligned_values=config.aligned_values, counter=config.counter~=false,
+            anchor=config.anchor,x=config.x,y=config.y,text_scale=config.text_scale,scrollbar=config.scrollbar,
+            header_texture=config.header_texture,header_animation=config.header_animation,
+            body_texture=config.body_texture,body_animation=config.body_animation,slice_scale=config.slice_scale}
+        for _,key in ipairs(PanelFit.keys) do slice_config[key]=config[key] end
         local state=MenuAPI.open(player_id,{
             type='option_menu',title=title or 'Select an option',rows=rows(),
             visible_rows=config.max_visible or #labels,
             silent=true,close_on_select=true,
-            slice_config={centered=config.centered,mugshot=config.mugshot,width_samples=config.width_samples,
-                aligned_values=config.aligned_values, counter=config.counter~=false,
-                anchor=config.anchor,x=config.x,y=config.y,text_scale=config.text_scale,scrollbar=config.scrollbar,
-                header_texture=config.header_texture,header_animation=config.header_animation,
-                body_texture=config.body_texture,body_animation=config.body_animation,slice_scale=config.slice_scale},
+            slice_config=slice_config,
             on_horizontal=function(_,index,delta,st) return call(config.on_horizontal,index,delta,st) end,
             on_confirm=function(_,index,st) return call(config.on_confirm,index,nil,st) end,
             on_select=function(_,index) result=index-1 end,

@@ -11,6 +11,9 @@ local player_memory = {}
 local area_memory = {}
 local player_list = {}
 local player_avatar_details = {}
+-- Fallback base cap for a client whose avatar metadata has not arrived yet.
+-- Do not feed an already modified cap back into HPMem calculation repeatedly.
+local player_base_health = {}
 local items = {}
 local item_name_table = {}
 local objects_hidden_till_disconnect_for_player = {}
@@ -316,40 +319,90 @@ end
 
 load_all_memory()
 
+-- Lua values from old saves or the engine may be nil, strings, NaN, or
+-- unavailable after disconnect. Health == 0 is valid; max health must be > 0.
+local function finite_hp(value, positive)
+    local n = tonumber(value)
+    if not n or n ~= n or n == math.huge or n == -math.huge then return nil end
+    if positive and n < 1 then return nil end
+    if not positive and n < 0 then return nil end
+    return math.floor(n)
+end
+
+local function player_exists(player_id)
+    if player_id == nil then return false end
+    if type(Net.is_player) ~= "function" then return true end
+    local ok, exists = pcall(Net.is_player, player_id)
+    return ok and exists == true
+end
+
+local function read_engine_hp(fn, player_id, positive)
+    if type(fn) ~= "function" or not player_exists(player_id) then return nil end
+    local ok, value = pcall(fn, player_id)
+    if ok then return finite_hp(value, positive) end
+end
+
+local function health_memory(player_id)
+    if not player_exists(player_id) or not memory_loaded_flags.player_memory then return nil end
+    local ok, secret = pcall(helpers.get_safe_player_secret, player_id)
+    if not ok or not secret then return nil end
+    return ezmemory.get_player_memory(secret), secret
+end
+
+local function area_flag(value)
+    return value == true or value == 1 or value == "1"
+        or (type(value) == "string" and value:lower() == "true")
+end
+
+-- Read the effective engine cap/current HP, with saved/avatar fallbacks only
+-- when the engine has no numeric value (e.g. a transfer is still settling).
+function ezmemory.get_effective_player_health(player_id)
+    if not player_exists(player_id) then return nil, nil end
+    local mem = health_memory(player_id) or {}
+    local avatar = player_avatar_details[player_id] or {}
+    local max_hp = read_engine_hp(Net.get_player_max_health, player_id, true)
+        or finite_hp(avatar.max_health, true) or finite_hp(mem.max_health, true)
+    local hp = read_engine_hp(Net.get_player_health, player_id, false)
+        or finite_hp(mem.health, false)
+    if not max_hp then return nil, nil end
+    return max_hp, math.min(hp or max_hp, max_hp)
+end
+
 local function update_player_health(player_id)
+    if not player_exists(player_id) then return false end
     local area_id = Net.get_player_area(player_id)
-    local forced_base_hp = tonumber(Net.get_area_custom_property(area_id, "Forced Base HP"))
-    local honor_hp_memory_rules = Net.get_area_custom_property(area_id, "Honor HPMem") == "true"
-    local honor_saved_hp = Net.get_area_custom_property(area_id, "Honor Saved HP") == "true"
-    local full_heal = Net.get_area_custom_property(area_id, "Full Heal") == "true"
+    local forced_base_hp = finite_hp(Net.get_area_custom_property(area_id, "Forced Base HP"), true)
+    local honor_hp_memory_rules = area_flag(Net.get_area_custom_property(area_id, "Honor HPMem"))
+    local honor_saved_hp = area_flag(Net.get_area_custom_property(area_id, "Honor Saved HP"))
+    local full_heal = area_flag(Net.get_area_custom_property(area_id, "Full Heal"))
 
-    local max_hp = Net.get_player_max_health(player_id)
-    local hp = Net.get_player_health(player_id)
-
-    if not forced_base_hp and player_avatar_details[player_id].max_health then
-        max_hp = player_avatar_details[player_id].max_health
+    local live_max, live_hp = ezmemory.get_effective_player_health(player_id)
+    local avatar = player_avatar_details[player_id] or {}
+    local mem = health_memory(player_id) or {}
+    local avatar_max = finite_hp(avatar.max_health, true)
+    if avatar_max then player_base_health[player_id] = avatar_max end
+    if not player_base_health[player_id] then
+        player_base_health[player_id] = live_max or finite_hp(mem.max_health, true)
     end
-
+    local max_hp = avatar_max or player_base_health[player_id] or live_max
+    local hp = live_hp
     if honor_saved_hp then
-        max_hp = ezmemory.get_player_max_health(player_id)
-        hp = ezmemory.get_player_health(player_id)
+        max_hp = finite_hp(mem.max_health, true) or max_hp
+        hp = finite_hp(mem.health, false) or hp
     end
-
-    if forced_base_hp and forced_base_hp > 0 then
-        max_hp = forced_base_hp
+    if forced_base_hp then max_hp = forced_base_hp end
+    if not max_hp then
+        logger:warn("[ezmemory] Could not resolve a positive max HP for player", player_id, "area", area_id)
+        return false
     end
-
     if honor_hp_memory_rules then
         max_hp = ezmemory.calculate_player_modified_max_hp(player_id, max_hp, 20, "HPMem")
     end
-
-    if full_heal then
-        hp = max_hp
-    end
-
-    Net.set_player_max_health(player_id, max_hp, false)
-    hp = math.min(hp, max_hp)
+    if full_heal then hp = max_hp end
+    hp = math.max(0, math.min(hp or max_hp, max_hp))
+    if live_max ~= max_hp then Net.set_player_max_health(player_id, max_hp, false) end
     Net.set_player_health(player_id, hp)
+    return true
 end
 
 function ezmemory.wait_until_loaded()
@@ -401,14 +454,14 @@ function ezmemory.create_or_update_item(item_name, item_description, is_key)
     return new_item_id
 end
 
-function ezmemory.get_item_id_by_name(item_name)
+function ezmemory.get_item_id_by_name(item_name, quiet)
     if not memory_loaded_flags.items then
         error("ezmemory is still loading items, please wait a bit")
     end
     if item_name_table[item_name] then
         return item_name_table[item_name]
     end
-    printd('item ' .. item_name .. ' does not exist')
+    if not quiet then printd('item ' .. tostring(item_name) .. ' does not exist') end
     return nil
 end
 
@@ -582,7 +635,8 @@ function ezmemory.give_player_item(player_id, name, amount)
     printd('gave ' .. player_id .. ' ' .. amount .. ' ' .. name .. ' now they have ' .. player_memory.items[item_id])
     ezmemory.save_player_memory(safe_secret)
     if name == "HPMem" then
-        ezmemory.set_player_max_health(player_id, Net.get_player_max_health(player_id) + 20, true)
+        local cap = ezmemory.get_effective_player_health(player_id)
+        if cap then ezmemory.set_player_max_health(player_id, cap + 20 * amount, true) end
     end
     ezbus:emit("item_gained", {
         player_id = player_id,
@@ -867,16 +921,13 @@ function ezmemory.spend_player_tokens(player_id, amount)
 end
 
 function ezmemory.count_player_item(player_id, item_name)
+    -- Checking an optional/legacy item is not an error. Keep warnings for
+    -- explicit award/removal failures, not every inventory probe.
+    local item_id = ezmemory.get_item_id_by_name(item_name, true)
+    if item_id == nil then return 0 end
     local safe_secret = helpers.get_safe_player_secret(player_id)
-    local player_memory = ezmemory.get_player_memory(safe_secret)
-    local item_id = ezmemory.get_item_id_by_name(item_name)
-    if item_id == nil then
-        return 0
-    end
-    if player_memory.items[item_id] then
-        return player_memory.items[item_id]
-    end
-    return 0
+    local memory = ezmemory.get_player_memory(safe_secret)
+    return tonumber((memory.items or {})[item_id]) or 0
 end
 
 function ezmemory.open_shop_async(player_id, shop_items, mugshot_texture_path, mugshot_animation_path)
@@ -1040,7 +1091,9 @@ function ezmemory.object_is_hidden_from_player_till_disconnect(player_id, area_i
 end
 
 function ezmemory.handle_player_disconnect(player_id)
-    objects_hidden_till_disconnect_for_player = {}
+    objects_hidden_till_disconnect_for_player[player_id] = nil
+    player_avatar_details[player_id] = nil
+    player_base_health[player_id] = nil
 end
 
 function ezmemory.handle_player_join(player_id)
@@ -1132,61 +1185,83 @@ function ezmemory.calculate_player_modified_max_hp(player_id, base_max_hp, hp_me
 end
 
 function ezmemory.get_player_max_health(player_id)
-    local safe_secret = helpers.get_safe_player_secret(player_id)
-    local player_memory = ezmemory.get_player_memory(safe_secret)
-    return player_memory.max_health
+    local mem = health_memory(player_id)
+    local saved = mem and finite_hp(mem.max_health, true)
+    if saved then return saved end
+    local effective = ezmemory.get_effective_player_health(player_id)
+    return effective
 end
 
 function ezmemory.get_player_health(player_id)
-    local safe_secret = helpers.get_safe_player_secret(player_id)
-    local player_memory = ezmemory.get_player_memory(safe_secret)
-    return player_memory.health
+    local mem = health_memory(player_id)
+    local saved = mem and finite_hp(mem.health, false)
+    if saved ~= nil then return saved end
+    local _, effective = ezmemory.get_effective_player_health(player_id)
+    return effective
+end
+
+-- Commit one exact HP pair. Map HP policy is applied at transfer/avatar
+-- change, not again on every damage/heal operation. Otherwise HPMem can be
+-- added repeatedly (or the avatar cap can overwrite a mission's cap).
+-- Never save or emit data for a gone player or failed engine update.
+function ezmemory.set_player_health_state(player_id, max_hp, hp, persist)
+    max_hp = finite_hp(max_hp, true)
+    hp = finite_hp(hp, false)
+    if not max_hp or hp == nil then
+        logger:warn("[ezmemory] Ignored invalid health state for player", player_id)
+        return false
+    end
+    local memory, secret = health_memory(player_id)
+    if not memory then return false end
+    hp = math.min(hp, max_hp)
+    local live_max = read_engine_hp(Net.get_player_max_health, player_id, true)
+    if live_max ~= max_hp then
+        local ok, result = pcall(Net.set_player_max_health, player_id, max_hp, false)
+        if not ok or result == false then
+            logger:warn("[ezmemory] Max HP update failed:", tostring(result), "player", player_id)
+            return false
+        end
+    end
+    if not player_exists(player_id) then return false end
+    local ok, result = pcall(Net.set_player_health, player_id, hp)
+    if not ok or result == false then
+        logger:warn("[ezmemory] HP update failed:", tostring(result), "player", player_id)
+        return false
+    end
+    if not player_exists(player_id) then return false end
+    if persist ~= false and (memory.health ~= hp or memory.max_health ~= max_hp) then
+        memory.health = hp
+        memory.max_health = max_hp
+        ezmemory.save_player_memory(secret)
+    end
+    ezbus:emit("health_changed", {
+        player_id = player_id,
+        new_health = hp,
+        new_max_health = max_hp
+    })
+    return true
 end
 
 function ezmemory.set_player_max_health(player_id, new_max_health, should_heal_by_increase)
-    local safe_secret = helpers.get_safe_player_secret(player_id)
-    local player_memory = ezmemory.get_player_memory(safe_secret)
-
-    local current_health = Net.get_player_health(player_id)
-    local max_health = Net.get_player_max_health(player_id)
-
-    local new_health = current_health
-    if new_max_health > max_health and should_heal_by_increase then
-        local max_hp_increase = new_max_health - max_health
-        new_health = current_health + max_hp_increase
+    local old_max, current_hp = ezmemory.get_effective_player_health(player_id)
+    -- Missing saved values are normal on new/legacy accounts. Preserve the
+    -- live cap instead of comparing a number with nil or forcing 100 HP.
+    local new_max = finite_hp(new_max_health, true)
+    if new_max_health == nil then new_max = old_max end
+    if not new_max then return false end
+    old_max = old_max or new_max
+    current_hp = current_hp or new_max
+    if should_heal_by_increase and new_max > old_max then
+        current_hp = current_hp + new_max - old_max
     end
-
-    new_health = math.min(new_health, new_max_health)
-    Net.set_player_max_health(player_id, new_max_health)
-    Net.set_player_health(player_id, new_health)
-    player_memory.health = new_health
-    player_memory.max_health = new_max_health
-    ezmemory.save_player_memory(safe_secret)
-
-    update_player_health(player_id)
-    ezbus:emit("health_changed", {
-        player_id = player_id,
-        new_health = new_health,
-        new_max_health = new_max_health
-    })
+    return ezmemory.set_player_health_state(player_id, new_max, math.min(current_hp, new_max))
 end
 
-ezmemory.set_player_health = function(player_id, new_health)
-    local safe_secret = helpers.get_safe_player_secret(player_id)
-    local player_memory = ezmemory.get_player_memory(safe_secret)
-    local max_health = Net.get_player_max_health(player_id) or player_memory.max_health
-
-    new_health = math.min(new_health, max_health)
-    Net.set_player_health(player_id, new_health)
-    player_memory.health = new_health
-    ezmemory.save_player_memory(safe_secret)
-
-    update_player_health(player_id)
-    ezbus:emit("health_changed", {
-        player_id = player_id,
-        new_health = new_health,
-        new_max_health = max_health
-    })
+function ezmemory.set_player_health(player_id, new_health)
+    local max_hp = ezmemory.get_effective_player_health(player_id)
+    local hp = finite_hp(new_health, false)
+    if not max_hp or hp == nil then return false end
+    return ezmemory.set_player_health_state(player_id, max_hp, hp)
 end
 
 function ezmemory.handle_player_avatar_change(player_id, details)

@@ -2,12 +2,15 @@ local logger = require('scripts/logger/logger').register('ezlibs-main')
 local startup_start = os.clock()
 
 local helpers = require('scripts/ezlibs-scripts/helpers')
+require('scripts/ezlibs-scripts/ezlobby').install()
 local ezbus = require('scripts/ezlibs-scripts/ezbus')   -- central event bus
 local eztriggers = require('scripts/ezlibs-scripts/eztriggers/eztriggers')
 local ezcache = require('scripts/ezlibs-scripts/ezcache')
 local ezencounters = require('scripts/ezlibs-scripts/ezencounters/main')
 local ezbattle_results = require('scripts/ezlibs-scripts/ezbattle_results')
 eznpcs = require('scripts/ezlibs-scripts/eznpcs/eznpcs')
+local party_interactions = require('scripts/ezlibs-scripts/ezparty-interactions')
+party_interactions.register(eznpcs)
 local ezmemory = require('scripts/ezlibs-scripts/ezmemory')
 local ezmystery = require('scripts/ezlibs-scripts/ezmystery')
 local ezweather = require('scripts/ezlibs-scripts/ezweather')
@@ -30,7 +33,11 @@ local ezcutscenes = require('scripts/ezlibs-scripts/ezcutscenes/ezcutscenes')
 -- The standalone HP Manager entry point registers its object listener itself.
 -- Do not require it a second time here: that produced duplicate handlers.
 
-local plugins = { 
+local plugins = {
+    -- Interactions are routed once below; only lifecycle goes through fan-out.
+    { on_tick=party_interactions.on_tick,
+      handle_player_transfer=party_interactions.handle_player_transfer,
+      handle_player_disconnect=party_interactions.handle_player_disconnect },
     ezweather, 
     eznpcs, 
     ezmemory, 
@@ -157,8 +164,10 @@ end)
 
 --Pass handlers on to all the libraries we are using
 Net:on("tile_interaction", function(event)
+    if eztriggers.handle_tile_interaction(event.player_id, event.x, event.y, event.z, event.button) then return end
+    if party_interactions.handle_tile_interaction(event.player_id, event.x, event.y, event.z, event.button) then return end
     for i, plugin in ipairs(plugins) do
-        if plugin.handle_tile_interaction then
+        if plugin ~= eztriggers and plugin.handle_tile_interaction then
             plugin.handle_tile_interaction(event.player_id, event.x, event.y, event.z, event.button)
         end
     end
@@ -209,6 +218,7 @@ Net:on("player_join", function(event)
 end)
 
 Net:on("actor_interaction", function(event)
+    if party_interactions.handle_actor_interaction(event.player_id, event.actor_id, event.button) then return end
     for i, plugin in ipairs(plugins) do
         if plugin.handle_actor_interaction then
             plugin.handle_actor_interaction(event.player_id, event.actor_id, event.button)
@@ -234,6 +244,7 @@ Net:on("player_disconnect", function(event)
 end)
 
 Net:on("object_interaction", function(event)
+    if party_interactions.handle_object_interaction(event.player_id, event.object_id, event.button) then return end
     for i, plugin in ipairs(plugins) do
         if plugin.handle_object_interaction then
             plugin.handle_object_interaction(event.player_id, event.object_id, event.button)

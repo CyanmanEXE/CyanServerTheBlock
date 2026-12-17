@@ -249,7 +249,9 @@ end
 --- options:
 ---   host_id     - ID of the instance host/leader
 ---   player_ids  - initial player IDs (ordered; host defaults to first member)
----   party_id    - optional external party identifier
+---   party_id    - optional EzParty ID (social provenance)
+---   lobby_id    - owning launching EzLobby; roster must exactly match
+---   session_id  - non-owning EzLobby ID for multi-map activities (Runner)
 ---   metadata    - optional caller-owned metadata table
 function EzMapInstance.create(base_area_id, preferred_instance_id, options)
     options = options or {}
@@ -267,6 +269,24 @@ function EzMapInstance.create(base_area_id, preferred_instance_id, options)
         return nil, "Net.clone_area is unavailable"
     end
 
+    local requested = copy_array(options.player_ids)
+    local seen = {}
+    for _, pid in ipairs(requested) do
+        if not valid_id(pid) or seen[pid] or player_to_instance[pid] then
+            return nil, "initial member is invalid, duplicated, or already in an instance"
+        end
+        seen[pid] = true
+    end
+    if options.lobby_id then
+        local lobby = require("scripts/ezlibs-scripts/ezlobby").get(options.lobby_id)
+        if not lobby or lobby.state ~= "launching" then return nil, "lobby must be launching" end
+        if options.party_id ~= lobby.party_id then return nil, "party does not match lobby" end
+        if #requested ~= #lobby.player_ids then return nil, "instance roster must match lobby" end
+        for i, pid in ipairs(requested) do
+            if lobby.player_ids[i] ~= pid then return nil, "instance roster must match lobby" end
+        end
+        if options.host_id ~= lobby.host_id then return nil, "instance host must match lobby" end
+    end
     local instance_id = find_available_id(preferred_instance_id)
     local ok, clone_result = pcall(Net.clone_area, base_area_id, instance_id)
     if not ok then
@@ -288,6 +308,8 @@ function EzMapInstance.create(base_area_id, preferred_instance_id, options)
         base_area_id = base_area_id,
         host_id = host_id,
         party_id = options.party_id,
+        lobby_id = options.lobby_id,
+        session_id = options.session_id,
         player_ids = player_ids,
         metadata = options.metadata or {},
         created_at = os.time(),
@@ -360,6 +382,10 @@ function EzMapInstance.set_host(instance_id, player_id)
         return false, "instance not found"
     end
     local previous_host_id = record.host_id
+    if record.lobby_id and previous_host_id~=player_id then
+        local ok,err=require("scripts/ezlibs-scripts/ezlobby").set_host(record.lobby_id,previous_host_id,player_id)
+        if not ok then return false,err end
+    end
     record.host_id = player_id
     if previous_host_id ~= player_id then
         emit_event(record, EzMapInstance.EVENT.HOST_CHANGED, player_id, previous_host_id)
@@ -388,8 +414,19 @@ function EzMapInstance.register_player(instance_id, player_id)
         return false, "player_id is required"
     end
 
+    local linked_id=record.lobby_id or record.session_id
+    if linked_id then
+        local lobby,role=require("scripts/ezlibs-scripts/ezlobby").get_for_player(player_id)
+        if not lobby or lobby.id~=linked_id or role~="player" then return false,"player is not admitted to this lobby/session" end
+    end
     local previous_instance_id = player_to_instance[player_id]
     if previous_instance_id and previous_instance_id ~= instance_id then
+        local previous=instances[previous_instance_id]
+        -- Only a multi-map activity (e.g. Runner floor transition) can move
+        -- registered membership between live instances automatically.
+        if not previous or not record.session_id or previous.session_id~=record.session_id then
+            return false,"player belongs to another instance"
+        end
         EzMapInstance.unregister_player(previous_instance_id, player_id)
     end
 
@@ -425,16 +462,14 @@ function EzMapInstance.unregister_player(instance_id, player_id)
     end
     forget_player(instance_id, player_id)
 
-    if removed then
-        emit_event(record, EzMapInstance.EVENT.PLAYER_LEFT, player_id)
+    local previous_host_id = record.host_id
+    if previous_host_id == player_id then record.host_id = record.player_ids[1] end
+    if removed and record.lobby_id then
+        require("scripts/ezlibs-scripts/ezlobby").leave(record.lobby_id, player_id, "instance_left")
     end
-
-    if record.host_id == player_id then
-        local previous_host_id = record.host_id
-        record.host_id = record.player_ids[1]
-        if previous_host_id ~= record.host_id then
-            emit_event(record, EzMapInstance.EVENT.HOST_CHANGED, record.host_id, previous_host_id)
-        end
+    if removed then emit_event(record, EzMapInstance.EVENT.PLAYER_LEFT, player_id) end
+    if previous_host_id ~= record.host_id and not record.removed then
+        emit_event(record, EzMapInstance.EVENT.HOST_CHANGED, record.host_id, previous_host_id)
     end
     return true
 end
@@ -465,6 +500,14 @@ function EzMapInstance.transfer_player(instance_id, player_id, x, y, z, warp_in,
         return false, "Net.transfer_player is unavailable"
     end
 
+    local previous = player_to_instance[player_id]
+    if previous and previous ~= instance_id then return false, "player belongs to another instance" end
+    if record.lobby_id then
+        local lobby, role = require("scripts/ezlibs-scripts/ezlobby").get_for_player(player_id)
+        if not lobby or lobby.id ~= record.lobby_id or role ~= "player" then
+            return false, "player was not admitted to this lobby"
+        end
+    end
     -- Only nil selects the default. Lua's `warp_in or true` would turn an
     -- explicit false into true, preventing callers from requesting no warp-in.
     local should_warp_in = warp_in
@@ -480,7 +523,8 @@ function EzMapInstance.transfer_player(instance_id, player_id, x, y, z, warp_in,
         return false, "Net.transfer_player reported failure"
     end
 
-    EzMapInstance.register_player(instance_id, player_id)
+    local registered,err=EzMapInstance.register_player(instance_id, player_id)
+    if not registered then return false,err end
     emit_event(record, EzMapInstance.EVENT.PLAYER_TRANSFERRED, player_id, x, y, z)
     return true
 end
@@ -520,6 +564,9 @@ function EzMapInstance.remove(instance_id)
         forget_player(instance_id, player_id)
     end
     instances[instance_id] = nil
+    if record.lobby_id then
+        require("scripts/ezlibs-scripts/ezlobby").finish(record.lobby_id, "instance_removed")
+    end
 
     -- Release any pending async iterators / listeners on the per-instance emitter.
     if record.events then

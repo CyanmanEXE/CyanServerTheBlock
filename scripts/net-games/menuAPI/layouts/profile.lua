@@ -5,6 +5,7 @@ local TextLayout=require('scripts/displayer/text-layout')
 local UISafe=require('scripts/net-games/ui-safe')
 local Dynamic=require('scripts/net-games/menuAPI/layouts/dynamic')
 local boom=require('scripts/boom/main')
+local PanelFit=require('scripts/net-games/menuAPI/layouts/slice_fit')
 local M={}
 local function positive(v,default) v=tonumber(v); return v and v>0 and v or default end
 local function snap(v) return math.floor(v*2+0.5)/2 end
@@ -63,8 +64,10 @@ local function geometry(st)
     local x=snap(clamp(tonumber(L.profile_x) or 144,margin,sw-margin-1))
     local border=math.max(1,math.floor(7*positive(p.slice_scale or L.profile_scale,2)/2+0.5))
     local scale=border*2/7
-    local pad=border+2
     local track=p.scrollbar==true or (p.scrollbar==nil and L.profile_scrollbar==true)
+    local panel_fit=PanelFit.metrics(PanelFit.profile_layout(L,p),border,track)
+    local header,body=panel_fit.header,panel_fit.body
+    local pad,pad_y=body.pad_x,body.pad_y
     local tw=13*scale/2
     local ts=positive(p.scroll_scale or L.profile_scroll_scale,2)
     ts=math.min(ts,math.max(1,tw-1)*2/8)
@@ -86,20 +89,20 @@ local function geometry(st)
     local avail=sw-margin-x
     local maxw=math.min(avail-extension,positive(p.max_width or L.profile_max_width,avail-extension))
     maxw=math.floor(maxw*2)/2
-    assert(maxw>2*pad+1,'profile column too narrow')
+    assert(maxw>math.max(2*pad+1,2*header.pad_x+1,panel_fit.min_w),'profile column too narrow')
     local title=Dynamic.line(p.title or '')
     local tf=p.title_font or L.profile_title_font
     local tscale=positive(p.title_scale or L.profile_title_scale,1.8)
-    while Dynamic.measure(title,tf,tscale)>maxw-2*pad do tscale=tscale*0.9 end
+    while Dynamic.measure(title,tf,tscale)>maxw-2*header.pad_x do tscale=tscale*0.9 end
     local th=TextLayout.layout('A',{font=tf,scale=tscale}).total_height
-    local hh=ceil(math.max(2*border+1,th+2*pad))
+    local hh=ceil(math.max(header.min_h,th+2*header.pad_y))
     local maxbh=math.min(sh-2*margin-hh,positive(p.max_body_height or L.profile_max_body_height,sh-2*margin-hh))
     maxbh=math.floor(maxbh*2)/2
-    assert(maxbh>2*pad,'profile body has insufficient height')
+    assert(maxbh>2*pad_y,'profile body has insufficient height')
     local font=p.font or L.profile_font
     local textscale=positive(p.text_scale or L.profile_text_scale,1.5)
     local lineh=TextLayout.layout('A',{font=font,scale=textscale}).total_height
-    local textroom=maxbh-2*pad
+    local textroom=maxbh-2*pad_y
     if lineh+1>textroom then textscale=textscale*(textroom-1)/lineh; lineh=TextLayout.layout('A',{font=font,scale=textscale}).total_height end
     local advance=math.min(textroom,ceil(math.max(positive(p.text_advance or L.profile_text_advance,10),lineh+1)))
     local mug, mw,mh,backw,backh,gap= nil,0,0,0,0,0
@@ -112,7 +115,7 @@ local function geometry(st)
         gap=#(p.lines or {})>0 and 4 or 0
         local text_reserve=gap>0 and math.max(12,Dynamic.measure('W',font,textscale)) or 0
         local maxmw=maxw-2*pad-2*bpad-gap-text_reserve
-        local maxmh=maxbh-2*pad-2*bpad
+        local maxmh=maxbh-2*pad_y-2*bpad
         assert(maxmw>0 and maxmh>0,'profile mugshot cannot fit')
         local fit=math.min(1,maxmw/(nw*sx/2),maxmh/(nh*sy/2))
         sx,sy=sx*fit,sy*fit; mw,mh=nw*sx/2,nh*sy/2
@@ -131,12 +134,12 @@ local function geometry(st)
             end
         end
     end
-    local max_visible=math.max(1,math.floor((maxbh-2*pad)/advance))
+    local max_visible=math.max(1,math.floor((maxbh-2*pad_y)/advance))
     local limit=math.max(1,math.floor(positive(p.visible_lines or L.profile_visible_lines,max_visible)))
     local visible=math.min(#lines,max_visible,limit)
-    local w=ceil(math.max(2*pad+1,Dynamic.measure(title,tf,tscale)+2*pad,2*pad+backw+gap+widest))
+    local w=ceil(math.max(panel_fit.min_w,2*pad+1,Dynamic.measure(title,tf,tscale)+2*header.pad_x,2*pad+backw+gap+widest))
     w=math.min(w,maxw)
-    local bh=ceil(math.max(2*border+1,2*pad+backh,2*pad+visible*advance))
+    local bh=ceil(math.max(body.min_h,2*pad_y+backh,2*pad_y+visible*advance))
     assert(bh<=maxbh,'profile body cannot fit screen height')
     local y=snap(clamp(tonumber(L.profile_y) or 20,margin,sh-margin-hh-bh))
     local R={z=L.profile_z or L.z or 220,header_texture=L.profile_header_texture,header_animation=L.profile_header_animation,body_texture=L.profile_body_texture,body_animation=L.profile_body_animation,
@@ -145,9 +148,9 @@ local function geometry(st)
     local max_offset=math.max(1,#lines-visible+1)
     local g={x=x,y=y,w=w,hh=hh,bh=bh,scale=scale,track_x=tx,track_y=y,track_w=tw,track_h=hh+bh,layout=R,
         asset_signature=table.concat({tostring(track),R.header_texture,R.header_animation,R.body_texture,R.body_animation,R.track_texture,R.track_animation},'|'),
-        tint_signature=tostring(R.z),track=track,max_offset=max_offset,visible=visible,lines=lines,font=font,textscale=textscale,advance=advance,
+        tint_signature=tostring(R.z),panel_fit=panel_fit,fit_signature=PanelFit.signature(panel_fit),track=track,max_offset=max_offset,visible=visible,lines=lines,font=font,textscale=textscale,advance=advance,
         title=title,title_font=tf,title_scale=tscale,title_x=x+(w-Dynamic.measure(title,tf,tscale))/2,title_y=y+(hh-th)/2,
-        text_x=x+pad+backw+gap,text_y=y+hh+pad,mug=mug}
+        text_x=x+pad+backw+gap,text_y=y+hh+pad_y,mug=mug}
     if track then Dynamic.thumb_geometry(R,x,y,hh,bh,tx,y,tw,hh+bh,border,ts,max_offset) end
     if mug then
         g.back_x=x+pad; g.back_y=snap(y+hh+(bh-backh)/2); g.back_w=backw; g.back_h=backh

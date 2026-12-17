@@ -15,6 +15,11 @@ local function update_tracked_position(exploding_effect)
 end
 
 local function explode(self, explosion_bot_id)
+  if not explosion_bot_id or not Net.is_bot(explosion_bot_id) then return end
+  if self.done then
+    Net.remove_bot(explosion_bot_id)
+    return
+  end
   update_tracked_position(self)
 
   local offset_x = (math.random() * 2 - 1) * EXPLOSION_AXIS_RANGE
@@ -28,11 +33,6 @@ local function explode(self, explosion_bot_id)
     self.position.y + offset_y,
     self.position.z
   )
-
-  if self.done then
-    Net.remove_bot(explosion_bot_id)
-    return
-  end
 
   Net.play_sound(self.area_id, "/server/assets/ezlibs-custom/nebulous-liberations/sound effects/explode.ogg")
 
@@ -86,6 +86,7 @@ function ExplodingEffect:new(actor_id)
   self.__index = self
 
   update_tracked_position(exploding_effect)
+  if not exploding_effect.position or not exploding_effect.area_id then return nil end
   spawn(exploding_effect)
 
   return exploding_effect

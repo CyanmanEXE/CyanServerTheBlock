@@ -4,6 +4,7 @@ local Displayer = require('scripts/displayer/displayer')
 local TextLayout = require('scripts/displayer/text-layout')
 local UISafe = require('scripts/net-games/ui-safe')
 local Rows = require('scripts/net-games/menuAPI/rows')
+local PanelFit = require('scripts/net-games/menuAPI/layouts/slice_fit')
 local M = {}
 local function line(v) return tostring(v == nil and '' or v):gsub('[\r\n\f]', ' ') end
 local function right(row)
@@ -105,8 +106,11 @@ local function geometry(st,inline_mug)
     local mug_gap=mug and 6 or 0
     assert(mug_h<=sh-2*margin,'menu mugshot exceeds screen height')
     local available=right_edge-margin-extension-mug_w-mug_gap
-    assert(available>2*border+1,"menu has insufficient width for panel, track and mugshot")
-    local pad=border+2
+    local panel_fit=PanelFit.metrics(L,border,has_track)
+    local header,body=panel_fit.header,panel_fit.body
+    assert(available>panel_fit.min_w,"menu has insufficient width for panel, track and mugshot")
+    local pad=body.pad_x
+    local pad_y=body.pad_y
     local cursor_w=L.cursor_texture and 10*positive(L.cursor_scale,2)/2 or 0
     local title_scale=positive(L.title_scale,1.5)
     local row_scale=positive(L.row_scale,1.5)
@@ -168,12 +172,12 @@ local function geometry(st,inline_mug)
             row_end=fields.right+arrow
         end
         local inset=inline_dimensions(fit)
-        local w=ceil(math.max(2*border+1,title_w+2*pad,row_end+pad+inset))
+        local w=ceil(math.max(panel_fit.min_w,title_w+2*header.pad_x,row_end+pad+inset))
         if st.type==4 then
             local lx=math.max(pad,L.line_x or 13)
             local line_scale=positive(L.line_scale,1.5)*fit
             local choice_scale=positive(L.choice_scale,1.5)*fit
-            w=ceil(math.max(2*border+1,title_w+2*pad))
+            w=ceil(math.max(panel_fit.min_w,title_w+2*header.pad_x))
             for _,v in ipairs(st.lines) do w=math.max(w,ceil(lx+measure(v,L.line_font,line_scale)+pad)) end
             local yw=math.max(measure('> '..(st.yes_text or 'Yes'),L.line_font,choice_scale),measure('  '..(st.yes_text or 'Yes'),L.line_font,choice_scale))
             local nw=math.max(measure('> '..(st.no_text or 'No'),L.line_font,choice_scale),measure('  '..(st.no_text or 'No'),L.line_font,choice_scale))
@@ -188,25 +192,25 @@ local function geometry(st,inline_mug)
     local w,rx,rh,th,confirm,fields=dimensions(fit)
     local function confirm_total()
         if not confirm then return 0 end
-        local hh=ceil(math.max(2*border+1,th+2*pad))
-        return hh+ceil(math.max(2*border+1,2*pad+#st.lines*rh+confirm.ch+(#st.lines>0 and 4 or 0)))
+        local hh=ceil(math.max(header.min_h,th+2*header.pad_y))
+        return hh+ceil(math.max(body.min_h,2*pad_y+#st.lines*rh+confirm.ch+(#st.lines>0 and 4 or 0)))
     end
     local function minimum_total()
         if confirm then return confirm_total() end
         local _,_,backh=inline_dimensions(fit)
-        return ceil(math.max(2*border+1,th+2*pad))+ceil(math.max(2*border+1,2*pad+math.max(backh,L.row_advance or 13,rh+2)))
+        return ceil(math.max(header.min_h,th+2*header.pad_y))+ceil(math.max(body.min_h,2*pad_y+math.max(backh,L.row_advance or 13,rh+2)))
     end
     while (w>available or minimum_total()>sh-2*margin) and fit>0.05 do
         fit=fit*0.9; w,rx,rh,th,confirm,fields=dimensions(fit)
     end
     assert(w<=available,'menu cannot fit available width')
     local advance=ceil(math.max(L.row_advance or 13,rh+2))
-    local hh=ceil(math.max(2*border+1,th+2*pad))
+    local hh=ceil(math.max(header.min_h,th+2*header.pad_y))
     local max_visible=math.max(1,math.min(st.scroll_limit or 8,math.max(1,#st.rows)))
-    local visible=math.min(max_visible,math.floor((sh-2*margin-hh-2*pad)/advance))
+    local visible=math.min(max_visible,math.floor((sh-2*margin-hh-2*pad_y)/advance))
     if not confirm then assert(visible>=1,'menu cannot fit screen height') end
     local inset,backw,backh=inline_dimensions(fit)
-    local bh=confirm and (confirm_total()-hh) or ceil(math.max(2*border+1,2*pad+math.max(visible*advance,backh)))
+    local bh=confirm and (confirm_total()-hh) or ceil(math.max(body.min_h,2*pad_y+math.max(visible*advance,backh)))
     assert(hh+bh<=sh-2*margin,'menu cannot fit screen height')
     local total=hh+bh
     local group_w=w+extension+mug_w+mug_gap
@@ -246,21 +250,21 @@ local function geometry(st,inline_mug)
     R.text_cursor_x=pad+inset
     if mug then R.mugshot_x=gx; R.mugshot_y=math.floor((gy+(group_h-mug_h)/2)*2)/2 end
     R.title_y=(hh-th)/2
-    R.row_x,R.row_y,R.row_advance=row_offset(fit),hh+pad,advance
+    R.row_x,R.row_y,R.row_advance=row_offset(fit),hh+pad_y,advance
     R.right_x=rx+inset; R.cursor_x=R.row_x-cursor_w-2+inset
     R.title_scale,R.row_scale,R.right_scale=title_scale*fit,row_scale*fit,right_scale*fit
     R._fit=fit; R._scroll_dynamic=true
     if confirm then
-        R.line_x,R.line_y,R.line_advance=confirm.lx,hh+pad,rh
+        R.line_x,R.line_y,R.line_advance=confirm.lx,hh+pad_y,rh
         R.line_scale,R.choice_scale=confirm.line_scale,confirm.choice_scale
-        R.choice_y=hh+pad+#st.lines*rh+(#st.lines>0 and 4 or 0)
+        R.choice_y=hh+pad_y+#st.lines*rh+(#st.lines>0 and 4 or 0)
         R.yes_x=(w-confirm.yw-confirm.nw-8)/2
         R.no_x=R.yes_x+confirm.yw+8
     end
     local asset_signature=table.concat({tostring(has_track),L.header_texture or '',L.header_animation or '',L.body_texture or '',L.body_animation or '',L.track_texture or '',L.track_animation or ''},'|')
     local tint_signature=tostring(L.z or 220)
     for _,k in ipairs({'r','g','b','opacity','a','color_mode'}) do tint_signature=tint_signature..'|'..tostring((st.bg_tint or {})[k]) end
-    local g={x=x,y=y,w=w,hh=hh,bh=bh,track_x=track_x,track_y=track_y,track_w=track_w,track_h=track_h,scale=scale,layout=R,asset_signature=asset_signature,tint_signature=tint_signature}
+    local g={x=x,y=y,w=w,hh=hh,bh=bh,track_x=track_x,track_y=track_y,track_w=track_w,track_h=track_h,scale=scale,layout=R,asset_signature=asset_signature,tint_signature=tint_signature,panel_fit=panel_fit,fit_signature=PanelFit.signature(panel_fit)}
     if inline_mug then
         g.back_x=x+pad; g.back_y=math.floor((y+hh+(bh-backh)/2)*2+0.5)/2
         g.back_w,g.back_h=backw,backh
@@ -274,7 +278,7 @@ local function geometry(st,inline_mug)
 end
 local function same(a,b)
     if not a then return false end
-    for _,k in ipairs({'x','y','w','hh','bh','track_x','track_y','track_w','track_h','scale','asset_signature','tint_signature'}) do
+    for _,k in ipairs({'x','y','w','hh','bh','track_x','track_y','track_w','track_h','scale','asset_signature','tint_signature','fit_signature'}) do
         if a[k]~=b[k] then return false end
     end
     return true
@@ -325,7 +329,9 @@ local function draw_panels(st,g)
         check(texture,animation)
         local panel_style=Displayer.Builder.sliceStyle9(texture,animation)
         local header=name=='header'
-        ok,err=Displayer.SlicedSprite.draw9(st.player_id,st.scroll_panels[name],g.x*2,(header and g.y or g.y+g.hh)*2,g.w*2,(header and g.hh or g.bh)*2,panel_style,tint)
+        local panel_h=header and g.hh or g.bh
+        local panel_tint=PanelFit.draw_options(g.panel_fit,name,g.w,panel_h,tint)
+        ok,err=Displayer.SlicedSprite.draw9(st.player_id,st.scroll_panels[name],g.x*2,(header and g.y or g.y+g.hh)*2,g.w*2,panel_h*2,panel_style,panel_tint)
         assert(ok,err or 'failed to draw scroll menu '..name)
     end
 end

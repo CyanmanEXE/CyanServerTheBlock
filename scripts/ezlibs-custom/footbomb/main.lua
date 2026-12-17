@@ -5,6 +5,8 @@ local PlayerControl = require("scripts/player-interface/main")
 local logger = require("scripts/logger/logger").register("footbomb"):register_subsystem("main")
 local object_registry = require("scripts/ezlibs-scripts/object_registry")
 local EzMapInstance = require("scripts/ezlibs-scripts/ezmapinstance")
+local EzLobby = require("scripts/ezlibs-scripts/ezlobby")
+local EzParty = require("scripts/ezlibs-scripts/ezparty")
 local games = require("scripts/net-games/main")
 local UISafe = require("scripts/net-games/ui-safe")
 local EzExplosions = require("scripts/ezlibs-scripts/ezexplosions")
@@ -1098,7 +1100,8 @@ local function provide_source_area_assets(area_id, reason)
     return true
 end
 
-local function make_instance(player_id, source_area_id, object, mode, rules)
+local function make_instance(roster, source_area_id, object, mode, rules)
+    local player_id=roster.host_id
     local props = object.custom_properties or {}
     local instance_id = "footbomb_"
         .. tostring(player_id):gsub("[^%w_%-]", "_")
@@ -1121,14 +1124,14 @@ local function make_instance(player_id, source_area_id, object, mode, rules)
         instance_id,
         {
             host_id = player_id,
-            player_ids = {},
-            party_id = "footbomb_" .. tostring(player_id),
+            player_ids = roster.player_ids,
+            party_id = roster.party_id,
+            lobby_id = roster.id,
             metadata = {
                 game = "footbomb", mode = mode,
                 return_area_id = source_area_id,
                 points_to_win = configured_points,
-                grace_enabled = grace_enabled,
-                party = { host_id = player_id, members = {} }
+                grace_enabled = grace_enabled
             }
         }
     )
@@ -1547,67 +1550,85 @@ end
 -- Match creation
 -- ---------------------------------------------------------------------------
 
-local function launch_npc_match(player_id, source_area_id, object, npc, rules)
-    if not player_is_available(player_id) then return end
-    local instance, spawn_or_error = make_instance(
-        player_id, source_area_id, object, "npc", rules
-    )
-    if not instance then
-        await_player_message(
-            player_id,
-            "I couldn't open the FootBomb field right now: "
-            .. tostring(spawn_or_error)
-        )
-        log("NPC match setup failed: " .. tostring(spawn_or_error))
-        return
+local function launch_match(roster, source_area_id, object, mode)
+    local called,instance,spawn_or_error=pcall(make_instance,roster,source_area_id,object,mode,roster.settings.rules)
+    if not called or not instance then
+        for _,record in ipairs(EzMapInstance.list()) do
+            if record.lobby_id==roster.id then remove_instance_bots(record.id); EzMapInstance.remove(record.id) end
+        end
+        EzLobby.finish(roster.id,"setup_failed")
+        return false,tostring(called and spawn_or_error or instance)
     end
-    local spawn_points = spawn_or_error
-    local transferred = transfer_match_players(instance, { player_id }, spawn_points)
-    if #transferred ~= 1 then
+    if not EzLobby.commit(roster.id,instance.id) then
         remove_instance_bots(instance.id)
         EzMapInstance.remove(instance.id)
-        await_player_message(
-            player_id,
-            "I couldn't transfer you to the FootBomb field. Please try again."
-        )
-        return
+        return false,"Lobby was cancelled."
     end
-    setup_player_representation(
-        player_id, instance, State.instance_bots[instance.id][1]
-    )
-    log("Started private VS NPC match " .. tostring(instance.id))
+    instance.metadata.transfer_pending=true
+    local transferred=transfer_match_players(instance,roster.player_ids,spawn_or_error)
+    local function all_arrived()
+        for _,pid in ipairs(roster.player_ids) do
+            if not player_is_available(pid) or Net.get_player_area(pid)~=instance.area_id then return false end
+        end
+        return true
+    end
+    if #transferred==#roster.player_ids then
+        -- Transfer accepted is not arrival. Do not begin role/camera setup
+        -- until both clients are actually on the cloned field.
+        for _=1,240 do
+            if all_arrived() then break end
+            if not EzMapInstance.get(instance.id) then break end
+            local connected=true
+            for _,pid in ipairs(roster.player_ids) do if not player_is_available(pid) then connected=false; break end end
+            if not connected then break end
+            await(Async.sleep(.25))
+        end
+    end
+    instance.metadata.transfer_pending=false
+    if #transferred~=#roster.player_ids or not all_arrived() then
+        local bots=State.instance_bots[instance.id]
+        if bots then bots.returning_players=true; bots.match_complete=true end
+        local function return_present()
+            local occupied=false
+            for _,pid in ipairs(roster.player_ids) do
+                if player_is_available(pid) and Net.get_player_area(pid)==instance.id then
+                    occupied=true
+                    pcall(Net.transfer_player,pid,source_area_id,false)
+                end
+            end
+            return occupied
+        end
+        for _=1,12 do
+            if not return_present() then break end
+            await(Async.sleep(.5))
+        end
+        local occupied=return_present()
+        if not occupied and EzMapInstance.get(instance.id) then
+            remove_instance_bots(instance.id)
+            EzMapInstance.remove(instance.id)
+        elseif occupied then
+            log("Retaining occupied FootBomb clone after failed launch; awaiting player departure.")
+        end
+        return false,"I couldn't transfer all players to the FootBomb field."
+    end
+    setup_representations_for_match(instance,roster.player_ids,State.instance_bots[instance.id])
+    log("Started "..mode.." match "..tostring(instance.id))
+    return true
 end
 
-local function launch_player_match(waiting, second_player)
-    local first_player = waiting.player_id
-    if not player_is_available(first_player)
-        or not player_is_available(second_player) then
-        return false, "One of the players is no longer available."
-    end
-    local instance, spawn_or_error = make_instance(
-        first_player, waiting.source_area_id, waiting.object, "player", waiting.rules
-    )
-    if not instance then return false, tostring(spawn_or_error) end
-    local spawn_points = spawn_or_error
-    EzMapInstance.set_host(instance.id, first_player)
-    instance.metadata.party.members = { first_player, second_player }
-    local transferred = transfer_match_players(
-        instance, { first_player, second_player }, spawn_points
-    )
-    if #transferred ~= 2 then
-        remove_instance_bots(instance.id)
-        for _, player_id in ipairs(transferred) do
-            pcall(Net.transfer_player, player_id, waiting.source_area_id, false)
-        end
-        EzMapInstance.remove(instance.id)
-        return false, "I couldn't transfer both players to the FootBomb field."
-    end
-    setup_representations_for_match(
-        instance, { first_player, second_player },
-        State.instance_bots[instance.id]
-    )
-    log("Started VS Player match " .. tostring(instance.id))
-    return true
+local function launch_npc_match(player_id, source_area_id, object, npc, rules)
+    local party=EzParty.get_for_player(player_id)
+    local lobby,err=EzLobby.create("footbomb",{
+        party_id=party and party.id,area_id=source_area_id,min_players=1,max_players=1,
+        settings={rules=rules},reset_ready=false,
+    })
+    if not lobby then await_player_message(player_id,tostring(err)); return end
+    local ok,reason=EzLobby.join(lobby.id,player_id,{ready=true})
+    if not ok then EzLobby.finish(lobby.id,"join_failed"); await_player_message(player_id,reason); return end
+    local roster,why=EzLobby.begin(lobby.id,player_id)
+    if not roster then EzLobby.finish(lobby.id,"launch_failed"); await_player_message(player_id,why); return end
+    local started,message=launch_match(roster,source_area_id,object,"npc")
+    if not started then await_player_message(player_id,message,npc.mug_texture_path,npc.mug_animation_path) end
 end
 
 -- ---------------------------------------------------------------------------
@@ -2630,6 +2651,20 @@ local function complete_match_and_return(instance_id)
         else
             log("MATCH_FLOW: Net.transfer_player unavailable for player="
                 .. tostring(player_id))
+        end
+    end
+    for _=1,240 do
+        local occupied=false
+        for _,pid in ipairs(players) do
+            if player_is_available(pid) and Net.get_player_area(pid)==instance_id then occupied=true; break end
+        end
+        if not occupied then break end
+        await(Async.sleep(.25))
+    end
+    for _,pid in ipairs(players) do
+        if player_is_available(pid) and Net.get_player_area(pid)==instance_id then
+            log("MATCH_FLOW: return still pending; retaining occupied instance "..tostring(instance_id))
+            return
         end
     end
     if State.instance_bots[instance_id] then
@@ -4435,37 +4470,47 @@ end
 
 -- Invoked only after the player selects [VS] Player in the FootBomb
 -- option menu. The waiting host owns the rules; guests cannot change them.
-local function join_waiting_match(player_id, source_area_id, reference)
-    local waiting = State.waiting_matches[source_area_id]
-    if not waiting then return false end
-    local npc = reference.npc
-    if waiting.player_id == player_id then
-        await_player_message(
-            player_id,
-            "You're already waiting for an opponent. Another player can join by choosing [VS] Player.",
-            npc.mug_texture_path, npc.mug_animation_path
-        )
-        return true
-    end
-    local choice = await(RefereeMenu.select_join(player_id))
-    if Net.get_player_area(player_id) ~= source_area_id
-        or State.waiting_matches[source_area_id] ~= waiting then
-        return true
-    end
-    if choice ~= 0 then return true end
+local function referee_key(area_id,reference)
+    -- Length prefix prevents area/object ID delimiter collisions.
+    return tostring(#area_id)..":"..area_id..":"..tostring(reference.object.id)
+end
 
-    State.waiting_matches[source_area_id] = nil
-    local ok, err = launch_player_match(waiting, player_id)
-    if not ok then
-        await_player_message(
-            player_id, "We couldn't start the match: " .. tostring(err),
-            npc.mug_texture_path, npc.mug_animation_path
-        )
-        if player_is_available(waiting.player_id)
-            and not State.waiting_matches[source_area_id] then
-            State.waiting_matches[source_area_id] = waiting
-        end
+local function join_waiting_match(player_id,source_area_id,reference)
+    local waiting=EzLobby.find("footbomb",referee_key(source_area_id,reference))
+    if not waiting then return false end
+    local npc=reference.npc
+    if waiting.state~="open" then
+        await_player_message(player_id,"This referee's match is already underway.",npc.mug_texture_path,npc.mug_animation_path)
+        return true
     end
+    if waiting.host_id==player_id then
+        local cancel=await(RefereeMenu.select_waiting(player_id))
+        local current=EzLobby.get(waiting.id)
+        if cancel==0 and current and current.state=="open" and Net.get_player_area(player_id)==source_area_id then
+            EzLobby.cancel(waiting.id,player_id)
+        end
+        return true
+    end
+    local choice=await(RefereeMenu.select_join(player_id))
+    local current=EzLobby.get(waiting.id)
+    if not player_is_available(player_id) or Net.get_player_area(player_id)~=source_area_id
+        or not current or current.state~="open" or current.host_id~=waiting.host_id
+        or current.revision~=waiting.revision or choice~=0 then return true end
+    if not player_is_available(waiting.host_id) or Net.get_player_area(waiting.host_id)~=source_area_id then
+        EzLobby.finish(waiting.id,"host_unavailable")
+        await_player_message(player_id,"That opponent is no longer available.")
+        return true
+    end
+    local joined,err=EzLobby.join(waiting.id,player_id,{ready=true})
+    if not joined then await_player_message(player_id,err); return true end
+    local roster,reason=EzLobby.begin(waiting.id,waiting.host_id,{check_widget=true})
+    if not roster then
+        EzLobby.leave(waiting.id,player_id,"launch_rejected")
+        await_player_message(player_id,reason)
+        return true
+    end
+    local started,message=launch_match(roster,source_area_id,reference.object,"player")
+    if not started then await_player_message(player_id,"Couldn't start the match: "..tostring(message)) end
     return true
 end
 
@@ -4492,18 +4537,24 @@ end
 
 local function begin_interaction(player_id, area_id, reference)
     if State.pending_interactions[player_id] then return end
+    local reserved=EzLobby.get_for_player(player_id)
+    if reserved and (reserved.activity~="footbomb" or reserved.state~="open" or reserved.key~=referee_key(area_id,reference)) then
+        pcall(Net.message_player,player_id,"Finish or leave your current activity first.")
+        return
+    end
     log("ASSET_FLOW: referee interaction player=" .. tostring(player_id)
         .. " area=" .. tostring(area_id)
         .. " role=" .. tostring(get_area_role(area_id)))
     if get_area_role(area_id) == "source" then
         provide_source_area_assets(area_id, "begin_interaction")
     end
-    State.pending_interactions[player_id] = true
+    local token={}
+    State.pending_interactions[player_id] = token
     async(function()
         local npc = reference.npc
         local object = reference.object
         local function is_current()
-            return referee_interaction_current(player_id, area_id)
+            return State.pending_interactions[player_id]==token and referee_interaction_current(player_id, area_id)
         end
         while is_current() do
             -- The menu owns player input until a selection. Each select() call
@@ -4511,7 +4562,7 @@ local function begin_interaction(player_id, area_id, reference)
             local choice = await(RefereeMenu.select_mode(player_id))
             if not is_current() then break end
             if choice == 0 or choice == 1 then
-                if choice == 1 and State.waiting_matches[area_id] then
+                if choice == 1 and EzLobby.find("footbomb",referee_key(area_id,reference)) then
                     join_waiting_match(player_id, area_id, reference)
                     break
                 end
@@ -4541,26 +4592,21 @@ local function begin_interaction(player_id, area_id, reference)
                         if is_current() then
                             launch_npc_match(player_id, area_id, object, npc, rules)
                         end
-                    elseif not State.waiting_matches[area_id] then
-                        State.waiting_matches[area_id] = {
-                            player_id = player_id,
-                            source_area_id = area_id,
-                            object = object,
-                            npc = npc,
-                            rules = rules,
-                            created_at = os.time(),
-                        }
-                        await_player_message(
-                            player_id,
-                            "Match ready! Stay here. Another player can join by choosing [VS] Player.",
-                            npc.mug_texture_path, npc.mug_animation_path
-                        )
                     else
-                        await_player_message(
-                            player_id,
-                            "Another player is already waiting for an opponent.",
-                            npc.mug_texture_path, npc.mug_animation_path
-                        )
+                        local lobby,reason=EzLobby.create("footbomb",{
+                            key=referee_key(area_id,reference),area_id=area_id,
+                            min_players=2,max_players=2,reset_ready=false,timeout_seconds=120,release_key_on_commit=true,
+                            settings={rules=rules},
+                        })
+                        if lobby then
+                            local ok,err=EzLobby.join(lobby.id,player_id,{ready=true})
+                            if not ok then
+                                EzLobby.finish(lobby.id,"join_failed")
+                                await_player_message(player_id,err,npc.mug_texture_path,npc.mug_animation_path)
+                            else
+                                await_player_message(player_id,"Match ready! Stay here. Another player can join by choosing [VS] Player.",npc.mug_texture_path,npc.mug_animation_path)
+                            end
+                        else await_player_message(player_id,reason,npc.mug_texture_path,npc.mug_animation_path) end
                     end
                     break
                 end
@@ -4573,7 +4619,7 @@ local function begin_interaction(player_id, area_id, reference)
                 break
             end
         end
-        State.pending_interactions[player_id] = nil
+        if State.pending_interactions[player_id]==token then State.pending_interactions[player_id] = nil end
     end)
 end
 
@@ -4604,13 +4650,15 @@ function FootBomb.handle_player_transfer(player_id)
         provide_source_area_assets(area_id, "player_transfer")
     end
     local record = EzMapInstance.get_for_player(player_id)
-    if record and Net.get_player_area(player_id) ~= record.area_id then
+    if record and record.metadata and record.metadata.game=="footbomb" and record.metadata.transfer_pending then return end
+    if record and record.metadata and record.metadata.game=="footbomb" and Net.get_player_area(player_id)~=record.area_id then
         remove_representation(player_id)
-        EzMapInstance.unregister_player(record.id, player_id)
-        if record.metadata and record.metadata.party then
-            record.metadata.party.members = record.player_ids
-        end
-        cleanup_empty_instance(record)
+        EzMapInstance.unregister_player(record.id,player_id)
+        local bots=State.instance_bots[record.id]
+        if bots and not record.metadata.transfer_pending and record.metadata.mode=="player" and #record.player_ids==1 and not bots.returning_players then
+            bots.match_complete=true
+            async(function() complete_match_and_return(record.id) end)
+        else cleanup_empty_instance(record) end
         return
     end
     if record and record.metadata and record.metadata.game == "footbomb" then
@@ -4627,19 +4675,15 @@ end
 function FootBomb.handle_player_disconnect(player_id)
     area_observer:forget_player(player_id)
     State.pending_interactions[player_id] = nil
-    for area_id, waiting in pairs(State.waiting_matches) do
-        if waiting.player_id == player_id then
-            State.waiting_matches[area_id] = nil
-        end
-    end
     remove_representation(player_id)
     local record = EzMapInstance.get_for_player(player_id)
-    if record then
-        EzMapInstance.unregister_player(record.id, player_id)
-        if record.metadata and record.metadata.party then
-            record.metadata.party.members = record.player_ids
-        end
-        cleanup_empty_instance(record)
+    if record and record.metadata and record.metadata.game=="footbomb" then
+        EzMapInstance.unregister_player(record.id,player_id)
+        local bots=State.instance_bots[record.id]
+        if bots and not record.metadata.transfer_pending and record.metadata.mode=="player" and #record.player_ids==1 and not bots.returning_players then
+            bots.match_complete=true
+            async(function() complete_match_and_return(record.id) end)
+        else cleanup_empty_instance(record) end
     end
 end
 

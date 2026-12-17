@@ -8,9 +8,6 @@ local State = {
     -- player_id -> true while an NPC/match interaction is being handled
     pending_interactions = {},
 
-    -- source area -> waiting VS Player match
-    waiting_matches = {},
-
     -- player_id -> bot/cursor/camera/input representation
     player_representations = {},
 

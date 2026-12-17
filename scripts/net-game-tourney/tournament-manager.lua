@@ -6,6 +6,7 @@ local TournamentFlow = require("scripts/net-game-tourney/tournament-flow")
 local TournamentUI = require("scripts/net-game-tourney/tournament-ui")
 local tournament_npcs = require("scripts/net-game-tourney/tournament-npcs")
 local State = require("scripts/net-game-tourney/tournament-state")
+local EzLobby = require("scripts/ezlibs-scripts/ezlobby")
 
 local async = function(fn)
     local co = coroutine.create(fn)
@@ -32,8 +33,6 @@ local SETTINGS = {
 }
 
 local waiting_queues = {}
-local all_queued_players = {}
-local waiting_spectator_queue = {}
 local spectator_tournaments = {}
 local active_interactions = {}
 local last_scheduler_second = nil
@@ -192,9 +191,7 @@ local function get_or_create_queue(area_id, object_id, object)
             key = key,
             board_id = tostring(object_id),
             area_id = area_id,
-            players = {},
-            waiting_spectators = {},
-            host_id = nil,
+            lobby_id = nil,
             status = "waiting",
             active_tournament_id = nil,
             created_time = os.time(),
@@ -204,6 +201,14 @@ local function get_or_create_queue(area_id, object_id, object)
     end
 
     apply_board_properties(queue, object)
+    if queue.status=="waiting" and not EzLobby.get(queue.lobby_id) then
+        local lobby,err=EzLobby.create("tournament",{
+            key=queue.key,area_id=queue.area_id,min_players=0,max_players=8,
+            require_ready=false,allow_spectators=true,persistent=true,
+        })
+        assert(lobby,err)
+        queue.lobby_id=lobby.id
+    end
     return queue
 end
 
@@ -291,99 +296,48 @@ local function format_duration(seconds)
     return tostring(secs) .. "s"
 end
 
-local function queue_player_index(queue, player_id)
-    for i, pid in ipairs(queue.players or {}) do
-        if pid == player_id then return i end
-    end
-    return nil
+local function lobby_for(queue)
+    return EzLobby.get(queue.lobby_id)
 end
-
-local function remove_player_from_queue(player_id, quiet)
-    local key = all_queued_players[player_id]
-    if not key then return false end
-
-    local queue = waiting_queues[key]
-    all_queued_players[player_id] = nil
-
-    if not queue then return false end
-
-    local index = queue_player_index(queue, player_id)
-    if index then table.remove(queue.players, index) end
-
-    if queue.host_id == player_id then
-        queue.host_id = queue.players[1]
+local function waiting_registration(pid,role)
+    local lobby,actual=EzLobby.get_for_player(pid)
+    if lobby and lobby.activity=="tournament" and lobby.state=="open" and actual==role then
+        return lobby
     end
-
-    if not quiet and Net.is_player(player_id) then
-        pcall(Net.message_player, player_id, "You left the tournament queue.")
-    end
-
-    return true
 end
-
-local function remove_waiting_spectator(player_id, quiet)
-    local key = waiting_spectator_queue[player_id]
-    if not key then return false end
-
-    local queue = waiting_queues[key]
-    waiting_spectator_queue[player_id] = nil
-
-    if queue and queue.waiting_spectators then
-        queue.waiting_spectators[player_id] = nil
+local function remove_registration(pid,role,quiet)
+    local lobby=waiting_registration(pid,role)
+    if not lobby then return false end
+    local ok=EzLobby.leave(lobby.id,pid,"withdraw")
+    if ok and not quiet and Net.is_player(pid) then
+        pcall(Net.message_player,pid,role=="player" and "You left the tournament queue." or "You will not automatically spectate the next tournament.")
     end
-
-    if not quiet and Net.is_player(player_id) then
-        pcall(Net.message_player, player_id, "You will not automatically spectate the next tournament.")
-    end
-
-    return true
+    return ok
 end
-
+local function remove_player_from_queue(pid,quiet) return remove_registration(pid,"player",quiet) end
+local function remove_waiting_spectator(pid,quiet) return remove_registration(pid,"spectator",quiet) end
 local function prune_busy_queue_participants(queue)
-    if not queue then return end
-
-    for i = #queue.players, 1, -1 do
-        local player_id = queue.players[i]
-        local remove = not Net.is_player(player_id)
-
-        if not remove and Net.is_player_battling then
-            local ok, battling = pcall(Net.is_player_battling, player_id)
-            remove = ok and battling == true
-        end
-
-        if remove then
-            all_queued_players[player_id] = nil
-            table.remove(queue.players, i)
-        end
-    end
-
-    if queue.host_id and not queue_player_index(queue, queue.host_id) then
-        queue.host_id = queue.players[1]
-    end
-
-    for player_id in pairs(queue.waiting_spectators or {}) do
-        local remove = not Net.is_player(player_id)
-
-        if not remove and Net.is_player_battling then
-            local ok, battling = pcall(Net.is_player_battling, player_id)
-            remove = ok and battling == true
-        end
-
-        if remove then
-            queue.waiting_spectators[player_id] = nil
-            waiting_spectator_queue[player_id] = nil
+    local lobby=queue and lobby_for(queue)
+    if not lobby or lobby.state~="open" then return end
+    for _,list in ipairs({lobby.player_ids,lobby.spectator_ids}) do
+        for _,pid in ipairs(list) do
+            if not EzLobby.is_available(pid,{lobby_id=lobby.id,area_id=queue.area_id}) then
+                EzLobby.leave(lobby.id,pid,"unavailable")
+            end
         end
     end
 end
 
 local function message_queue(queue, message)
-    for _, player_id in ipairs(queue.players or {}) do
+    local lobby=lobby_for(queue)
+    if not lobby or lobby.state~="open" then return end
+    for _, player_id in ipairs(lobby.player_ids) do
         if Net.is_player(player_id) then
             pcall(Net.message_player, player_id, message)
         end
     end
 
-    for player_id in pairs(queue.waiting_spectators or {}) do
+    for _,player_id in ipairs(lobby.spectator_ids) do
         if Net.is_player(player_id) then
             pcall(Net.message_player, player_id, message)
         end
@@ -391,16 +345,18 @@ local function message_queue(queue, message)
 end
 
 local function queue_summary(queue)
+    local lobby=lobby_for(queue)
+    local members=lobby and lobby.player_ids or {}
     local lines = {
         tostring(queue.name or "Tournament"),
-        string.format("Players: %d/8", #(queue.players or {})),
+        string.format("Players: %d/8", #members),
     }
 
     if SETTINGS.scheduled_enabled and queue.board_type ~= "instant" and queue.board_type ~= "hosted" then
         lines[#lines + 1] = "Starts in " .. format_duration(seconds_until_next_scheduled_tournament(queue))
     end
 
-    for i, player_id in ipairs(queue.players or {}) do
+    for i, player_id in ipairs(members) do
         local name = Net.is_player(player_id) and Net.get_player_name(player_id) or tostring(player_id)
         lines[#lines + 1] = tostring(i) .. ". " .. tostring(name)
     end
@@ -443,21 +399,21 @@ local function finish_queue_tournament(queue_key, tournament_id, champion, error
         grant_winner_rewards(tournament, champion)
     end
 
-    if tournament then
-        for player_id in pairs(tournament.spectators or {}) do
-            if spectator_tournaments[player_id] == tournament_id then
-                spectator_tournaments[player_id] = nil
-            end
-        end
+    for player_id,id in pairs(spectator_tournaments) do
+        if id==tournament_id then spectator_tournaments[player_id]=nil end
     end
 
-    if queue then
+    if queue and queue.active_tournament_id==tournament_id then
         queue.status = "waiting"
         queue.active_tournament_id = nil
-        queue.host_id = nil
-        queue.players = {}
-        queue.waiting_spectators = {}
+        EzLobby.finish(queue.lobby_id,"tournament_finished")
+        queue.lobby_id = nil
         queue.created_time = os.time()
+        local lobby,err=EzLobby.create("tournament",{
+            key=queue.key,area_id=queue.area_id,min_players=0,max_players=8,
+            require_ready=false,allow_spectators=true,persistent=true,
+        })
+        if lobby then queue.lobby_id=lobby.id else print("[Tournament Manager] "..tostring(err)) end
     end
 
     if error_reason then
@@ -468,7 +424,9 @@ end
 local function create_tournament_from_queue(queue, automatic)
     prune_busy_queue_participants(queue)
 
-    local npc_only = #queue.players == 0
+    local lobby=lobby_for(queue)
+    if not lobby or lobby.state~="open" then return nil,"Registration unavailable." end
+    local npc_only = #lobby.player_ids == 0
     if npc_only and not (automatic and SETTINGS.npc_only_tournaments_enabled) then
         return nil, "Nobody is registered."
     end
@@ -477,8 +435,16 @@ local function create_tournament_from_queue(queue, automatic)
         print("UNIMPLEMENTED")
     end
 
+    local roster,err=EzLobby.begin(lobby.id,lobby.host_id,{system=true})
+    if not roster then return nil,err end
+    local function failed(message,tournament_id)
+        if tournament_id then TournamentCore.cleanup_tournament(tournament_id) end
+        EzLobby.rollback(roster.id,"setup_failed")
+        return nil,message
+    end
     local tournament_id = TournamentCore.create_tournament({
-        host_id = queue.host_id,
+        host_id = roster.host_id,
+        lobby_id = roster.id,
         name = queue.name,
         theme = queue.theme,
         title = queue.title,
@@ -497,10 +463,10 @@ local function create_tournament_from_queue(queue, automatic)
     })
 
     if not tournament_id then
-        return nil, "Could not create tournament."
+        return failed("Could not create tournament.")
     end
 
-    for _, player_id in ipairs(queue.players) do
+    for _, player_id in ipairs(roster.player_ids) do
         if Net.is_player(player_id) then
             local mug = Net.get_player_mugshot(player_id)
             local added = TournamentCore.add_participant(tournament_id, {
@@ -512,8 +478,7 @@ local function create_tournament_from_queue(queue, automatic)
             })
 
             if not added then
-                TournamentCore.cleanup_tournament(tournament_id)
-                return nil, "Could not add a registered player."
+                return failed("Could not add a registered player.",tournament_id)
             end
         end
     end
@@ -525,15 +490,13 @@ local function create_tournament_from_queue(queue, automatic)
         local npcs = tournament_npcs.get_unique_random_npcs(tournament_id, slots_needed)
         for _, npc in ipairs(npcs) do
             if not TournamentCore.add_participant(tournament_id, npc) then
-                TournamentCore.cleanup_tournament(tournament_id)
-                return nil, "Could not fill tournament with NPCs."
+                return failed("Could not fill tournament with NPCs.",tournament_id)
             end
         end
     end
 
     if not TournamentCore.initialize_tournament(tournament_id) then
-        TournamentCore.cleanup_tournament(tournament_id)
-        return nil, "Could not initialize tournament."
+        return failed("Could not initialize tournament.",tournament_id)
     end
 
     tournament = State.get_tournament(tournament_id)
@@ -541,25 +504,13 @@ local function create_tournament_from_queue(queue, automatic)
         finish_queue_tournament(queue.key, id, champion, error_reason)
     end
 
-    for _, player_id in ipairs(queue.players) do
-        all_queued_players[player_id] = nil
-    end
-
-    for player_id in pairs(queue.waiting_spectators or {}) do
-        waiting_spectator_queue[player_id] = nil
-
+    for _,player_id in ipairs(roster.spectator_ids) do
         if Net.is_player(player_id) then
-            TournamentCore.add_spectator(
-                tournament_id,
-                player_id,
-                Net.get_player_name(player_id) or tostring(player_id)
-            )
-            spectator_tournaments[player_id] = tournament_id
+            TournamentCore.add_spectator(tournament_id,player_id,Net.get_player_name(player_id) or tostring(player_id))
+            spectator_tournaments[player_id]=tournament_id
         end
     end
-
-    queue.players = {}
-    queue.waiting_spectators = {}
+    if not EzLobby.commit(roster.id,tournament_id) then return failed("Could not commit tournament.",tournament_id) end
     queue.status = "running"
     queue.active_tournament_id = tournament_id
 
@@ -585,77 +536,27 @@ local function start_queue_tournament(queue, automatic)
     return true
 end
 
-local function add_player_to_queue(queue, player_id)
-    if queue.status ~= "waiting" then
-        return false, "This tournament has already started."
+local function add_player_to_queue(queue,player_id)
+    if queue.status~="waiting" then return false,"This tournament has already started." end
+    if not tournament_registration_is_open(queue) then return false,"Registration is closed." end
+    if TournamentCore.is_player_in_tournament(player_id) or spectator_tournaments[player_id] then return false,"You are already in a tournament." end
+    local ok,err=EzLobby.join(queue.lobby_id,player_id,{ready=true})
+    if not ok then return false,err end
+    local board_type=queue.board_type
+    local player_count=#lobby_for(queue).player_ids
+    if board_type=="instant" and player_count>=1 then
+        start_queue_tournament(queue,true)
+    elseif should_auto_start_on_full(board_type) and player_count>=8 then
+        start_queue_tournament(queue,true)
+    elseif (board_type==nil or board_type=="scheduled") and SETTINGS.auto_start_when_full and player_count>=8 then
+        start_queue_tournament(queue,true)
     end
-
-    if not tournament_registration_is_open(queue) then
-        return false, "Registration is closed. Next tournament starts in "
-            .. format_duration(seconds_until_next_scheduled_tournament(queue)) .. "."
-    end
-
-    if all_queued_players[player_id] then
-        return false, "You are already registered for a tournament."
-    end
-
-    if waiting_spectator_queue[player_id] then
-        return false, "You are already waiting to spectate a tournament."
-    end
-
-    if TournamentCore.is_player_in_tournament(player_id) or spectator_tournaments[player_id] then
-        return false, "You are already in a tournament."
-    end
-
-    if Net.is_player_battling then
-        local ok, battling = pcall(Net.is_player_battling, player_id)
-        if ok and battling == true then
-            return false, "You cannot register while battling."
-        end
-    end
-
-    if #queue.players >= 8 then
-        return false, "This tournament is full."
-    end
-
-    queue.players[#queue.players + 1] = player_id
-    all_queued_players[player_id] = queue.key
-    queue.host_id = queue.host_id or player_id
-
-    local board_type = queue.board_type
-    local player_count = #queue.players
-
-    if board_type == "instant" and player_count >= 1 then
-        start_queue_tournament(queue, true)
-    elseif should_auto_start_on_full(board_type) and player_count >= 8 then
-        start_queue_tournament(queue, true)
-    elseif (board_type == nil or board_type == "scheduled") and SETTINGS.auto_start_when_full and player_count >= 8 then
-        start_queue_tournament(queue, true)
-    end
-
     return true
 end
-
-local function add_waiting_spectator(queue, player_id)
-    if queue.status ~= "waiting" then
-        return false, "This tournament has already started."
-    end
-
-    if all_queued_players[player_id] then
-        return false, "You are registered to play. Withdraw first."
-    end
-
-    if waiting_spectator_queue[player_id] then
-        return false, "You are already waiting to spectate a tournament."
-    end
-
-    if TournamentCore.is_player_in_tournament(player_id) or spectator_tournaments[player_id] then
-        return false, "You are already in a tournament."
-    end
-
-    queue.waiting_spectators[player_id] = true
-    waiting_spectator_queue[player_id] = queue.key
-    return true
+local function add_waiting_spectator(queue,player_id)
+    if queue.status~="waiting" then return false,"This tournament has already started." end
+    if TournamentCore.is_player_in_tournament(player_id) or spectator_tournaments[player_id] then return false,"You are already in a tournament." end
+    return EzLobby.spectate(queue.lobby_id,player_id)
 end
 
 local function run_scheduled_start(queue)
@@ -663,7 +564,7 @@ local function run_scheduled_start(queue)
 
     prune_busy_queue_participants(queue)
 
-    if #queue.players > 0 then
+    if lobby_for(queue) and #lobby_for(queue).player_ids > 0 then
         return start_queue_tournament(queue, true)
     end
 
@@ -770,6 +671,8 @@ local function spectate_active_tournament(queue, player_id)
         return false, "You are already spectating a tournament."
     end
 
+    local joined,err=EzLobby.spectate(queue.lobby_id,player_id)
+    if not joined then return false,err end
     TournamentCore.add_spectator(
         tournament_id,
         player_id,
@@ -784,10 +687,13 @@ end
 function TournamentManager.handle_board_interaction(player_id, board_object, area_id)
     return async(function()
         if active_interactions[player_id] then return end
-        active_interactions[player_id] = true
-
+        local token={}
+        active_interactions[player_id] = token
+        local function current_interaction()
+            return active_interactions[player_id]==token and Net.is_player(player_id) and Net.get_player_area(player_id)==area_id
+        end
         local function done()
-            active_interactions[player_id] = nil
+            if active_interactions[player_id]==token then active_interactions[player_id]=nil end
         end
 
         if not Net.is_player(player_id) or not board_object or not board_object.id then
@@ -796,13 +702,19 @@ function TournamentManager.handle_board_interaction(player_id, board_object, are
         end
 
         local queue = get_or_create_queue(area_id, board_object.id, board_object)
+        local expected_lobby=queue.lobby_id
+        local function still_current()
+            return current_interaction() and queue.lobby_id==expected_lobby
+        end
         prune_busy_queue_participants(queue)
 
         pcall(Net.message_player, player_id, queue_summary(queue))
         await(Async.sleep(0.1))
+        if not current_interaction() then done(); return end
 
         if queue.status == "running" then
             local choice = await(Async.quiz_player(player_id, "Spectate", "Cancel"))
+            if not still_current() then done(); return end
             if choice == 0 then
                 local ok, err = spectate_active_tournament(queue, player_id)
                 if not ok then pcall(Net.message_player, player_id, err) end
@@ -811,18 +723,22 @@ function TournamentManager.handle_board_interaction(player_id, board_object, are
             return
         end
 
-        if all_queued_players[player_id] == queue.key then
+        local registered=waiting_registration(player_id,"player")
+        if registered and registered.id==queue.lobby_id then
             local options = {"Stay Registered", "Withdraw"}
-            local is_host = (queue.host_id == player_id and queue.board_type == "hosted")
+            local is_host = (registered.host_id == player_id and queue.board_type == "hosted")
             if is_host then
                 options[#options + 1] = "Start"
             else
                 options[#options + 1] = "Cancel"
             end
             local choice = await(Async.quiz_player(player_id, table.unpack(options)))
+            if not still_current() then done(); return end
+            local current=waiting_registration(player_id,"player")
+            if not current or current.id~=registered.id or queue.lobby_id~=registered.id then done(); return end
             if choice == 1 then
                 remove_player_from_queue(player_id, false)
-            elseif choice == 2 and is_host then
+            elseif choice == 2 and is_host and current.host_id==player_id then
                 pcall(Net.message_player, player_id, "Tournament starting...")
                 start_queue_tournament(queue, true)
             end
@@ -830,17 +746,19 @@ function TournamentManager.handle_board_interaction(player_id, board_object, are
             return
         end
 
-        if waiting_spectator_queue[player_id] == queue.key then
+        local watching=waiting_registration(player_id,"spectator")
+        if watching and watching.id==queue.lobby_id then
             local choice = await(Async.quiz_player(player_id, "Keep Spectating", "Stop Spectating", "Cancel"))
-            if choice == 1 then
-                remove_waiting_spectator(player_id, false)
-            end
+            if not still_current() then done(); return end
+            local current=waiting_registration(player_id,"spectator")
+            if choice==1 and current and current.id==watching.id then remove_waiting_spectator(player_id,false) end
             done()
             return
         end
 
         if not tournament_registration_is_open(queue) then
             local choice = await(Async.quiz_player(player_id, "Spectate Next", "Cancel"))
+            if not still_current() then done(); return end
             if choice == 0 then
                 local ok, err = add_waiting_spectator(queue, player_id)
                 if ok then
@@ -856,6 +774,7 @@ function TournamentManager.handle_board_interaction(player_id, board_object, are
         local options = {"Register", "Spectate Next"}
         options[#options + 1] = "Cancel"
         local choice = await(Async.quiz_player(player_id, table.unpack(options)))
+            if not still_current() then done(); return end
 
         if choice == 0 then
             local ok, err = add_player_to_queue(queue, player_id)
@@ -892,18 +811,13 @@ function TournamentManager.handle_player_disconnect(player_id)
     TournamentCore.handle_player_disconnect(player_id)
 end
 
-function TournamentManager.handle_player_area_transfer(player_id)
-    if all_queued_players[player_id] then
-        remove_player_from_queue(player_id, true)
-    end
-
-    if waiting_spectator_queue[player_id] then
-        remove_waiting_spectator(player_id, true)
-    end
-end
-
 function TournamentManager.cleanup_orphaned_tournaments()
     TournamentCore.cleanup_orphaned_tournaments()
+    for _,queue in pairs(waiting_queues) do
+        if queue.status=="running" and not State.get_tournament(queue.active_tournament_id) then
+            finish_queue_tournament(queue.key,queue.active_tournament_id,nil,"orphaned")
+        end
+    end
 end
 
 function TournamentManager.cleanup_expired_queues()
@@ -930,12 +844,18 @@ function TournamentManager.scan_tournament_boards()
 end
 
 function TournamentManager.get_queue(area_id, object_id)
-    return waiting_queues[board_key(area_id, object_id)]
+    local queue=waiting_queues[board_key(area_id,object_id)]
+    if not queue then return nil end
+    local view={}
+    for k,v in pairs(queue) do view[k]=v end
+    view.lobby=lobby_for(queue)
+    return view
 end
 
 function TournamentManager.init()
     if initialized then return end
     initialized = true
+    EzLobby.install()
 
     print("[Tournament Manager] Initializing tournament system...")
     scan_tournament_boards()

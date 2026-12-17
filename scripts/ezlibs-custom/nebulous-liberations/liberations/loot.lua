@@ -4,9 +4,12 @@ local Enemy = require("scripts/ezlibs-custom/nebulous-liberations/liberations/en
 -- Loot reward messages are part of the reward sequence. Awaiting the
 -- message promise keeps the revealed item visible until the player dismisses
 -- its textbox before the loot sequence continues.
-local function show_reward_message(player, message, on_acknowledged)
+local function show_reward_message(player_session, message, on_acknowledged)
+  local player = player_session.player
   local co = coroutine.create(function()
+    if not player_session:is_active() then return end
     Async.await(player:message_with_mug(message))
+    if not player_session:is_active() then return end
     if on_acknowledged then
       local result = on_acknowledged()
       if result ~= nil then
@@ -22,7 +25,7 @@ local Loot = {
     animation = "HEART",
     breakable = true,
     activate = function(instance, player_session)
-      return show_reward_message(player_session.player, "I found\na heart!", function()
+      return show_reward_message(player_session, "I found\na heart!", function()
         return player_session:heal(player_session.max_health / 2)
       end)
     end
@@ -31,14 +34,14 @@ local Loot = {
     animation = "CHIP",
     breakable = true,
     activate = function(instance, player_session)
-      return show_reward_message(player_session.player, "I found a\nBattleChip!")
+      return show_reward_message(player_session, "I found a\nBattleChip!")
     end
   },
   MONEY = {
     animation = "MONEY",
     breakable = true,
     activate = function(instance, player_session)
-      return show_reward_message(player_session.player, "I found some\nMonies!", function()
+      return show_reward_message(player_session, "I found some\nMonies!", function()
         player_session.get_monies = true
       end)
     end
@@ -47,14 +50,14 @@ local Loot = {
     animation = "BUGFRAG",
     breakable = true,
     activate = function(instance, player_session)
-      return show_reward_message(player_session.player, "I found a\nBugFrag!")
+      return show_reward_message(player_session, "I found a\nBugFrag!")
     end
   },
   ORDER_POINT = {
     animation = "ORDER_POINT",
     breakable = false,
     activate = function(instance, player_session)
-      return show_reward_message(player_session.player, "I found\nOrder Points!", function()
+      return show_reward_message(player_session, "I found\nOrder Points!", function()
         local previous_points = instance.order_points
         instance:set_order_points(instance.order_points + 3)
         local recovered_points = instance.order_points - previous_points
@@ -66,7 +69,7 @@ local Loot = {
     animation = "INVINCIBILITY",
     breakable = false,
     activate = function(instance, player_session)
-      return show_reward_message(player_session.player, "Team becomes invincible for\n 1 phase!!", function()
+      return show_reward_message(player_session, "Team becomes invincible for\n 1 phase!!", function()
         for _, other_session in pairs(instance.player_sessions) do
           other_session.invincible = true
         end
@@ -79,6 +82,7 @@ local Loot = {
     activate = function(instance, player_session)
       local co = coroutine.create(function()
         Async.await(player_session.player:message_with_mug("Damages the closest Guardian the most!"))
+        if not player_session:is_active() then return end
         local enemy = player_session:find_closest_guardian()
         if not enemy then
           Async.await(player_session.player:message_with_mug("No Guardians found"))
@@ -95,6 +99,7 @@ local Loot = {
     activate = function(instance, player_session)
       local co = coroutine.create(function()
         Async.await(player_session.player:message_with_mug("I found a Key!"))
+        if not player_session:is_active() then return end
         local gates = player_session:find_matching_gates()
         if #gates == 0 then
           Async.await(player_session.player:message_with_mug("But it doesn't open anything..."))
@@ -200,15 +205,15 @@ local function spawn_item_bot(bot_data, property_animation)
   local id = Net.create_bot(bot_data)
 
   if id == nil then
-    if shadow_id ~= nil then Net.remove_bot(shadow_id) end
+    if shadow_id ~= nil and Net.is_bot(shadow_id) then Net.remove_bot(shadow_id) end
     return function() end
   end
 
   Net.animate_bot_properties(id, property_animation)
 
   local function cleanup()
-    if shadow_id ~= nil then Net.remove_bot(shadow_id) end
-    if id ~= nil then Net.remove_bot(id) end
+    if shadow_id ~= nil and Net.is_bot(shadow_id) then Net.remove_bot(shadow_id) end
+    if id ~= nil and Net.is_bot(id) then Net.remove_bot(id) end
   end
 
   return cleanup
@@ -294,6 +299,7 @@ function Loot.spawn_randomized_item_bot(loot_pool, item_index, area_id, x, y, z)
 end
 
 function Loot.loot_item_panel(instance, player_session, panel, destroy_items)
+  if not player_session:is_active() then return Async.create_promise(function(r) r() end) end
   local slide_time = .1
 
   local spawn_x = math.floor(panel.x) + .5
@@ -317,10 +323,19 @@ function Loot.loot_item_panel(instance, player_session, panel, destroy_items)
 
   local co = coroutine.create(function()
     Async.await(Async.sleep(slide_time))
+    if not player_session:is_active() then
+      if not instance.disposed then panel.loot = loot end
+      return
+    end
     -- The camera has finished moving. Restore input only if this short
     -- camera pan acquired the lock; preserve any turn/interaction lock.
     PlayerControl.release_capture(player_id, "liberation:loot")
     local remove_item_bot = Async.await(Loot.spawn_item_bot(loot, instance.area_id, spawn_x, spawn_y, spawn_z))
+    if not player_session:is_active() then
+      remove_item_bot()
+      if not instance.disposed then panel.loot = loot end
+      return
+    end
     if not breakable and destroy_items or not destroy_items then
       Async.await(loot.activate(instance, player_session))
       remove_item_bot()
@@ -333,6 +348,7 @@ function Loot.loot_item_panel(instance, player_session, panel, destroy_items)
 end
 
 function Loot.loot_bonus_panel(instance, player_session, panel)
+  if not player_session:is_active() then return Async.create_promise(function(r) r() end) end
   local loot_index = math.random(#Loot.BONUS_POOL)
 
   local spawn_x = math.floor(panel.x) + .5
@@ -351,6 +367,7 @@ function Loot.loot_bonus_panel(instance, player_session, panel)
       )
     )
 
+    if not player_session:is_active() then remove_item_bot(); return end
     local loot = Loot.BONUS_POOL[loot_index]
     Async.await(loot.activate(instance, player_session))
     Async.await(player_session:get_cash(panel, false))

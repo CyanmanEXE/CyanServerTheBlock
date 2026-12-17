@@ -102,6 +102,13 @@ local MENU_TYPES = {
         },
     },
 }
+-- Stock measured menus opt into vertical header compression only.
+-- No horizontal/body compression unless the caller requests it. The separate
+-- default allows slice_fit_y=false (or header_slice_fit_y=false) to restore
+-- the old header geometry without fighting a theme-specific explicit value.
+for _,def in pairs(MENU_TYPES) do
+    def.layout.default_header_slice_fit_y=true
+end
 -- Both selection styles use the same plain dynamic layout as compact_menu.
 for id,name in pairs({[6]="option_menu",[7]="settings_menu"}) do
     local L={}

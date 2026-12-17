@@ -22,6 +22,10 @@ function RefereeMenu.select_join(player_id)
     }, "FootBomb Opponent")
 end
 
+function RefereeMenu.select_waiting(player_id)
+    return OptionMenu.select(player_id, {"Cancel Match","Keep Waiting"}, "FootBomb Waiting")
+end
+
 -- The host edits both rules inside one persistent menu. Direction repeats
 -- adjust the score one point at a time; only Start Match submits the rules.
 -- No new 9-slice panels are created while the cursor/value changes.

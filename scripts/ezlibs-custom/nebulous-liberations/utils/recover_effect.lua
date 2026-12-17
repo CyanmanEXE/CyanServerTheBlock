@@ -40,7 +40,7 @@ function RecoverEffect:new(actor_id, area_wide_sfx)
 
   recover_effect.promise = Async.create_promise(function(resolve)
     Async.sleep(.5).and_then(function()
-      Net.remove_bot(recover_bot_id)
+      if recover_bot_id and Net.is_bot(recover_bot_id) then Net.remove_bot(recover_bot_id) end
       resolve()
     end)
   end)

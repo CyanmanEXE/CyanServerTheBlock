@@ -34,6 +34,9 @@ local function apply_bot_scale_after_spawn(enemy, requested_scale)
     local co = coroutine.create(function()
         for attempt = 1, 3 do
             Async.await(Async.sleep(0.1))
+            -- This closure can outlive the instance or bot. Never apply a
+            -- stale scale to a bot whose mission has already been disposed.
+            if enemy.instance and enemy.instance.disposed then return end
 
             local exists_ok, exists = pcall(Net.is_bot, enemy.id)
             if exists_ok and exists then
@@ -84,14 +87,10 @@ local function apply_bot_scale_after_spawn(enemy, requested_scale)
         })
     end)
 
-    local promise = Async.promisify(co)
-    promise:and_then(nil, function(err)
-        log:error_data("Enemy bot scale task failed", {
-            enemy_id = tostring(enemy.id),
-            scale = requested_scale,
-            error = tostring(err),
-        })
-    end)
+    -- The engine's Async promise uses dot-call listeners (and_then(fn)),
+    -- not the separate utils/async.lua colon-method contract. This task
+    -- already checks and logs its own failed attempts; no listener is needed.
+    Async.promisify(co)
 end
 
 function Enemy.from(instance, position, direction, name, spawn_options)
@@ -174,7 +173,7 @@ function Enemy.destroy(instance, enemy)
             end
         end
         Async.await(Async.sleep(hold_time - extra_explosion_time))
-        Net.remove_bot(enemy.id)
+        if Enemy.is_alive(enemy) then Net.remove_bot(enemy.id) end
         Async.await(Async.sleep(extra_explosion_time))
         if explosions and type(explosions.remove) == "function" then
             explosions:remove()

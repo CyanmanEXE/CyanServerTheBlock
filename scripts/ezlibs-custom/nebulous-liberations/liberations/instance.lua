@@ -722,6 +722,7 @@ local DARK_HOLE_SHAPE = {
 }
 
 local function liberate_panel(self, player_session)
+    if not player_session:is_active() then return end
     local player = player_session.player
     local selection = player_session.selection
     local panel = selection.root_panel
@@ -746,6 +747,7 @@ local function liberate_panel(self, player_session)
             else
                 Async.await(player:message_with_mug("A BonusPanel! What's it hiding?"))
             end
+            if not player_session:is_active() then return end
             self:remove_panel(panel)
             selection:clear()
             Async.await(Loot.loot_bonus_panel(self, player_session, panel))
@@ -756,6 +758,7 @@ local function liberate_panel(self, player_session)
             else
                 Async.await(player:message_with_mug("A Dark Hole! Begin liberation!"))
             end
+            if not player_session:is_active() then return end
             local enemy = panel.enemy
             -- Initialize the transient Dark Hole battle from its associated
             -- persistent world bot. Battle results are deliberately not written
@@ -907,7 +910,9 @@ local function liberate_panel(self, player_session)
                 terrain = encounter_data.terrain,
                 player_id = player.id,
             })
+            if not player_session:is_active() then return end
             local results = Async.await(player_session:initiate_encounter(encounter_definition.path, encounter_data))
+            if not player_session:is_active() then return end
             -- Deliberately do not synchronize Dark Hole battle results to the
             -- persistent bot. Only a battle started directly on an active bot
             -- panel may change that bot's saved HP.
@@ -938,8 +943,11 @@ local function liberate_panel(self, player_session)
             local panels = selection:get_panels()
             selection:set_include_all_liberatable_panels(false)
             Async.await(player_session:liberate_panels(panels, results))
+            if self.disposed then return end
             Async.await(Enemy.destroy(self, panel.enemy))
+            if self.disposed then return end
             Async.await(player_session:loot_panels(panels, false, false))
+            if self.disposed then return end
             self:spawn_bosses_for_cleared_dark_holes()
             -- Evaluate every Indestructible Panel against its configured Boss
             -- ID 1/2 requirements after each successful Dark Hole liberation.
@@ -951,6 +959,7 @@ local function liberate_panel(self, player_session)
             else
                 Async.await(player:message_with_mug("Let's do it! Liberate panels!"))
             end
+            if not player_session:is_active() then return end
             local enemy = self:get_enemy_at(panel.x, panel.y, panel.z)
             local data = { terrain = PanelEncounters.resolve_terrain(self, player) }
             local encounter_definition
@@ -1070,7 +1079,9 @@ local function liberate_panel(self, player_session)
                 terrain = encounter_data.terrain,
                 player_id = player.id,
             })
+            if not player_session:is_active() then return end
             local results = Async.await(player_session:initiate_encounter(encounter_definition.path, encounter_data))
+            if not player_session:is_active() then return end
             -- Synchronize before branching: survivors retain their health on
             -- both wins and losses whenever the battle engine reports them.
             local enemy_health_synced = false
@@ -1137,6 +1148,7 @@ local function liberate_panel(self, player_session)
                     enemy_y = enemy.y,
                 })
                 Async.await(Enemy.destroy(self, enemy))
+                if self.disposed then return end
                 log:debug_data("Enemy destroy complete", {
                     base_area_id = self.base_area_id,
                     instance_area_id = self.area_id,
@@ -1189,6 +1201,7 @@ local function liberate_panel(self, player_session)
                     player_id = player.id,
                 })
             end
+            if self.disposed then return end
             if enemy and enemy.is_boss then
                 local mission_complete = self:handle_boss_defeated(enemy)
                 if not mission_complete then
@@ -1394,7 +1407,7 @@ end
 
 local Mission = {}
 
-function Mission:new(base_area_id, new_area_id, players, max_order_points)
+function Mission:new(base_area_id, new_area_id, players, max_order_points, shared_instance)
     -- Liberation Tileset is configured on the Tiled "Liberation Config"
     -- object, not in the map/area custom properties.
     local liberation_tileset_path
@@ -1494,6 +1507,7 @@ function Mission:new(base_area_id, new_area_id, players, max_order_points)
     ))
     local mission = {
         area_id = new_area_id,
+        shared_instance = shared_instance,
         base_area_id = base_area_id,
         area_name = Net.get_area_name(base_area_id),
         encounter_music = configured_encounter_music,
@@ -1535,7 +1549,8 @@ function Mission:new(base_area_id, new_area_id, players, max_order_points)
         updating = false,
         needs_disposal = false,
         disposal_promise = nil,
-        honor_hp_mem = Net.get_area_custom_property(base_area_id, Constants.CustomProperties.HonorHPMem) == "true"
+        honor_hp_mem = tostring(Net.get_area_custom_property(base_area_id, Constants.CustomProperties.HonorHPMem)):lower() == "true"
+            or tostring(Net.get_area_custom_property(base_area_id, Constants.CustomProperties.HonorHPMem)) == "1"
     }
     for i = 1, Net.get_layer_count(base_area_id), 1 do
         mission.panels[i] = {}
@@ -2245,10 +2260,12 @@ function Mission:clean_up()
             self.resolve_disposal = resolve
         end)
     end
+    if self.disposed then return self.disposal_promise end
     if self.updating then
         self.needs_disposal = true
         return self.disposal_promise
     end
+    self.disposed = true
     log:info_data("Cleaning up liberation instance", {
         base_area_id = self.base_area_id,
         instance_area_id = self.area_id,
@@ -2264,7 +2281,19 @@ function Mission:clean_up()
     PanelEncounters.clear_mission_encounter_assets(self.area_id)
     Preloader.clear(self.area_id)
     EnemyConfig.clear_area(self.area_id)
-    Net.remove_area(self.area_id)
+    if self.shared_instance then
+        local ok,err=require("scripts/ezlibs-scripts/ezmapinstance").remove(self.area_id)
+        if not ok then
+            log:error_data("Liberation instance removal failed",{instance_area_id=self.area_id,error=tostring(err)})
+            self.disposed=false
+            self.needs_disposal=false
+            self.party_cleanup_retry=true
+            self.party_cleanup_retry_time=1
+            return self.disposal_promise
+        end
+    else
+        Net.remove_area(self.area_id)
+    end
     self.resolve_disposal()
     return self.disposal_promise
 end
@@ -2274,6 +2303,7 @@ function Mission:cleaning_up()
 end
 
 function Mission:begin()
+    if self.disposed or #self.players == 0 then return end
     if self.begin_started then
         log:warn_data("Ignoring duplicate liberation mission begin", {
             base_area_id = self.base_area_id,
@@ -2281,6 +2311,36 @@ function Mission:begin()
         })
         return
     end
+    -- Transfer-time ezmemory policy has already applied the avatar/map cap.
+    -- Do not assume an older save has max_health, or add HPMem a second time.
+    local starting_hp = {}
+    local function defer_start(id)
+        if not self.begin_retry_pending then
+            log:warn_data("Liberation start waiting for player health", {
+                player_id = id, instance_area_id = self.area_id,
+            })
+        end
+        self.begin_retry_pending = true
+        self.begin_retry_timer = .5
+    end
+    for _, player in ipairs(self.players) do
+        local id = player.id
+        if not Net.is_player(id) or Net.get_player_area(id) ~= self.area_id then
+            defer_start(id)
+            return
+        end
+        local hp = ezmemory.get_effective_player_health(id)
+        if not hp then defer_start(id); return end
+        starting_hp[id] = hp
+    end
+    for _, player in ipairs(self.players) do
+        local hp = starting_hp[player.id]
+        if not ezmemory.set_player_health_state(player.id, hp, hp, self.honor_hp_mem) then
+            defer_start(player.id)
+            return
+        end
+    end
+    self.begin_retry_pending = false
     self.begin_started = true
 
     local spawn = self:get_spawn_position()
@@ -2291,16 +2351,7 @@ function Mission:begin()
     for _, player in ipairs(self.players) do
         player_ids[#player_ids + 1] = player.id
         self.player_sessions[player.id] = PlayerSession:new(self, player)
-        if self.honor_hp_mem then
-            local hp = ezmemory.get_player_max_health(player.id)
-            ezmemory.set_player_max_health(player.id, hp, self.honor_hp_mem)
-            ezmemory.set_player_health(player.id, 99999)
-            start_health = ezmemory.get_player_health(player.id)
-        else
-            local hp = Net.get_player_max_health(player.id)
-            Net.set_player_health(player.id, hp)
-            start_health = hp
-        end
+        start_health = starting_hp[player.id]
         self.player_sessions[player.id].max_health = start_health
         self.player_sessions[player.id].health = start_health
         if not debug then
@@ -2377,6 +2428,27 @@ function Mission:begin()
 end
 
 function Mission:on_tick(elapsed)
+    if self.disposed then return end
+    if self.begin_retry_pending and not self.begin_started and #self.players > 0 then
+        self.begin_retry_timer = (self.begin_retry_timer or 0) - elapsed
+        self.begin_retry_elapsed = (self.begin_retry_elapsed or 0) + elapsed
+        if self.begin_retry_timer <= 0 then
+            if self.begin_retry_elapsed >= 10 then
+                log:warn_data("Liberation start health timeout; returning party to lobby", {
+                    instance_area_id = self.area_id,
+                })
+                self.begin_retry_elapsed = 0
+                self.begin_retry_timer = .5
+                local party = {}
+                for _, player in ipairs(self.players) do party[#party + 1] = player end
+                for _, player in ipairs(party) do
+                    if Net.is_player(player.id) then player:boot_to_lobby(false, self.area_name) end
+                end
+            else
+                self:begin()
+            end
+        end
+    end
     if self.begin_started and not self.updating
         and #self.players > 0 and #self.catalog_spawn_entries > 0 then
         self.catalog_refresh_timer = (self.catalog_refresh_timer or 0) - elapsed
@@ -2385,7 +2457,7 @@ function Mission:on_tick(elapsed)
             refresh_debuglib_catalog_spawns(self)
         end
     end
-    if self.begin_started and #self.players > 0
+    if self.begin_started and not self.updating and #self.players > 0
         and self.ready_count == #self.players then
         self.ready_count = 0
         take_enemy_turn(self)
@@ -2423,6 +2495,7 @@ end
 
 function Mission:handle_tile_interaction(player_id, x, y, z, button)
     local player_session = self.player_sessions[player_id]
+    if not player_session or not player_session:is_active() then return end
     local panel = self:get_panel_at(player_session.player.x, player_session.player.y, player_session.player.z)
     if panel then return end
     if button == 1 then return end
@@ -2430,6 +2503,7 @@ function Mission:handle_tile_interaction(player_id, x, y, z, button)
     PlayerControl.acquire_capture(player_id, "liberation:turn")
     local quiz_promise = player_session.player:select_mission_option({ "Pass", "Cancel" }, "Panel interaction")
     quiz_promise.and_then(function(response)
+        if not player_session:is_active() then return end
         if response == 0 then
             player_session:get_pass_turn_permission()
         elseif response == 1 then
@@ -2445,6 +2519,7 @@ end
 
 function Mission:handle_object_interaction(player_id, object_id, button)
     local player_session = self.player_sessions[player_id]
+    if not player_session or not player_session:is_active() then return end
     local panel_on_player = self:get_panel_at(player_session.player.x, player_session.player.y, player_session.player.z)
     if panel_on_player then return end
     if button == 1 then return end
@@ -2488,6 +2563,7 @@ function Mission:handle_object_interaction(player_id, object_id, button)
     if not can_liberate then
         local quiz_promise = player_session.player:select_mission_option({ "Pass", "Cancel" }, "Panel interaction")
         quiz_promise.and_then(function(response)
+            if not player_session:is_active() then return end
             if response == 0 then
                 player_session:get_pass_turn_permission()
             elseif response == 1 then
@@ -2513,6 +2589,7 @@ function Mission:handle_object_interaction(player_id, object_id, button)
         player_session.selection:select_panel(panel)
         local quiz_promise = player_session.player:select_mission_option({ "Liberation", "Pass", "Cancel" }, "Panel interaction")
         quiz_promise.and_then(function(response)
+            if not player_session:is_active() then return end
             if response == 0 then
                 liberate_panel(self, player_session)
             elseif response == 1 then
@@ -2533,6 +2610,7 @@ function Mission:handle_object_interaction(player_id, object_id, button)
     player_session.selection:select_panel(panel)
     local quiz_promise = player_session.player:select_mission_option({ "Liberation", ability.name, "Pass" }, "Panel ability")
     quiz_promise.and_then(function(response)
+        if not player_session:is_active() then return end
         if response == 0 then
             liberate_panel(self, player_session)
         elseif response == 1 then
@@ -2552,7 +2630,9 @@ function Mission:handle_object_interaction(player_id, object_id, button)
 end
 
 function Mission:handle_player_avatar_change(player_id)
-    local player = self.player_sessions[player_id].player
+    local session = self.player_sessions[player_id]
+    if not session or not session:is_active() then return end
+    local player = session.player
     log:info_data("Player avatar changed, booting to lobby", {
         base_area_id = self.base_area_id,
         instance_area_id = self.area_id,
@@ -2606,11 +2686,6 @@ function Mission:handle_player_disconnect(player_id)
         player_id = player_id,
         remaining_players = #self.players - 1,
     })
-    HPIndicators.remove_player(self, player_id)
-    if self.points_gauges[player_id] then
-        self.points_gauges[player_id]:destroy()
-        self.points_gauges[player_id] = nil
-    end
     for i, player in ipairs(self.players) do
         if player_id == player.id then
             table.remove(self.players, i)
@@ -2622,8 +2697,8 @@ function Mission:handle_player_disconnect(player_id)
     -- another exit path already detached it. Both are valid lifecycle cases.
     local session = self.player_sessions and self.player_sessions[player_id]
     if session then
-        session:handle_disconnect()
         self.player_sessions[player_id] = nil
+        session:handle_disconnect()
     else
         log:debug_data("Liberation disconnect had no active player session", {
             base_area_id = self.base_area_id,
@@ -2634,6 +2709,19 @@ function Mission:handle_player_disconnect(player_id)
     end
     if self.pending_transfer_players then
         self.pending_transfer_players[player_id] = nil
+        if not self.begin_started and #self.players > 0 and next(self.pending_transfer_players) == nil then
+            self.begin_retry_pending = true
+            self.begin_retry_timer = .5
+        end
+    end
+    -- UI cleanup must not prevent detachment or the transfer barrier update.
+    local ok, err = pcall(HPIndicators.remove_player, self, player_id)
+    if not ok then log:warn_data("Liberation HP indicator cleanup failed", {player_id=player_id,error=tostring(err)}) end
+    local gauge = self.points_gauges[player_id]
+    self.points_gauges[player_id] = nil
+    if gauge then
+        ok, err = pcall(gauge.destroy, gauge)
+        if not ok then log:warn_data("Liberation gauge cleanup failed", {player_id=player_id,error=tostring(err)}) end
     end
 end
 

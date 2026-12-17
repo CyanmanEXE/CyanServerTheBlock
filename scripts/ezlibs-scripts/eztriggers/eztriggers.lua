@@ -197,6 +197,63 @@ function eztriggers.add_rectangle_trigger(area_id, trigger_object, width, height
     return emitter
 end
 
+-- Button-qualified location triggers. Unlike Location Trigger, these never
+-- fire on entry/exit and do not need movement-tick overlap state.
+local tile_interaction_triggers = {}
+
+function eztriggers.add_tile_interaction_trigger(area_id, object, button, action)
+    if not area_id or not object or object.id == nil or type(action) ~= "function"
+        or type(button) ~= "number" then return false, "Invalid tile interaction trigger." end
+    local x, y = tonumber(object.x), tonumber(object.y)
+    local w, h = tonumber(object.width), tonumber(object.height)
+    local shape = object.data and object.data.type
+    if not x or not y or not w or not h or w <= 0 or h <= 0
+        or (shape ~= "rect" and shape ~= "ellipse") then
+        return false, "Tile interaction trigger needs a nonempty rectangle or ellipse."
+    end
+    local area = tile_interaction_triggers[area_id] or {}
+    tile_interaction_triggers[area_id] = area
+    local key = tostring(object.id)
+    if area[key] then return false, "Duplicate tile interaction trigger." end
+    area[key] = { object=object, button=button, action=action,
+        x=x, y=y, w=w, h=h, z=tonumber(object.z) or 0, shape=shape }
+    return true
+end
+
+function eztriggers.remove_tile_interaction_trigger(area_id, object_id)
+    local area = tile_interaction_triggers[area_id]
+    if area then area[tostring(object_id)] = nil end
+end
+
+function eztriggers.handle_tile_interaction(player_id, x, y, z, button)
+    if not Net.is_player(player_id) then return false end
+    local area = tile_interaction_triggers[Net.get_player_area(player_id)]
+    if not area then return false end
+    local ok, pos = pcall(Net.get_player_position, player_id)
+    if not ok or type(pos) ~= "table" or type(pos.x) ~= "number"
+        or type(pos.y) ~= "number" then return false end
+    -- Match the player's actual standing position, not a client-supplied target.
+    local matches = {}
+    for key, t in pairs(area) do
+        if t.button == button and t.z == (tonumber(pos.z) or 0) then
+            local dx, dy = pos.x-t.x, pos.y-t.y
+            local inside = dx >= 0 and dy >= 0 and dx <= t.w and dy <= t.h
+            if inside and t.shape == "ellipse" then
+                inside = ((dx-t.w/2)/(t.w/2))^2 + ((dy-t.h/2)/(t.h/2))^2 <= 1
+            end
+            if inside then matches[#matches+1] = key end
+        end
+    end
+    -- Stable precedence for overlapping regions. An action returning false
+    -- explicitly declines consumption and lets the next trigger try.
+    table.sort(matches)
+    for _, key in ipairs(matches) do
+        local t = area[key]
+        if t and t.action(player_id, t.object, button, x, y, z) ~= false then return true end
+    end
+    return false
+end
+
 function eztriggers.handle_object_interaction(player_id,object_id,button)
     --check interact triggers
     local player_area = Net.get_player_area(player_id)

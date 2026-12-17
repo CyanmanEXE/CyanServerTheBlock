@@ -22,9 +22,6 @@ end
 package.preload["scripts/ezlibs-custom/nebulous-liberations/liberations/instance"] = function()
   return {}
 end
-package.preload["scripts/ezlibs-custom/nebulous-liberations/utils/parties"] = function()
-  return {on_tick=function() end}
-end
 package.preload["scripts/ezlibs-custom/nebulous-liberations/liberations/constants"] = function()
   return {CustomProperties={}}
 end

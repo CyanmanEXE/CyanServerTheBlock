@@ -96,8 +96,16 @@ local EzMapInstance = {
     get_for_player = function() return nil end,
 }
 package.preload["scripts/ezlibs-scripts/ezmapinstance"] = function() return EzMapInstance end
+local auto_ready=true
+local pending_ready={}
+local messages={}
 package.preload["scripts/ezlibs-custom/nebulous-liberations/player"] = function()
-    return {new = function(_, id) return { id=id, disconnected=false } end}
+    return {new = function(_, id) return { id=id, disconnected=false,
+       say=function(_,msg) messages[#messages+1]=msg end,
+       question_with_mug=function() return {and_then=function(cb)
+           if auto_ready then cb(1) else pending_ready[id]=cb end
+       end} end,
+    } end}
 end
 local latest_instance
 package.preload["scripts/ezlibs-custom/nebulous-liberations/liberations/instance"] = function()
@@ -106,7 +114,7 @@ package.preload["scripts/ezlibs-custom/nebulous-liberations/liberations/instance
             area_id = area, base_area_id = base, players=players,
             pending_transfer_players = {},
             get_spawn_position = function() return {id=20,x=5.5,y=6.5,z=0} end,
-            get_next_spawn_from_object = function() return nil end,
+            get_next_spawn_from_object = function() return {id=21,x=6.5,y=6.5,z=0} end,
             get_players = function(self) return self.players end,
             clean_up = function() return {
                 and_then = function(callback) callback() end
@@ -115,11 +123,7 @@ package.preload["scripts/ezlibs-custom/nebulous-liberations/liberations/instance
         return latest_instance
     end}
 end
-local party_members
-package.preload["scripts/ezlibs-custom/nebulous-liberations/utils/parties"] = function()
-    return {find = function() return party_members and {members=party_members} end,
-        on_tick = function() end}
-end
+local EzParty=require("scripts/ezlibs-scripts/ezparty")
 package.preload["scripts/ezlibs-custom/nebulous-liberations/liberations/validation"] =
     function() return {report=function() end} end
 package.preload["scripts/ezlibs-custom/nebulous-liberations/liberations/panel_registry"] =
@@ -219,7 +223,8 @@ same(returned.x,90.5,"missing source fallback x")
 player_areas.P = "default"
 player_areas.Q = "default"
 Plugin.handle_player_request("Q")
-party_members = {"P", "Q"}
+local invite=assert(EzParty.invite("P","Q",{area_id="default"}))
+assert(EzParty.accept("Q",invite.id))
 registered_event.action(reference_npc,"P")
 same(#latest_instance.players,2,"party player count")
 remove_instance("liberation_P")
@@ -229,4 +234,23 @@ same(transfer_events[n].x,10.5,"party second return x")
 same(transfer_events[n-1].player,"P","party first return player")
 same(transfer_events[n-1].y,21.5,"party first return y")
 
-print("Mission Selector return tests passed (8 directions + solo/party/gate/fallback teardown)")
+-- Actual readiness callbacks must not transfer before all accept or after cancellation.
+local EzLobby=require("scripts/ezlibs-scripts/ezlobby")
+player_areas.P="default"; player_areas.Q="default"
+auto_ready=false
+local count=#transfer_events
+assert(not Plugin.start_game_for_player("Q","DEBUGLIB"),"guest cannot launch")
+assert(Plugin.start_game_for_player("P","DEBUGLIB"))
+assert(#transfer_events==count and EzLobby.get_for_player("P").state=="open")
+pending_ready.Q(0)
+assert(#transfer_events==count and not EzLobby.get_for_player("P"))
+assert(Plugin.start_game_for_player("P","DEBUGLIB"))
+local stale=pending_ready.Q
+EzLobby.on_tick(31)
+assert(not EzLobby.get_for_player("P"))
+stale(1); assert(#transfer_events==count)
+assert(Plugin.start_game_for_player("P","DEBUGLIB"))
+pending_ready.Q(1); assert(#transfer_events==count+2)
+remove_instance("liberation_P")
+assert(not EzLobby.get_for_player("P") and EzParty.same_party("P","Q"))
+print("Mission Selector return and readiness tests passed (8 directions + solo/party/gate/fallback teardown + decline/timeout/accept)")

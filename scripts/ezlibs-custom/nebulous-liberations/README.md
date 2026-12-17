@@ -29,7 +29,7 @@
 - [Part 18 — liberations/preloader.lua — Asset Provisioning](#part-18)
 - [Part 19 — liberations/validation.lua — Map Validation](#part-19)
 - [Part 20 — liberations/camera_sequence.lua — Camera Timing](#part-20)
-- [Part 21 — utils/parties.lua — Party Management](#part-21)
+- [Part 21 — EzParty / EzLobby — Party Management](#part-21)
 - [Part 22 — utils/*_effect.lua — Visual Effects](#part-22)
 - [Part 23 — Map Authoring Reference](#part-23)
 - [Part 24 — Asset Requirements](#part-24)
@@ -79,7 +79,7 @@
 | `liberations/preloader.lua` | `constants` |
 | `liberations/validation.lua` | `constants` |
 | `liberations/panel_registry.lua` | `constants` |
-| `utils/parties.lua` | `scripts/libs/emotes` |
+| `main.lua` (recruitment) | `scripts/ezlibs-scripts/ezparty`, `scripts/ezlibs-scripts/ezlobby`, `scripts/libs/emotes` |
 | `utils/exploding_effect.lua` | No explicit module dependencies |
 | `utils/paralyze_effect.lua` | No explicit module dependencies |
 | `utils/recover_effect.lua` | No explicit module dependencies |
@@ -150,7 +150,6 @@ scripts/
       utils/
         exploding_effect.lua
         paralyze_effect.lua
-        parties.lua
         recover_effect.lua
 ```
 
@@ -907,33 +906,15 @@ The file has no explicit `require` dependencies. Its behavior is driven by the v
 ---
 
 <a id="part-21"></a>
-## Part 21 — utils/parties.lua — Party Management
+## Part 21 — EzParty / EzLobby — Party Management
 
-`Parties` stores temporary party membership and recruitment requests in Lua tables. It does not persist parties to `ezmemory`.
+The old mission-local party store has been removed. See the [Universal Party API](../../_DOCUMENTATION/PARTY_API.md) for the current contract and migration examples.
 
-### Public API
-
-| Function | Parameters | Returns | Notes |
-|---|---|---|---|
-| `Parties.find(player_id)` | player ID | party table or `nil` | Returns `{ members = { player_id, ... } }` if the player belongs to a party. |
-| `Parties.is_in_same_party(player_a, player_b)` | two player IDs | boolean or `nil` | Returns `nil` if the first player is not in a party; otherwise true/false. |
-| `Parties.on_tick(elapsed)` | elapsed seconds | — | Advances pending recruitment request timers and refreshes request emotes. |
-| `Parties.request(requester, recruit)` | two player IDs | — | Creates a pending request and displays the request emote. |
-| `Parties.has_request(recruit, requester)` | recruit ID, requester ID | boolean | Checks for a pending request in the expected requester/recruit direction. |
-| `Parties.accept(recruit, requester)` | recruit ID, requester ID | — | Accepts a pending request and adds the recruit to the requester's party. |
-| `Parties.leave(player_id)` | player ID | — | Removes the player from their party and removes a one-member party record. |
-
-### Party behavior
-
-- Party state is in-memory only and is reset when the server restarts.
-- Recruitment requests expire after approximately five seconds, checked on a one-second tick cadence.
-- A recruit leaves any existing party before joining another party.
-- The module uses `scripts/libs/emotes` for request/accept visual feedback.
-- Mission gates start a mission for all members returned by `Parties.find(player_id)`.
-
-### Integration note
-
-The `main.lua` plugin calls `Parties.on_tick(delta_time)` from its `on_tick` hook. If the plugin is not included in ezlibs' event fan-out, neither party timers nor mission hooks will advance.
+- `EzParty` owns social membership, invitations, leadership and reconnect grace.
+- `EzLobby` owns a mission readiness reservation. The leader selects a mission; all other members must confirm the existing question dialog.
+- The mission roster is a snapshot at launch, never a mutable party array.
+- Party membership survives mission completion; disconnecting removes the active mission session but preserves the social seat temporarily if a stable identity is available.
+- The map instance is bound to the lobby and releases its reservation on removal. Before transfer the mission verifies enough unique authored spawn points exist.
 
 ---
 
@@ -1164,7 +1145,7 @@ These are source-level corrections. They still require validation in the target 
 | Concrete enemies | `liberations/enemies/*.lua` |
 | Asset provisioning | `liberations/preloader.lua` |
 | Map validation | `liberations/validation.lua` |
-| Party state and recruitment | `utils/parties.lua` |
+| Party state and recruitment | `ezlibs-scripts/ezparty.lua`, `ezlibs-scripts/ezlobby.lua` |
 | Explosion/paralysis/recovery effects | `utils/*_effect.lua` |
 | Shared player memory and health | `scripts/ezlibs-scripts/ezmemory.lua` |
 | Shared helper functions | `scripts/ezlibs-scripts/helpers.lua` |

@@ -1,0 +1,249 @@
+-- Real EzParty/EzLobby and button-qualified eztriggers, deterministic native UI mocks.
+local areas, pos, properties, objects, pending, busy, notices, callbacks, events = {}, {}, {}, {}, {}, {}, {}, {}, {}
+for _, id in ipairs({"A","B","C","D","E","F","G","H","I","J","K","L"}) do
+    areas[id] = "hub"; pos[id] = {x=1,y=1,z=0}
+end
+properties.hub = {["Party Area"]="true"}
+local logger = setmetatable({}, {__index=function() return function() end end})
+logger.register_subsystem=function() return logger end
+logger.for_area=function() return logger end
+package.loaded["scripts/logger/logger"] = {register=function() return logger end}
+package.loaded["scripts/ezlibs-scripts/helpers"] = {}
+package.loaded["scripts/ezlibs-scripts/object_registry"] = {
+    register_handler=function(t, cb, cache) callbacks[t] = {cb=cb,cache=cache} end
+}
+Net = {
+    is_player=function(p) return areas[p] ~= nil end,
+    get_player_area=function(p) assert(areas[p]); return areas[p] end,
+    get_player_secret=function(p) return "id:"..p end,
+    get_player_name=function(p) return p end,
+    get_player_position=function(p) return pos[p] end,
+    get_area_custom_properties=function(a) return properties[a] or {} end,
+    get_object_by_id=function(a,id) return (objects[a] or {})[id] end,
+    is_player_battling=function(p) return busy[p] == true end,
+    is_player_in_widget=function(p) return pending[p] ~= nil end,
+    exclusive_player_emote=function() end,
+    on=function(_, e, cb) events[e] = events[e] or {}; table.insert(events[e],cb) end,
+}
+-- Model await with actual coroutine suspension and independent native responses.
+local active
+Async = {
+    promisify=function(co)
+        local previous = active; active = co
+        local ok, err = coroutine.resume(co); active = previous
+        assert(ok,err)
+        return co
+    end,
+    message_player=function(id,text) return {id=id,kind="message",text=text} end,
+    quiz_player=function(id,...) return {id=id,kind="quiz",options={...}} end,
+    await=function(w)
+        assert(not pending[w.id], "duplicate native widget")
+        w.co=active; assert(w.co)
+        pending[w.id]=w
+        if w.kind=="message" then notices[#notices+1]=w.text end
+        return coroutine.yield()
+    end
+}
+local function respond(pid, result)
+    local w=assert(pending[pid],"no widget for "..pid)
+    pending[pid]=nil
+    local previous=active; active=w.co
+    local ok,err=coroutine.resume(w.co,result); active=previous; assert(ok,err)
+end
+local function close(pid) assert(pending[pid].kind=="message"); respond(pid,0) end
+local function choice(pid,value) assert(pending[pid].kind=="quiz"); respond(pid,value) end
+local function msg(pid, fragment)
+    assert(pending[pid] and pending[pid].kind=="message" and pending[pid].text:find(fragment,1,true),
+        "expected message "..fragment.." got "..tostring(pending[pid] and pending[pid].text))
+end
+local P=require("scripts/ezlibs-scripts/ezparty")
+local L=require("scripts/ezlibs-scripts/ezlobby")
+local I=require("scripts/ezlibs-scripts/ezparty-interactions")
+local T=require("scripts/ezlibs-scripts/eztriggers/eztriggers")
+local npc_event
+I.register({add_event=function(e) npc_event=e end, get_dialogue_mugshot=function() return {texture_path="x",animation_path="y"} end})
+assert(npc_event.name=="Party Recruitment")
+assert(callbacks["Party Recruitment Board"].cache==false)
+assert(I.is_party_area("hub") and not I.is_party_area("other"))
+I.enable_area("legacy",{tile=true})
+assert(I.is_party_area("legacy"))
+properties.legacy={["Party Area"]=false,["Party Tile Prompt"]=false}
+assert(not I.is_party_area("legacy"))
+assert(not I.handle_actor_interaction("A","B",1))
+pos.B.x=10
+assert(not I.handle_actor_interaction("A","B",0),"remote actor")
+pos.B.x=1
+assert(I.handle_actor_interaction("A","B",0))
+msg("A","Recruit B")
+-- Repeated A cannot create a concurrent textbox.
+assert(I.handle_actor_interaction("A","B",0))
+close("A"); choice("A",0); msg("A","Invitation sent"); close("A")
+local invite=assert(P.get_invite("A","B"))
+assert(P.get_for_player("A").visibility=="private")
+assert(I.handle_actor_interaction("B","A",0)); close("B"); choice("B",0)
+msg("B","Party joined"); close("B")
+assert(P.same_party("A","B"))
+assert(not P.get_invite("A","B"))
+-- Make the private party discoverable using the NPC; no Party Area needed.
+areas.A="other"; areas.B="other"
+assert(npc_event.action({}, "A", {})); choice("A",1); msg("A","Recruitment open"); close("A")
+assert(P.get_for_player("A").visibility=="public")
+areas.C="other"
+assert(#I.list_joinable("C")==1)
+assert(#I.list_joinable("D")==0,"remote parties not visible")
+-- Rectangle trigger only from standing position + A, not walking, not on other floor.
+local rect={id=10,x=0,y=0,z=0,width=3,height=3,data={type="rect"}}
+callbacks["Party Recruitment Trigger"].cb("other",rect)
+assert(not T.handle_tile_interaction("C",1,1,0,1))
+pos.C.z=1; assert(not T.handle_tile_interaction("C",1,1,0,0)); pos.C.z=0
+pos.C.x=4; assert(not T.handle_tile_interaction("C",1,1,0,0)); pos.C.x=1
+assert(T.handle_tile_interaction("C",99,99,0,0)); choice("C",0); msg("C","A's party"); close("C")
+-- Fill or close party while a player is viewing the stale entry.
+assert(P.set_visibility("A","private")); choice("C",0); msg("C","no longer available"); close("C")
+assert(not P.get_for_player("C")); assert(P.set_visibility("A","public"))
+-- Board target validated by ID, actual type, floor, and distance.
+local board={id=11,type="Party Recruitment Board",x=1,y=1,z=0,width=1,height=1}
+objects.other={[11]=board}
+callbacks["Party Recruitment Board"].cb("other",board)
+assert(not I.handle_object_interaction("C",99,0))
+assert(not I.handle_object_interaction("C",11,1))
+pos.C.x=20; assert(I.handle_object_interaction("C",11,0)); assert(not pending.C); pos.C.x=1
+assert(I.handle_object_interaction("C",11,0)); choice("C",0); close("C"); choice("C",0); close("C")
+assert(P.same_party("A","C"))
+-- Activity reservations hide a party even if only one member is reserved.
+local l=assert(L.create("test",{min_players=1,max_players=4,area_id="other"}))
+assert(L.join(l.id,"B"))
+areas.D="other"; assert(#I.list_joinable("D")==0)
+assert(L.finish(l.id,"test complete"))
+assert(#I.list_joinable("D")==1)
+-- Transfer during a pending prompt invalidates the response.
+assert(I.prompt("D")); choice("D",0); close("D")
+areas.D="hub"; I.handle_player_transfer("D"); choice("D",0)
+assert(not P.get_for_player("D") and not pending.D)
+-- Create public via board/tile; no automatic switching.
+assert(I.prompt("D")); choice("D",1); close("D")
+assert(P.get_for_player("D").visibility=="public")
+assert(I.prompt("D")); choice("D",0); close("D"); choice("D",0); close("D")
+assert(not P.get_for_player("D"))
+-- Private invite can be accepted through a recruitment point.
+assert(P.invite("F","G",{area_id="hub",seconds=1}))
+assert(I.prompt("G")); choice("G",0); msg("G","Invitation"); close("G")
+P.on_tick(2); choice("G",0); msg("G","no longer available"); close("G")
+assert(not P.get_for_player("G"))
+assert(P.invite("F","G",{area_id="hub"}))
+assert(I.prompt("G")); choice("G",0); close("G"); choice("G",0); close("G")
+assert(P.same_party("F","G"))
+-- Full parties, busy players, and disconnects cannot join or create.
+assert(P.create("H",{visibility="public",max_members=1}))
+assert(#I.list_joinable("I")==0)
+busy.I=true; assert(not I.prompt("I")); busy.I=nil
+assert(I.prompt("I")); areas.I=nil; I.handle_player_disconnect("I"); choice("I",1)
+assert(not P.get_for_player("I"))
+-- Whole-area legacy fallback optional; configured regions take precedence.
+assert(not I.handle_tile_interaction("J",1,1,0,0))
+areas.J="legacy"; properties.legacy={}; assert(I.handle_tile_interaction("J",1,1,0,0))
+choice("J",2)
+-- Generic ellipse button trigger: no movement activation, no wrong button.
+local triggered=0
+local ellipse={id=99,x=0,y=0,width=2,height=2,z=0,data={type="ellipse"}}
+assert(T.add_tile_interaction_trigger("hub",ellipse,2,function() triggered=triggered+1 end))
+pos.K.x=0; pos.K.y=0; assert(not T.handle_tile_interaction("K",1,1,0,2))
+pos.K.x=1; pos.K.y=1; assert(not T.handle_tile_interaction("K",1,1,0,0))
+assert(T.handle_tile_interaction("K",1,1,0,2)); assert(triggered==1)
+T.remove_tile_interaction_trigger("hub",99)
+assert(not T.handle_tile_interaction("K",1,1,0,2))
+print("PASS: four recruitment routes, private invites, public discovery, visibility, proximity, activity exclusion, stale response guards, full parties, and rectangle/ellipse A-trigger geometry")
+
+-- Gate-linked Party Area Trigger regression coverage.
+local G=require("scripts/ezlibs-custom/nebulous-liberations/liberations/gate_party")
+local Cache=require("scripts/ezlibs-scripts/ezcache")
+for _,id in ipairs({"M","N","O","Q","R","S","T","U","V","W"}) do
+    areas[id]="regional"; pos[id]={x=12,y=12,z=3}
+end
+local region={id=100,type="Party Area Trigger",x=10,y=10,z=3,width=9,height=9,data={type="rect"},
+    custom_properties={["Party Tile Prompt"]="true"}}
+local other_region={id=101,class="Party Area Trigger",x=30,y=30,z=3,width=9,height=9,data={type="rect"}}
+local no_tile={id=102,type="Party Area Trigger",x=50,y=50,z=3,width=9,height=9,data={type="rect"},
+    custom_properties={["Party Tile Prompt"]=false}}
+local wrong={id=103,type="Party Recruitment Trigger",x=10,y=10,z=3,width=9,height=9,data={type="rect"}}
+objects.regional={[100]=region,[101]=other_region,[102]=no_tile,[103]=wrong}
+assert(callbacks["Party Area Trigger"] and callbacks["Party Area Trigger"].cache ~= false)
+callbacks["Party Area Trigger"].cb("regional",region)
+assert(not I.is_player_in_party_area("M"),"unreferenced metadata must not activate regional recruitment")
+-- Model object_registry caching the metadata before asynchronous Liberation initialization.
+Cache.cache.regional={["100"]=region}
+objects.regional[100]=nil
+local function gate(ref,whole)
+    return {type="Liberation Gate",custom_properties={["Party Area Trigger"]=ref,["Party Area"]=whole}}
+end
+assert(G.configure("regional",gate("100",true))=="region","reference wins when both modes set")
+assert(not I.is_party_area("regional"),"region must not enable whole area")
+assert(G.configure("regional",gate(100,false))=="region","duplicate reference is idempotent")
+assert(G.configure("regional",gate(101,false))=="region")
+assert(G.configure("regional",gate(102,false))=="region")
+local mode,err=G.configure("regional",gate(103,true))
+assert(mode=="none" and err and not I.is_party_area("regional"),"wrong class fails closed")
+mode,err=G.configure("regional",gate(999,true))
+assert(mode=="none" and err and not I.is_party_area("regional"),"missing reference fails closed")
+assert(G.configure("regional",gate("0",false))=="none")
+assert(G.configure("wide",gate(0,"true"))=="area")
+assert(I.is_party_area("wide"))
+areas.W="wide"; assert(I.handle_tile_interaction("W",1,1,0,0)); choice("W",2)
+properties.wide={["Party Area"]=false,["Party Tile Prompt"]=false}
+assert(not I.is_party_area("wide") and not I.handle_tile_interaction("W",1,1,0,0))
+-- True 9x9 half-open bounds and elevation.
+pos.M.x=19; assert(not I.is_player_in_party_area("M") and not T.handle_tile_interaction("M",12,12,3,0))
+pos.M.x=18.999; assert(I.is_player_in_party_region("M",100))
+pos.M.x=12; pos.M.z=2; assert(not I.is_player_in_party_area("M") and not T.handle_tile_interaction("M",12,12,3,0))
+pos.M.z=3
+pos.N.x=9.5; pos.M.x=10.5
+assert(not I.handle_actor_interaction("M","N",0),"nearby actor just outside boundary")
+pos.M.x=12; pos.N.x=12
+assert(I.handle_actor_interaction("M","N",0)); close("M")
+pos.N.x=20; choice("M",0); msg("M","Recruitment details changed"); close("M")
+assert(not P.get_invite("M","N"),"actor left while confirmation open")
+pos.N.x=12
+assert(I.handle_actor_interaction("M","N",0)); close("M"); choice("M",0); close("M")
+local regional_invite=assert(P.get_invite("M","N"))
+assert(regional_invite.recruitment_region_id=="100")
+-- Inside different regions on same map: invite is not discoverable.
+pos.N.x=31; pos.N.y=31
+assert(T.handle_tile_interaction("N",31,31,3,0)); choice("N",0); msg("N","No available parties"); close("N")
+local emitted=0
+Net.exclusive_player_emote=function(viewer,actor,value) if viewer=="N" and actor=="M" then emitted=emitted+1 end end
+I.on_tick(1); assert(emitted==0)
+pos.N.x=12; pos.N.y=12; I.on_tick(1); assert(emitted==1)
+-- Region-bound invite revalidated even through a regular unscoped point.
+assert(I.prompt("N")); choice("N",0); msg("N","Invitation"); close("N")
+pos.M.x=21; choice("N",0); msg("N","no longer available"); close("N")
+assert(not P.get_for_player("N")); pos.M.x=12
+assert(T.handle_tile_interaction("N",0,0,3,0)); choice("N",0); close("N"); choice("N",0); close("N")
+assert(P.same_party("M","N"))
+assert(P.set_visibility("M","public"))
+pos.O.x=31; pos.O.y=31
+assert(#I.list_joinable("O","101")==0)
+pos.O.x=12; pos.O.y=12
+assert(#I.list_joinable("O","100")==1)
+assert(T.handle_tile_interaction("O",0,0,3,0)); choice("O",0); close("O")
+pos.M.x=31; pos.M.y=31
+choice("O",0); msg("O","no longer available"); close("O")
+assert(not P.get_for_player("O")); pos.M.x=12; pos.M.y=12
+-- Leaving the region during a prompt cannot create a party or change membership.
+assert(T.handle_tile_interaction("O",0,0,3,0)); pos.O.x=20; choice("O",1)
+assert(not P.get_for_player("O") and not pending.O)
+-- Actor-only region allows direct recruitment but does not intercept the tile A.
+pos.Q.x=51; pos.Q.y=51; pos.R.x=51; pos.R.y=51
+assert(I.is_player_in_party_region("Q","102"))
+assert(not T.handle_tile_interaction("Q",51,51,3,0))
+assert(I.handle_actor_interaction("Q","R",0)); close("Q"); choice("Q",1)
+-- Overlap: only one prompt; both actors may share either region.
+local overlap={id=104,type="Party Area Trigger",x=17,y=10,z=3,width=9,height=9,data={type="rect"}}
+assert(I.register_party_area("regional",overlap))
+pos.S.x=18; pos.S.y=12; pos.T.x=19; pos.T.y=12
+assert(T.handle_tile_interaction("S",18,12,3,0)); choice("S",2)
+assert(I.handle_actor_interaction("S","T",0)); close("S"); choice("S",1)
+assert(I.unregister_party_area("regional",104))
+assert(not I.handle_actor_interaction("S","T",0))
+-- Established social membership survives exiting the region.
+pos.N.x=40; assert(P.same_party("M","N"))
+print("PASS: gate modes, cached references, invalid/duplicate refs, exact regional geometry, scoped invitations/listing/emotes, boundary/overlap/actor-only behavior")

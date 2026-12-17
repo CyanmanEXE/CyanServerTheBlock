@@ -608,13 +608,42 @@ local function same_number(a, b)
     return tonumber(a) == tonumber(b)
 end
 
+-- Fit one axis independently. Work with the *shared* snapped boundaries:
+-- at least one pixel for each border, and the requested middle-region space.
+-- Never enlarge a border beyond its normal scale just to fill the rectangle.
+local function fit_nine_axis(origin, size, leading, trailing, fit, min_inner)
+    local first, last = round(origin), round(origin + size)
+    local a, b = round(origin + leading), round(origin + size - trailing)
+    if not fit then
+        if size - leading - trailing <= 0 then return nil end
+        return {first, a, b, last}
+    end
+
+    local span = last - first
+    local reserve = tonumber(min_inner) or 1
+    if reserve ~= reserve or reserve == math.huge or reserve == -math.huge then return nil end
+    reserve = math.max(1, math.ceil(reserve))
+    local budget = span - reserve
+    if budget < 2 then return nil end
+
+    local before = math.max(1, a - first)
+    local after = math.max(1, last - b)
+    if before + after > budget then
+        -- Preserve relative border proportions, including asymmetric atlases.
+        before = math.max(1, math.min(budget - 1, round(budget * leading / (leading + trailing))))
+        after = budget - before
+    end
+    return {first, first + before, last - after, last}
+end
+
 function SlicedSprite.draw9(player_id, logical_id, x, y, width, height, style, options)
     options = options or {}
     x = tonumber(x)
     y = tonumber(y)
     width = tonumber(width)
     height = tonumber(height)
-    if not x or not y or not width or width <= 0 or not height or height <= 0 then
+    local function finite(v) return v and v == v and v > -math.huge and v < math.huge end
+    if not finite(x) or not finite(y) or not finite(width) or width <= 0 or not finite(height) or height <= 0 then
         return fail("x, y, width, and height must be valid numbers; width/height must be positive")
     end
 
@@ -642,36 +671,29 @@ function SlicedSprite.draw9(player_id, logical_id, x, y, width, height, style, o
     end
 
     local border_scale = tonumber(options.scale) or 1
-    if border_scale <= 0 then
-        return fail("options.scale must be positive")
+    local scale_x = tonumber(options.scale_x) or border_scale
+    local scale_y = tonumber(options.scale_y) or border_scale
+    local function valid_scale(v)
+        return v > 0 and v < math.huge
+    end
+    if not valid_scale(border_scale) or not valid_scale(scale_x) or not valid_scale(scale_y) then
+        return fail("options.scale, scale_x, and scale_y must be positive finite numbers")
     end
 
-    local left_width = parts.top_left.width * border_scale
-    local right_width = parts.top_right.width * border_scale
-    local top_height = parts.top_left.height * border_scale
-    local bottom_height = parts.bottom_left.height * border_scale
-    local inner_width = width - left_width - right_width
-    local inner_height = height - top_height - bottom_height
-
-    if inner_width <= 0 or inner_height <= 0 then
-        return fail("target width/height is too small for the fixed 9-slice borders")
+    -- Existing edge stretching is unchanged. Opt-in fit_x/fit_y additionally
+    -- let the corresponding fixed borders compress to make room for content.
+    -- Corners share both axes with their neighbors so no gaps are introduced.
+    local fit_x, fit_y = options.fit_x == true, options.fit_y == true
+    local xb = fit_nine_axis(x, width, parts.top_left.width * scale_x,
+        parts.top_right.width * scale_x, fit_x, options.min_inner_width)
+    local yb = fit_nine_axis(y, height, parts.top_left.height * scale_y,
+        parts.bottom_left.height * scale_y, fit_y, options.min_inner_height)
+    if not xb or not yb then
+        return fail("target width/height is too small for the 9-slice borders and requested inner size")
     end
 
-    local signature = nine_signature(parts)
-    local instance = begin_instance(player_id, logical_id, signature, NINE_ORDER)
-
-    -- Snap the shared slice boundaries, not each slice independently. With
-    -- fractional scales (for example 1.5x), independently rounded positions
-    -- and fractional widths can leave one-pixel seams between neighboring
-    -- sprites. Every adjacent slice now uses the exact same integer boundary.
-    local x0 = round(x)
-    local x1 = round(x + left_width)
-    local x2 = round(x + width - right_width)
-    local x3 = round(x + width)
-    local y0 = round(y)
-    local y1 = round(y + top_height)
-    local y2 = round(y + height - bottom_height)
-    local y3 = round(y + height)
+    local x0, x1, x2, x3 = table.unpack(xb)
+    local y0, y1, y2, y3 = table.unpack(yb)
 
     local rectangles = {
         top_left     = { x0, y0, x1 - x0, y1 - y0 },
@@ -706,11 +728,14 @@ function SlicedSprite.draw9(player_id, logical_id, x, y, width, height, style, o
     for _, name in ipairs(NINE_ORDER) do
         local rect = rectangles[name]
         local grid = grid_positions[name]
-        if grid[1] > 1 then
+        local prev_w = grid[1] == 2 and (x1 - x0) or (x2 - x1)
+        local prev_h = grid[2] == 2 and (y1 - y0) or (y2 - y1)
+        -- A compressed one-pixel slice cannot afford to be covered by overlap.
+        if grid[1] > 1 and (not fit_x or prev_w > seam_overlap) then
             rect[1] = rect[1] - seam_overlap
             rect[3] = rect[3] + seam_overlap
         end
-        if grid[2] > 1 then
+        if grid[2] > 1 and (not fit_y or prev_h > seam_overlap) then
             rect[2] = rect[2] - seam_overlap
             rect[4] = rect[4] + seam_overlap
         end
@@ -719,6 +744,9 @@ function SlicedSprite.draw9(player_id, logical_id, x, y, width, height, style, o
             return fail("rounded 9-slice dimensions are too small for the selected scale")
         end
     end
+
+    local signature = nine_signature(parts)
+    local instance = begin_instance(player_id, logical_id, signature, NINE_ORDER)
 
     for i, name in ipairs(NINE_ORDER) do
         local rect = rectangles[name]

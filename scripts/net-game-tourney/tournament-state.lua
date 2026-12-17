@@ -3,6 +3,7 @@
 -- All mutation of tournament state must go through this module.
 
 local State = {}
+local EzLobby = require("scripts/ezlibs-scripts/ezlobby")
 
 -- Core tables
 local tournaments = {}             -- tournament_id -> tournament table
@@ -70,6 +71,8 @@ function State.delete_tournament(id)
     tournament_npcs.cleanup_tournament_npcs(id)
 
     tournaments[id] = nil
+    local lobby=EzLobby.get(tournament.config.lobby_id)
+    if lobby and lobby.state=="active" then EzLobby.finish(lobby.id,"tournament_deleted") end
 end
 
 function State.get_all_tournaments()
@@ -99,6 +102,12 @@ function State.add_participant(tournament_id, participant_data)
         end
     end
 
+    if participant_data.type=="player" then
+        local lobby,role=EzLobby.get_for_player(participant_data.id)
+        if not lobby or lobby.id~=tournament.config.lobby_id or role~="player" or lobby.state~="launching" then
+            return false,"Player is not admitted to the launching lobby"
+        end
+    end
     if participant_data.type == "player" and player_tournaments[participant_data.id] then
         return false, "Player already in a tournament"
     end
@@ -377,6 +386,8 @@ function State.add_spectator(tournament_id, player_id, name)
     local tournament = tournaments[tournament_id]
     if not tournament then return false end
 
+    local lobby, role=EzLobby.get_for_player(player_id)
+    if not lobby or lobby.id~=tournament.config.lobby_id or role~="spectator" then return false,"Spectator not admitted" end
     tournament.spectators[player_id] = {
         id = "spectator:" .. tostring(player_id),
         type = "spectator",
@@ -392,6 +403,7 @@ function State.remove_spectator(tournament_id, player_id)
     local tournament = tournaments[tournament_id]
     if not tournament then return false end
     tournament.spectators[player_id] = nil
+    if tournament.config.lobby_id then EzLobby.leave(tournament.config.lobby_id,player_id,"spectator_left") end
     return true
 end
 

@@ -132,6 +132,7 @@ local normalize_rows, row_selectable, first_selectable, next_selectable, ensure_
 local Renderer = require("scripts/net-games/menuAPI/renderer")(cfg)
 local full_draw, cleanup = Renderer.draw, Renderer.cleanup
 local Dynamic = require("scripts/net-games/menuAPI/layouts/dynamic")
+local PanelFit = require('scripts/net-games/menuAPI/layouts/slice_fit')
 local function invoke(fn, ...)
     if not fn then return true end
     local ok, result = pcall(fn, ...)
@@ -272,6 +273,11 @@ function MenuAPI.open(player_id, spec)
         if spec[k]~=nil and st.slice_config[k]==nil then st.slice_config[k]=spec[k] end
     end
     local C=st.slice_config
+    -- All three configuration entry points preserve explicit false overrides.
+    for _,k in ipairs(PanelFit.keys) do
+        if spec[k]~=nil and C[k]==nil then C[k]=spec[k] end
+        if C[k]~=nil then layout[k]=C[k] end
+    end
     if spec.theme=="liberation" and type_id<6 then
         layout.anchor=layout.anchor or "bottom_right"
         if layout.counter==nil then layout.counter=true end

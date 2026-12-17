@@ -4515,9 +4515,9 @@ The caller must validate its spawn object, initialize game-specific state, and d
 
 ### Host and party behavior
 
-The utility does not create parties and does not assume that all games use the same party system. It stores the ordered `player_ids` provided by the caller. If `host_id` is omitted, the first supplied player becomes host. When the currently recorded host is unregistered, the first remaining member becomes host. A caller can override this behavior by calling `set_host`.
+The utility does not create social parties. EzParty manages social membership and EzLobby manages activity reservations. It stores the ordered `player_ids` provided by the caller. If `host_id` is omitted, the first supplied player becomes host. When the currently recorded host is unregistered, the first remaining member becomes host. A caller can override this behavior by calling `set_host`.
 
-For Nebulous Liberations, `utils/parties.lua` stores party members in order. The first member is the implicit leader, so the integration passes the first active party member as `host_id`. This is an explicit record in the map-instance registry; it does not add a host property to the existing party table.
+The universal party update replaces the old Liberation party utility with [EzParty and EzLobby](../_DOCUMENTATION/PARTY_API.md). Liberations and FootBomb launch from explicit admitted roster snapshots. A cloned area can be bound to its owning lobby using `lobby_id`; Runner floors use non-owning `session_id` so replacing a floor does not close the run. The map registry is not the social party authority.
 
 ### Lifecycle and important limitations
 

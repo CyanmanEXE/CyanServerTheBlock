@@ -13,6 +13,7 @@ local function static_shape_generator(offset_x, offset_y, shape)
 end
 
 local function liberate_and_loot(instance, player_session, results, remove_traps, destroy_items)
+    if not player_session:is_active() then return end
     local panels = player_session.selection:get_panels()
     player_session:liberate_and_loot_panels(panels, results, remove_traps, destroy_items).and_then(function()
         player_session:complete_turn()
@@ -20,6 +21,7 @@ local function liberate_and_loot(instance, player_session, results, remove_traps
 end
 
 local function panel_search(instance, player_session, results, remove_traps, destroy_items)
+    if not player_session:is_active() then return end
     local panels = player_session.selection:get_panels()
     player_session:loot_panels(panels, remove_traps, destroy_items).and_then(function()
         player_session:complete_turn()
@@ -75,6 +77,7 @@ end
 
 local function battle_to_liberate_and_loot(instance, player_session, r, remove_traps, destroy_items)
     initiate_encounter(instance, player_session).and_then(function(results)
+        if not player_session:is_active() then return end
         log:info_data("Ability encounter results", {
             base_area_id = instance.base_area_id,
             instance_area_id = instance.area_id,

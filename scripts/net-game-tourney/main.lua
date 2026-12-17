@@ -36,12 +36,6 @@ Net:on("battle_results", function(event)
     end
 end)
 
-Net:on("player_area_transfer", function(event)
-    if event and event.player_id then
-        TournamentManager.handle_player_area_transfer(event.player_id)
-    end
-end)
-
 Net:on("player_disconnect", function(event)
     if not event or not event.player_id then return end
 

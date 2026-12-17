@@ -50,6 +50,35 @@ end
 
 local PlayerSession = {}
 
+local function settled(value)
+    return Async.create_promise(function(resolve) resolve(value) end)
+end
+
+-- A session remains valid only while it is attached to this exact mission,
+-- the connection exists, and the player is still in its cloned area.
+function PlayerSession:is_active()
+    if self.disconnected or self.player.disconnected or self.instance.disposed then return false end
+    local id = self.player.id
+    if self.instance.player_sessions[id] ~= self then return false end
+    if type(Net.is_player) == "function" and not Net.is_player(id) then return false end
+    if type(Net.get_player_area) == "function" and Net.get_player_area(id) ~= self.instance.area_id then return false end
+    return true
+end
+
+local function cancelled_battle(session)
+    return {success=false, cancelled=true, reason=BattleReason.DRAW,
+        missing_battle_results=true, ran=false, enemies={}, health=session.health}
+end
+
+local function sync_hp(session)
+    if not session:is_active() then return false end
+    if not ezmemory.set_player_health_state(session.player.id, session.max_health, session.health) then
+        return false
+    end
+    HPIndicators.update_player_hp(session.instance, session.player.id, session.health)
+    return true
+end
+
 function PlayerSession:new(instance, player)
     local player_session = {
         instance = instance,
@@ -73,6 +102,7 @@ function PlayerSession:new(instance, player)
 end
 
 function PlayerSession:emote_state()
+    if not self:is_active() then return end
     if self.player:is_battling() then
         Net.set_player_emote(self.player.id, Emotes.PVP)
     elseif self.invincible then
@@ -85,9 +115,11 @@ function PlayerSession:emote_state()
 end
 
 function PlayerSession:get_ability_permission()
+    if not self:is_active() then return end
     local question_promise = self.player:question_with_mug(self.ability.question)
     question_promise.and_then(function(response)
-        if response == 0 then
+        if not self:is_active() then return end
+        if response ~= 1 then
             self.selection:clear()
             PlayerControl.release_capture(self.player.id, "liberation:turn")
             return
@@ -102,6 +134,8 @@ function PlayerSession:get_ability_permission()
                 ability_cost = self.ability.cost,
                 order_points = self.instance.order_points,
             })
+            self.selection:clear()
+            PlayerControl.release_capture(self.player.id, "liberation:turn")
             return
         end
         self.instance:set_order_points(self.instance.order_points - self.ability.cost)
@@ -119,13 +153,15 @@ function PlayerSession:get_ability_permission()
 end
 
 function PlayerSession:get_pass_turn_permission()
+    if not self:is_active() then return end
     local question = "End without doing anything?"
     if self.health < self.max_health then
         question = "Recover HP?"
     end
     local question_promise = self.player:question_with_mug(question)
     question_promise.and_then(function(response)
-        if response == 0 then
+        if not self:is_active() then return end
+        if response ~= 1 then
             PlayerControl.release_capture(self.player.id, "liberation:turn")
         elseif response == 1 then
             self:pass_turn()
@@ -134,22 +170,30 @@ function PlayerSession:get_pass_turn_permission()
 end
 
 function PlayerSession:initiate_encounter(encounter_path, data)
+    if not self:is_active() then return settled(cancelled_battle(self)) end
     return Async.create_promise(function(resolve)
         self.player:initiate_encounter(encounter_path, data).and_then(function(results)
+            if not self:is_active() or (type(results) == "table" and results.cancelled) then
+                resolve(cancelled_battle(self))
+                return
+            end
             -- Exit/disconnect fallbacks may have no health, emotion, or reason.
             -- Never replace stored HP with nil or silently award a victory.
             if type(results) ~= "table" then
                 results = { reason = BattleReason.DRAW, missing_battle_results = true }
             end
+            local previous_health = self.health
             local reported_health = tonumber(results.health)
             if reported_health and reported_health == reported_health
                 and reported_health ~= math.huge and reported_health ~= -math.huge then
                 self.health = math.max(0, math.min(reported_health, self.max_health))
             end
             results.health = self.health
-            HPIndicators.update_player_hp(self.instance, self.player.id, self.health)
-            ezmemory.set_player_max_health(self.player.id, self.max_health, true)
-            ezmemory.set_player_health(self.player.id, self.health)
+            if not sync_hp(self) then
+                self.health = previous_health
+                resolve(cancelled_battle(self))
+                return
+            end
             if results.emotion ~= nil then
                 Net.set_player_emotion(self.player.id, results.emotion)
             end
@@ -202,11 +246,13 @@ function PlayerSession:initiate_encounter(encounter_path, data)
 end
 
 function PlayerSession:heal(amount)
+    if not self:is_active() then return settled() end
     local previous_health = self.health
     self.health = math.min(math.ceil(self.health + amount), self.max_health)
-    ezmemory.set_player_max_health(self.player.id, self.max_health, true)
-    ezmemory.set_player_health(self.player.id, self.health)
-    HPIndicators.update_player_hp(self.instance, self.player.id, self.health)
+    if not sync_hp(self) then
+        self.health = previous_health
+        return settled()
+    end
     if previous_health < self.health then
         log:debug_data("Player healed", {
             base_area_id = self.instance.base_area_id,
@@ -253,6 +299,7 @@ local function guard_is_covering_target(instance, target_session)
 end
 
 function PlayerSession:hurt(amount, attacker)
+    if not self:is_active() then return end
     if self.invincible or self.health == 0 or amount <= 0 then return end
 
     -- Guard only negates damage caused by boss and special-encounter enemies.
@@ -277,10 +324,9 @@ function PlayerSession:hurt(amount, attacker)
     end
 
     Net.play_sound_for_player(self.player.id, "/server/assets/ezlibs-custom/nebulous-liberations/sound effects/hurt.ogg")
+    local previous_health = self.health
     self.health = math.max(math.ceil(self.health - amount), 0)
-    ezmemory.set_player_max_health(self.player.id, self.max_health, true)
-    ezmemory.set_player_health(self.player.id, self.health)
-    HPIndicators.update_player_hp(self.instance, self.player.id, self.health)
+    if not sync_hp(self) then self.health = previous_health; return end
     log:debug_data("Player hurt", {
         base_area_id = self.instance.base_area_id,
         instance_area_id = self.instance.area_id,
@@ -291,12 +337,13 @@ function PlayerSession:hurt(amount, attacker)
     })
     if self.health == 0 then
         Async.sleep(1).and_then(function()
-            self:paralyze()
+            if self.health == 0 then self:paralyze() end
         end)
     end
 end
 
 function PlayerSession:paralyze()
+    if not self:is_active() or self.paralyze_effect then return end
     self.paralyze_counter = 2
     self.paralyze_effect = ParalyzeEffect:new(self.player.id)
     self.is_trapped = true
@@ -309,6 +356,7 @@ function PlayerSession:paralyze()
 end
 
 function PlayerSession:pass_turn()
+    if not self:is_active() then return end
     log:info_data("Player passed turn", {
         base_area_id = self.instance.base_area_id,
         instance_area_id = self.instance.area_id,
@@ -323,7 +371,7 @@ function PlayerSession:pass_turn()
 end
 
 function PlayerSession:complete_turn()
-    if self.disconnected then return end
+    if not self:is_active() or self.completed_turn then return end
     self.completed_turn = true
     self.selection:clear()
     PlayerControl.acquire_capture(self.player.id, "liberation:turn")
@@ -344,6 +392,10 @@ function PlayerSession:complete_turn()
 end
 
 function PlayerSession:give_turn()
+    if not self:is_active() then return end
+    -- Reset readiness before a paralyzed player automatically completes
+    -- this new turn; duplicate completion of the previous turn is blocked.
+    self.completed_turn = false
     self.invincible = false
     if self.paralyze_counter > 0 then
         self.paralyze_counter = self.paralyze_counter - 1
@@ -357,7 +409,7 @@ function PlayerSession:give_turn()
             self:complete_turn()
             return
         end
-        self.paralyze_effect:remove()
+        if self.paralyze_effect then self.paralyze_effect:remove() end
         self.paralyze_effect = nil
         if not self.is_trapped then
             self:heal(self.max_health / 2)
@@ -430,6 +482,7 @@ end
 function PlayerSession:liberate_panels(panels, results)
     local co = coroutine.create(function()
         Async.await(Async.sleep(1))
+        if not self:is_active() then return end
         local msg
         if results and tonumber(results.reason) == 1 and results.turns == 1 and not results.ran then
             msg = "One turn liberation!"
@@ -459,6 +512,7 @@ end
 
 function PlayerSession:get_cash(panel, destroy_items)
     local co = coroutine.create(function()
+        if not self:is_active() then return end
         if self.get_monies then
             if destroy_items ~= true then
                 local cash = Net.get_player_money(self.player.id)
@@ -475,6 +529,7 @@ function PlayerSession:get_cash(panel, destroy_items)
                     panel_y = panel.y,
                 })
                 Async.await(self.player:message_with_mug("Obtained $" .. tostring(bonus) .. "!"))
+                if not self:is_active() then return end
                 Net.set_player_money(self.player.id, cash + bonus)
                 ezmemory.set_player_money(self.player.id, Net.get_player_money(self.player.id))
             end
@@ -487,6 +542,7 @@ end
 function PlayerSession:loot_panels(panels, remove_traps, destroy_items)
     local co = coroutine.create(function()
         for _, panel in ipairs(panels) do
+            if not self:is_active() then return end
             log:debug_data("loot_panels: processing panel", {
                 base_area_id = self.instance.base_area_id,
                 instance_area_id = self.instance.area_id,
@@ -498,6 +554,7 @@ function PlayerSession:loot_panels(panels, remove_traps, destroy_items)
             })
             if panel.loot then
                 Async.await(Loot.loot_item_panel(self.instance, self, panel, destroy_items))
+                if not self:is_active() then return end
                 Async.await(self:get_cash(panel, destroy_items))
             elseif panel.type == Constants.PanelTypes.TrapPanel then
                 local slide_time = .1
@@ -507,6 +564,7 @@ function PlayerSession:loot_panels(panels, remove_traps, destroy_items)
                 PlayerControl.acquire_capture(self.player.id, "liberation:player-camera")
                 Net.slide_player_camera(self.player.id, spawn_x, spawn_y, spawn_z, slide_time)
                 Async.await(Async.sleep(slide_time))
+                if not self:is_active() then return end
                 PlayerControl.release_capture(self.player.id, "liberation:player-camera")
                 if remove_traps then
                     log:info_data("Player removed trap", {
@@ -548,9 +606,10 @@ function PlayerSession:loot_panels(panels, remove_traps, destroy_items)
                     self:paralyze()
                 end
             end
+            if not self:is_active() then return end
             self.instance:remove_panel(panel)
         end
-        self.selection:clear()
+        if self:is_active() then self.selection:clear() end
         log:debug_data("loot_panels: completed", {
             base_area_id = self.instance.base_area_id,
             instance_area_id = self.instance.area_id,
@@ -564,20 +623,25 @@ end
 function PlayerSession:liberate_and_loot_panels(panels, results, remove_traps, destroy_items)
     return Async.create_promise(function(resolve)
         self:liberate_panels(panels, results).and_then(function()
+            if not self:is_active() then resolve(); return end
             self:loot_panels(panels, remove_traps, destroy_items).and_then(resolve)
         end)
     end)
 end
 
 function PlayerSession:handle_disconnect()
-    self.selection:clear()
+    if self.disconnected then return end
+    self.disconnected = true
+    -- Mark cancelled before touching UI; cleanup itself can trigger listeners.
+    local cleared, clear_error = pcall(self.selection.clear, self.selection)
+    if not cleared then log:warn_data("Selection cleanup failed", {player_id=self.player.id,error=tostring(clear_error)}) end
     if self.completed_turn then
-        self.instance.ready_count = self.instance.ready_count - 1
+        self.instance.ready_count = math.max(0, self.instance.ready_count - 1)
     end
     if self.paralyze_effect then
-        self.paralyze_effect:remove()
+        pcall(self.paralyze_effect.remove, self.paralyze_effect)
+        self.paralyze_effect = nil
     end
-    self.disconnected = true
     log:info_data("Player session disconnect cleanup", {
         base_area_id = self.instance.base_area_id,
         instance_area_id = self.instance.area_id,

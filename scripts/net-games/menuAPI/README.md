@@ -190,6 +190,11 @@ The existing `scroll.png` is the 8x13 native thumb.
 | `body_texture`, `body_animation` | Body 9-slice atlas and animation |
 | `track_texture`, `track_animation` | Vertical 5-slice atlas and animation |
 | `slice_scale` | Border scale, default 2; snapped to whole virtual pixels |
+| `slice_fit_x`, `slice_fit_y` | Opt in to independent horizontal/vertical border compression for both dynamic panels |
+| `header_slice_fit_x`, `header_slice_fit_y` | Override the corresponding fit axis for the header only |
+| `body_slice_fit_x`, `body_slice_fit_y` | Override the corresponding fit axis for the body only |
+| `slice_fit_padding` | Compact padding per enabled axis, in virtual pixels (default 3; clamped to 1 or the normal border padding, whichever bounds apply) |
+| `header_slice_fit_padding`, `body_slice_fit_padding` | Optional per-panel compact padding overrides |
 | `visible_rows` | Maximum visible rows, reduced to fit screen/content |
 | `x`, `y` | Preferred group position in virtual pixels, clamped to screen; explicit x/y override the corresponding anchor coordinate |
 | `anchor`, `centered` | Anchor the whole menu + track + optional mugshot group |
@@ -204,6 +209,61 @@ The existing `scroll.png` is the 8x13 native thumb.
 | `title_width_samples` | Additional titles to reserve width for |
 | `row_icon_width`, `row_icon_height` | Native icon dimensions (default 16x16); row-level `icon_width`, `icon_height` override |
 | `scroll_panels = false` | Opt out and use the original fixed layout |
+
+### Independent axis fitting
+
+The stock dynamic themes opt into **header Y fitting only**, which reduces
+the title bar's height without changing text scale, menu width, body padding
+or screen anchor. Core `SlicedSprite.draw9` has both fit axes off by default;
+existing callers outside MenuAPI retain fixed borders. Horizontal center-edge
+and vertical center-edge stretching still fill the panel as before.
+
+Use the same fit properties in a top-level menu spec, `spec.layout`,
+legacy `spec.slice_config`, or the last configuration argument to
+`OptionMenu.select`. The compatibility table wins over top-level options,
+which win over layout values. Per-panel values win over general values,
+including explicit `false`. With no explicit fit settings the stock header
+Y preference applies; no body or X fitting is enabled. Fixed-background
+(texture-only) menus do not use the dynamic 9-slice sizing options.
+
+```lua
+-- Stock compact header (both body axes stay fixed).
+MenuAPI.open(player_id, {
+    type = "compact_menu", title = "Actions", rows = {"Inspect", "Cancel"},
+})
+
+-- Choose axes independently, optionally tighten padding.
+MenuAPI.open(player_id, {
+    type = "scroll_list", title = "Settings", rows = rows,
+    slice_config = {
+        header_slice_fit_y = true,
+        header_slice_fit_x = true,
+        body_slice_fit_x = true,
+        body_slice_fit_y = false,
+        slice_fit_padding = 2.5,
+    },
+})
+
+-- Return a menu to the original fixed-border layout.
+OptionMenu.select(player_id, {"Liberate", "Pass"}, "Panel interaction", {
+    slice_fit_x = false, slice_fit_y = false,
+})
+```
+
+For detail profiles, the same keys may be specified in the `profile` table
+or with a `profile_` prefix in layout (e.g. `profile_header_slice_fit_y`).
+The inline mugshot's own backdrop remains unchanged. The 5-slice track
+retains its fixed end segments, and its center starts at the actual
+header/body seam.
+
+For low-level `SlicedSprite.draw9(..., style, options)`, use `fit_x`,
+`fit_y` (both false by default) to allow border compression. Optional
+`min_inner_width` / `min_inner_height` reserve the center in **physical
+pixels** when the corresponding fit axis is enabled. Explicit
+`scale_x` / `scale_y` set independent base border scales; omitted values
+use the existing `scale`. TextPanel callers can pass these through
+`slice_options`. All nine regions remain aligned to shared integer pixel
+boundaries. 3-slice and 5-slice behavior is unchanged.
 
 Width measures every row, including offscreen rows, title and optional value
 column. Old fixed `right_x`, `scroll_x`, `scroll_top_y`, `scroll_bottom_y`, and

@@ -23,7 +23,10 @@ LibPlugin.MAX_ORDER_POINTS = MAX_ORDER_POINTS
 
 local Player = require("scripts/ezlibs-custom/nebulous-liberations/player")
 local Instance = require("scripts/ezlibs-custom/nebulous-liberations/liberations/instance")
-local Parties = require("scripts/ezlibs-custom/nebulous-liberations/utils/parties")
+local EzParty = require("scripts/ezlibs-scripts/ezparty")
+local EzLobby = require("scripts/ezlibs-scripts/ezlobby")
+local GateParty = require("scripts/ezlibs-custom/nebulous-liberations/liberations/gate_party")
+local LIBERATION_LIMIT = 4
 local Constants = require("scripts/ezlibs-custom/nebulous-liberations/liberations/constants")
 local Validation = require("scripts/ezlibs-custom/nebulous-liberations/liberations/validation")
 local PanelRegistry = require("scripts/ezlibs-custom/nebulous-liberations/liberations/panel_registry")
@@ -63,13 +66,14 @@ end
 
 local remove_instance
 
-local function transfer_players_to_new_instance(base_area, player_ids, return_destination)
+local function transfer_players_to_new_instance(base_area, roster, return_destination)
+    local player_ids = roster.player_ids
     if type(base_area) ~= "string" or base_area == "" then
         log:error("Cannot start mission: missing liberation area name.")
-        return
+        return false
     end
     if type(player_ids) ~= "table" or #player_ids == 0 then
-        return
+        return false
     end
 
     local instance_players = {}
@@ -81,12 +85,12 @@ local function transfer_players_to_new_instance(base_area, player_ids, return_de
             instance_player_ids[#instance_player_ids + 1] = player_id
         end
     end
-    if #instance_players == 0 then
+    if #instance_players ~= #player_ids then
         log:warn_data("Cannot start mission: no connected players", {
             base_area = base_area,
             requested_player_ids = player_ids,
         })
-        return
+        return false
     end
 
     local preferred_instance_id = "liberation_" .. tostring(instance_player_ids[1])
@@ -94,7 +98,9 @@ local function transfer_players_to_new_instance(base_area, player_ids, return_de
         base_area,
         preferred_instance_id,
         {
-            host_id = instance_player_ids[1],
+            host_id = roster.host_id,
+            party_id = roster.party_id,
+            lobby_id = roster.id,
             player_ids = instance_player_ids,
             metadata = { game = "nebulous-liberations" },
         }
@@ -105,7 +111,7 @@ local function transfer_players_to_new_instance(base_area, player_ids, return_de
             preferred_instance_id = preferred_instance_id,
             error = tostring(create_error),
         })
-        return
+        return false
     end
 
     local instance_id = shared_instance.id
@@ -133,9 +139,11 @@ local function transfer_players_to_new_instance(base_area, player_ids, return_de
             error = tostring(instance_or_error),
         })
         EzMapInstance.remove(instance_id)
-        return
+        return false
     end
     local instance = instance_or_error
+    instance.lobby_id=roster.id
+    instances[instance_id]=instance
     -- This return point belongs to this particular mission instance, not the
     -- shared map template. Other gates keep their existing Respawn Area flow.
     if type(return_destination) == "table"
@@ -150,17 +158,26 @@ local function transfer_players_to_new_instance(base_area, player_ids, return_de
             z = tonumber(return_destination.z),
         }
     end
-    local spawn = instance:get_spawn_position()
-    if not spawn then
-        log:error_data("Cannot start mission: no spawn position", {
-            base_area = base_area,
-            instance_area_id = instance_id,
-        })
-        instance:clean_up()
-        return
+    local spawns,seen={},{}
+    local spawn=instance:get_spawn_position()
+    for i=1,#instance_players do
+        if not spawn or seen[spawn.id] or not tonumber(spawn.x) or not tonumber(spawn.y) or not tonumber(spawn.z) then
+            log:error_data("Cannot start mission: insufficient distinct spawn points",{
+                base_area=base_area,instance_area_id=instance_id,requested_players=#instance_players,
+            })
+            remove_instance(instance_id)
+            return false
+        end
+        spawns[i]=spawn; seen[spawn.id]=true
+        if i<#instance_players then spawn=instance:get_next_spawn_from_object(spawn.id) end
     end
 
+    instance.lobby_id = roster.id
     instances[instance_id] = instance
+    if not EzLobby.commit(roster.id, instance_id) then
+        remove_instance(instance_id)
+        return false
+    end
 
     -- Preserve Liberation's transfer barrier: register the entire pending set
     -- and player activity before requesting any transfer event can arrive.
@@ -176,7 +193,8 @@ local function transfer_players_to_new_instance(base_area, player_ids, return_de
         player_ids = instance_player_ids,
     })
 
-    for _, player in ipairs(instance_players) do
+    for i, player in ipairs(instance_players) do
+        local spawn=spawns[i]
         log:info_data("Liberation mission transfer requested", {
             player_id = player.id,
             instance_area_id = instance_id,
@@ -199,13 +217,10 @@ local function transfer_players_to_new_instance(base_area, player_ids, return_de
             })
             -- Reuse the normal mission teardown/return path for a partial setup.
             remove_instance(instance_id)
-            return
-        end
-        local next_spawn = instance:get_next_spawn_from_object(spawn.id)
-        if next_spawn then
-            spawn = next_spawn
+            return false
         end
     end
+    return true
 end
 
 -- Spawn a boss configured with Spawn Mode = Manual (or force a dormant
@@ -223,23 +238,88 @@ function LibPlugin.spawn_boss(instance_area_id, boss_id)
     return instance:spawn_boss(boss_id, true)
 end
 
+-- Both the mission selector and legacy gates call the same real API.
+-- The leader's selection is their consent; other members explicitly confirm.
 function LibPlugin.start_game_for_player(player_id, liberation_id, return_destination)
     local player = players[player_id]
-    if not player then
-        log:error_data("Cannot start mission: player not initialized", {
-            player_id = player_id,
-            liberation_id = liberation_id,
-        })
-        return
+    if not player or player.disconnected then return false,"Player unavailable." end
+    local function fail(reason) player:say(tostring(reason)); return false,reason end
+    local party = EzParty.get_for_player(player_id)
+    if party and party.leader_id ~= player_id then return fail("Ask your party leader to select the mission.") end
+    local area = Net.get_player_area(player_id)
+    local ids = {player_id}
+    if party then
+        ids = {}
+        for _,m in ipairs(party.members) do
+            if not m.online then return fail("A party member is offline. Wait for them or remove them first.") end
+            ids[#ids+1] = m.player_id
+        end
     end
-
-    local party = Parties.find(player_id)
-    if party == nil then
-        transfer_players_to_new_instance(liberation_id, { player_id }, return_destination)
-    else
-        transfer_players_to_new_instance(liberation_id, party.members, return_destination)
+    if #ids > LIBERATION_LIMIT then return fail("This mission supports up to "..LIBERATION_LIMIT.." Navis.") end
+    for _,pid in ipairs(ids) do
+        local p = players[pid]
+        local available,reason = EzLobby.is_available(pid,{area_id=area,check_widget=pid~=player_id})
+        if not available or not p or p.disconnected or p.activity or EzMapInstance.get_for_player(pid) then
+            return fail(reason or "A party member is already in an activity.")
+        end
     end
+    -- Keep the leader first for host/mission spawn order even after migration.
+    for i,pid in ipairs(ids) do if pid==player_id then table.remove(ids,i); table.insert(ids,1,pid); break end end
+    local lobby,err = EzLobby.create("nebulous-liberations", {
+        party_id=party and party.id,party_revision=party and party.revision,
+        area_id=area,max_players=LIBERATION_LIMIT,min_players=#ids,timeout_seconds=30,cancel_on_leave=true,
+        settings={mission=liberation_id,return_destination=return_destination},
+    })
+    if not lobby then return fail(err) end
+    local joined,reason=EzLobby.join_many(lobby.id,ids)
+    if not joined then EzLobby.finish(lobby.id,"join_failed"); return fail(reason) end
+    EzLobby.set_ready(lobby.id,player_id,true)
+    local function launch_if_ready()
+        local current=EzLobby.get(lobby.id)
+        if current and current.state=="active" then return true end
+        if not current or current.state~="open" then return false end
+        if #current.player_ids~=#ids then EzLobby.finish(lobby.id,"roster_changed"); return fail("Party roster changed. Select the mission again.") end
+        for _,pid in ipairs(ids) do if not current.ready[pid] then return true end end
+        local roster,launch_error=EzLobby.begin(lobby.id,player_id)
+        if not roster then EzLobby.finish(lobby.id,"start_rejected"); return fail(launch_error) end
+        local ok,result=pcall(transfer_players_to_new_instance,liberation_id,roster,return_destination)
+        if not ok or not result then
+            local active=EzLobby.get(lobby.id)
+            local instance_id=active and active.instance_id
+            if not instance_id then
+                for id,mission in pairs(instances) do if mission.lobby_id==lobby.id then instance_id=id; break end end
+            end
+            if instance_id then remove_instance(instance_id) else EzLobby.finish(lobby.id,"launch_failed") end
+            return fail("Unable to start the mission. Please try again.")
+        end
+        return true
+    end
+    for _,pid in ipairs(ids) do
+        if pid~=player_id then
+            local recruit=players[pid]
+            local target=pid
+            recruit:question_with_mug("Ready for "..tostring(liberation_id).."?").and_then(function(response)
+                local current=EzLobby.get(lobby.id)
+                if not current or current.state~="open" or players[target]~=recruit then return end
+                if response~=1 then
+                    EzLobby.finish(lobby.id,"declined")
+                    player:say("A party member declined the mission.")
+                    return
+                end
+                EzLobby.set_ready(lobby.id,target,true)
+                launch_if_ready()
+            end)
+        end
+    end
+    return launch_if_ready()
 end
+
+EzLobby.events:on("closed",function(_,lobby,reason)
+    if lobby.activity=="nebulous-liberations" and (reason=="timeout" or reason=="roster_changed") then
+        local host=players[lobby.host_id]
+        if host and not host.disconnected then host:say("Mission readiness cancelled. Select the mission again.") end
+    end
+end)
 
 local function detect_door_interaction(area_id, player_id, object_id, button)
     if button ~= 0 then return end
@@ -255,30 +335,11 @@ local function detect_door_interaction(area_id, player_id, object_id, button)
             player_id = player_id,
         })
         player:question_with_mug("Start mission?").and_then(function(response)
-            if response == 1 and players[player_id] == player and not player.disconnected then
+            if response == 1 and players[player_id] == player and not player.disconnected
+                and Net.get_player_area(player_id) == area_id then
                 LibPlugin.start_game_for_player(player_id, mission_area)
             end
         end)
-    end
-end
-
-local function leave_party(player)
-    if not player then return end
-    local party = Parties.find(player.id)
-    if not party then return end
-    Parties.leave(player.id)
-    local name = Net.get_player_name(player.id) or "A player"
-    for _, member_id in ipairs(party.members) do
-        local member = players[member_id]
-        if member then
-            member:say(name .. " has left your party.")
-        end
-    end
-    if #party.members == 1 then
-        local last_member = players[party.members[1]]
-        if last_member then
-            last_member:say("Party disbanded!")
-        end
     end
 end
 
@@ -309,7 +370,9 @@ end
 
 remove_instance = function(area_id)
     local instance = instances[area_id]
-    if not instance then return end
+    if not instance or instance.party_cleanup_requested and not instance.party_cleanup_retry then return end
+    instance.party_cleanup_requested=true
+    instance.party_cleanup_retry=false
 
     local area_name = Net.get_area_name(area_id)
     local configured_area = respawn_table[area_name]
@@ -380,12 +443,17 @@ remove_instance = function(area_id)
         })
     end
 
+    local waiting=false
+    -- Clear activity before requesting an abort return: native transfer
+    -- callbacks may run synchronously and must not mutate this iteration.
     for _, player in ipairs(instance:get_players()) do
         if player then
-            if spawn and Net.get_player_area(player.id) == area_id then
+            if player.activity==instance then player.activity=nil end
+            local ok_area,current_area=pcall(Net.get_player_area,player.id)
+            if spawn and ok_area and current_area == area_id then
                 local ok, err = pcall(Net.transfer_player,
                     player.id, respawn_area, true, spawn.x, spawn.y, spawn.z)
-                if not ok then
+                if not ok or err==false then
                     log:error_data("Liberation respawn transfer failed", {
                         player_id = player.id,
                         respawn_area = respawn_area,
@@ -393,28 +461,43 @@ remove_instance = function(area_id)
                     })
                 end
             end
-            player.activity = nil
+            local still_ok,still_area=pcall(Net.get_player_area,player.id)
+            if still_ok and still_area==area_id then waiting=true end
         end
+    end
+    if waiting then
+        instance.party_cleanup_retry=true
+        instance.party_cleanup_retry_time=1
+        return
     end
 
     instance:clean_up().and_then(function()
         instances[area_id] = nil
+        if instance.lobby_id then EzLobby.finish(instance.lobby_id,"mission_cleaned") end
     end)
 end
 
 function LibPlugin.on_tick(delta_time)
     local elapsed = tonumber(delta_time) or 0
-    Parties.on_tick(elapsed)
-
     local dead_instances = {}
     for area_id, instance in pairs(instances) do
         -- Once all players have left, the instance is only waiting for
         -- outgoing transfers/cleanup. Do not advance enemy turns on an
         -- empty mission (ready_count == #players can otherwise be 0 == 0).
-        if #instance:get_players() > 0 then
+        if instance.party_cleanup_requested then
+            if instance.party_cleanup_retry then
+                instance.party_cleanup_retry_time=(instance.party_cleanup_retry_time or 0)-elapsed
+                if instance.party_cleanup_retry_time<=0 then dead_instances[#dead_instances+1]=area_id end
+            end
+        elseif next(instance.pending_transfer_players or {}) then
+            instance.transfer_wait=(instance.transfer_wait or 0)+elapsed
+            if instance.transfer_wait>=60 then
+                dead_instances[#dead_instances+1]=area_id
+            end
+        elseif #instance:get_players()>0 then
             instance:on_tick(elapsed)
         end
-        if #instance:get_players() == 0 and not instance:cleaning_up() then
+        if not instance.party_cleanup_requested and #instance:get_players() == 0 and not instance:cleaning_up() then
             -- Normal returns may still be in flight even though the player
             -- session is already detached. Do not remove the instance's area
             -- until the engine reports its outgoing players outside it.
@@ -461,16 +544,7 @@ end
 
 function LibPlugin.handle_tile_interaction(player_id, x, y, z, button)
     local area_id = Net.get_player_area(player_id)
-    if waiting_area_map[area_id] ~= nil and button == 0 then
-        local player = players[player_id]
-        if player then
-            player:quiz("Leave party", "Close").and_then(function(response)
-                if response == 0 and players[player_id] == player then
-                    leave_party(player)
-                end
-            end)
-        end
-    elseif instances[area_id] ~= nil then
+    if instances[area_id] ~= nil then
         instances[area_id]:handle_tile_interaction(player_id, x, y, z, button)
     end
 end
@@ -491,38 +565,6 @@ function LibPlugin.handle_object_interaction(player_id, object_id, button)
     elseif instances[area_id] ~= nil then
         instances[area_id]:handle_object_interaction(player_id, object_id, button)
     end
-end
-
-function LibPlugin.handle_actor_interaction(player_id, actor_id, button)
-    local area_id = Net.get_player_area(player_id)
-    if waiting_area_map[area_id] == nil or button ~= 0 then return end
-    if Net.is_bot(actor_id) then return end
-
-    local player = players[player_id]
-    if not player then return end
-    local name = Net.get_player_name(actor_id) or "that player"
-
-    if Parties.is_in_same_party(player_id, actor_id) then
-        player:say_with_mug(name .. " is already in our party.")
-        return
-    end
-    if Parties.has_request(player_id, actor_id) then
-        player:question_with_mug("Join " .. name .. "'s party?").and_then(function(response)
-            if response == 1 and players[player_id] == player and players[actor_id] then
-                Parties.accept(player_id, actor_id)
-            end
-        end)
-        return
-    end
-    if Parties.has_request(actor_id, player_id) then
-        player:say_with_mug("We already asked " .. name .. " to join our party.")
-        return
-    end
-    player:question_with_mug("Recruit " .. name .. "?").and_then(function(response)
-        if response == 1 and players[player_id] == player and players[actor_id] then
-            Parties.request(player_id, actor_id)
-        end
-    end)
 end
 
 function LibPlugin.handle_textbox_response(player_id, response)
@@ -601,8 +643,16 @@ function LibPlugin.handle_player_transfer(player_id)
 
     local current_area_id = Net.get_player_area(player_id)
     local shared_instance = EzMapInstance.get_for_player(player_id)
-    if shared_instance and current_area_id ~= shared_instance.area_id then
-        EzMapInstance.unregister_player(shared_instance.id, player_id)
+    if shared_instance and shared_instance.metadata and shared_instance.metadata.game == "nebulous-liberations"
+        and current_area_id ~= shared_instance.area_id then
+        local activity=player.activity
+        if not activity or not (activity.pending_transfer_players and activity.pending_transfer_players[player_id]) then
+            EzMapInstance.unregister_player(shared_instance.id, player_id)
+            if activity and not player.pending_return_verification then
+                activity:handle_player_disconnect(player_id)
+                player.activity=nil
+            end
+        end
     end
 
     local player_pos = Net.get_player_position(player_id)
@@ -645,6 +695,7 @@ function LibPlugin.handle_player_transfer(player_id)
             log:warn_data("Liberation exit destination differs from request", details)
         end
         player.pending_return_verification = nil
+        if player.heal_after_return then player:heal_after_return() end
     end
 
     if player.pending_battle_stats and player.resolve_battle then
@@ -675,10 +726,9 @@ function LibPlugin.handle_player_disconnect(player_id)
     if not player then return end
     player:handle_disconnect()
     local shared_instance = EzMapInstance.get_for_player(player_id)
-    if shared_instance then
+    if shared_instance and shared_instance.metadata and shared_instance.metadata.game == "nebulous-liberations" then
         EzMapInstance.unregister_player(shared_instance.id, player_id)
     end
-    leave_party(player)
     players[player_id] = nil
 end
 
@@ -731,7 +781,9 @@ local function register_waiting_area(source_area_id, source_area_name, waiting_a
     local waiting_area_id = resolve_area_reference(waiting_area, area_ids)
     if waiting_area_id then
         waiting_area_map[waiting_area_id] = true
-        log:debug_data("Registered Liberation party area", {
+        -- A waiting/respawn destination is not a recruitment-area declaration.
+        -- Gates and explicit map properties now own recruitment scope.
+        log:debug_data("Registered Liberation waiting area", {
             source_area_id = source_area_id,
             source_area_name = source_area_name,
             configured_waiting_area = waiting_area,
@@ -796,8 +848,8 @@ local function initialize_areas()
                 local config_waiting = properties[Constants.CustomProperties.WaitingArea]
 
                 -- Waiting Area is authored on each Liberation Config object in
-                -- the mission map. It points back to the lobby/waiting map, so
-                -- register that destination area for party recruitment here.
+                -- the mission map. It points back to the lobby/waiting map;
+                -- recruitment scope is configured separately on the gate.
                 if config_respawn and config_respawn ~= "" then
                     respawn_table[area_name] = config_respawn
                 end
@@ -847,28 +899,54 @@ local function initialize_areas()
         -- Validate even when the optional tileset lookup fails.
         Validation.report(area_id)
 
+        -- NPC placeholders may already have been removed by EZNPC preload.
+        -- Read both cached and live NPCs; identical region registration is safe.
+        local Cache = require("scripts/ezlibs-scripts/ezcache")
+        local function configure_npc(obj)
+            if not obj or (obj.type ~= "NPC" and obj.class ~= "NPC") then return end
+            local p = obj.custom_properties or {}
+            if p["Party Area"] == nil and p["Party Area Trigger"] == nil then return end
+            local _, err = GateParty.configure(area_id, obj)
+            if err then log:warn_data("NPC recruitment configuration invalid", {
+                area_id=area_id, object_id=obj.id, error=err,
+            }) end
+        end
+        for _, obj in pairs(Cache.cache[tostring(area_id)] or {}) do configure_npc(obj) end
+        for _, id in ipairs(objects) do configure_npc(Net.get_object_by_id(area_id, id)) end
+
         gate_to_area_map[area_id] = gate_to_area_map[area_id] or {}
         for _, obj_id in ipairs(objects) do
             local obj = Net.get_object_by_id(area_id, obj_id)
             if obj and obj.custom_properties then
                 local properties = obj.custom_properties
                 local mission_area = properties[Constants.CustomProperties.LiberationMapFileName]
-                    or properties[Constants.CustomProperties.LiberationMapName]
+                if not mission_area or mission_area == "" then
+                    mission_area = properties[Constants.CustomProperties.LiberationMapName]
+                end
+                if mission_area == "" then mission_area = nil end
+                local is_gate = obj.type == "Liberation Gate" or obj.class == "Liberation Gate"
 
                 -- The class/type check makes the intended Tiled object explicit,
                 -- while the property check preserves compatibility with maps whose
                 -- gate objects were authored before the type was registered.
-                if mission_area and (obj.type == "Liberation Gate"
+                if mission_area and (is_gate
                     or properties[Constants.CustomProperties.LiberationMapFileName]
                     or properties[Constants.CustomProperties.LiberationMapName]) then
                     gate_to_area_map[area_id][obj_id] = mission_area
+                    local party_mode, party_error = GateParty.configure(area_id, obj)
+                    if party_error then
+                        log:warn_data("Liberation Gate recruitment configuration invalid", {
+                            area_id=area_id, object_id=obj_id, error=party_error,
+                        })
+                    end
                     log:debug_data("Registered Liberation Gate", {
                         area_id = area_id,
                         object_id = obj_id,
                         object_type = obj.type,
                         mission_area = mission_area,
+                        party_mode = party_mode,
                     })
-                elseif obj.type == "Liberation Gate" then
+                elseif is_gate then
                     log:warn_data("Liberation Gate has no mission destination property", {
                         area_id = area_id,
                         object_id = obj_id,

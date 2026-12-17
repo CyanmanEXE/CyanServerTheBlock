@@ -68,6 +68,8 @@ Events (ezbus)
 --]]
 
 local EzMapInstance   = require("scripts/ezlibs-scripts/ezmapinstance")
+local EzLobby = require("scripts/ezlibs-scripts/ezlobby")
+local EzParty = require("scripts/ezlibs-scripts/ezparty")
 local ezmemory       = require("scripts/ezlibs-scripts/ezmemory")
 local eznpcs          = require("scripts/ezlibs-scripts/eznpcs/eznpcs")
 local ezbottriggers   = require("scripts/ezlibs-scripts/eztriggers/ezbottriggers")
@@ -1599,6 +1601,8 @@ function advance_floor(player_id, options)
 
             local record = EzMapInstance.create(base_area, new_instance_id, {
                 host_id = player_id, player_ids = {},
+                session_id = runner.lobby_id,
+                party_id = runner.party_id,
                 metadata = {
                     endless_runner = {
                         floor_index = runner.current_floor_index,
@@ -1723,7 +1727,13 @@ function advance_floor(player_id, options)
                 })
                 return
             end
-            EzMapInstance.register_player(record.id, player_id)
+            local registered,register_error=EzMapInstance.register_player(record.id, player_id)
+            if not registered then
+                log_for(player_id,"advance_floor membership failed: "..tostring(register_error))
+                EndlessRunner.stop(player_id,{restore_position=true,remove_instance=true,reason="floor_membership_failed"})
+                if previous_record then pcall(remove_runner_instance,previous_record.id) end
+                return
+            end
             if previous_record then
                 local removed, remove_error = remove_runner_instance(previous_record.id)
                 if not removed then
@@ -2253,7 +2263,7 @@ end
 -- enter()
 -- ---------------------------------------------------------------------------
 
-local function do_enter(player_id, base_area_id, options)
+local function do_enter(player_id, base_area_id, options, roster)
     options = options or {}
 
     if not player_id then return false, "player_id required" end
@@ -2329,6 +2339,9 @@ local function do_enter(player_id, base_area_id, options)
     if not options.instance_id then
         local existing = EzMapInstance.get(preferred_id)
         if existing then
+            if not existing.metadata or not existing.metadata.endless_runner or #existing.player_ids>0 then
+                return fail("Runner instance is already in use.")
+            end
             log_for(player_id, "removing stale instance " .. preferred_id)
             pcall(remove_runner_instance, preferred_id)
         end
@@ -2336,9 +2349,15 @@ local function do_enter(player_id, base_area_id, options)
 
     log_for(player_id, "cloning base area -> " .. preferred_id)
     local record = EzMapInstance.get(preferred_id)
+    if record and (not record.metadata or not record.metadata.endless_runner
+        or (#record.player_ids>0 and record.player_ids[1]~=player_id)) then
+        return fail("Requested instance belongs to another activity.")
+    end
     if not record then
         record = EzMapInstance.create(base_area_id, preferred_id, {
             host_id = player_id, player_ids = {},
+            session_id = roster.id,
+            party_id = roster.party_id,
             metadata = {
                 endless_runner = {
                     floor_index = 1, hp = starting_hp, max_hp = max_hp,
@@ -2350,6 +2369,8 @@ local function do_enter(player_id, base_area_id, options)
                 .. "' in [Net.list_areas])?")
         end
     end
+    record.session_id=roster.id
+    record.party_id=roster.party_id
     log_for(player_id, "instance created: " .. record.id)
 
     await(Async.sleep(0))
@@ -2398,6 +2419,8 @@ local function do_enter(player_id, base_area_id, options)
 
     local runner = {
         player_id = player_id,
+        lobby_id = roster.id,
+        party_id = roster.party_id,
         instance_id = record.id,
         instance_record = record,
         npc = npc,
@@ -2503,7 +2526,12 @@ local function do_enter(player_id, base_area_id, options)
         pcall(remove_runner_instance, record.id)
         return fail("seamless_warp failed")
     end
-    EzMapInstance.register_player(record.id, player_id)
+    local registered,register_error=EzMapInstance.register_player(record.id, player_id)
+    if not registered then
+        active_runners[player_id]=runner
+        EndlessRunner.stop(player_id,{restore_position=true,remove_instance=true,reason="membership_failed"})
+        return false,register_error
+    end
     ensure_input_locked(player_id, runner, "post-instance-warp")
 
     await(Async.sleep(0))
@@ -2573,6 +2601,15 @@ function EndlessRunner.enter(player_id, base_area_id, options)
             return false, "runner already active for player " .. tostring(player_id)
         end)
     end
+    local party=EzParty.get_for_player(player_id)
+    local lobby,err=EzLobby.create("endless-runner",{
+        party_id=party and party.id,min_players=1,max_players=1,
+    })
+    if not lobby then return async(function() return false,err end) end
+    local joined,reason=EzLobby.join(lobby.id,player_id,{ready=true})
+    if not joined then EzLobby.finish(lobby.id,"join_failed"); return async(function() return false,reason end) end
+    local roster,why=EzLobby.begin(lobby.id,player_id)
+    if not roster then EzLobby.finish(lobby.id,"start_failed"); return async(function() return false,why end) end
     clear_log_for(player_id)
     runner_checkpoint(player_id, "runner_enter_requested", {
         base_area = tostring(base_area_id),
@@ -2580,14 +2617,24 @@ function EndlessRunner.enter(player_id, base_area_id, options)
     -- Direct API starts are intentional even if a previous auto-run finished
     -- in the same area. The watcher itself respects the suppression flag.
     watch_suppressed_until_leave[player_id] = nil
-    active_runners[player_id] = { pending = true, cancelled = false, player_id = player_id }
+    local pending={pending=true,cancelled=false,player_id=player_id,lobby_id=roster.id}
+    active_runners[player_id]=pending
     return async(function()
-        local ok, result = do_enter(player_id, base_area_id, options)
-        if not ok then
-            local slot = active_runners[player_id]
-            if slot and slot.pending then active_runners[player_id] = nil end
+        local called,ok,result=pcall(do_enter,player_id,base_area_id,options,roster)
+        if not called or not ok then
+            local current=active_runners[player_id]
+            if current==pending then active_runners[player_id]=nil
+            elseif current and current.lobby_id==roster.id then
+                pcall(EndlessRunner.stop,player_id,{restore_position=true,remove_instance=true,reason="entry_failed"})
+            end
+            EzLobby.finish(roster.id,"entry_failed")
+            return false,called and result or tostring(ok)
         end
-        return ok, result
+        if not EzLobby.commit(roster.id,result.instance_id) then
+            EndlessRunner.stop(player_id,{restore_position=true,remove_instance=true,reason="lobby_cancelled"})
+            return false,"Runner session was cancelled."
+        end
+        return ok,result
     end)
 end
 
@@ -2717,6 +2764,7 @@ function EndlessRunner.stop(player_id, options)
     })
 
     active_runners[player_id] = nil
+    EzLobby.finish(runner.lobby_id,"runner_ended")
     pending_entry_origins[player_id] = nil
     clear_log_for(player_id)
 
