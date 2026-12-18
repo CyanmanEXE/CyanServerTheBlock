@@ -1,3 +1,4 @@
+local EzLobby = require("scripts/ezlibs-scripts/ezlobby")
 local lib = {
     BIG_TILE_MOVEMENT = 1, -- users can't walk/run this far without help from the server
 }
@@ -45,7 +46,7 @@ function lib.setup_area(area_id, area_table)
 end
 
 function lib.handle_player_move(player_id, x, y, z)
-    if Net.is_player_busy(player_id) then
+    if not EzLobby.is_available(player_id) or Net.is_player_busy(player_id) then
         return
     end
 
@@ -95,15 +96,16 @@ function lib.handle_player_move(player_id, x, y, z)
 
         if crawler <= 0 or i == #area_table.encounters then
             lib.track_player(player_id)
-            Net.initiate_encounter(player_id, encounter.asset_path)
+            EzLobby.initiate_encounter(player_id,encounter.asset_path,nil,{native=true})
             break
         end
     end
 end
 
 function lib.initiate_direct_encounter(player_id, asset_path)
-    lib.track_player(player_id)
-    Net.initiate_encounter(player_id, asset_path)
+    return EzLobby.initiate_encounter(player_id,asset_path,nil,{
+        native=true,prepare=function() lib.track_player(player_id) end,
+    })
 end
 
 return lib

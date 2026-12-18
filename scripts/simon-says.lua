@@ -1,4 +1,6 @@
+local EzLobby = require("scripts/ezlibs-scripts/ezlobby")
 local PlayerControl = require("scripts/player-interface/main")
+EzLobby.install()
 --[[
 * ---------------------------------------------------------- *
              CyberSimon Says (minigame) by Indiana
@@ -20,6 +22,7 @@ local games = require("scripts/net-games/main")
 
 local simon_cache = {}
 local simon_players = {}
+local pending_questions = {}
 local simon_optional_properties = { "NPC", "NPC Mug", "Time", "Limit" }
 
 local defaults = {
@@ -232,6 +235,8 @@ spawn_simon()
 
 Net:on("player_disconnect", function(event)
   local pid = event.player_id
+  local pending=pending_questions[pid]
+  if pending then pending.simon.occupied=false; pending_questions[pid]=nil end
   local p = simon_players[pid]
   if not p then return end
 
@@ -242,6 +247,7 @@ Net:on("player_disconnect", function(event)
   end
 
   simon_players[pid] = nil
+  if p.lobby_id then EzLobby.finish(p.lobby_id,"disconnect") end
 end)
 
 --=====================================================
@@ -250,13 +256,15 @@ end)
 local function simon_says_press(player_id)
   return async(function()
     local p = simon_players[player_id]
-    if not p then return end
+    if not p or p.cleaning_up or not EzLobby.owns(player_id,p.lobby_id,"simon-says","player","active") then return end
 
     local simon = simon_cache[p.area] and simon_cache[p.area][p.actor]
     if not simon then return end
 
     games.remove_map_element("indicator", player_id)
     await(Async.sleep(0.1))
+    if simon_players[player_id]~=p or p.cleaning_up
+        or not EzLobby.owns(player_id,p.lobby_id,"simon-says","player","active") then return end
 
     math.randomseed(os.time())
 
@@ -288,10 +296,13 @@ local function end_game_cleanup(player_id, reason, simon)
     local p = simon_players[player_id]
     Log:debug(tostring(player_id) .. " " .. reason, {score = p and p.score or 0})
     
-    if p then p.active = false end
+    if not p or p.cleaning_up then return end
+    p.cleaning_up=true
+    p.active=false
 
     Net.fade_player_camera(player_id, {r=0,g=0,b=0,a=255}, 0.5)
     await(Async.sleep(0.75))
+    if simon_players[player_id]~=p or not Net.is_player(player_id) then return end
 
     games.remove_ui_element("board", player_id)
     games.remove_map_element("chat", player_id)
@@ -299,16 +310,18 @@ local function end_game_cleanup(player_id, reason, simon)
     games.remove_countdown("simon_says", player_id)
     games.remove_text("simon_says_answers", player_id)
 
-    restore_player_placement(player_id, p)
+    if Net.get_player_area(player_id)==p.area then restore_player_placement(player_id, p) end
     PlayerControl.restore_hud(player_id, "simon-says")
 
     Net.fade_player_camera(player_id, {r=0,g=0,b=0,a=0}, 0.5)
     await(Async.sleep(0.75))
+    if simon_players[player_id]~=p or not Net.is_player(player_id) then return end
 
     if simon then simon.occupied = false end
     simon_players[player_id] = nil
 
     PlayerControl.release_capture(player_id, "simon-says")
+    if p.lobby_id then EzLobby.finish(p.lobby_id,"simon_finished") end
   end)
 end
 
@@ -316,7 +329,8 @@ local function greet_simon(actor_id, player_id)
   return async(function()
     local area_id = Net.get_player_area(player_id)
     local simon = simon_cache[area_id] and simon_cache[area_id][actor_id]
-    if not simon then return end
+    if not simon or simon_players[player_id] or pending_questions[player_id] then return end
+    if not EzLobby.can_enter(player_id,"simon-says",{area_id=area_id}) then return end
 
     if simon.occupied == true then
       Net.message_player(
@@ -329,6 +343,8 @@ local function greet_simon(actor_id, player_id)
     end
 
     simon.occupied = true
+    local question={simon=simon}
+    pending_questions[player_id]=question
 
     local decision = await(Async.question_player(
       player_id,
@@ -337,6 +353,9 @@ local function greet_simon(actor_id, player_id)
       simon.custom_properties["NPC Mug Animation"]
     ))
 
+    if pending_questions[player_id]~=question then return end
+    pending_questions[player_id]=nil
+    if not Net.is_player(player_id) then simon.occupied=false; return end
     if decision ~= 1 then
       simon.occupied = false
       Net.message_player(
@@ -348,11 +367,21 @@ local function greet_simon(actor_id, player_id)
       return
     end
 
-    PlayerControl.acquire_capture(player_id, "simon-says")
+    -- The consent textbox yields; reserve the activity only after checking
+    -- the player's current area, identity and availability again.
+    if Net.get_player_area(player_id)~=area_id or simon_players[player_id] then
+      simon.occupied=false; return
+    end
+    local lobby=EzLobby.start_solo("simon-says",player_id,{lobby={area_id=area_id}})
+    if not lobby then simon.occupied=false; return end
+    if not EzLobby.commit(lobby.id) then
+      EzLobby.finish(lobby.id,"entry_failed"); simon.occupied=false; return
+    end
+    PlayerControl.acquire_capture(player_id,"simon-says")
     Log:debug(player_id.." Played with simon")
-
-    simon_players[player_id] = simon_players[player_id] or {}
+    simon_players[player_id]={}
     local p = simon_players[player_id]
+    p.lobby_id = lobby.id
     p.actor = actor_id
     p.area = area_id
     p.score = 0
@@ -361,9 +390,14 @@ local function greet_simon(actor_id, player_id)
     p["return"] = Net.get_player_position(player_id)
     p.return_direction = Net.get_player_direction(player_id)
     p.positioned = false
+    local function current()
+      return simon_players[player_id]==p and not p.cleaning_up and Net.is_player(player_id)
+        and EzLobby.owns(player_id,p.lobby_id,"simon-says","player","active")
+    end
 
     Net.fade_player_camera(player_id, {r=0,g=0,b=0,a=255}, 0.5)
     await(Async.sleep(0.75))
+    if not current() then return end
 
     PlayerControl.suppress_hud(player_id, "simon-says")
     position_player_for_simon(player_id, simon, p)
@@ -379,12 +413,14 @@ local function greet_simon(actor_id, player_id)
 
     games.spawn_countdown("simon_says", player_id, 22, 15, tonumber(simon.custom_properties["Time"]), false)
     await(Async.sleep(0.1))
+    if not current() then return end
     games.pause_countdown("simon_says", player_id)
 
     games.draw_text("simon_says_answers", player_id, "00", 32, 39, 100, "THICK", 2.0)
 
     Net.fade_player_camera(player_id, {r=0,g=0,b=0,a=0}, 0.5)
     await(Async.sleep(0.75))
+    if not current() then return end
 
     -- Keep native movement locked while the board and instructions are
     -- visible. Textboxes still receive native Confirm, just as the existing
@@ -400,10 +436,10 @@ local function greet_simon(actor_id, player_id)
     await(Async.message_player(player_id, "Good luck!",
       simon.custom_properties["NPC Mug Texture"], simon.custom_properties["NPC Mug Animation"]))
 
-    await(Async.sleep(1)); Net.play_sound_for_player(player_id, "/server/assets/simon-says/count.ogg")
-    await(Async.sleep(1)); Net.play_sound_for_player(player_id, "/server/assets/simon-says/count.ogg")
-    await(Async.sleep(1)); Net.play_sound_for_player(player_id, "/server/assets/simon-says/count.ogg")
-    await(Async.sleep(1)); Net.play_sound_for_player(player_id, "/server/assets/simon-says/game_start.ogg")
+    await(Async.sleep(1)); if not current() then return end; Net.play_sound_for_player(player_id, "/server/assets/simon-says/count.ogg")
+    await(Async.sleep(1)); if not current() then return end; Net.play_sound_for_player(player_id, "/server/assets/simon-says/count.ogg")
+    await(Async.sleep(1)); if not current() then return end; Net.play_sound_for_player(player_id, "/server/assets/simon-says/count.ogg")
+    await(Async.sleep(1)); if not current() then return end; Net.play_sound_for_player(player_id, "/server/assets/simon-says/game_start.ogg")
 
     games.add_map_element(
       "chat",
@@ -421,9 +457,17 @@ local function greet_simon(actor_id, player_id)
     games.resume_countdown("simon_says", player_id)
 
     await(Async.sleep(0.05))
-    simon_says_press(player_id)
+    if current() then simon_says_press(player_id) end
   end)
 end
+
+Net:on("player_area_transfer", function(event)
+  local pid=event.player_id
+  local p=simon_players[pid]
+  if p and Net.get_player_area(pid)~=p.area then
+    end_game_cleanup(pid,"area_changed",simon_cache[p.area] and simon_cache[p.area][p.actor])
+  end
+end)
 
 Net:on("actor_interaction", function(event)
   if event.button == 0 and string.find(event.actor_id, "-simon-") then
@@ -435,7 +479,8 @@ Net:on("virtual_input", function(event)
   return async(function()
     local pid = event.player_id
     local p = simon_players[pid]
-    if not p or p.active ~= true then return end
+    if not p or p.active ~= true or p.cleaning_up
+        or not EzLobby.owns(pid,p.lobby_id,"simon-says","player","active") then return end
 
     for _, btn in next, event.events do
       local pressed = (btn.state == 1 or btn.state == 4)
@@ -495,10 +540,11 @@ Net:on("virtual_input", function(event)
 end)
 
 Net:on("countdown_ended", function(event)
+  if event.countdown_id~="simon_says" then return end
   return async(function()
     local pid = event.player_id
     local p = simon_players[pid]
-    if not p then return end
+    if not p or p.cleaning_up or not EzLobby.owns(pid,p.lobby_id,"simon-says","player","active") then return end
     p.active = false
 
     local simon = simon_cache[p.area] and simon_cache[p.area][p.actor]

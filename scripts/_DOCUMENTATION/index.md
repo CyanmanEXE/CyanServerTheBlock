@@ -6,7 +6,7 @@ Current library guides, configuration references and source-declared APIs. Start
 
 | Guide | Reference |
 |---|---|
-| `PARTY_API` | [Read](PARTY_API.md) |
+| Party and activity API (admission, lifecycle, battle dispatch) | [Read](PARTY_API.md) |
 | `PARTY_INTERACTIONS` | [Read](PARTY_INTERACTIONS.md) |
 | `PARTY_MENU` | [Read](PARTY_MENU.md) |
 

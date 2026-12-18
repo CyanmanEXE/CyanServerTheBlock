@@ -1,3 +1,4 @@
+local EzLobby = require("scripts/ezlibs-scripts/ezlobby")
 local ezmemory = require("scripts/ezlibs-scripts/ezmemory")
 local helpers = require('scripts/ezlibs-scripts/helpers')
 local SharedLogger = require("scripts/logger/logger")
@@ -179,6 +180,11 @@ function Player:initiate_encounter(asset_path, data)
     end)
   end
 
+  local session={activity="nebulous-liberations",lobby_id=self.activity and self.activity.lobby_id}
+  if not EzLobby.can_start_battle(self.id,session) then
+    return Async.create_promise(function(resolve) resolve(create_default_results(true)) end)
+  end
+
   if self:is_battling() then
     log:warn_data("Ignored duplicate Liberation battle launch", {player_id = self.id})
     return Async.create_promise(function(resolve) resolve(create_default_results()) end)
@@ -202,20 +208,17 @@ function Player:initiate_encounter(asset_path, data)
   end
   print("[EZDBG][SERVER][BATTLE_ASSET_PLAYER_REQUESTED]", tostring(self.id), tostring(asset_path))
 
-  -- Liberation uses Net.initiate_encounter directly (it bypasses
-  -- ezencounters.begin_encounter). Enrich the network payload here as well.
+  -- Liberation owns its own result/exit processing. The shared dispatch
+  -- API uses the native engine path without routing through EzEncounters.
   -- `enrich` clones the enemy tables, preserving persistent overworld HP.
-  if not player_is_live(self) then
-    return Async.create_promise(function(resolve) resolve(create_default_results(true)) end)
-  end
   local battle_data = ScaleRegistry.enrich(data, asset_path)
   -- Install the resolver before dispatch, so even a synchronous battle event
   -- or disconnect can settle the correct promise. Clear it on launch failure.
   local battle_promise = Async.create_promise(function(resolve)
     self.resolve_battle = resolve
   end)
-  local started, dispatch_error = pcall(Net.initiate_encounter, self.id, asset_path, battle_data)
-  if not started or dispatch_error == false then
+  local started, dispatch_error = EzLobby.initiate_encounter(self.id,asset_path,battle_data,{native=true,session=session})
+  if not started then
     log:error_data("Battle dispatch failed", {
       player_id = self.id, package_path = asset_path,
       error = tostring(dispatch_error),
@@ -225,7 +228,7 @@ function Player:initiate_encounter(asset_path, data)
     self.resolve_battle = nil
     self.pending_battle_stats = nil
     self.battle_exit_fallback_token = nil
-    if resolve then resolve(create_default_results(not player_is_live(self))) end
+    if resolve then resolve(create_default_results(not player_is_live(self) or not EzLobby.owns(self.id,session.lobby_id,session.activity,"player","active"))) end
     return battle_promise
   end
   print("[EZDBG][SERVER][BATTLE_DISPATCH_SENT]", tostring(self.id), tostring(asset_path))

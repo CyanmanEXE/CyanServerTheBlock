@@ -147,7 +147,7 @@ The modules are required by explicit paths such as `scripts/net-game-tourney/tou
 | Local table | Key | Value/purpose |
 |---|---|---|
 | `tournaments` | tournament ID | Tournament record |
-| `player_tournaments` | player ID | Tournament ID for a registered player participant |
+| `tournaments_by_lobby` | EzLobby ID | Tournament game record ID; not a second player membership index |
 | `npc_results` | composite string key | Cached NPC-versus-NPC battle result |
 | `next_tournament_id` | — | Monotonically incremented numeric ID, starting at `1` |
 
@@ -198,9 +198,9 @@ Preconditions enforced by the function:
 - Participant count must be below eight.
 - `participant_data` and `participant_data.id` must exist.
 - A participant ID cannot already appear in that tournament.
-- A participant with `type == "player"` cannot already be associated with a tournament in `player_tournaments`.
+- A participant with `type == "player"` must hold the exact launching tournament reservation in EzLobby.
 
-Returns `true` on success or `false, reason` for rejected additions. The reasons present in source include `"Tournament not found"`, `"Tournament is full"`, `"Invalid participant"`, `"Participant already in tournament"`, and `"Player already in a tournament"`.
+Returns `true` on success or `false, reason` for rejected additions. The reasons present in source include `"Tournament not found"`, `"Tournament is full"`, `"Invalid participant"`, `"Participant already in tournament"`, and `"Player is not admitted to the launching lobby"`.
 
 ### 4.4 Participant removal and lookup
 
@@ -208,14 +208,14 @@ Returns `true` on success or `false, reason` for rejected additions. The reasons
 |---|---|
 | `State.get_tournament(id)` | Returns the record or `nil`. |
 | `State.get_all_tournaments()` | Returns the internal `tournaments` table itself. Callers can therefore see the live table; this is not a defensive copy. |
-| `State.delete_tournament(id)` | Clears player mappings for player participants, removes cached NPC result keys with that tournament's prefix, calls `tournament_npcs.cleanup_tournament_npcs(id)`, then removes the record. No-op if absent. |
-| `State.remove_player_from_tournament(player_id)` | Uses the player index, removes the matching player participant from the participant array, and clears the index. Returns a boolean. |
-| `State.get_player_tournament(player_id)` | Returns the mapped tournament ID or `nil`. |
-| `State.is_player_in_tournament(player_id)` | Tests whether the mapping is non-`nil`. |
+| `State.delete_tournament(id)` | Clears the lobby-to-game association, removes cached NPC result keys with that tournament's prefix, calls `tournament_npcs.cleanup_tournament_npcs(id)`, then removes the record. No-op if absent. |
+| `State.remove_player_from_tournament(player_id)` | Uses the exact active/launching lobby reservation to perform a forfeit; departure events mark the participant disconnected and retain the historical bracket entry. Call only after player gameplay cleanup. |
+| `State.get_player_tournament(player_id)` | Resolves the participant’s current active/launching EzLobby reservation to its tournament record ID, or nil. |
+| `State.is_player_in_tournament(player_id)` | Tests whether the player has a current tournament game reservation. |
 
 ### 4.5 Battle and match state
 
-Matches are indexed through `tournament.matches.round1`, `round2`, and `round3`. `record_battle` chooses the matching round table, rejects missing tournaments/matches and already-completed matches, and verifies winner/loser IDs against the two match participants before recording a battle. The match retains participant references even when a disconnected player is no longer in the active roster. NPC result cache keys are scoped with tournament, round, match index, and battle index; the code's cache is therefore not just keyed by an NPC's reusable ID.
+Matches are indexed through `tournament.matches.round1`, `round2`, and `round3`. `record_battle` chooses the matching round table, rejects missing tournaments/matches and already-completed matches, and verifies winner/loser IDs against the two match participants before recording a battle. The match retains historical participant references after the player’s live reservation is released. NPC result cache keys are scoped with tournament, round, match index, and battle index; the code's cache is therefore not just keyed by an NPC's reusable ID.
 
 The module also implements:
 
@@ -231,7 +231,7 @@ Single battle resolves after one fight. Best-of N plays exactly max(1,N−1) ini
 
 ### 4.6 Important lifecycle distinction
 
-Removing a player from `player_tournaments` does not by itself prove that every queue, spectator record, active battle, or visual job has been cleared. Manager, flow, and UI cleanup each handle their own part of the lifecycle.
+EzLobby is the sole participant and spectator membership authority. Bracket records preserve historical entries and subscribe to departure events; no player-to-tournament or spectator-to-tournament membership index exists. Game-owned visual and input cleanup is still required before voluntary release. Shared battle wrappers authorize every dispatch and run tournament HP preparation only after authorization.
 
 ---
 
@@ -400,11 +400,11 @@ The launch config is built from the frozen EzLobby launch roster's settings, not
 | `get_queue(area_id, object_id)` | Returns a queue snapshot with `lobby` and `effective_settings` when present. |
 | `init()` | Initializes manager scheduling/board scanning behavior. |
 
-The file has many local helpers for queue indexing/removal, busy participant pruning, messaging, reward handling, scheduled starts, active tournament spectators, and board scanning. They are implementation details rather than public module methods.
+The file has many local helpers for queue indexing/removal, busy participant pruning, inline menu feedback, reward handling, scheduled starts, active tournament spectators, and board scanning. They are implementation details rather than public module methods.
 
 ### 6.5 Registration, starting, and rewards
 
-The manager has separate code paths for adding a player to a queue, adding a waiting spectator, spectating an active tournament, creating a tournament from a queue, and starting a queued tournament. It also has `grant_winner_rewards` and `finish_queue_tournament` helpers.
+The manager has separate code paths for adding a player to a queue, adding a waiting spectator, spectating an active tournament, creating a tournament from a queue, and starting a queued tournament. Confirmed participant and spectator registration switch different-activity parties and independent waiting queues after admission checks. Active or launching sessions cannot be replaced. Battle dispatch checks the current reservation, including after asynchronous UI closure. See [Party API](../PARTY_API.md). It also has `grant_winner_rewards` and `finish_queue_tournament` helpers.
 
 The reward-related config names visible in the source are `winner_money_reward`, `winner_gp_reward`, and `deduct_opposing_team_gp`. Do not assume a Tiled property alone guarantees a reward: the manager's completion path and player-state checks determine when the reward is actually applied.
 
@@ -437,7 +437,6 @@ The module contains helpers to:
 - show or hide the board for all viewers;
 - refresh already-open boards;
 - open live boards for waiting viewers and close all live boards for a tournament;
-- send a message to viewers;
 - close a board if it is currently open.
 
 Public methods include `close_board_for_player`, `show_board_to_all`, and `hide_board_from_all`. `keep_locked` is accepted by the close/hide paths and affects whether the player remains input-locked after the UI closes.
@@ -458,7 +457,7 @@ The runtime entry point observed in this module is `Async.initiate_pvp(...)`. It
 
 ### 7.5 Round execution and visual progression
 
-Round matchup lists are not sent to players as chat messages. Matchups and round results remain represented by the tournament bracket UI and its visual progression. Tournament start and other unrelated informational messages are unchanged. At completion, the champion indicator and cheer sound remain enabled, but the champion-completion chat message is omitted.
+Round matchup lists are not sent to players as chat messages. Matchups and round results remain represented by the tournament bracket UI and its visual progression. Tournament start is presented by the bracket, not an engine textbox. Registration and spectating use the board menu, whose countdown and roster convey state. Errors are nonselectable status rows. Champion indication, cheer and rewards remain; no prize or completion textbox is shown.
 
 Public flow functions include:
 
@@ -730,7 +729,6 @@ This section lists API identifiers observed in the tournament files. It describe
 | `Net.get_player_health(player_id)` / `Net.get_player_max_health(player_id)` | Captures battle-related HP state. |
 | `Net.set_player_health(...)` / `Net.set_player_max_health(...)` | Restores or adjusts HP when the battle flow requires it. |
 | `Net.get_player_money(player_id)` / `Net.set_player_money(...)` | Used by reward logic where applicable. |
-| `Net.message_player(player_id, message)` | Sends informational messages. This is a direct `Net` call in the source; awaitable prompts use the `Async` namespace. |
 | `Net.has_asset(player_id, path)` / `Net.provide_asset_for_player(player_id, path)` | UI asset checks/provisioning. |
 | `Net.fade_player_camera(...)` | Fades a player's camera for transitions. |
 | `Net.lock_player_input(player_id)` / `Net.unlock_player_input(player_id)` | Prevents or restores input during tournament UI/battle transitions. |

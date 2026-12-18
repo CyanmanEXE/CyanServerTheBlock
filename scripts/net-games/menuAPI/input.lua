@@ -3,7 +3,7 @@ local ACTIONS = {"Up", "Down", "Left", "Right", "UpLeft", "UpRight", "DownLeft",
 local function guard_input(st, cfg)
     st.release_ticks = {Confirm=0, Cancel=0}
     st.settle = math.max(0, tonumber(cfg.input_settle_seconds) or 0.20)
-    st.control_session:guard_input(st.settle, ACTIONS)
+    return st.control_session:guard_input(st.settle, ACTIONS)
 end
 
 local function fresh_press(st, ctrl, owner, action, cfg)
@@ -24,16 +24,38 @@ local function fresh_press(st, ctrl, owner, action, cfg)
     return false
 end
 
-local function read_navigation(ctrl, owner)
+local function read_navigation(ctrl, owner, allow_released_tap)
     local direction = ctrl:get_active_direction(owner)
     local edge, repeat_edge = false, false
+    local tap, tap_count = nil, 0
     for _, action in ipairs(DIRECTIONS) do
         local pressed = ctrl:is_action_pressed(action, owner)
         local repeated = ctrl:is_action_repeated(action, owner)
         if action == direction then edge, repeat_edge = pressed, repeated end
+        if pressed then tap, tap_count = action, tap_count + 1 end
+    end
+    -- A custom selector may accept an unambiguous tap released between polls.
+    -- Never pick an old direction when a different direction is currently held.
+    if allow_released_tap and not direction and tap_count == 1 then
+        return tap, true, false
     end
     return direction, edge, repeat_edge
 end
 
 
-return {guard=guard_input, fresh=fresh_press, navigation=read_navigation, actions=ACTIONS}
+-- One sample per active UI tick. Both Confirm and Cancel are consumed, along
+-- with every navigation edge, before any caller dispatches an action.
+-- The caller must obtain ctrl/owner from its own current control session.
+local function step(st, ctrl, owner, cfg, dt)
+    if st.settle > 0 then
+        st.settle = math.max(0, st.settle - math.max(0, tonumber(dt) or 0))
+        if st.settle == 0 then st.control_session:guard_input(0, ACTIONS) end
+        return nil
+    end
+    local cancel = fresh_press(st, ctrl, owner, "Cancel", cfg)
+    local accept = fresh_press(st, ctrl, owner, "Confirm", cfg)
+    local direction, pressed, repeated = read_navigation(ctrl, owner, cfg.allow_released_tap)
+    return cancel, accept, direction, pressed, repeated
+end
+
+return {guard=guard_input, fresh=fresh_press, navigation=read_navigation, step=step, actions=ACTIONS}

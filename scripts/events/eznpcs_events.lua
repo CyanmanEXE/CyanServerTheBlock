@@ -1,3 +1,4 @@
+local EzLobby = require("scripts/ezlibs-scripts/ezlobby")
 local eznpcs = require('scripts/ezlibs-scripts/eznpcs/eznpcs')
 local ezmemory = require('scripts/ezlibs-scripts/ezmemory')
 local ezmystery = require('scripts/ezlibs-scripts/ezmystery')
@@ -116,7 +117,7 @@ eznpcs.add_event(event1)
     name="Heel1",
     action=function (npc,player_id,dialogue,relay_object)
         return async(function()
-        Net.initiate_encounter(player_id, "/server/assets/bosses/com_louise_mob_HeelNavi.zip")
+        EzLobby.initiate_encounter(player_id, "/server/assets/bosses/com_louise_mob_HeelNavi.zip",nil,{native=true})
         return dialogue.custom_properties["Next 1"]
     end)
 end
@@ -129,7 +130,7 @@ local event2 = {
     name="Clown1",
     action=function (npc,player_id,dialogue,relay_object)
         return async(function()
-        Net.initiate_encounter(player_id, "/server/assets/bosses/com_louise_CircusMan.zip")
+        EzLobby.initiate_encounter(player_id, "/server/assets/bosses/com_louise_CircusMan.zip",nil,{native=true})
         return dialogue.custom_properties["Next 1"]
     end)
 end
@@ -224,7 +225,9 @@ local VirologistAssistance = {
                 return
             end
             eznpcs.prepare_battle_exit_wait(player_id)
-            local stats = await(Async.initiate_encounter(player_id, VIROLOGIST_PATH, {}))
+            local started,promise=EzLobby.initiate_encounter(player_id,VIROLOGIST_PATH,{})
+            if not started then eznpcs.cancel_battle_exit_wait(player_id); return end
+            local stats = await(promise)
             if not stats or stats.missing_battle_results then
                 eznpcs.cancel_battle_exit_wait(player_id)
                 return

@@ -1,6 +1,7 @@
 -- tournament-core.lua
 local TournamentCore = {}
 local State = require("scripts/net-game-tourney/tournament-state")
+local EzLobby = require("scripts/ezlibs-scripts/ezlobby")
 
 -- -------------------------------------------------------------------------
 -- Helpers (no state)
@@ -144,14 +145,14 @@ function TournamentCore.for_each_human_viewer(tournament_id, callback)
 
     local seen = {}
     for _, p in ipairs(tournament.participants) do
-        if p.type == "player" and p.wants_updates ~= false then
+        if p.type == "player" and p.wants_updates ~= false and EzLobby.owns(p.id,tournament.config.lobby_id,"tournament","player","active") then
             seen[p.id] = true
             callback(p.id, p)
         end
     end
 
     for player_id, spectator in pairs(tournament.spectators or {}) do
-        if not seen[player_id] and spectator.wants_updates ~= false then
+        if not seen[player_id] and spectator.wants_updates ~= false and EzLobby.owns(player_id,tournament.config.lobby_id,"tournament","spectator","active") then
             callback(player_id, spectator)
         end
     end
@@ -162,28 +163,12 @@ function TournamentCore.cleanup_tournament(tournament_id)
 end
 
 function TournamentCore.handle_player_disconnect(player_id)
-    -- Mark as disconnected in active tournament
-    local tournament_id = State.get_player_tournament(player_id)
-    if tournament_id then
-        local tournament = State.get_tournament(tournament_id)
-        if tournament then
-            for _, p in ipairs(tournament.participants) do
-                if p.type == "player" and p.id == player_id then
-                    p.disconnected = true
-                    break
-                end
-            end
-        end
+    -- EzLobby release events update the bracket/viewer records, independent
+    -- of which Net disconnect handler runs first.
+    local lobby=EzLobby.get_for_player(player_id)
+    if lobby and lobby.activity=="tournament" then
+        EzLobby.leave(lobby.id,player_id,"disconnect")
     end
-
-    -- Remove spectator from any tournament
-    for _, t in pairs(State.get_all_tournaments()) do
-        if t.spectators then
-            t.spectators[player_id] = nil
-        end
-    end
-
-    State.remove_player_from_tournament(player_id) -- also clears player_tournaments
 end
 
 function TournamentCore.cleanup_orphaned_tournaments()

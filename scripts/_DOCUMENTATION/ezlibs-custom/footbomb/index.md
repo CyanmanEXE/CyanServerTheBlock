@@ -24,5 +24,6 @@
 | `navi_options` | [Open](navi_options/index.md) |
 | `referee_menu` | [Open](referee_menu/index.md) |
 | `result_timeline` | [Open](result_timeline/index.md) |
+| `selector_input` | [Open](selector_input/index.md) |
 | `sfx_driver` | [Open](sfx_driver/index.md) |
 | `state` | [Open](state/index.md) |

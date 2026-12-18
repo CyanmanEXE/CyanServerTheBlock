@@ -14,6 +14,7 @@ for _,name in ipairs({"scripts/player-interface/main","scripts/ezlibs-scripts/ez
 end
 package.preload["scripts/ezlibs-scripts/eztriggers/ezbottriggers"]=function() return {radius_triggers={},rectangle_triggers={}} end
 local L=require("scripts/ezlibs-scripts/ezlobby")
+local P=require("scripts/ezlibs-scripts/ezparty")
 local R=require("scripts/ezlibs-custom/endless-runner/endless-runner")
 local function up(fn,key,new)
     for i=1,100 do local k,v=debug.getupvalue(fn,i); if not k then break end
@@ -23,7 +24,8 @@ local function up(fn,key,new)
 end
 local runners=up(R.enter,"active_runners")
 local other=assert(L.create("footbomb")); assert(L.join(other.id,"P"))
-assert(not R.enter("P","template"))
+assert(not R.enter("P","template",{switch_activity=false}))
+assert(L.get_for_player("P").id==other.id)
 L.finish(other.id)
 up(R.enter,"do_enter",function(pid,base,options,roster)
     assert(L.get_for_player(pid).id==roster.id)
@@ -36,8 +38,10 @@ up(R.enter,"do_enter",function(pid,base,options,roster)
     runners[pid]=runner
     return true,runner
 end)
+local old=assert(P.create("P",{activity="tournament"}))
 local ok,runner=R.enter("P","template")
 assert(ok and L.get_for_player("P").state=="active")
+assert(not P.get(old.id) and not runner.party_id)
 assert(not R.enter("P","template"))
 assert(R.stop("P",{reason="test"}))
 assert(not L.get_for_player("P"))

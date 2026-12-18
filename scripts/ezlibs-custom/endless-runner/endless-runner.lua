@@ -69,7 +69,6 @@ Events (ezbus)
 
 local EzMapInstance   = require("scripts/ezlibs-scripts/ezmapinstance")
 local EzLobby = require("scripts/ezlibs-scripts/ezlobby")
-local EzParty = require("scripts/ezlibs-scripts/ezparty")
 local ezmemory       = require("scripts/ezlibs-scripts/ezmemory")
 local eznpcs          = require("scripts/ezlibs-scripts/eznpcs/eznpcs")
 local ezbottriggers   = require("scripts/ezlibs-scripts/eztriggers/ezbottriggers")
@@ -1912,7 +1911,8 @@ local default_encounter_starter = function(player_id, encounter_name, trigger_ob
         package = battle_definition.path,
         name = encounter_name,
     })
-    return ezencounters.begin_encounter(player_id, battle_definition, trigger_obj, runtime_data)
+    return ezencounters.begin_encounter(player_id, battle_definition, trigger_obj, runtime_data,
+        {activity="endless-runner",lobby_id=runner.lobby_id})
 end
 
 function EndlessRunner.start_encounter(player_id, encounter_name, trigger_obj, encounter_section)
@@ -2023,7 +2023,7 @@ function EndlessRunner.start_encounter(player_id, encounter_name, trigger_obj, e
             return false
         end
 
-        if type(stats) ~= "table" then
+        if type(stats) ~= "table" or stats.cancelled or stats.missing_battle_results then
             runner_checkpoint(player_id, "encounter_invalid_result", {type=type(stats)})
             log_for(player_id, "encounter returned non-table stats")
             EndlessRunner.resume_bot(player_id)
@@ -2596,20 +2596,12 @@ function EndlessRunner.enter(player_id, base_area_id, options)
     if not player_id then
         return async(function() return false, "player_id required" end)
     end
-    if active_runners[player_id] then
-        return async(function()
-            return false, "runner already active for player " .. tostring(player_id)
-        end)
-    end
-    local party=EzParty.get_for_player(player_id)
-    local lobby,err=EzLobby.create("endless-runner",{
-        party_id=party and party.id,min_players=1,max_players=1,
+    -- Never overwrite a run whose gameplay cleanup is still in progress.
+    if active_runners[player_id] then return async(function() return false,"Runner session is still being cleaned up." end) end
+    local roster,why=EzLobby.start_solo("endless-runner",player_id,{
+        link_party=true,switch_activity=not (options and options.switch_activity==false),
     })
-    if not lobby then return async(function() return false,err end) end
-    local joined,reason=EzLobby.join(lobby.id,player_id,{ready=true})
-    if not joined then EzLobby.finish(lobby.id,"join_failed"); return async(function() return false,reason end) end
-    local roster,why=EzLobby.begin(lobby.id,player_id)
-    if not roster then EzLobby.finish(lobby.id,"start_failed"); return async(function() return false,why end) end
+    if not roster then return async(function() return false,why end) end
     clear_log_for(player_id)
     runner_checkpoint(player_id, "runner_enter_requested", {
         base_area = tostring(base_area_id),
@@ -3034,7 +3026,10 @@ function EndlessRunner.watch_areas(base_area_ids, options)
                     log_for(pid, "detected in base area '" .. tostring(area_id)
                         .. "', starting runner")
                     async(function()
-                        local ok, message = await(EndlessRunner.enter(pid, area_id, enter_options))
+                        local auto_options={}
+                        for k,v in pairs(enter_options) do auto_options[k]=v end
+                        auto_options.switch_activity=false
+                        local ok, message = await(EndlessRunner.enter(pid, area_id, auto_options))
                         if not ok then
                             print("[endless_runner] auto-enter failed for " .. tostring(pid)
                                 .. ": " .. tostring(message))

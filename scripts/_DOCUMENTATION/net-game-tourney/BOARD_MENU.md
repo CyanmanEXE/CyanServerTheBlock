@@ -4,6 +4,12 @@
 
 The board menu is a live MenuAPI view of tournament registration, not a social party browser. Registration and launch are owned by `tournament-manager.lua` and EzLobby. The nonselectable roster appears above actions with mugshots, one column for up to four members and two columns for five to eight members. Host names carry ` *`.
 
+## UI-only feedback and activity switching
+
+Tournament registration, withdrawal, spectating, schedule countdown and bracket progression use the existing interface; there are no native tournament textboxes. Admission or start failures appear as nonselectable status rows in the lobby (for example, Need 1 more NPC.), and the player can retry or open Settings without dismissing a message box. The live schedule countdown replaces unsolicited registration/five-minute announcements. Champion indication, cheer and configured money rewards are retained; no separate prize textbox opens.
+
+Registering, Spectate Next and Spectate replace an unrelated party tag and any independent waiting registration in another activity only after valid admission. Other party members retain their seats; empty nonpersistent parties/lobbies are cleaned up. Tournament board queues themselves remain persistent for future tournaments. Same-activity queue changes still require explicit withdrawal; launching/active games and linked ready checks are protected. Spectators reserve an activity seat too; waiting spectators can stop spectating explicitly. Active matches and active spectators remain reserved until their tournament cleanup. Scheduled starts use the live EzLobby roster. Tournament participant and spectator membership has no duplicate index; bracket records track gameplay only. The shared battle wrappers check the exact reservation before applying tournament HP/input settings and before invoking PvP/PvE, so stale bracket entries cannot start a battle in another activity.
+
 ## Registration and rules
 
 On a board with `Board Type = hosted`, the first registered player is the host. Register, select **Settings**, select a field, then confirm a value. Each confirmed value is applied immediately. **Board default** clears that field's override; **Reset to board defaults** clears all overrides. Back/B leaves the current screen without applying an unconfirmed choice. The host can return to the lobby and select **Start**.

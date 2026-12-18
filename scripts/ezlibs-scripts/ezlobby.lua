@@ -5,7 +5,9 @@ local Party=require("scripts/ezlibs-scripts/ezparty")
 local L={}
 L.events=Emitter.new():set_error_handler(function(err) print("[ezlobby] listener failed: "..tostring(err)) end)
 local lobbies, keys, index, identity_index={}, {}, {}, {}
+local dispatching={}
 local sequence, clock, installed=0,0,false
+local detach_lobby_member
 local function copy(v,seen)
     if type(v)~="table" then return v end
     seen=seen or {}; if seen[v] then return seen[v] end
@@ -56,10 +58,22 @@ end
 function L.get_for_player(pid)
     local i=index[pid]; return i and L.get(i.id), i and i.role
 end
+-- Only independent, waiting registrations can be replaced automatically.
+-- Launching/active games and linked party ready checks remain protected.
+function L.can_switch_waiting(pid,activity)
+    if type(activity)~="string" or activity=="" then return false end
+    local i=index[pid]; local l=i and lobbies[i.id]
+    return l~=nil and l.state=="open" and l.activity~=activity and l.party_id==nil and not l.cancel_on_leave
+end
+function L._detach_waiting_for_activity(pid,activity)
+    if L.can_switch_waiting(pid,activity) then
+        return detach_lobby_member(index[pid].id,pid,"activity_switched")
+    end
+end
 function L.is_available(pid,opts)
     opts=opts or {}
     if type(pid)~="string" or pid=="" or safe("is_player",pid)~=true then return false,"Player is offline." end
-    if index[pid] and index[pid].id~=opts.lobby_id then return false,"Player is already registered or playing another activity." end
+    if index[pid] and index[pid].id~=opts.lobby_id and not (opts.switch_activity and L.can_switch_waiting(pid,opts.switch_activity)) then return false,"Player is already registered or playing another activity." end
     local secret=identity(pid)
     if secret and identity_index[secret] and identity_index[secret]~=pid then return false,"Player identity is already reserved." end
     local Map=require("scripts/ezlibs-scripts/ezmapinstance")
@@ -67,7 +81,7 @@ function L.is_available(pid,opts)
     if instance and (not opts.lobby_id or (instance.lobby_id~=opts.lobby_id and instance.session_id~=opts.lobby_id)) then
         return false,"Player is already in a map instance."
     end
-    if safe("is_player_battling",pid)==true then return false,"Player is battling." end
+    if dispatching[pid] or safe("is_player_battling",pid)==true then return false,"Player is battling.","busy" end
     if opts.check_widget then
         if safe("is_player_in_widget",pid)==true then return false,"Player has a menu or textbox open." end
         local interface=package.loaded["scripts/player-interface/main"]
@@ -111,6 +125,57 @@ local function changed(l)
     l.revision=l.revision+1
     if l.reset_ready then for _,pid in ipairs(l.players) do l.ready[pid]=false end end
 end
+-- An explicitly linked social party may serve as the roster for an activity.
+-- An unrelated activity-tagged party is never compatible.
+-- Resolve compatible recruitment context centrally; never link a foreign party.
+function L.get_compatible_party(pid,activity)
+    local p=Party.get_for_player(pid)
+    if p and (p.activity=="social" or p.activity==activity) then return p end
+end
+
+-- Preflight a new activity or interaction with one's own waiting lobby.
+-- This is advisory; only join/spectate actually reserve a seat.
+function L.can_enter(pid,activity,opts)
+    opts=opts or {}
+    if type(activity)~="string" or activity=="" then return false,"Activity name required." end
+    local allowed_id=opts.waiting_lobby_id
+    local waiting=allowed_id and lobbies[allowed_id]
+    if allowed_id and (not waiting or waiting.activity~=activity or waiting.state~="open") then
+        return false,"Waiting lobby is no longer open."
+    end
+    local switching=opts.switch_activity~=false
+    local ok,err=L.is_available(pid,{
+        lobby_id=allowed_id,area_id=opts.area_id,check_widget=opts.check_widget,
+        switch_activity=switching and activity or nil,
+    })
+    if not ok then return false,err end
+    if not Party._identity_available(pid) then return false,"Identity already has a party seat." end
+    local p=Party.get_for_player(pid)
+    if not switching and p and p.activity~=activity and p.id~=opts.party_id then
+        return false,"Player is in a party for another activity."
+    end
+    return true
+end
+
+local function admission(l,pid,opts,role)
+    local ok,err=L.can_enter(pid,l.activity,{
+        area_id=(l.state=="open" or role=="player") and l.area_id or nil,
+        check_widget=opts.check_widget and pid~=opts.widget_exempt_player,
+        switch_activity=opts.switch_activity,party_id=l.party_id,
+    })
+    if not ok then return false,err end
+    local p=Party.get_for_player(pid)
+    if role=="player" and l.party_id and (not p or p.id~=l.party_id) then
+        return false,"Player is not in the linked party."
+    end
+    return true
+end
+local function detach_previous(l,pid,notices)
+    local notify=L._detach_waiting_for_activity(pid,l.activity)
+    if notify then notices[#notices+1]=notify end
+    notify=Party._detach_for_activity(pid,l.activity,l.party_id)
+    if notify then notices[#notices+1]=notify end
+end
 function L.join_many(id,ids,opts)
     opts=opts or {}
     local l=lobbies[id]
@@ -119,32 +184,172 @@ function L.join_many(id,ids,opts)
     if #l.players+#ids>l.max then return false,"Lobby is full." end
     local seen,identities={},{}
     for _,pid in ipairs(ids) do
-        if seen[pid] or index[pid] then return false,"Duplicate or reserved player." end
+        if seen[pid] then return false,"Duplicate player." end
         seen[pid]=true
-        local ok,err=L.is_available(pid,{area_id=l.area_id,check_widget=opts.check_widget})
+        local ok,err=admission(l,pid,opts,"player")
         if not ok then return false,err end
         local secret=identity(pid)
         if secret and identities[secret] then return false,"Duplicate player identity." end
         if secret then identities[secret]=true end
     end
+    -- All validations succeeded; commit both service indexes before publishing
+    -- either the old roster changes or the new admission.
+    local notices={}
+    for _,pid in ipairs(ids) do detach_previous(l,pid,notices) end
     changed(l)
     for _,pid in ipairs(ids) do
         l.players[#l.players+1]=pid; l.ready[pid]=opts.ready==true
         reserve(pid,id,"player"); l.host_id=l.host_id or pid
     end
+    for _,notify in ipairs(notices) do notify() end
     emit("members_joined",l,copy(ids))
     return true
 end
 function L.join(id,pid,opts) return L.join_many(id,{pid},opts) end
-function L.spectate(id,pid)
+-- Create and admit an initial roster; dispose of the unclaimed new lobby on failure.
+function L.open(activity,ids,lobby_options,join_options)
+    local lobby,err=L.create(activity,lobby_options)
+    if not lobby then return nil,err end
+    local ok,why=L.join_many(lobby.id,ids,join_options)
+    if not ok then L.finish(lobby.id,"join_failed"); return nil,why end
+    local current=L.get(lobby.id)
+    if not current then return nil,"Lobby was cancelled during admission." end
+    return current
+end
+
+-- Solo games follow the same open -> launching -> active lifecycle.
+-- Caller commits after game-specific setup, or finishes on failure.
+function L.start_solo(activity,pid,opts)
+    opts=opts or {}
+    local config=copy(opts.lobby or {})
+    config.min_players,config.max_players=1,1
+    if opts.link_party then
+        local p=L.get_compatible_party(pid,activity)
+        config.party_id=p and p.id or nil
+    end
+    local lobby,err=L.open(activity,{pid},config,{
+        ready=true,switch_activity=opts.switch_activity,check_widget=opts.check_widget,
+    })
+    if not lobby then return nil,err end
+    local roster,why=L.begin(lobby.id,pid)
+    if not roster then L.finish(lobby.id,"start_failed"); return nil,why end
+    return roster
+end
+
+function L.spectate(id,pid,opts)
     local l=lobbies[id]
     if not l or not l.allow_spectators or (l.state~="open" and l.state~="active") then return false,"Spectating is unavailable." end
-    if index[pid] then return false,"Player is already registered or playing." end
-    local ok,err=L.is_available(pid,{area_id=l.state=="open" and l.area_id or nil})
+    local ok,err=admission(l,pid,opts or {},"spectator")
     if not ok then return false,err end
+    local notices={}
+    detach_previous(l,pid,notices)
     l.spectators[#l.spectators+1]=pid; reserve(pid,id,"spectator")
+    for _,notify in ipairs(notices) do notify() end
     emit("spectator_joined",l,pid); return true
 end
+-- Validate the exact live reservation, not a cached game roster.
+function L.owns(pid,id,activity,role,state)
+    local i=index[pid]; local l=i and lobbies[i.id]
+    return l~=nil and l.id==id
+        and (activity==nil or l.activity==activity)
+        and (role==nil or i.role==role)
+        and (state==nil or l.state==state)
+end
+
+-- Map instances track spatial membership, but may not claim an activity
+-- participant outside the exact launching/active reservation.
+function L.can_use_instance(pid,id)
+    if not id then return index[pid]==nil end
+    return L.owns(pid,id,nil,"player","launching") or L.owns(pid,id,nil,"player","active")
+end
+
+function L.can_dispatch(pid,id,activity)
+    if not L.owns(pid,id,activity,"player","active") then
+        return false,"Activity reservation is no longer active."
+    end
+    return L.is_available(pid,{lobby_id=id})
+end
+
+-- A nil context denotes an ordinary overworld battle. A supplied context must
+-- name the exact active lobby AND activity; malformed context never falls back.
+function L.can_start_battle(pid,session)
+    if session==nil then return L.is_available(pid) end
+    if type(session)~="table" or type(session.lobby_id)~="string"
+        or type(session.activity)~="string" or session.activity=="" then
+        return false,"Invalid battle activity context."
+    end
+    return L.can_dispatch(pid,session.lobby_id,session.activity)
+end
+function L.can_start_battles(ids,session)
+    if type(ids)~="table" or #ids==0 then return false,"No battle participants." end
+    local busy,why,seen=nil,nil,{}
+    for _,pid in ipairs(ids) do
+        if type(pid)~="string" or seen[pid] then return false,"Invalid or duplicate player.",pid end
+        seen[pid]=true
+        local ok,reason,code=L.can_start_battle(pid,session)
+        if not ok then
+            if code~="busy" then return false,reason,pid end
+            busy,why=busy or pid,why or reason
+        end
+    end
+    if busy then return false,why,busy,"busy" end
+    return true
+end
+
+-- Shared bounded wait for already-battling participants (e.g. tournament series).
+-- Ownership is checked on every iteration, including after a sleep.
+function L.wait_for_battle(ids,session,seconds)
+    return Async.promisify(coroutine.create(function()
+        local elapsed,limit=0,math.max(0,tonumber(seconds) or 0)
+        while true do
+            local ok,err,pid,code=L.can_start_battles(ids,session)
+            if ok or code~="busy" or elapsed>=limit then return ok,err,pid end
+            local delay=math.min(0.5,limit-elapsed)
+            Async.await(Async.sleep(delay))
+            elapsed=elapsed+delay
+        end
+    end))
+end
+
+-- All engine battle starts go through this boundary. A synchronous prepare
+-- callback may configure game-specific HP, assets or input. Revalidate after
+-- preparation, immediately before calling the engine. The short dispatch lock
+-- prevents reentrant admissions/dispatches from engine callbacks.
+local function dispatch(ids,session,prepare,fn,...)
+    local ok,err,pid=L.can_start_battles(ids,session)
+    if not ok then return false,err,pid end
+    if type(fn)~="function" then return false,"Battle engine method unavailable." end
+    if prepare then
+        local prepared,result,why=pcall(prepare)
+        if not prepared or result==false then return false,prepared and (why or "Battle preparation rejected.") or result end
+        ok,err,pid=L.can_start_battles(ids,session)
+        if not ok then return false,err,pid end
+    end
+    for _,player in ipairs(ids) do dispatching[player]=true end
+    local started,result=pcall(fn,...)
+    for _,player in ipairs(ids) do dispatching[player]=nil end
+    if not started or result==false then return false,started and "Battle rejected by engine." or result end
+    return true,result
+end
+
+-- opts.native=true uses Net; otherwise use Async and return its promise.
+-- opts.session={lobby_id=...,activity=...}; omit for overworld battle.
+-- opts.prepare is optional synchronously executed game setup.
+function L.initiate_encounter(pid,path,data,opts)
+    opts=opts or {}
+    if type(pid)~="string" or pid=="" then return false,"Invalid player." end
+    local engine=Async
+    if opts.native then engine=Net end
+    return dispatch({pid},opts.session,opts.prepare,engine and engine.initiate_encounter,pid,path,data)
+end
+function L.initiate_pvp(a,b,opts)
+    opts=opts or {}
+    if type(a)~="string" or type(b)~="string" or a=="" or b=="" then return false,"Invalid PvP participants." end
+    local engine=Async
+    if opts.native then engine=Net end
+    return dispatch({a,b},opts.session,opts.prepare,engine and engine.initiate_pvp,a,b)
+end
+
 function L.set_ready(id,pid,ready)
     local l=lobbies[id]
     if not l or l.state~="open" or not contains(l.players,pid) then return false,"Not a waiting member." end
@@ -175,23 +380,32 @@ function L.cancel(id,host)
 end
 -- The owner may release individual participants after their gameplay cleanup.
 -- Active roster already returned by begin() is never mutated by this operation.
-function L.leave(id,pid,reason)
+detach_lobby_member=function(id,pid,reason)
     local l=lobbies[id]
     local i=index[pid]
-    if not l or not i or i.id~=id then return false,"Player is not registered here." end
+    if not l or not i or i.id~=id then return nil,"Player is not registered here." end
     local list=i.role=="player" and l.players or l.spectators
     local n=contains(list,pid)
     if n then table.remove(list,n) end
     release(pid,id); l.ready[pid]=nil
+    local old=l.host_id
     if i.role=="player" then
         if l.state=="open" then changed(l) end
-        local old=l.host_id
         if old==pid then l.host_id=l.players[1] end
-        emit("member_left",l,pid,reason)
-        if old~=l.host_id then emit("host_changed",l,l.host_id,old) end
-    else emit("spectator_left",l,pid,reason) end
-    if l.state=="open" and i.role=="player" and l.cancel_on_leave then L.finish(id,"roster_changed")
-    elseif l.state=="open" and not l.persistent and #l.players==0 then L.finish(id,"empty") end
+    end
+    return function()
+        if i.role=="player" then
+            emit("member_left",l,pid,reason)
+            if old~=l.host_id then emit("host_changed",l,l.host_id,old) end
+        else emit("spectator_left",l,pid,reason) end
+        if l.state=="open" and i.role=="player" and l.cancel_on_leave then L.finish(id,"roster_changed")
+        elseif l.state=="open" and not l.persistent and #l.players==0 then L.finish(id,"empty") end
+    end
+end
+function L.leave(id,pid,reason)
+    local notify,err=detach_lobby_member(id,pid,reason)
+    if not notify then return false,err end
+    notify()
     return true
 end
 function L.set_host(id,host,target)
@@ -209,6 +423,22 @@ function L.kick(id,host,target)
     if not l or l.state~="open" or not host or l.host_id~=host or target==host then return false,"Kick is not permitted." end
     return L.leave(id,target,"kicked")
 end
+-- Queue owners may prune unavailable entrants before scheduled starts.
+-- Linked ready checks must be resolved by their own consent/timeout policy.
+function L.prune_waiting(id)
+    local l=lobbies[id]
+    if not l or l.state~="open" or l.party_id or l.cancel_on_leave then return {} end
+    local removed={}
+    for _,ids in ipairs({copy(l.players),copy(l.spectators)}) do
+        for _,pid in ipairs(ids) do
+            if not L.is_available(pid,{lobby_id=id,area_id=l.area_id}) then
+                if L.leave(id,pid,"unavailable") then removed[#removed+1]=pid end
+            end
+        end
+    end
+    return removed
+end
+
 function L.begin(id,host,opts)
     opts=opts or {}
     local l=lobbies[id]
@@ -220,30 +450,52 @@ function L.begin(id,host,opts)
         if not p or p.revision~=l.party_revision or p.leader_id~=l.host_id then return nil,"Party changed; start again." end
     end
     for _,pid in ipairs(l.players) do
+        if not L.owns(pid,id,l.activity,"player","open") then return nil,"Player reservation changed." end
+        if l.party_id then
+            local p=Party.get_for_player(pid)
+            if not p or p.id~=l.party_id then return nil,"Linked party changed." end
+        end
         if l.require_ready and not l.ready[pid] then return nil,"Waiting for ready players." end
         local ok,err=L.is_available(pid,{lobby_id=id,area_id=l.area_id,check_widget=opts.check_widget})
         if not ok then return nil,err end
     end
     for _,pid in ipairs(l.spectators) do
+        if not L.owns(pid,id,l.activity,"spectator","open") then return nil,"Spectator reservation changed." end
         local ok,err=L.is_available(pid,{lobby_id=id,area_id=l.area_id})
         if not ok then return nil,err end
     end
     l.state="launching"; l.deadline=nil
+    l.launch_players=copy(l.players)
     local roster=snapshot(l)
     emit("launching",l)
+    if lobbies[id]~=l or l.state~="launching" then return nil,"Lobby launch was cancelled." end
     return roster
 end
 function L.commit(id,instance_id)
     local l=lobbies[id]
     if not l or l.state~="launching" then return false,"Lobby is not launching." end
+    -- Async setup may finish after a participant disconnected. A stale launch
+    -- snapshot cannot activate a different or incomplete player roster.
+    if not l.launch_players or #l.players~=#l.launch_players then return false,"Launch roster changed." end
+    for i,pid in ipairs(l.launch_players) do
+        if l.players[i]~=pid or not L.owns(pid,id,l.activity,"player","launching") then
+            return false,"Launch roster changed."
+        end
+        local available,err=L.is_available(pid,{lobby_id=id})
+        if not available then return false,err end
+    end
+    l.launch_players=nil
     l.state="active"; l.instance_id=instance_id
     if l.release_key_on_commit and l.key~=nil and keys[l.activity][l.key]==id then keys[l.activity][l.key]=nil end
-    emit("started",l); return true
+    emit("started",l)
+    if lobbies[id]~=l or l.state~="active" then return false,"Lobby was cancelled during activation." end
+    return true
 end
 function L.rollback(id,reason)
     local l=lobbies[id]
     if not l or l.state~="launching" then return false,"Lobby is not launching." end
     l.state="open"; l.deadline=l.timeout and clock+l.timeout
+    l.launch_players=nil
     changed(l); emit("rollback",l,reason); return true
 end
 function L.on_tick(dt)

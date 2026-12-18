@@ -6,33 +6,33 @@
 
 | Line | Signature |
 |---:|---|
-| 10 | `player_is_live(self)` |
-| 17 | `cancelled_textbox()` |
-| 21 | `create_textbox_promise(self)` |
-| 43 | `debug_print_battle_data(value, prefix, depth)` |
-| 71 | `stats_indicate_panic(stats)` |
-| 80 | `Player:new(player_id)` |
-| 105 | `Player:message(message, texture_path, animation_path)` |
-| 111 | `Player:message_with_mug(message)` |
-| 118 | `Player:say(message, texture_path, animation_path)` |
-| 123 | `Player:say_with_mug(message)` |
-| 127 | `Player:question(question, texture_path, animation_path)` |
-| 133 | `Player:question_with_mug(question)` |
-| 137 | `Player:quiz(a, b, c, texture_path, animation_path)` |
-| 146 | `Player:quiz_with_mug(a, b, c)` |
-| 152 | `Player:select_mission_option(options, title)` |
-| 157 | `Player:is_battling()` |
-| 164 | `create_default_results(cancelled)` |
-| 175 | `Player:initiate_encounter(asset_path, data)` |
-| 235 | `Player:handle_textbox_response(response)` |
-| 255 | `Player:handle_battle_results(stats)` |
-| 302 | `Player:handle_battle_exit(stats)` |
-| 334 | `Player:handle_disconnect()` |
-| 371 | `resolve_loaded_return_area(reference)` |
-| 385 | `valid_return_coordinate(value)` |
-| 390 | `resolve_liberation_return(player_id, activity, current_area)` |
-| 444 | `Player:boot_to_lobby(isVictory, mapName)` |
-| 541 | `Player:heal_after_return()` |
+| 11 | `player_is_live(self)` |
+| 18 | `cancelled_textbox()` |
+| 22 | `create_textbox_promise(self)` |
+| 44 | `debug_print_battle_data(value, prefix, depth)` |
+| 72 | `stats_indicate_panic(stats)` |
+| 81 | `Player:new(player_id)` |
+| 106 | `Player:message(message, texture_path, animation_path)` |
+| 112 | `Player:message_with_mug(message)` |
+| 119 | `Player:say(message, texture_path, animation_path)` |
+| 124 | `Player:say_with_mug(message)` |
+| 128 | `Player:question(question, texture_path, animation_path)` |
+| 134 | `Player:question_with_mug(question)` |
+| 138 | `Player:quiz(a, b, c, texture_path, animation_path)` |
+| 147 | `Player:quiz_with_mug(a, b, c)` |
+| 153 | `Player:select_mission_option(options, title)` |
+| 158 | `Player:is_battling()` |
+| 165 | `create_default_results(cancelled)` |
+| 176 | `Player:initiate_encounter(asset_path, data)` |
+| 238 | `Player:handle_textbox_response(response)` |
+| 258 | `Player:handle_battle_results(stats)` |
+| 305 | `Player:handle_battle_exit(stats)` |
+| 337 | `Player:handle_disconnect()` |
+| 374 | `resolve_loaded_return_area(reference)` |
+| 388 | `valid_return_coordinate(value)` |
+| 393 | `resolve_liberation_return(player_id, activity, current_area)` |
+| 447 | `Player:boot_to_lobby(isVictory, mapName)` |
+| 544 | `Player:heal_after_return()` |
 
 ## 🔗 Dependencies and runtime integration
 

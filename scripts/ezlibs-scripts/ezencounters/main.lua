@@ -1,3 +1,4 @@
+local EzLobby = require("scripts/ezlibs-scripts/ezlobby")
 local logger = require('scripts/logger/logger').register('ezencounters'):register_subsystem("main")
 local ezwarps = require('scripts/ezlibs-scripts/ezwarps/main')
 local ezmemory = require('scripts/ezlibs-scripts/ezmemory')
@@ -242,6 +243,7 @@ ezencounters.pick_encounter_from_table = function (encounter_table)
 end
 
 ezencounters.try_random_encounter = function (player_id,encounter_table)
+    if not EzLobby.is_available(player_id) then return end
     -- Bosses and special_encounters are deliberately never part of random
     -- selection. An area containing only explicit encounters simply has no
     -- random encounter roll.
@@ -276,9 +278,11 @@ ezencounters.begin_encounter_by_name = function(player_id,encounter_name,trigger
     end)
 end
 
-ezencounters.begin_encounter = function (player_id,encounter_info,trigger_object,runtime_data)
+ezencounters.begin_encounter = function (player_id,encounter_info,trigger_object,runtime_data,activity_session)
     return async(function ()
-        --print('[ezencounters] beginning encounter for',player_id)
+        if not EzLobby.can_start_battle(player_id,activity_session) or players_in_encounters[player_id] then
+            return {cancelled=true,missing_battle_results=true,ran=false,enemies={}}
+        end
         players_in_encounters[player_id] = {
             encounter_info = encounter_info,
             area_id = (runtime_data and runtime_data._base_area_id)
@@ -332,7 +336,12 @@ ezencounters.begin_encounter = function (player_id,encounter_info,trigger_object
         -- The client receives native battle-frame metadata only for the
         -- enemies participating in this one encounter. No global asset rewrite.
         battle_data = ScaleRegistry.enrich(battle_data, encounter_info.path)
-        local stats = await(Async.initiate_encounter(player_id,encounter_info.path,battle_data))
+        local started,promise=EzLobby.initiate_encounter(player_id,encounter_info.path,battle_data,{session=activity_session})
+        if not started then
+            players_in_encounters[player_id]=nil
+            return {cancelled=true,missing_battle_results=true,ran=false,enemies={}}
+        end
+        local stats = await(promise)
         return stats
     end)
 end
@@ -457,6 +466,7 @@ local function on_radius_encounter_triggered(event)
             local encounter_info = {path=event.object.custom_properties["Path"]}
             stats = await(ezencounters.begin_encounter(event.player_id,encounter_info,event.object))
         end
+        if not stats or stats.cancelled or stats.missing_battle_results then return stats end
         if stats then
             if stats.ran or stats.health == 0 then
                 return stats -- dont hide the encounter if the player ran or lost

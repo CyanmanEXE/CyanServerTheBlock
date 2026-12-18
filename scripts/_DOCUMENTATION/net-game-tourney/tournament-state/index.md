@@ -11,25 +11,26 @@ All rounds retain match_format and normalized odd best_of. Single resolves in on
 | Line | Signature |
 |---:|---|
 | 19 | `State.create_tournament(config)` |
-| 47 | `State.get_tournament(id)` |
-| 51 | `State.delete_tournament(id)` |
-| 79 | `State.get_all_tournaments()` |
-| 87 | `State.add_participant(tournament_id, participant_data)` |
-| 139 | `State.remove_player_from_tournament(player_id)` |
-| 161 | `State.get_player_tournament(player_id)` |
-| 165 | `State.is_player_in_tournament(player_id)` |
-| 173 | `State.record_battle(tournament_id, round, match_index, winner_id, loser_id, battle_index)` |
-| 218 | `State.record_battle_result(tournament_id, round, match_index, winner_id, loser_id)` |
-| 222 | `State.get_npc_battle_result(tournament_id, round, match_index, npc1_id, npc2_id, battle_index)` |
-| 251 | `State.is_round_complete(tournament_id, round)` |
-| 265 | `State.advance_round(tournament_id)` |
-| 344 | `State.get_winner(tournament_id)` |
-| 360 | `State.add_spectator(tournament_id, player_id, name)` |
-| 377 | `State.remove_spectator(tournament_id, player_id)` |
-| 389 | `State.initialize_positions(tournament_id)` |
-| 411 | `State.calculate_round_positions(tournament_id, round)` |
-| 468 | `State.update_positions(tournament_id, round)` |
-| 484 | `State.cleanup_orphaned_tournaments(max_age_seconds)` |
+| 49 | `State.get_tournament(id)` |
+| 53 | `State.delete_tournament(id)` |
+| 76 | `State.get_all_tournaments()` |
+| 84 | `State.add_participant(tournament_id, participant_data)` |
+| 127 | `State.get_player_tournament(player_id)` |
+| 134 | `State.is_player_in_tournament(player_id)` |
+| 140 | `participant_left(lobby_id,pid)` |
+| 160 | `State.remove_player_from_tournament(player_id)` |
+| 171 | `State.record_battle(tournament_id, round, match_index, winner_id, loser_id, battle_index)` |
+| 216 | `State.record_battle_result(tournament_id, round, match_index, winner_id, loser_id)` |
+| 220 | `State.get_npc_battle_result(tournament_id, round, match_index, npc1_id, npc2_id, battle_index)` |
+| 249 | `State.is_round_complete(tournament_id, round)` |
+| 263 | `State.advance_round(tournament_id)` |
+| 342 | `State.get_winner(tournament_id)` |
+| 358 | `State.add_spectator(tournament_id, player_id, name)` |
+| 374 | `State.remove_spectator(tournament_id, player_id)` |
+| 386 | `State.initialize_positions(tournament_id)` |
+| 408 | `State.calculate_round_positions(tournament_id, round)` |
+| 465 | `State.update_positions(tournament_id, round)` |
+| 481 | `State.cleanup_orphaned_tournaments(max_age_seconds)` |
 
 ## 🔗 Dependencies and runtime integration
 

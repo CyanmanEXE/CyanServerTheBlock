@@ -23,7 +23,6 @@ LibPlugin.MAX_ORDER_POINTS = MAX_ORDER_POINTS
 
 local Player = require("scripts/ezlibs-custom/nebulous-liberations/player")
 local Instance = require("scripts/ezlibs-custom/nebulous-liberations/liberations/instance")
-local EzParty = require("scripts/ezlibs-scripts/ezparty")
 local EzLobby = require("scripts/ezlibs-scripts/ezlobby")
 local GateParty = require("scripts/ezlibs-custom/nebulous-liberations/liberations/gate_party")
 local LIBERATION_LIMIT = 4
@@ -244,8 +243,7 @@ function LibPlugin.start_game_for_player(player_id, liberation_id, return_destin
     local player = players[player_id]
     if not player or player.disconnected then return false,"Player unavailable." end
     local function fail(reason) player:say(tostring(reason)); return false,reason end
-    local party = EzParty.get_for_player(player_id)
-    if party and party.activity~="social" and party.activity~="nebulous-liberations" then return fail("Your party is for another activity.") end
+    local party=EzLobby.get_compatible_party(player_id,"nebulous-liberations")
     if party and party.mission_area_id and party.mission_area_id~=liberation_id then return fail("Your party is recruiting for "..party.mission_area_id..".") end
     if party and party.leader_id ~= player_id then return fail("Ask your party leader to select the mission.") end
     local area = Net.get_player_area(player_id)
@@ -260,21 +258,17 @@ function LibPlugin.start_game_for_player(player_id, liberation_id, return_destin
     if #ids > LIBERATION_LIMIT then return fail("This mission supports up to "..LIBERATION_LIMIT.." Navis.") end
     for _,pid in ipairs(ids) do
         local p = players[pid]
-        local available,reason = EzLobby.is_available(pid,{area_id=area,check_widget=pid~=player_id})
-        if not available or not p or p.disconnected or p.activity or EzMapInstance.get_for_player(pid) then
-            return fail(reason or "A party member is already in an activity.")
-        end
+        -- This is a required Liberation player wrapper, not an activity index.
+        if not p or p.disconnected then return fail("A party member is unavailable.") end
     end
     -- Keep the leader first for host/mission spawn order even after migration.
     for i,pid in ipairs(ids) do if pid==player_id then table.remove(ids,i); table.insert(ids,1,pid); break end end
-    local lobby,err = EzLobby.create("nebulous-liberations", {
+    local lobby,err = EzLobby.open("nebulous-liberations",ids,{
         party_id=party and party.id,party_revision=party and party.revision,
         area_id=area,max_players=LIBERATION_LIMIT,min_players=#ids,timeout_seconds=30,cancel_on_leave=true,
         settings={mission=liberation_id,return_destination=return_destination},
-    })
+    },{switch_activity=#ids==1,check_widget=true,widget_exempt_player=player_id})
     if not lobby then return fail(err) end
-    local joined,reason=EzLobby.join_many(lobby.id,ids)
-    if not joined then EzLobby.finish(lobby.id,"join_failed"); return fail(reason) end
     EzLobby.set_ready(lobby.id,player_id,true)
     local function launch_if_ready()
         local current=EzLobby.get(lobby.id)

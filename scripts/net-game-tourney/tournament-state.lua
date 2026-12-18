@@ -8,7 +8,7 @@ local EzLobby = require("scripts/ezlibs-scripts/ezlobby")
 
 -- Core tables
 local tournaments = {}             -- tournament_id -> tournament table
-local player_tournaments = {}      -- player_id -> tournament_id (active participants)
+local tournaments_by_lobby = {}   -- lobby ID -> tournament game record (not a player index)
 local npc_results = {}             -- cache keyed by "tournamentId_round_matchIndex_battleIndex"
 local next_tournament_id = 1
 
@@ -18,6 +18,7 @@ local next_tournament_id = 1
 
 function State.create_tournament(config)
     config = config or {}
+    if config.lobby_id and tournaments_by_lobby[config.lobby_id] then return nil end
     MatchRules.normalize(config)
 
     local id = next_tournament_id
@@ -41,7 +42,8 @@ function State.create_tournament(config)
     }
 
     tournaments[id] = tournament
-    return id, tournament
+    if config.lobby_id then tournaments_by_lobby[config.lobby_id]=id end
+    return id,tournament
 end
 
 function State.get_tournament(id)
@@ -52,12 +54,7 @@ function State.delete_tournament(id)
     local tournament = tournaments[id]
     if not tournament then return end
 
-    -- Remove player associations
-    for _, p in ipairs(tournament.participants or {}) do
-        if p.type == "player" then
-            player_tournaments[p.id] = nil
-        end
-    end
+    if tournament.config.lobby_id then tournaments_by_lobby[tournament.config.lobby_id]=nil end
 
     -- Clear NPC results for this tournament
     local prefix = tostring(id) .. "_"
@@ -104,15 +101,10 @@ function State.add_participant(tournament_id, participant_data)
     end
 
     if participant_data.type=="player" then
-        local lobby,role=EzLobby.get_for_player(participant_data.id)
-        if not lobby or lobby.id~=tournament.config.lobby_id or role~="player" or lobby.state~="launching" then
+        if not EzLobby.owns(participant_data.id,tournament.config.lobby_id,"tournament","player","launching") then
             return false,"Player is not admitted to the launching lobby"
         end
     end
-    if participant_data.type == "player" and player_tournaments[participant_data.id] then
-        return false, "Player already in a tournament"
-    end
-
     local stored = {
         id = participant_data.id,
         type = participant_data.type,
@@ -129,41 +121,47 @@ function State.add_participant(tournament_id, participant_data)
 
     table.insert(tournament.participants, stored)
 
-    if stored.type == "player" then
-        player_tournaments[stored.id] = tournament_id
-    end
-
-    return true
-end
-
-function State.remove_player_from_tournament(player_id)
-    local tournament_id = player_tournaments[player_id]
-    if not tournament_id then return false end
-
-    local tournament = tournaments[tournament_id]
-    if not tournament then
-        player_tournaments[player_id] = nil
-        return false
-    end
-
-    -- Remove participant from list
-    for i, p in ipairs(tournament.participants) do
-        if p.id == player_id and p.type == "player" then
-            table.remove(tournament.participants, i)
-            break
-        end
-    end
-
-    player_tournaments[player_id] = nil
     return true
 end
 
 function State.get_player_tournament(player_id)
-    return player_tournaments[player_id]
+    local lobby,role=EzLobby.get_for_player(player_id)
+    if not lobby or lobby.activity~="tournament" or role~="player"
+        or (lobby.state~="active" and lobby.state~="launching") then return nil end
+    return tournaments_by_lobby[lobby.id]
 end
 
 function State.is_player_in_tournament(player_id)
-    return player_tournaments[player_id] ~= nil
+    return State.get_player_tournament(player_id)~=nil
+end
+
+-- Gameplay departure/forfeiture is keyed by lobby, not an extra participant
+-- index. A disconnected player remains in historical match records.
+local function participant_left(lobby_id,pid)
+    local tournament=tournaments[tournaments_by_lobby[lobby_id]]
+    if not tournament then return end
+    for _,p in ipairs(tournament.participants) do
+        if p.type=="player" and p.id==pid then
+            p.disconnected=true
+            p.wants_updates=false
+            break
+        end
+    end
+end
+EzLobby.events:on("member_left",function(id,lobby,pid)
+    if lobby.activity=="tournament" then participant_left(id,pid) end
+end)
+EzLobby.events:on("spectator_left",function(id,lobby,pid)
+    local tournament=tournaments[tournaments_by_lobby[id]]
+    if tournament then tournament.spectators[pid]=nil end
+end)
+
+-- Explicit withdrawal is an EzLobby operation; the event updates the record.
+function State.remove_player_from_tournament(player_id)
+    local lobby,role=EzLobby.get_for_player(player_id)
+    if not lobby or lobby.activity~="tournament" or role~="player"
+        or not tournaments_by_lobby[lobby.id] then return false end
+    return EzLobby.leave(lobby.id,player_id,"forfeit")
 end
 
 -- -------------------------------------------------------------------------
@@ -361,8 +359,7 @@ function State.add_spectator(tournament_id, player_id, name)
     local tournament = tournaments[tournament_id]
     if not tournament then return false end
 
-    local lobby, role=EzLobby.get_for_player(player_id)
-    if not lobby or lobby.id~=tournament.config.lobby_id or role~="spectator" then return false,"Spectator not admitted" end
+    if not EzLobby.owns(player_id,tournament.config.lobby_id,"tournament","spectator") then return false,"Spectator not admitted" end
     tournament.spectators[player_id] = {
         id = "spectator:" .. tostring(player_id),
         type = "spectator",

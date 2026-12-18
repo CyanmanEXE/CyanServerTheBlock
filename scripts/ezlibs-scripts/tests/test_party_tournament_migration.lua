@@ -1,6 +1,7 @@
 -- Real manager, EzLobby, core, state and flow. Mock only runtime/UI.
 local started, choices, check_rows
-local messages={}
+local textbox_calls=0
+local P=require("scripts/ezlibs-scripts/ezparty")
 local area={A="hub",B="hub",C="hub",D="hub"}
 local live={A=true,B=true,C=true,D=true}
 local board={id=1,type="Tournament Board",custom_properties={
@@ -17,7 +18,7 @@ Net={
     list_areas=function() return {"hub"} end,
     list_objects=function() return {1,2} end,
     get_object_by_id=function(_,id) return id==1 and board or board2 end,
-    message_player=function(_,text) messages[#messages+1]=text end,
+    message_player=function() textbox_calls=textbox_calls+1; error("Tournament must never open an engine textbox") end,
     on=function() end
 }
 Async={
@@ -67,14 +68,17 @@ local function config() return queue().effective_settings end
 local function set(pid,key,value,id) return Manager.set_host_setting("hub",id or 1,pid,key,value) end
 
 assert(config().best_of==3 and config().force_pvp_hp==false)
-interact("A","register"); interact("B","register"); interact("C","next")
+local previous=assert(P.create("A",{activity="nebulous-liberations",mission_area_id="mission_a"}))
+interact("A","register"); assert(not P.get(previous.id) and not P.get_for_player("A"))
+local lib=assert(P.create("C",{activity="nebulous-liberations",mission_area_id="mission_a"}))
+interact("B","register"); interact("C","next"); assert(not P.get(lib.id))
 assert(lobby().host_id=="A" and #lobby().player_ids==2 and #lobby().spectator_ids==1)
 assert(not set("B","best_of",5)); assert(not set("C","best_of",5))
 assert(not set("A","best_of",4)); assert(not set("A","best_of",0)); assert(not set("A","best_of",2.5))
 assert(not set("A","winner_money_reward",1000000))
 assert(not set("A","theme","unknown"))
 assert(not set("A","best_of",5,2))
-local other=assert(L.create("footbomb")); assert(not L.join(other.id,"A"))
+local other=assert(L.create("footbomb")); assert(not L.join(other.id,"A",{switch_activity=false}))
 interact("A","settings","best_of","value:3","pvp_hp","value:16","battle_timeout_seconds","value:4","theme","value:2","title_banner_key","value:3","cancel","cancel")
 assert(config().best_of==5 and config().force_pvp_hp==true and config().pvp_hp==1500 and config().battle_timeout_seconds==300)
 assert(config().theme=="blue_bn4" and config().title_banner_key=="eagle")
@@ -101,7 +105,8 @@ interact("A","settings","best_of",function(_,_,valid)
 end,"cancel")
 assert(config().best_of==5 and lobby().host_id=="B")
 assert(not set("A","best_of",9))
-interact("A","withdraw")
+local switched=assert(P.create("A",{activity="nebulous-liberations",mission_area_id="mission_b"}))
+assert(not L.get_for_player("A") and P.get(switched.id))
 assert(lobby().host_id=="B" and config().best_of==5)
 interact("B","settings","reset","cancel","cancel")
 assert(config().best_of==3 and config().theme=="red_orange_bn4")
@@ -116,7 +121,13 @@ assert(not set("B","allowed_npc_ids",{ids[1],ids[1]}))
 assert(not set("B","allowed_npc_ids",{"unknown"}))
 interact("B","settings","allowed_npc_ids","npc_none","npc:"..ids[1],"npc:"..ids[2],"npc:"..ids[3],"npc:"..ids[4],"npc:"..ids[5],"npc:"..ids[6],"cancel","cancel","cancel")
 assert(#config().allowed_npc_ids==6)
-interact("B","start"); assert(not started and lobby().state=="open" and messages[#messages]=="Need 1 more NPC.")
+interact("B","start",function(_,rows)
+    local found=false
+    for _,r in ipairs(rows) do if r.text=="Need 1 more NPC." then found=true; assert(r.selectable==false) end end
+    assert(found,"Missing menu error row")
+    return "cancel"
+end)
+assert(not started and lobby().state=="open")
 interact("B","settings","allowed_npc_ids","npc:"..ids[7],"cancel","cancel","cancel")
 assert(#config().allowed_npc_ids==7)
 assert(set("B","theme","blue_bn4")); assert(set("B","battle_timeout_seconds",300))
@@ -293,3 +304,48 @@ assert(pending.completed and pending.winner.id==npc.id and hp.A==2300)
 for _,cb in ipairs(finish_callbacks) do cb({reason=2}) end
 assert(hp.A==275 and maxhp.A==500)
 print("PASS: PvE HP override each fight, restoration on loss/failed launch/late completion, Current HP preserved")
+
+assert(textbox_calls==0,"Tournament opened a native textbox")
+
+-- Regression: stale bracket copies must never dispatch into a newer game.
+local previous_lobby=second.config.lobby_id
+assert(L.finish(previous_lobby,"test_stale_snapshot"))
+local fb=assert(L.create("footbomb",{require_ready=false}))
+assert(L.join(fb.id,"A"));assert(L.begin(fb.id,"A"));assert(L.commit(fb.id,"field"))
+local dispatches=0
+Async.initiate_encounter=function() dispatches=dispatches+1;error("Stale PvE dispatched") end
+Async.initiate_pvp=function() dispatches=dispatches+1;error("Stale PvP dispatched") end
+local stale={player1=p1,player2=npc,best_of=1,match_format="single",battles={},wins={p1=0,p2=0}}
+second.matches.round2[2]=stale
+Flow.start_player_battle(started,2,2,stale)
+assert(dispatches==0 and stale.completed and stale.winner.id==npc.id)
+stale={player1=p1,player2=p2,best_of=1,match_format="single",battles={},wins={p1=0,p2=0}}
+second.matches.round2[2]=stale
+Flow.start_player_battle(started,2,2,stale)
+assert(dispatches==0 and L.get_for_player("A").id==fb.id)
+print("PASS: stale tournament PvP and PvE cannot start during FootBomb")
+
+-- Old bracket metadata is no longer a membership index. B can join a newer
+-- tournament while the old game record still exists.
+assert(not State.get_player_tournament("A") and not State.get_player_tournament("B"))
+local next_lobby=assert(L.open("tournament",{"B"},{min_players=1,max_players=8,allow_spectators=true,require_ready=false}))
+assert(L.spectate(next_lobby.id,"D"))
+assert(L.begin(next_lobby.id,"B"))
+local new_id,new_game=State.create_tournament({lobby_id=next_lobby.id})
+assert(State.add_participant(new_id,{id="B",type="player"}))
+assert(State.add_spectator(new_id,"D","D"))
+assert(L.commit(next_lobby.id,new_id))
+assert(State.get_player_tournament("B")==new_id)
+-- Deleting the historical game must not clear the membership of a newer one.
+State.delete_tournament(started)
+assert(State.get_player_tournament("B")==new_id)
+-- Lobby disconnect can precede Manager disconnect; events update game data
+-- while keeping the bracket entry for positioning and forfeit resolution.
+L.handle_disconnect("B")
+Manager.handle_player_disconnect("B")
+assert(not State.get_player_tournament("B"))
+assert(#new_game.participants==1 and new_game.participants[1].disconnected and new_game.participants[1].wants_updates==false)
+Manager.handle_player_disconnect("D")
+L.handle_disconnect("D")
+assert(not new_game.spectators.D and not L.get_for_player("D"))
+print("PASS: single tournament membership authority, historical bracket isolation, disconnect ordering")

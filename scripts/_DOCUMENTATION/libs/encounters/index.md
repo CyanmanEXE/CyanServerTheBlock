@@ -6,12 +6,12 @@
 
 | Line | Signature |
 |---:|---|
-| 8 | `lib.track_player(player_id)` |
-| 16 | `lib.drop_player(player_id)` |
-| 20 | `lib.setup(encounter_table)` |
-| 26 | `lib.setup_area(area_id, area_table)` |
-| 47 | `lib.handle_player_move(player_id, x, y, z)` |
-| 104 | `lib.initiate_direct_encounter(player_id, asset_path)` |
+| 9 | `lib.track_player(player_id)` |
+| 17 | `lib.drop_player(player_id)` |
+| 21 | `lib.setup(encounter_table)` |
+| 27 | `lib.setup_area(area_id, area_table)` |
+| 48 | `lib.handle_player_move(player_id, x, y, z)` |
+| 105 | `lib.initiate_direct_encounter(player_id, asset_path)` |
 
 ## 🔗 Dependencies and runtime integration
 

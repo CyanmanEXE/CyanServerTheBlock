@@ -82,6 +82,59 @@ with ONB rendering and persistent memory mocked. It covers Up/Down/Confirm/Cance
 all 13 ability rows, Owned refresh, NPC captures, and textbox-to-shop handoff.
 
 
+## 🎮 Shared guarded polling for custom UI
+
+The [input module](input/index.md) exposes the same transition and edge
+policy used internally by MenuAPI. A custom surface can use it with an
+existing managed PlayerControl session; it does not have to render a
+MenuAPI list.
+
+```lua
+local Input = require("scripts/net-games/menuAPI/input")
+local cfg = {input_settle_seconds=0.20, release_ticks_to_arm=2}
+local st = {control_session=session}
+session:poll({}) -- choose polling instead of input callbacks
+session:on_suspend(function() st.focus_lost = true end)
+Input.guard(st, cfg)
+
+-- On each UI tick, only the current session may poll:
+local ctrl, owner = session:input()
+if ctrl then
+    if st.focus_lost then
+        st.focus_lost = false
+        Input.guard(st, cfg)
+    end
+    local cancel, confirm, direction, pressed, repeated =
+        Input.step(st, ctrl, owner, cfg, delta_time)
+    if cancel then
+        -- handle cancel
+    elseif confirm then
+        -- handle confirm
+    elseif pressed or repeated then
+        -- navigate
+    end
+else
+    st.focus_lost = true
+end
+```
+
+`Input.guard` discards old edges, requires release of held buttons,
+resets Confirm/Cancel arming, and begins the short swallow interval.
+`Input.step` returns nil during the settle interval; it also guards at
+the end of settling. Once ready, it consumes Confirm, Cancel and every
+navigation edge in the current sample, returning both direction-press and
+repeat information. The caller chooses one action and performs its own
+UI/game-state validation. Do not poll by owner token alone: parent and
+child PlayerControl sessions may share that token. Do not call the guard
+on every ordinary selection change.
+
+Custom UI may set `allow_released_tap=true` to accept a single direction
+edge released between polling ticks when no direction is active; standard
+MenuAPI retains its existing active-direction behavior. FootBomb uses
+this helper for all three custom selectors and opens confirmation menus
+with `MenuAPI.select(player_id, {parent_session=session, ...})`.
+See [FootBomb selection controls](../../ezlibs-custom/footbomb/README.md#-selection-controls-and-input-handoffs).
+
 ## 🎨 Panel sizing and live rows
 
 The `layouts/slice_fit.lua` policy accepts `slice_fit_x`, `slice_fit_y`, `slice_fit_padding` and panel-specific `header_` / `body_` variants. Panel-specific settings take precedence over general settings and theme defaults. Built-in themes default to compact vertical header fit; disable with `header_slice_fit_y=false`. The underlying sliced sprite renderer uses opt-in `fit_x` / `fit_y`. Profile overrides are supported by the fit policy.

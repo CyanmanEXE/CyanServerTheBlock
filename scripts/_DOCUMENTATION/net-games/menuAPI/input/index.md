@@ -8,7 +8,8 @@
 |---:|---|
 | 3 | `guard_input(st, cfg)` |
 | 9 | `fresh_press(st, ctrl, owner, action, cfg)` |
-| 27 | `read_navigation(ctrl, owner)` |
+| 27 | `read_navigation(ctrl, owner, allow_released_tap)` |
+| 49 | `step(st, ctrl, owner, cfg, dt)` |
 
 ## 🔗 Dependencies and runtime integration
 
@@ -18,4 +19,4 @@ No literal Net event subscriptions detected.
 
 No direct Net API references detected.
 
-> Static source scan: 39 lines, SHA-256 prefix `a4b0a20bf6588309`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 61 lines, SHA-256 prefix `7675dbb15c47f01d`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

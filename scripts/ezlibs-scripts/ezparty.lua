@@ -67,6 +67,63 @@ local function elect(p)
     for _,m in ipairs(p.members) do if m.online then p.leader_id=m.player_id; break end end
     return old~=p.leader_id,old
 end
+local function detach_member(p,pid,reason)
+    local m,index=member(p,pid)
+    if not m then return nil,"Not a member." end
+    table.remove(p.members,index)
+    by_player[pid]=nil; if m.secret then by_secret[m.secret]=nil end
+    p.revision=p.revision+1
+    local changed,old=elect(p)
+    local disbanded=#p.members==0
+    if disbanded then parties[p.id]=nil end
+    return function()
+        cancel_where(function(i) return i.from==pid or i.to==pid or (disbanded and i.party_id==p.id) end,reason)
+        emit("member_left",p,pid,reason)
+        if changed then emit("leader_changed",p,p.leader_id,old) end
+        if disbanded then emit("disbanded",p,reason) end
+    end
+end
+local function remove_member(p,pid,reason)
+    local notify,err=detach_member(p,pid,reason)
+    if not notify then return false,err end
+    notify()
+    return true
+end
+-- A player's current seat may be replaced only by a different activity tag.
+-- The private identity must belong to this exact member, not another connection.
+function P._identity_available(pid)
+    local s=secret(pid)
+    if not s or not by_secret[s] then return true end
+    local p=parties[by_player[pid]]
+    local m=p and member(p,pid)
+    return m~=nil and m.secret==s and by_secret[s]==p.id
+end
+local function lobby_service() return require("scripts/ezlibs-scripts/ezlobby") end
+local function entering(pid,activity,opts)
+    if not live(pid) then return false,"Player is not connected." end
+    local old=parties[by_player[pid]]
+    if old and old.activity==activity then return false,"Leave your current party first." end
+    local s=secret(pid)
+    local available,why=lobby_service().can_enter(pid,activity,opts)
+    if not available then return false,why end
+    return true,s,old
+end
+function P.can_enter_activity(pid,activity,opts)
+    if type(activity)~="string" or activity=="" then return false,"Invalid party activity." end
+    local ok,reason=entering(pid,activity,opts)
+    if not ok then return false,reason end
+    return true
+end
+-- Used after a separate activity lobby has successfully admitted the player.
+-- A linked generic social party is preserved by the lobby caller.
+-- Internal transactional helper: detach now, publish after both services
+-- have committed their indexes. No gameplay teardown is performed here.
+function P._detach_for_activity(pid,activity,linked_party_id)
+    local p=parties[by_player[pid]]
+    if p and p.activity~=activity and p.id~=linked_party_id then
+        return detach_member(p,pid,"activity_switched")
+    end
+end
 function P.get(party_id) return snapshot(parties[party_id]) end
 function P.list(visibility, activity)
     local result={}
@@ -84,9 +141,6 @@ function P.same_party(a,b) return by_player[a]~=nil and by_player[a]==by_player[
 function P.create(leader,opts)
     opts=opts or {}
     if not live(leader) then return nil,"Player is not connected." end
-    if by_player[leader] then return nil,"Player already belongs to a party." end
-    local s=secret(leader)
-    if s and by_secret[s] then return nil,"Identity already has a party seat." end
     local max=opts.max_members or P.DEFAULT_MAX_MEMBERS
     if type(max)~="number" or max<1 or max>64 or max%1~=0 then return nil,"Invalid party capacity." end
     local visibility=opts.visibility or "private"
@@ -97,10 +151,15 @@ function P.create(leader,opts)
     local activity=opts.activity or "social"
     local mission=opts.mission_area_id
     if type(activity)~="string" or activity=="" or (mission~=nil and (activity~="nebulous-liberations" or type(mission)~="string" or mission=="")) then return nil,"Invalid party activity or mission." end
+    local ok,s,old=entering(leader,activity); if not ok then return nil,s end
     local p={activity=activity,mission_area_id=mission,id=id("party_"),leader_id=leader,max_members=max,visibility=visibility,
         reconnect_seconds=grace,members={},revision=0,next_slot=0}
+    local notify=old and detach_member(old,leader,"activity_switched")
     parties[p.id]=p
     attach(p,leader,s)
+    local lobby_notice=lobby_service()._detach_waiting_for_activity(leader,activity)
+    if lobby_notice then lobby_notice() end
+    if notify then notify() end
     emit("created",p)
     return snapshot(p)
 end
@@ -113,16 +172,23 @@ function P.set_visibility(leader,visibility)
     return true
 end
 local function can_enter(p,pid)
-    if not live(pid) then return nil,"Player is not connected." end
-    if by_player[pid] then return nil,"Leave your current party first." end
     if #p.members>=p.max_members then return nil,"Party is full." end
-    if not p.leader_id then return nil,"Party has no online leader." end
-    local s=secret(pid)
-    if s and by_secret[s] then return nil,"Identity already has a party seat." end
-    return true,s
+    if not p.leader_id or not live(p.leader_id) then return nil,"Party has no online leader." end
+    for _,m in ipairs(p.members) do
+        if m.online then
+            local ok,why=lobby_service().is_available(m.player_id)
+            if not ok then return nil,why end
+        end
+    end
+    return entering(pid,p.activity)
 end
-local function join(p,pid,s)
+local function join(p,pid,s,old,accepted)
+    local notify=old and detach_member(old,pid,"activity_switched")
     attach(p,pid,s)
+    local lobby_notice=lobby_service()._detach_waiting_for_activity(pid,p.activity)
+    if lobby_notice then lobby_notice() end
+    if accepted then cancel_invite(accepted,"accepted") end
+    if notify then notify() end
     cancel_where(function(i) return i.to==pid or i.from==pid end,"joined")
     emit("member_joined",p,pid)
     return snapshot(p)
@@ -130,15 +196,27 @@ end
 function P.join(pid,party_id)
     local p=parties[party_id]
     if not p or p.visibility~="public" then return nil,"Party is not public." end
-    local ok,s=can_enter(p,pid); if not ok then return nil,s end
-    return join(p,pid,s)
+    local ok,s,old=can_enter(p,pid); if not ok then return nil,s end
+    return join(p,pid,s,old)
 end
 function P.invite(from,to,opts)
     opts=opts or {}
     if from==to or not live(from) or not live(to) then return nil,"Invalid players." end
     local p=parties[by_player[from]]
+    local requested=opts.party_options and opts.party_options.activity
+    local activity=requested or (p and p.activity) or "social"
+    if p and p.activity~=activity then p=nil end
     if p and p.leader_id~=from then return nil,"Only the leader can recruit." end
-    if by_player[to] then return nil,"That player already has a party." end
+    if p then
+        for _,m in ipairs(p.members) do
+            if m.online then
+                local ok,why=lobby_service().is_available(m.player_id)
+                if not ok then return nil,why end
+            end
+        end
+    end
+    local allowed,why=P.can_enter_activity(to,activity)
+    if not allowed then return nil,why end
     if p and #p.members>=p.max_members then return nil,"Party is full." end
     local duration=opts.seconds or P.DEFAULT_INVITE_SECONDS
     if type(duration)~="number" or duration<=0 or duration>600 then return nil,"Invalid invitation duration." end
@@ -150,8 +228,9 @@ function P.invite(from,to,opts)
         return nil,"Invalid recruitment region."
     end
     local existing=invite_pairs[from] and invite_pairs[from][to]
-    if existing and invites[existing] then return invite_view(invites[existing]) end
+    if p and existing and invites[existing] and invites[existing].party_id==p.id then return invite_view(invites[existing]) end
     if not p then
+        if opts.party_options and opts.party_options.max_members==1 then return nil,"Party is full." end
         local created,err=P.create(from,opts.party_options)
         if not created then return nil,err end
         p=parties[created.id]
@@ -182,9 +261,8 @@ function P.accept(pid,invite_id)
     if i.area_id and (safe_net("get_player_area",pid)~=i.area_id or safe_net("get_player_area",i.from)~=i.area_id) then
         cancel_invite(i,"area_changed"); return nil,"Recruitment area changed."
     end
-    local ok,s=can_enter(p,pid); if not ok then return nil,s end
-    cancel_invite(i,"accepted")
-    return join(p,pid,s)
+    local ok,s,old=can_enter(p,pid); if not ok then return nil,s end
+    return join(p,pid,s,old,i)
 end
 function P.decline(pid,invite_id)
     local i=invites[invite_id]
@@ -195,20 +273,6 @@ function P.cancel_invite(pid,invite_id)
     local i=invites[invite_id]
     if not i or i.from~=pid then return false,"Invalid invitation." end
     cancel_invite(i,"cancelled"); return true
-end
-local function remove_member(p,pid,reason)
-    local m,index=member(p,pid)
-    if not m then return false,"Not a member." end
-    table.remove(p.members,index)
-    by_player[pid]=nil; if m.secret then by_secret[m.secret]=nil end
-    p.revision=p.revision+1
-    local changed,old=elect(p)
-    if #p.members==0 then parties[p.id]=nil end
-    cancel_where(function(i) return i.from==pid or i.to==pid or (#p.members==0 and i.party_id==p.id) end,reason)
-    emit("member_left",p,pid,reason)
-    if changed then emit("leader_changed",p,p.leader_id,old) end
-    if #p.members==0 then emit("disbanded",p,reason) end
-    return true
 end
 function P.leave(pid)
     local p=parties[by_player[pid]]
@@ -262,6 +326,12 @@ function P.handle_join(pid)
         if m.secret==s and not m.online and m.deadline>clock then
             local old=m.player_id
             if by_player[pid] and pid~=old then return false end
+            local lobby=lobby_service().get_for_player(pid)
+            if lobby and lobby.activity~=p.activity and lobby.party_id~=p.id then
+                -- A newer reservation wins over the disconnected seat.
+                remove_member(p,old,"activity_switched")
+                return true
+            end
             by_player[old]=nil; by_player[pid]=p.id
             m.player_id=pid; m.online=true; m.deadline=nil; p.revision=p.revision+1
             local changed,leader=elect(p)

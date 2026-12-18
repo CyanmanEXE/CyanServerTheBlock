@@ -157,8 +157,14 @@ assert(scaled==1,"disposed instance scaled")
 instance.disposed=false
 print("PASS: engine-style deferred scaling and disposed instance")
 
+local Lobby=require("scripts/ezlibs-scripts/ezlobby")
 local function new_session()
     live=true
+    if instance.lobby_id then Lobby.finish(instance.lobby_id,"test_reset") end
+    local l=assert(Lobby.create("nebulous-liberations",{min_players=1,max_players=1}))
+    assert(Lobby.join(l.id,"P",{ready=true}))
+    assert(Lobby.begin(l.id,"P")); assert(Lobby.commit(l.id))
+    instance.lobby_id=l.id
     local p=Player:new("P")
     local s=PlayerSession:new(instance,p)
     s.health,s.max_health=1200,1340
@@ -200,3 +206,11 @@ s:initiate_encounter("test.zip",{}).and_then(function(r) result=r end)
 p:handle_battle_exit({reason=1,health=900,turns=1,emotion=0})
 assert(result and result.success and s.health==900 and hp==900 and max_hp==1340)
 print("PASS: normal victory still synchronizes actual HP")
+
+Lobby.finish(instance.lobby_id,"test_ended")
+local other=assert(Lobby.create("footbomb",{require_ready=false}))
+assert(Lobby.join(other.id,"P"));assert(Lobby.begin(other.id,"P"));assert(Lobby.commit(other.id))
+local before=dispatches
+p:initiate_encounter("test.zip",{}).and_then(function(r) assert(r.cancelled) end)
+assert(before==dispatches)
+print("PASS: stale liberation session cannot dispatch into FootBomb")

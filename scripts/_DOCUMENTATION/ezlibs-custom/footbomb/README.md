@@ -12,6 +12,101 @@
 > **Cross-system references:** For exact current input-controller and instance integration code, use the latest per-script references rather than assuming older hand-written examples are current.
 
 
+## 🎮 Selection controls and input handoffs
+
+FootBomb keeps its custom arrows, ball preview and on-field Navi preview. All
+three selectors now use the same guarded polling implementation as
+[MenuAPI](../../net-games/menuAPI/README.md), via
+[selector_input.lua](selector_input/index.md). The referee uses `MenuAPI.select` directly for mode, join, waiting and setup menus; native explanation textboxes remain unchanged.
+
+| Phase | Navigation | Confirm (A) | Cancel (B) |
+|---|---|---|---|
+| Ball/bomb skin | Left / Right | Lock ball choice, switch to Navi selection | No action |
+| Navi visual | Up / Down | Open Yes/No confirmation | Return to ball skin selection |
+| Kick/defense direction (every round) | Left / Up / Right | Open Yes/No confirmation after choosing a direction | No action |
+| Yes/No confirmation | Up / Down | Accept highlighted answer | Return to selector |
+
+While browsing Navi visuals, the centered bottom hint reads
+**Press B To Go Back To Bomb Skin Selection**. Pressing B returns to ball
+skin selection with the last ball already previewed and available to change.
+After confirming a ball again, the Navi selector resumes with the previously
+previewed Navi. This does not recreate the Navi bot or leave the match. The
+hint is removed during the ball picker, confirmation menu, round and match
+cleanup. Its text, preferred scale and bottom/side margin are configured by
+`UI.BACK_PROMPT`, `UI.BACK_PROMPT_SCALE` and `UI.BACK_PROMPT_MARGIN` in
+constants.lua; the text is measured and shrunk if needed to fit the screen.
+
+Selector labels use passive Displayer.SlicedPanel 9-slices with MenuAPI's
+`/server/assets/ui/menuAPI/hp-indicator.png` and `hp-indicator.animation`.
+Confirm, Back, waiting, Navi name and ball skin name each have their own
+centered panel. The ball name appears below its preview. Panel dimensions
+are measured from text, with raw-pixel padding and independent axis fitting;
+long labels shrink to fit. The existing selector cleanup removes both the
+panel and any plain-text fallback. No input ownership is acquired by labels.
+Background sprites use `SELECTOR_PANEL_OPACITY` (default 160/255); text remains fully opaque.
+Configure `SELECTOR_PANEL_PADDING`, `SELECTOR_PANEL_SLICE_SCALE` and
+`BOMB_NAME_Y` in constants.lua (114 pixels). The Navi name is centered at screen midpoint + 5 pixels. Actual artwork/state names and live client
+rendering require verification with the server assets installed.
+
+A confirmation rejection (No or B) restores the previous skin/direction,
+not the next item. Both local selectors and the confirmation menus discard
+inputs during the handoff. They require a new press after release; the
+button that opens a confirmation cannot also accept it. A navigation edge
+and A arriving together in a FootBomb selector only changes the preview or
+direction, avoiding confirmation of the previously selected item. Each
+skin/direction movement is one step per press; held directions do not
+repeatedly replace bots or cycle skins. An unambiguous direction tap that is
+already released by the next tick is still recognized.
+
+FootBomb uses its existing match-level PlayerControl session, not a raw
+controller owner token. The token is shared by a parent and its child, so
+the token alone cannot determine focus. The actual current session is
+required for polling. Confirmation runs as a child MenuAPI session;
+closing it restores the parent without releasing the match's engine input
+lock, hidden HUD or camera lease. If a different child takes focus, the
+selector cannot read its buttons and re-arms on resume. Confirmed players
+see a non-interactive waiting prompt. A round starts/resolves only after
+all human participants have confirmed; NPC choices remain server-owned.
+No additional acknowledgement textbox or direction-selection sleep blocks
+the round. Match/round transitions, transfers and disconnects invalidate
+old confirmation results; match cleanup closes the exact confirmation
+child and removes all selector UI.
+
+### Tuning
+
+The defaults in [constants.lua](constants/index.md), under `INPUT`, match
+MenuAPI's standard guard:
+
+- `input_settle_seconds = 0.20`: discard edges for the initial 200 ms
+  after opening, switching phase, or resuming a custom selector; the end
+  of the guard discards queued edges and requires held action release.
+- `release_ticks_to_arm = 2`: Confirm and Cancel need two consecutive
+  neutral input samples before the next accepted press.
+- `allow_released_tap = true`: accept a single unambiguous navigation
+  press between polls when no other direction is active.
+
+These are transition guards, not a delay applied to each arrow or skin
+change. The MenuAPI child uses MenuAPI.config's own input settings. Camera
+fades, result animations and game timing are unaffected.
+
+### Verification
+
+From the server root, use the real MenuAPI/PlayerInterface integration
+fixture (no server assets needed) and FootBomb's matchmaking/round tests:
+
+```bash
+lua scripts/net-games/menuAPI/tests/test_input_owner_fixture.lua
+lua scripts/ezlibs-scripts/tests/test_party_footbomb_migration.lua
+lua scripts/ezlibs-custom/footbomb/tests/test_result_timeline.lua
+```
+
+The fixtures exercise actual shared input polling and managed child menus,
+held A/directions, rapid taps, simultaneous navigation/Confirm, No/B,
+child focus handoff, cleanup, actual selection-phase transitions, two-player
+confirmation barriers and stale responses. The live OpenNetBattle client
+rendering, actual network packet cadence, and multiplayer matches require
+in-game verification.
+
 ## Animation format versions
 
 - **v2.0 (active FootBomb format):** `.animation` files using `animation state="STATE"` and `frame duration="0.0833333"`. FootBomb continues to select these paths from `navi_options.lua`.

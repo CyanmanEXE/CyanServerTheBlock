@@ -6,12 +6,11 @@ local logger = require("scripts/logger/logger").register("footbomb"):register_su
 local object_registry = require("scripts/ezlibs-scripts/object_registry")
 local EzMapInstance = require("scripts/ezlibs-scripts/ezmapinstance")
 local EzLobby = require("scripts/ezlibs-scripts/ezlobby")
-local EzParty = require("scripts/ezlibs-scripts/ezparty")
 local games = require("scripts/net-games/main")
 local UISafe = require("scripts/net-games/ui-safe")
 local EzExplosions = require("scripts/ezlibs-scripts/ezexplosions")
 local TextLayout = require("scripts/displayer/text-layout")
-local InputAPI = PlayerControl -- shared PlayerInterface API (input + control)
+local SelectorInput = require("scripts/ezlibs-custom/footbomb/selector_input")
 local Boom = require("scripts/boom/main")
 local EzBus = require("scripts/ezlibs-scripts/ezbus")
 local EventEmitter = require("scripts/ezlibs-scripts/ezemitter")
@@ -239,19 +238,61 @@ if Config.DIAGNOSTICS.RUN_DIRECTION_MAPPING_TEST then
     run_direction_mapping_test()
 end
 
-local function draw_confirm_prompt(player_id, text_id)
-    local prompt_width = TextLayout.measureLine(
-        Config.UI.CONFIRM_PROMPT,
-        { font = "THICK", scale = Config.UI.CONFIRM_PROMPT_SCALE }
-    )
-    local prompt_x = math.max(
-        0, math.floor((Config.UI.SCREEN_WIDTH - prompt_width) / 2)
-    )
-    pcall(
-        games.draw_text,
-        text_id, player_id, Config.UI.CONFIRM_PROMPT,
-        prompt_x, Config.UI.CONFIRM_PROMPT_Y, 100, "THICK", Config.UI.CONFIRM_PROMPT_SCALE
-    )
+-- Passive labels: no additional input session or menu ownership.
+local selector_panel_style = Displayer.Builder.sliceStyle9(
+    Config.ASSETS.SELECTOR_PANEL_TEXTURE, Config.ASSETS.SELECTOR_PANEL_ANIMATION)
+
+local function remove_selector_label(player_id, id)
+    if not id then return end
+    pcall(function() Displayer.SlicedPanel.remove(player_id, id) end)
+    pcall(games.remove_text, id, player_id)
+end
+
+local function draw_selector_label(player_id, id, text, scale, y, bottom)
+    if not id then return end
+    local ui = Config.UI
+    local pad = ui.SELECTOR_PANEL_PADDING -- raw pixels
+    local max_width = ui.SCREEN_WIDTH - 2 * ui.BACK_PROMPT_MARGIN - pad
+    local metrics = TextLayout.measure(text, {font = "THICK", scale = scale})
+    if metrics.width > max_width then
+        scale = scale * max_width / metrics.width
+        metrics = TextLayout.measure(text, {font = "THICK", scale = scale})
+    end
+    local width = math.ceil(metrics.width * 2 + 2 * pad)
+    local height = math.ceil(metrics.height * 2 + 2 * pad)
+    local x = math.floor((ui.SCREEN_WIDTH * 2 - width) / 2)
+    local raw_y = bottom and (ui.SCREEN_HEIGHT * 2 - 2 * ui.BACK_PROMPT_MARGIN - height)
+        or math.max(0, y * 2 - pad)
+    remove_selector_label(player_id, id)
+    local ok, panel = pcall(function()
+        return Displayer.SlicedPanel.create(player_id, id, text, x, raw_y,
+            selector_panel_style, {
+                auto_size = false, width = width, height = height,
+                padding = pad, font = "THICK", scale = scale,
+                halign = "center", valign = "middle", z = 100,
+                slice_scale = ui.SELECTOR_PANEL_SLICE_SCALE,
+                slice_options = {fit_x = true, fit_y = true,
+                    opacity = ui.SELECTOR_PANEL_OPACITY},
+            })
+    end)
+    if ok and panel then
+        local w, h = panel:getSize()
+        if w and h and w > 0 and h > 0 then return end
+    end
+    -- Missing or malformed artwork must not prevent selection.
+    remove_selector_label(player_id, id)
+    pcall(games.draw_text, id, player_id, text, (x + pad) / 2,
+        (raw_y + pad) / 2, 100, "THICK", scale)
+end
+
+local function draw_confirm_prompt(player_id, text_id, text)
+    draw_selector_label(player_id, text_id, text or Config.UI.CONFIRM_PROMPT,
+        Config.UI.CONFIRM_PROMPT_SCALE, Config.UI.CONFIRM_PROMPT_Y)
+end
+
+local function draw_back_prompt(player_id, text_id)
+    draw_selector_label(player_id, text_id, Config.UI.BACK_PROMPT,
+        Config.UI.BACK_PROMPT_SCALE, 0, true)
 end
 
 local function hide_role_text(player_id, rep)
@@ -443,22 +484,24 @@ local function await_player_message(player_id, ...)
     return result
 end
 
-local function await_player_quiz(player_id, ...)
-    local rep = begin_role_text_suppression(player_id)
-    local result = await(Async.quiz_player(player_id, ...))
+local function await_selector_confirmation(player_id, rep, title)
+    begin_role_text_suppression(player_id)
+    local promise = SelectorInput.confirm(player_id, rep, title)
+    local result = promise and await(promise)
     end_role_text_suppression(player_id, rep)
-    return result
+    return result == "yes"
+end
+
+local function representation_is_current(player_id, rep)
+    return rep ~= nil and State.player_representations[player_id] == rep
+        and rep.control and rep.control:is_alive()
+        and (not Net.is_player or Net.is_player(player_id))
+        and Net.get_player_area(player_id) == rep.area_id
 end
 
 local function draw_navi_name(player_id, rep, name)
-    local width = TextLayout.measureLine(name, {
-        font = "THICK", scale = Config.UI.NAVI_NAME_SCALE
-    })
-    local x = math.max(0, math.floor((Config.UI.SCREEN_WIDTH - width) / 2))
-    pcall(
-        games.draw_text, rep.skin_text_id, player_id, name,
-        x, ((Config.UI.SCREEN_HEIGHT / 2) + 4), 100, "THICK", Config.UI.NAVI_NAME_SCALE
-    )
+    draw_selector_label(player_id, rep.skin_text_id, name,
+        Config.UI.NAVI_NAME_SCALE, Config.UI.SCREEN_HEIGHT / 2 + 5)
 end
 
 local function as_string(value, fallback)
@@ -1216,8 +1259,9 @@ local function hide_bomb_selector_ui(player_id, rep)
     if rep.cursor_left then pcall(games.remove_ui_element, rep.cursor_left, player_id) end
     if rep.cursor_right then pcall(games.remove_ui_element, rep.cursor_right, player_id) end
     if rep.bomb_preview then pcall(UISafe.erase, player_id, rep.bomb_preview) end
+    remove_selector_label(player_id, rep.bomb_skin_text_id)
     if rep.bomb_confirm_prompt_text_id then
-        pcall(games.remove_text, rep.bomb_confirm_prompt_text_id, player_id)
+        remove_selector_label(player_id, rep.bomb_confirm_prompt_text_id)
     end
 end
 
@@ -1300,9 +1344,12 @@ local function hide_selector_ui(player_id, rep)
     if not rep then return end
     if rep.cursor_top then pcall(games.remove_ui_element, rep.cursor_top, player_id) end
     if rep.cursor_bottom then pcall(games.remove_ui_element, rep.cursor_bottom, player_id) end
-    if rep.skin_text_id then pcall(games.remove_text, rep.skin_text_id, player_id) end
+    if rep.skin_text_id then remove_selector_label(player_id, rep.skin_text_id) end
     if rep.confirm_prompt_text_id then
-        pcall(games.remove_text, rep.confirm_prompt_text_id, player_id)
+        remove_selector_label(player_id, rep.confirm_prompt_text_id)
+    end
+    if rep.back_prompt_text_id then
+        remove_selector_label(player_id, rep.back_prompt_text_id)
     end
     hide_bomb_selector_ui(player_id, rep)
     hide_direction_selector_ui(player_id, rep)
@@ -1343,6 +1390,8 @@ local function show_bomb_selector_ui(player_id, rep)
         log("Could not draw bomb skin preview for player "
             .. tostring(player_id) .. ": " .. option.name)
     end
+    draw_selector_label(player_id, rep.bomb_skin_text_id, option.name,
+        Config.UI.NAVI_NAME_SCALE, Config.UI.BOMB_NAME_Y)
     draw_confirm_prompt(player_id, rep.bomb_confirm_prompt_text_id)
 end
 
@@ -1370,6 +1419,7 @@ local function show_selector_ui(player_id, rep)
     )
     draw_navi_name(player_id, rep, NAVI_OPTIONS[rep.skin_index].name)
     draw_confirm_prompt(player_id, rep.confirm_prompt_text_id)
+    draw_back_prompt(player_id, rep.back_prompt_text_id)
     rep.selector_ui_visible = true
 end
 
@@ -1391,6 +1441,7 @@ local function remove_representation(player_id)
     -- PlayerControl alone owns the match's logical focus, input capture, HUD
     -- suppression and camera. No raw Net unlocks or forced input releases.
     State.player_representations[player_id] = nil
+    SelectorInput.deactivate(rep)
     if rep.control then
         local control=rep.control
         rep.control=nil
@@ -1436,11 +1487,15 @@ local function setup_player_representation(player_id, instance, bot_record)
             .. tostring(player_id):gsub("[^%w_%-]", "_"),
         confirm_prompt_text_id = "footbomb_navi_confirm_prompt_"
             .. tostring(player_id):gsub("[^%w_%-]", "_"),
+        back_prompt_text_id = "footbomb_navi_back_prompt_"
+            .. tostring(player_id):gsub("[^%w_%-]", "_"),
         cursor_left = "footbomb_bomb_cursor_left_"
             .. tostring(player_id):gsub("[^%w_%-]", "_"),
         cursor_right = "footbomb_bomb_cursor_right_"
             .. tostring(player_id):gsub("[^%w_%-]", "_"),
         bomb_preview = "footbomb_bomb_preview_"
+            .. tostring(player_id):gsub("[^%w_%-]", "_"),
+        bomb_skin_text_id = "footbomb_bomb_name_"
             .. tostring(player_id):gsub("[^%w_%-]", "_"),
         bomb_confirm_prompt_text_id = "footbomb_bomb_confirm_prompt_"
             .. tostring(player_id):gsub("[^%w_%-]", "_"),
@@ -1480,14 +1535,13 @@ local function setup_player_representation(player_id, instance, bot_record)
         direction_cursor_ui_visible = false,
         direction_cursor_bob_tick = 0,
         direction_cursor_bob_offset = 0,
-        input = InputAPI.get_controller(player_id)
-            or InputAPI.create_controller(player_id),
-        input_owner = "footbomb:" .. tostring(instance.id) .. ":"
-            .. tostring(player_id)
+        -- The match's PlayerControl session owns all logical input.
+        selector_input = nil
     }
     State.player_representations[player_id] = rep
     local control, control_err=PlayerControl.begin(player_id,{
-        owner=rep.input_owner, profile="minigame", hud="hidden",
+        owner="footbomb:" .. tostring(instance.id) .. ":" .. tostring(player_id),
+        profile="minigame", hud="hidden",
         camera="exclusive", handoff_free_camera=true,
     })
     if not control then
@@ -1496,19 +1550,13 @@ local function setup_player_representation(player_id, instance, bot_record)
         return
     end
     rep.control=control
-    -- The manager uses one unique owner token for logical input dispatch.
-    rep.input_owner=control.state.owner
-    rep.input=control.state.ctrl
+    SelectorInput.bind(rep)
     control:on_close(function()
         if State.player_representations[player_id]==rep then
             remove_representation(player_id)
         end
     end)
     fade_player_to_black(player_id)
-    rep.input:require_release(
-        { "Up", "Down", "Left", "Right", "Confirm", "Cancel" },
-        rep.input_owner
-    )
     move_player_off_map(player_id, instance.area_id)
     if type(Net.unlock_player_camera) == "function" then
         pcall(Net.unlock_player_camera, player_id)
@@ -1532,6 +1580,7 @@ local function setup_player_representation(player_id, instance, bot_record)
         )
     end
     show_selector_ui(player_id, rep)
+    SelectorInput.activate(rep, "bomb")
     async(function()
         await(Async.sleep(0.85))
         if State.player_representations[player_id] == rep then
@@ -1568,7 +1617,7 @@ local function launch_match(roster, source_area_id, object, mode)
     local transferred=transfer_match_players(instance,roster.player_ids,spawn_or_error)
     local function all_arrived()
         for _,pid in ipairs(roster.player_ids) do
-            if not player_is_available(pid) or Net.get_player_area(pid)~=instance.area_id then return false end
+            if not EzLobby.owns(pid,roster.id,"footbomb","player","active") or not player_is_available(pid) or Net.get_player_area(pid)~=instance.area_id then return false end
         end
         return true
     end
@@ -1617,16 +1666,10 @@ local function launch_match(roster, source_area_id, object, mode)
 end
 
 local function launch_npc_match(player_id, source_area_id, object, npc, rules)
-    local party=EzParty.get_for_player(player_id)
-    local lobby,err=EzLobby.create("footbomb",{
-        party_id=party and party.id,area_id=source_area_id,min_players=1,max_players=1,
-        settings={rules=rules},reset_ready=false,
+    local roster,why=EzLobby.start_solo("footbomb",player_id,{
+        link_party=true,lobby={area_id=source_area_id,settings={rules=rules},reset_ready=false},
     })
-    if not lobby then await_player_message(player_id,tostring(err)); return end
-    local ok,reason=EzLobby.join(lobby.id,player_id,{ready=true})
-    if not ok then EzLobby.finish(lobby.id,"join_failed"); await_player_message(player_id,reason); return end
-    local roster,why=EzLobby.begin(lobby.id,player_id)
-    if not roster then EzLobby.finish(lobby.id,"launch_failed"); await_player_message(player_id,why); return end
+    if not roster then await_player_message(player_id,tostring(why)); return end
     local started,message=launch_match(roster,source_area_id,object,"npc")
     if not started then await_player_message(player_id,message,npc.mug_texture_path,npc.mug_animation_path) end
 end
@@ -2602,6 +2645,9 @@ local function complete_match_and_return(instance_id)
     for player_id, rep in pairs(State.player_representations) do
         if rep.instance_id == instance_id then
             players[#players + 1] = player_id
+            SelectorInput.deactivate(rep)
+            rep.direction_selection_active = false
+            hide_selector_ui(player_id, rep)
         end
     end
     log("MATCH_FLOW: final score display started instance=" .. tostring(instance_id)
@@ -4020,7 +4066,8 @@ local function finish_direction_selection_if_ready(instance_id)
     for _, entry in ipairs(humans) do
         local rep = entry.rep
         rep.direction_selection_active = false
-        hide_direction_selector_ui(entry.player_id, rep)
+        SelectorInput.deactivate(rep)
+        hide_selector_ui(entry.player_id, rep)
         local bot = bots[rep.slot]
         if bot then
             if rep.selected_direction == "Left" or rep.selected_direction == "Up"
@@ -4042,42 +4089,22 @@ end
 
 local function start_direction_selection(instance_id, human_reps)
     local bots = State.instance_bots[instance_id]
-    if not bots then return end
+    if not bots or bots.match_complete or bots.returning_players then return end
     bots.directions_resolved = false
     for _, entry in ipairs(human_reps) do
         local player_id, rep = entry.player_id, entry.rep
-        rep.direction_selection_active = false
-        rep.direction_selection_confirmed = false
-        rep.selected_direction = nil
-        rep.confirming = false
-        if rep.input and rep.input_owner
-            and rep.input:has_input_control(rep.input_owner) then
-            rep.input:consume(rep.input_owner)
-            rep.input:require_release(
-                { "Up", "Down", "Left", "Right", "Confirm", "Cancel" },
-                rep.input_owner
-            )
+        if representation_is_current(player_id, rep) then
+            rep.direction_selection_active = true
+            rep.direction_selection_confirmed = false
+            rep.selected_direction = nil
+            rep.confirming = false
+            show_direction_selector_ui(player_id, rep)
+            draw_confirm_prompt(player_id, rep.confirm_prompt_text_id)
+            SelectorInput.activate(rep, "direction")
+            log("DIRECTION_FLOW: selection prompt ready player="
+                .. tostring(player_id) .. " role=" .. tostring(bots[rep.slot].role)
+                .. " selected=none")
         end
-        async(function()
-            if State.player_representations[player_id] ~= rep then return end
-            await(Async.sleep(Config.INPUT.DIRECTION_SETTLE_SECONDS))
-            if State.player_representations[player_id] == rep then
-                if rep.input and rep.input_owner
-                    and rep.input:has_input_control(rep.input_owner) then
-                    rep.input:consume(rep.input_owner)
-                    rep.input:require_release(
-                        { "Up", "Down", "Left", "Right", "Confirm", "Cancel" },
-                        rep.input_owner
-                    )
-                end
-                rep.direction_selection_active = true
-                rep.direction_prompt_shown = true
-                show_direction_selector_ui(player_id, rep)
-                log("DIRECTION_FLOW: selection prompt ready player="
-                    .. tostring(player_id) .. " role=" .. tostring(bots[rep.slot].role)
-                    .. " selected=none")
-            end
-        end)
     end
     log("DIRECTION_FLOW: started direction selection instance=" .. tostring(instance_id)
         .. " human_count=" .. tostring(#human_reps))
@@ -4122,7 +4149,6 @@ begin_next_round = function(instance_id)
         local rep = entry.rep
         rep.direction_selection_active = false
         rep.direction_selection_confirmed = false
-        rep.direction_prompt_shown = false
         rep.selected_direction = nil
         rep.confirming = false
     end
@@ -4176,104 +4202,45 @@ begin_next_round = function(instance_id)
 end
 
 local function confirm_direction_selection(player_id, rep)
-    if not rep or rep.confirming or not rep.direction_selection_active
-        or rep.direction_selection_confirmed then
-        return
-    end
-    rep.confirming = true
+    if not representation_is_current(player_id, rep) or rep.confirming
+        or not rep.direction_selection_active or rep.direction_selection_confirmed then return end
     local selected = rep.selected_direction
     if selected ~= "Left" and selected ~= "Up" and selected ~= "Right" then
-        rep.confirming = false
         log("DIRECTION_FLOW: ignored Confirm before direction selected player="
             .. tostring(player_id))
-        if rep.input and rep.input_owner
-            and rep.input:has_input_control(rep.input_owner) then
-            rep.input:consume(rep.input_owner)
-            rep.input:require_release(
-                { "Up", "Down", "Left", "Right", "Confirm", "Cancel" },
-                rep.input_owner
-            )
-        end
         return
     end
-    hide_direction_selector_ui(player_id, rep)
-    local bot = State.instance_bots[rep.instance_id]
-        and State.instance_bots[rep.instance_id][rep.slot]
+    local bots = State.instance_bots[rep.instance_id]
+    if not bots or bots.match_complete or bots.returning_players then return end
+    local round = bots.round_number
+    local bot = bots[rep.slot]
     local role = bot and bot.role or "player"
-    if rep.input and rep.input_owner
-        and rep.input:has_input_control(rep.input_owner) then
-        rep.input:consume(rep.input_owner)
-        rep.input:require_release(
-            { "Up", "Down", "Left", "Right", "Confirm", "Cancel" },
-            rep.input_owner
-        )
-    end
+    rep.confirming = true
+    rep.direction_selection_active = false
+    SelectorInput.deactivate(rep)
+    hide_selector_ui(player_id, rep)
     async(function()
-        if State.player_representations[player_id] ~= rep then return end
-        rep.direction_selection_active = false
-        await_player_message(
-            player_id,
-            "You chose " .. string.upper(selected) .. " for your "
-            .. (role == "Kicker" and "kick direction" or "defense direction")
-            .. ". Would you like to confirm this selection?"
-        )
-        if State.player_representations[player_id] ~= rep then return end
-        await(Async.sleep(Config.INPUT.DIRECTION_SETTLE_SECONDS))
-        if State.player_representations[player_id] ~= rep then return end
-        local choice = await_player_quiz(player_id, "Yes", "No")
+        if not representation_is_current(player_id, rep) then return end
+        local accepted = await_selector_confirmation(player_id, rep,
+            (role == "Kicker" and "Kick " or "Defend ") .. selected .. "?")
+        if not representation_is_current(player_id, rep)
+            or State.instance_bots[rep.instance_id] ~= bots
+            or bots.round_number ~= round or bots.match_complete or bots.returning_players
+            or bots.directions_resolved then return end
         log("DIRECTION_FLOW: confirmation answer player=" .. tostring(player_id)
-            .. " direction=" .. tostring(selected) .. " choice=" .. tostring(choice))
-        if State.player_representations[player_id] ~= rep then return end
-        await(Async.sleep(Config.INPUT.DIRECTION_SETTLE_SECONDS))
-        if State.player_representations[player_id] ~= rep then return end
-        if rep.input and rep.input_owner
-            and rep.input:has_input_control(rep.input_owner) then
-            rep.input:consume(rep.input_owner)
-            rep.input:require_release(
-                { "Up", "Down", "Left", "Right", "Confirm", "Cancel" },
-                rep.input_owner
-            )
-        end
-        if choice == 0 then
+            .. " direction=" .. selected .. " accepted=" .. tostring(accepted))
+        rep.confirming = false
+        if accepted then
             rep.direction_selection_confirmed = true
-            rep.direction_selection_active = false
-            await_player_message(
-                player_id,
-                "Confirmed " .. string.upper(selected)
-                .. ". Waiting for the other player..."
-            )
-            await(Async.sleep(Config.INPUT.DIRECTION_SETTLE_SECONDS))
-            if State.player_representations[player_id] == rep then
-                finish_direction_selection_if_ready(rep.instance_id)
-            end
+            draw_confirm_prompt(player_id, rep.confirm_prompt_text_id, "Waiting for opponent")
+            finish_direction_selection_if_ready(rep.instance_id)
         else
-            rep.direction_selection_active = false
-            rep.direction_prompt_shown = false
-            if rep.input and rep.input_owner
-                and rep.input:has_input_control(rep.input_owner) then
-                rep.input:consume(rep.input_owner)
-                rep.input:require_release(
-                    { "Up", "Down", "Left", "Right", "Confirm", "Cancel" },
-                    rep.input_owner
-                )
-            end
-            await(Async.sleep(Config.INPUT.DIRECTION_SETTLE_SECONDS))
-            if State.player_representations[player_id] == rep
-                and not rep.direction_selection_confirmed then
-                if rep.input and rep.input_owner
-                    and rep.input:has_input_control(rep.input_owner) then
-                    rep.input:consume(rep.input_owner)
-                    rep.input:require_release(
-                        { "Up", "Down", "Left", "Right", "Confirm", "Cancel" },
-                        rep.input_owner
-                    )
-                end
-                rep.direction_selection_active = true
-                show_direction_selector_ui(player_id, rep)
-            end
-        end
-        if State.player_representations[player_id] == rep then
-            rep.confirming = false
+            -- No/B preserves the selected arrow. A new press is needed;
+            -- neither the dialog's navigation nor its closing button leaks.
+            rep.direction_selection_active = true
+            show_direction_selector_ui(player_id, rep)
+            draw_confirm_prompt(player_id, rep.confirm_prompt_text_id)
+            SelectorInput.activate(rep, "direction")
         end
     end)
 end
@@ -4316,6 +4283,7 @@ local function try_begin_match(instance_id)
     for _, entry in ipairs(human_reps) do
         local rep = entry.rep
         rep.match_started = true
+        SelectorInput.deactivate(rep)
         hide_selector_ui(entry.player_id, rep)
     end
     local fade_ready_count = 0
@@ -4389,77 +4357,53 @@ local function try_begin_match(instance_id)
 end
 
 local function confirm_bomb_selection(player_id, rep)
-    if not rep or rep.confirming or rep.bomb_selection_confirmed
-        or rep.selection_confirmed then
-        return
-    end
-    if State.player_representations[player_id] ~= rep then return end
-    rep.bomb_selection_confirmed = true
+    if not representation_is_current(player_id, rep) or rep.confirming
+        or rep.bomb_selection_confirmed or rep.selection_confirmed then return end
     local option = BOMB_OPTIONS[rep.bomb_skin_index]
+    if not option then return end
+    rep.bomb_selection_confirmed = true
     hide_selector_ui(player_id, rep)
-    if rep.input and rep.input_owner
-        and rep.input:has_input_control(rep.input_owner) then
-        rep.input:consume(rep.input_owner)
-        rep.input:require_release(
-            { "Up", "Down", "Left", "Right", "Confirm", "Cancel" },
-            rep.input_owner
-        )
-    end
     log("Player " .. tostring(player_id) .. " confirmed ball skin " .. option.name)
     show_selector_ui(player_id, rep)
+    SelectorInput.activate(rep, "navi")
+end
+
+local function back_to_bomb_selection(player_id, rep)
+    if not representation_is_current(player_id, rep) or rep.confirming
+        or not rep.bomb_selection_confirmed or rep.selection_confirmed
+        or rep.match_started then return end
+    -- Keep both preview indices and the current Navi bot. Only the ball's
+    -- confirmation is revoked; the same preview can be confirmed again.
+    hide_selector_ui(player_id, rep)
+    rep.bomb_selection_confirmed = false
+    show_selector_ui(player_id, rep)
+    SelectorInput.activate(rep, "bomb")
 end
 
 local function confirm_navi_selection(player_id, rep)
-    if not rep or rep.confirming or rep.selection_confirmed then return end
+    if not representation_is_current(player_id, rep) or rep.confirming
+        or rep.selection_confirmed or not rep.bomb_selection_confirmed then return end
     local option = NAVI_OPTIONS[rep.skin_index]
-    if not option then return end
+    local bots = State.instance_bots[rep.instance_id]
+    if not option or not bots or bots.match_complete or bots.returning_players then return end
     rep.confirming = true
+    SelectorInput.deactivate(rep)
     hide_selector_ui(player_id, rep)
-    if rep.input and rep.input_owner
-        and rep.input:has_input_control(rep.input_owner) then
-        rep.input:consume(rep.input_owner)
-        rep.input:require_release(
-            { "Up", "Down", "Left", "Right", "Confirm", "Cancel" },
-            rep.input_owner
-        )
-    end
     async(function()
-        local function representation_is_current()
-            return State.player_representations[player_id] == rep
-                and Net.get_player_area(player_id) == rep.area_id
-        end
-        if not representation_is_current() then return end
-        await_player_message(
-            player_id,
-            "You selected " .. option.name
-            .. ". Would you like to use " .. option.name .. "?"
-        )
-        if not representation_is_current() then return end
-        local choice = await_player_quiz(player_id, "Yes", "No")
-        if not representation_is_current() then return end
-        await(Async.sleep(0.25))
-        if choice == 0 then
+        if not representation_is_current(player_id, rep) then return end
+        local accepted = await_selector_confirmation(player_id, rep, "Use " .. option.name .. "?")
+        if not representation_is_current(player_id, rep)
+            or State.instance_bots[rep.instance_id] ~= bots
+            or bots.match_complete or bots.returning_players or bots.match_started then return end
+        rep.confirming = false
+        if accepted then
             rep.selection_confirmed = true
             rep.confirmed_skin_index = rep.skin_index
-            rep.confirming = false
-            await_player_message(player_id, "You selected " .. option.name .. "!")
-            await(Async.sleep(0.25))
-            if State.player_representations[player_id] == rep then
-                try_begin_match(rep.instance_id)
-            end
-        end
-        if State.player_representations[player_id] == rep
-            and not rep.selection_confirmed then
-            if rep.input and rep.input_owner
-                and rep.input:has_input_control(rep.input_owner) then
-                rep.input:consume(rep.input_owner)
-                rep.input:require_release(
-                    { "Up", "Down", "Left", "Right", "Confirm", "Cancel" },
-                    rep.input_owner
-                )
-            end
-            rep.confirming = false
+            draw_confirm_prompt(player_id, rep.confirm_prompt_text_id, "Waiting for opponent")
+            try_begin_match(rep.instance_id)
+        else
             show_selector_ui(player_id, rep)
+            SelectorInput.activate(rep, "navi")
         end
     end)
 end
@@ -4537,11 +4481,11 @@ end
 
 local function begin_interaction(player_id, area_id, reference)
     if State.pending_interactions[player_id] then return end
-    local reserved=EzLobby.get_for_player(player_id)
-    if reserved and (reserved.activity~="footbomb" or reserved.state~="open" or reserved.key~=referee_key(area_id,reference)) then
-        pcall(Net.message_player,player_id,"Finish or leave your current activity first.")
-        return
-    end
+    local waiting=EzLobby.find("footbomb",referee_key(area_id,reference))
+    local allowed,why=EzLobby.can_enter(player_id,"footbomb",{
+        waiting_lobby_id=waiting and waiting.state=="open" and waiting.id or nil,area_id=area_id,
+    })
+    if not allowed then pcall(Net.message_player,player_id,why); return end
     log("ASSET_FLOW: referee interaction player=" .. tostring(player_id)
         .. " area=" .. tostring(area_id)
         .. " role=" .. tostring(get_area_role(area_id)))
@@ -4593,19 +4537,13 @@ local function begin_interaction(player_id, area_id, reference)
                             launch_npc_match(player_id, area_id, object, npc, rules)
                         end
                     else
-                        local lobby,reason=EzLobby.create("footbomb",{
+                        local lobby,reason=EzLobby.open("footbomb",{player_id},{
                             key=referee_key(area_id,reference),area_id=area_id,
                             min_players=2,max_players=2,reset_ready=false,timeout_seconds=120,release_key_on_commit=true,
                             settings={rules=rules},
-                        })
+                        },{ready=true})
                         if lobby then
-                            local ok,err=EzLobby.join(lobby.id,player_id,{ready=true})
-                            if not ok then
-                                EzLobby.finish(lobby.id,"join_failed")
-                                await_player_message(player_id,err,npc.mug_texture_path,npc.mug_animation_path)
-                            else
-                                await_player_message(player_id,"Match ready! Stay here. Another player can join by choosing [VS] Player.",npc.mug_texture_path,npc.mug_animation_path)
-                            end
+                            await_player_message(player_id,"Match ready! Stay here. Another player can join by choosing [VS] Player.",npc.mug_texture_path,npc.mug_animation_path)
                         else await_player_message(player_id,reason,npc.mug_texture_path,npc.mug_animation_path) end
                     end
                     break
@@ -4695,76 +4633,29 @@ Net:on("tick", function(event)
     for player_id, rep in pairs(State.player_representations) do
         if Net.get_player_area(player_id) == rep.area_id then
             update_direction_selector_bob(player_id, rep)
-            local input = rep.input or InputAPI.get_controller(player_id)
-            -- Managed focus automatically resumes after a foreign owner
-            -- voluntarily releases it; no per-tick claim/reclaim loop.
-            if input and rep.input_owner
-                and input:has_input_control(rep.input_owner)
-                and rep.direction_selection_active
-                and not rep.confirming
-                and not rep.direction_selection_confirmed then
-                local chosen_direction = nil
-                if input:is_action_pressed("Left", rep.input_owner) then
-                    chosen_direction = "Left"
-                elseif input:is_action_pressed("Up", rep.input_owner) then
-                    chosen_direction = "Up"
-                elseif input:is_action_pressed("Right", rep.input_owner) then
-                    chosen_direction = "Right"
-                elseif input:is_action_pressed("Confirm", rep.input_owner) then
-                    input:consume(rep.input_owner)
-                    input:require_release(
-                        { "Up", "Down", "Left", "Right", "Confirm", "Cancel" },
-                        rep.input_owner
-                    )
+            local phase, action, value = SelectorInput.poll(rep, event.delta_time)
+            if phase == "direction" and rep.direction_selection_active
+                and not rep.confirming and not rep.direction_selection_confirmed then
+                if action == "confirm" then
                     confirm_direction_selection(player_id, rep)
+                elseif action == "navigate" and rep.selected_direction ~= value then
+                    rep.selected_direction = value
+                    if rep.direction_cursor_ui_visible then show_direction_selector_ui(player_id, rep) end
+                    pcall(Net.play_sound_for_player, player_id, Config.ASSETS.CURSOR_SFX)
+                    log("DIRECTION_FLOW: player changed direction player="
+                        .. tostring(player_id) .. " direction=" .. value)
                 end
-                if chosen_direction then
-                    local previous_direction = rep.selected_direction
-                    local direction_changed = previous_direction ~= chosen_direction
-                    rep.selected_direction = chosen_direction
-                    if rep.direction_cursor_ui_visible and direction_changed then
-                        rep.direction_cursor_bob_tick = 0
-                        rep.direction_cursor_bob_offset = 0
-                        show_direction_selector_ui(player_id, rep)
-                    end
-                    if direction_changed then
-                        pcall(Net.play_sound_for_player, player_id, Config.ASSETS.CURSOR_SFX)
-                        log("DIRECTION_FLOW: player changed direction player="
-                            .. tostring(player_id) .. " direction=" .. chosen_direction)
-                    else
-                        log("DIRECTION_FLOW: player re-selected same direction (no change) player="
-                            .. tostring(player_id) .. " direction=" .. chosen_direction)
-                    end
-                    input:consume(rep.input_owner)
-                    input:require_release(
-                        { "Up", "Down", "Left", "Right", "Confirm", "Cancel" },
-                        rep.input_owner
-                    )
-                end
-            elseif input and rep.input_owner
-                and input:has_input_control(rep.input_owner)
-                and not rep.confirming
-                and not rep.selection_confirmed
-                and not rep.match_started then
-                if not rep.bomb_selection_confirmed then
-                    if input:is_action_pressed("Left", rep.input_owner) then
-                        cycle_bomb_skin(player_id, -1)
-                    elseif input:is_action_pressed("Right", rep.input_owner) then
-                        cycle_bomb_skin(player_id, 1)
-                    elseif input:is_action_pressed("Confirm", rep.input_owner) then
-                        confirm_bomb_selection(player_id, rep)
-                    end
-                else
-                    if input:is_action_pressed("Up", rep.input_owner) then
-                        pcall(Net.play_sound_for_player, player_id, Config.ASSETS.CURSOR_SFX)
-                        cycle_player_skin(player_id, -1)
-                    elseif input:is_action_pressed("Down", rep.input_owner) then
-                        pcall(Net.play_sound_for_player, player_id, Config.ASSETS.CURSOR_SFX)
-                        cycle_player_skin(player_id, 1)
-                    elseif input:is_action_pressed("Confirm", rep.input_owner) then
-                        confirm_navi_selection(player_id, rep)
-                    end
-                end
+            elseif phase == "bomb" and not rep.confirming and not rep.bomb_selection_confirmed
+                and not rep.selection_confirmed and not rep.match_started then
+                if action == "navigate" then cycle_bomb_skin(player_id, value)
+                elseif action == "confirm" then confirm_bomb_selection(player_id, rep) end
+            elseif phase == "navi" and not rep.confirming and rep.bomb_selection_confirmed
+                and not rep.selection_confirmed and not rep.match_started then
+                if action == "navigate" then
+                    pcall(Net.play_sound_for_player, player_id, Config.ASSETS.CURSOR_SFX)
+                    cycle_player_skin(player_id, value)
+                elseif action == "back" then back_to_bomb_selection(player_id, rep)
+                elseif action == "confirm" then confirm_navi_selection(player_id, rep) end
             end
             if not rep.camera_focus_active
                 and type(Net.get_bot_position) == "function"

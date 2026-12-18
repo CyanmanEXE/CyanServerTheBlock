@@ -254,3 +254,16 @@ pending_ready.Q(1); assert(#transfer_events==count+2)
 remove_instance("liberation_P")
 assert(not EzLobby.get_for_player("P") and EzParty.same_party("P","Q"))
 print("Mission Selector return and readiness tests passed (8 directions + solo/party/gate/fallback teardown + decline/timeout/accept)")
+
+-- Solo mission selection with a stale, unrelated party and waiting queue.
+player_areas.P="default";player_areas.Q="default"; auto_ready=true
+local previous=assert(EzParty.create("P",{activity="tournament",visibility="public"}))
+assert(EzParty.join("Q",previous.id))
+local board=assert(EzLobby.create("tournament",{persistent=true,require_ready=false}))
+assert(EzLobby.join(board.id,"P"))
+assert(Plugin.start_game_for_player("P","DEBUGLIB"))
+assert(#latest_instance.players==1 and not EzParty.get_for_player("P"))
+assert(EzParty.get(previous.id).leader_id=="Q")
+assert(#EzLobby.get(board.id).player_ids==0)
+remove_instance("liberation_P");EzLobby.finish(board.id)
+print("Cross-activity solo Liberation admission passed")

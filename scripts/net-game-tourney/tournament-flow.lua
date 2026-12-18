@@ -1,3 +1,4 @@
+local EzLobby = require("scripts/ezlibs-scripts/ezlobby")
 local PlayerControl = require("scripts/player-interface/main")
 -- tournament-flow.lua
 local TournamentFlow = {}
@@ -23,6 +24,12 @@ local FADE_SECONDS = 0.3
 
 local presentation_state = {}
 
+local function viewer_owns(tournament,pid)
+    if not tournament or not Net.is_player(pid) then return false end
+    local id=tournament.config.lobby_id
+    return EzLobby.owns(pid,id,"tournament",nil,"active")
+end
+
 local function for_each_viewer(tournament, callback)
     if not tournament or type(callback) ~= "function" then return end
 
@@ -31,7 +38,7 @@ local function for_each_viewer(tournament, callback)
     for _, participant in ipairs(tournament.participants or {}) do
         if participant.type == "player"
             and participant.wants_updates ~= false
-            and Net.is_player(participant.id)
+            and viewer_owns(tournament,participant.id)
         then
             seen[participant.id] = true
             callback(participant.id, participant)
@@ -41,7 +48,7 @@ local function for_each_viewer(tournament, callback)
     for player_id, spectator in pairs(tournament.spectators or {}) do
         if not seen[player_id]
             and spectator.wants_updates ~= false
-            and Net.is_player(player_id)
+            and viewer_owns(tournament,player_id)
         then
             callback(player_id, spectator)
         end
@@ -73,7 +80,7 @@ end
 
 local function open_board_for_player(player_id, tournament)
     return async(function()
-        if not tournament or not Net.is_player(player_id) then return false end
+        if not viewer_owns(tournament,player_id) then return false end
 
         local existing = presentation_state[player_id]
         if existing and existing.tournament_id == tournament.id then
@@ -85,6 +92,7 @@ local function open_board_for_player(player_id, tournament)
             await(TournamentFlow.close_board_for_player(player_id, false))
         end
 
+        if not viewer_owns(tournament,player_id) then return false end
         local area_id = Net.get_player_area(player_id)
         local music_area = TournamentUI.acquire_tournament_music(area_id)
         local visual_epoch = TournamentUI.get_visual_epoch(player_id)
@@ -101,7 +109,7 @@ local function open_board_for_player(player_id, tournament)
         TournamentUI.fade_to_black(player_id, FADE_SECONDS)
         await(Async.sleep(FADE_SECONDS))
 
-        if not TournamentUI.visual_job_is_valid(player_id, visual_epoch) then
+        if not viewer_owns(tournament,player_id) or not TournamentUI.visual_job_is_valid(player_id, visual_epoch) then
             return false
         end
 
@@ -206,12 +214,6 @@ local function close_live_boards_for_tournament(tournament_id)
     for _, job in ipairs(jobs) do
         await(job)
     end
-end
-
-local function message_viewers(tournament, message)
-    for_each_viewer(tournament, function(player_id)
-        pcall(Net.message_player, player_id, tostring(message or ""))
-    end)
 end
 
 local function round_key(round)
@@ -360,36 +362,22 @@ local function apply_battle_hp(player_id,hp)
     return original
 end
 
-local function wait_until_players_ready(player_ids)
-    return async(function()
-        while true do
-            local busy = false
-
-            if Net.is_player_battling then
-                for _, player_id in ipairs(player_ids or {}) do
-                    if Net.is_player(player_id) then
-                        local ok, battling = pcall(Net.is_player_battling, player_id)
-                        if ok and battling == true then
-                            busy = true
-                            break
-                        end
-                    end
-                end
-            end
-
-            if not busy then return true end
-            await(Async.sleep(0.5))
-        end
-    end)
+local function battle_session(tournament)
+    return {activity="tournament",lobby_id=tournament.config.lobby_id}
 end
 
-local function close_board_if_open(player_id)
-    local state = presentation_state[player_id]
-    if state then
-        return TournamentFlow.close_board_for_player(player_id, false)
+local function close_board_if_open(player_id,tournament)
+    local state=presentation_state[player_id]
+    if state and state.tournament_id==tournament.id and viewer_owns(tournament,player_id) then
+        return TournamentFlow.close_board_for_player(player_id,false)
     end
-
     return async(function() return true end)
+end
+
+local function restore_if_not_switched(tournament,pid,hp)
+    local lobby=EzLobby.get_for_player(pid)
+    if lobby and lobby.id~=tournament.config.lobby_id then return end
+    restore_hp(pid,hp)
 end
 
 local function run_player_vs_player(tournament, match)
@@ -397,44 +385,48 @@ local function run_player_vs_player(tournament, match)
         local p1 = match.player1.id
         local p2 = match.player2.id
 
-        if not Net.is_player(p1) or match.player1.disconnected then
-            return match.player2.id, match.player1.id
+        local session=battle_session(tournament)
+        if match.player1.disconnected then return p2,p1 end
+        if match.player2.disconnected then return p1,p2 end
+        if not await(EzLobby.wait_for_battle({p1,p2},session,tournament.config.battle_timeout_seconds or BATTLE_TIMEOUT_SECONDS)) then
+            if not EzLobby.can_start_battle(p1,session) then return p2,p1 end
+            return p1,p2
         end
-        if not Net.is_player(p2) or match.player2.disconnected then
-            return match.player1.id, match.player2.id
-        end
+        await(close_board_if_open(p1,tournament))
+        await(close_board_if_open(p2,tournament))
 
-        await(wait_until_players_ready({ p1, p2 }))
-        await(close_board_if_open(p1))
-        await(close_board_if_open(p2))
-
-        local hp=tournament_battle_hp(tournament)
-        local hp1=apply_battle_hp(p1,hp)
-        local hp2=apply_battle_hp(p2,hp)
-
-        pcall(PlayerControl.acquire_capture, p1, "net-game-tourney/tournament-flow")
-        pcall(PlayerControl.acquire_capture, p2, "net-game-tourney/tournament-flow")
-
-        local cleanup_done = false
+        local hp1,hp2
+        local prepared=false
+        local cleanup_done=false
         local function cleanup()
-            if cleanup_done then return end
-            cleanup_done = true
-
+            if cleanup_done or not prepared then return end
+            cleanup_done=true
             if Net.is_player(p1) then
-                pcall(PlayerControl.release_capture, p1, "net-game-tourney/tournament-flow")
-                restore_hp(p1,hp1)
+                pcall(PlayerControl.release_capture,p1,"net-game-tourney/tournament-flow")
+                restore_if_not_switched(tournament,p1,hp1)
             end
-
             if Net.is_player(p2) then
-                pcall(PlayerControl.release_capture, p2, "net-game-tourney/tournament-flow")
-                restore_hp(p2,hp2)
+                pcall(PlayerControl.release_capture,p2,"net-game-tourney/tournament-flow")
+                restore_if_not_switched(tournament,p2,hp2)
             end
         end
 
-        local ok,battle_promise=pcall(Async.initiate_pvp,p1,p2)
+        -- Shared dispatch checks both exact reservations before applying
+        -- any HP/input changes, and revalidates immediately before the engine.
+        local ok,battle_promise,blocked=EzLobby.initiate_pvp(p1,p2,{
+            session=session,prepare=function()
+                prepared=true
+                local hp=tournament_battle_hp(tournament)
+                hp1=apply_battle_hp(p1,hp)
+                hp2=apply_battle_hp(p2,hp)
+                pcall(PlayerControl.acquire_capture,p1,"net-game-tourney/tournament-flow")
+                pcall(PlayerControl.acquire_capture,p2,"net-game-tourney/tournament-flow")
+            end,
+        })
         if not ok then
             cleanup()
             print("[Flow] Could not initiate PvP: "..tostring(battle_promise))
+            if blocked==p2 then return p1,p2 end
             return p2,p1
         end
         if battle_promise and battle_promise.and_then then
@@ -489,30 +481,30 @@ local function run_player_vs_npc(tournament, player, npc)
     return async(function()
         local player_id = player.id
 
-        if not Net.is_player(player_id) or player.disconnected then
-            return npc.id, player.id
+        local session=battle_session(tournament)
+        if player.disconnected or not await(EzLobby.wait_for_battle({player_id},session,tournament.config.battle_timeout_seconds or BATTLE_TIMEOUT_SECONDS)) then
+            return npc.id,player_id
         end
-
-        await(wait_until_players_ready({ player_id }))
-        await(close_board_if_open(player_id))
-        local original_hp=apply_battle_hp(player_id,tournament_battle_hp(tournament))
-        pcall(PlayerControl.acquire_capture, player_id, "net-game-tourney/tournament-flow")
-
-        local cleanup_done = false
+        await(close_board_if_open(player_id,tournament))
+        local original_hp
+        local prepared=false
+        local cleanup_done=false
         local function cleanup()
-            if cleanup_done then return end
-            cleanup_done = true
+            if cleanup_done or not prepared then return end
+            cleanup_done=true
             if Net.is_player(player_id) then
-                pcall(PlayerControl.release_capture, player_id, "net-game-tourney/tournament-flow")
-                restore_hp(player_id,original_hp)
+                pcall(PlayerControl.release_capture,player_id,"net-game-tourney/tournament-flow")
+                restore_if_not_switched(tournament,player_id,original_hp)
             end
         end
 
-        -- ShaDis validates optimized wrappers through ezencounters package_registry.
-        -- That dependency is intentionally excluded from this conversion.
-        print("UNIMPLEMENTED")
-
-        local ok,battle_promise=pcall(Async.initiate_encounter,player_id,npc.id)
+        local ok,battle_promise=EzLobby.initiate_encounter(player_id,npc.id,nil,{
+            session=session,prepare=function()
+                prepared=true
+                original_hp=apply_battle_hp(player_id,tournament_battle_hp(tournament))
+                pcall(PlayerControl.acquire_capture,player_id,"net-game-tourney/tournament-flow")
+            end,
+        })
         if not ok then
             cleanup()
             print("[Flow] Could not initiate NPC encounter: "..tostring(battle_promise))
@@ -961,7 +953,6 @@ function TournamentFlow.run_tournament(tournament_id)
         tournament.status = "starting"
         TournamentCore.update_positions(tournament_id, 0)
 
-        message_viewers(tournament, tostring(tournament.config.name or tournament.config.title or "Tournament") .. " is starting!")
         await(TournamentFlow.show_board_to_all(tournament_id))
         await(Async.sleep(2.0))
         await(TournamentFlow.hide_board_from_all(tournament_id, false))

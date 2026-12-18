@@ -1,3 +1,4 @@
+local EzLobby = require("scripts/ezlibs-scripts/ezlobby")
 local createLogger = require("scripts/logger/logger").createLogger
 
 local Log = createLogger({  
@@ -33,6 +34,7 @@ Net:on("actor_interaction", function(event)
   local other_id = event.actor_id
 
   if event.button ~= 0 then return end
+  if not requests[player_id] or not EzLobby.can_start_battles({player_id,other_id}) then return end
 
   if requests[other_id] == nil then
     -- other_id is not a player id, since they're not registered in the request list
@@ -86,7 +88,8 @@ Net:on("textbox_response", function(event)
 
   local other_id = questioned_requests[player_id]
 
-  if not requests[other_id] then
+  if not requests[other_id] or not requests[player_id] or not EzLobby.can_start_battles({player_id,other_id}) then
+    questioned_requests[player_id]=nil
     -- the other player disconnected, we were too slow
     return
   end
@@ -94,7 +97,7 @@ Net:on("textbox_response", function(event)
   if requests[player_id][other_id] then
     -- we're saying yes to the other player's request
     requests[player_id][other_id] = nil
-    Net.initiate_pvp(player_id, other_id)
+    EzLobby.initiate_pvp(player_id,other_id,{native=true})
   else
     -- we're making a request for the other player
     requests[other_id][player_id] = true

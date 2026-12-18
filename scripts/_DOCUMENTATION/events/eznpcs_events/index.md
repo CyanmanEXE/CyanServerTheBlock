@@ -6,19 +6,19 @@
 
 | Line | Signature |
 |---:|---|
-| 20 | `_encounter_result_flags(stats)` |
-| 92 | `action(npc,player_id,dialogue,relay_object)` |
-| 117 | `action(npc,player_id,dialogue,relay_object)` |
-| 130 | `action(npc,player_id,dialogue,relay_object)` |
-| 156 | `action(npc, player_id, dialogue, relay_object)` |
-| 165 | `action(npc, player_id, dialogue, relay_object)` |
-| 199 | `action(npc, player_id, dialogue)` |
-| 214 | `action(npc, player_id, dialogue)` |
-| 256 | `action(npc, player_id, dialogue)` |
-| 272 | `action(npc, player_id, dialogue)` |
-| 286 | `action(npc, player_id, dialogue, relay_object)` |
-| 298 | `action(npc, player_id, dialogue, relay_object)` |
-| 311 | `action(npc, player_id, dialogue, relay_object)` |
+| 21 | `_encounter_result_flags(stats)` |
+| 93 | `action(npc,player_id,dialogue,relay_object)` |
+| 118 | `action(npc,player_id,dialogue,relay_object)` |
+| 131 | `action(npc,player_id,dialogue,relay_object)` |
+| 157 | `action(npc, player_id, dialogue, relay_object)` |
+| 166 | `action(npc, player_id, dialogue, relay_object)` |
+| 200 | `action(npc, player_id, dialogue)` |
+| 215 | `action(npc, player_id, dialogue)` |
+| 259 | `action(npc, player_id, dialogue)` |
+| 275 | `action(npc, player_id, dialogue)` |
+| 289 | `action(npc, player_id, dialogue, relay_object)` |
+| 301 | `action(npc, player_id, dialogue, relay_object)` |
+| 314 | `action(npc, player_id, dialogue, relay_object)` |
 
 ## 🔗 Dependencies and runtime integration
 

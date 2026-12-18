@@ -33,21 +33,22 @@
 | 226 | `EzMapInstance.emit(event, ...)` |
 | 233 | `EzMapInstance.async_iter(event)` |
 | 238 | `EzMapInstance.async_iter_all()` |
-| 256 | `EzMapInstance.create(base_area_id, preferred_instance_id, options)` |
-| 337 | `EzMapInstance.get(instance_id)` |
-| 342 | `EzMapInstance.exists(instance_id)` |
-| 348 | `EzMapInstance.is_valid(instance_id)` |
-| 360 | `EzMapInstance.get_for_player(player_id)` |
-| 369 | `EzMapInstance.list()` |
-| 379 | `EzMapInstance.set_host(instance_id, player_id)` |
-| 396 | `EzMapInstance.get_host(instance_id)` |
-| 401 | `EzMapInstance.is_host(instance_id, player_id)` |
-| 408 | `EzMapInstance.register_player(instance_id, player_id)` |
-| 449 | `EzMapInstance.unregister_player(instance_id, player_id)` |
-| 479 | `EzMapInstance.add_player(instance_id, player_id)` |
-| 483 | `EzMapInstance.remove_player(instance_id, player_id)` |
-| 491 | `EzMapInstance.transfer_player(instance_id, player_id, x, y, z, warp_in, direction)` |
-| 535 | `EzMapInstance.remove(instance_id)` |
+| 246 | `can_use_instance(player_id,session_id)` |
+| 260 | `EzMapInstance.create(base_area_id, preferred_instance_id, options)` |
+| 348 | `EzMapInstance.get(instance_id)` |
+| 353 | `EzMapInstance.exists(instance_id)` |
+| 359 | `EzMapInstance.is_valid(instance_id)` |
+| 371 | `EzMapInstance.get_for_player(player_id)` |
+| 380 | `EzMapInstance.list()` |
+| 390 | `EzMapInstance.set_host(instance_id, player_id)` |
+| 407 | `EzMapInstance.get_host(instance_id)` |
+| 412 | `EzMapInstance.is_host(instance_id, player_id)` |
+| 419 | `EzMapInstance.register_player(instance_id, player_id)` |
+| 458 | `EzMapInstance.unregister_player(instance_id, player_id)` |
+| 488 | `EzMapInstance.add_player(instance_id, player_id)` |
+| 492 | `EzMapInstance.remove_player(instance_id, player_id)` |
+| 500 | `EzMapInstance.transfer_player(instance_id, player_id, x, y, z, warp_in, direction)` |
+| 541 | `EzMapInstance.remove(instance_id)` |
 
 ## 🔗 Dependencies and runtime integration
 

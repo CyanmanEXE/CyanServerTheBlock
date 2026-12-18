@@ -115,10 +115,7 @@ end
 -- MenuAPI's stack mirrors PlayerControl's parent/child session stack.
 -- Only an active session may poll or consume its button edges.
 local Input = require("scripts/net-games/menuAPI/input")
-local ACTIONS = Input.actions
 local function guard_input(st) return Input.guard(st, cfg) end
-local function fresh_press(st, ctrl, owner, action) return Input.fresh(st, ctrl, owner, action, cfg) end
-local read_navigation = Input.navigation
 
 local function play_sfx(player_id, path)
     if not path or path == "" or not UISafe.safe_provide(player_id, path) then return end
@@ -502,15 +499,9 @@ Net:on("tick", function(event)
                     st.focus_lost = true
                 else
                     if st.focus_lost then st.focus_lost = false; guard_input(st) end
-                    if st.settle > 0 then
-                        st.settle = math.max(0, st.settle - math.max(0, tonumber(event.delta_time) or 0))
-                        if st.settle == 0 then
-                            st.control_session:guard_input(0, ACTIONS)
-                        end
-                    else
-                        local cancel = fresh_press(st, ctrl, owner, "Cancel")
-                        local accept = fresh_press(st, ctrl, owner, "Confirm")
-                        local direction, pressed, repeated = read_navigation(ctrl, owner)
+                    local cancel, accept, direction, pressed, repeated =
+                        Input.step(st, ctrl, owner, cfg, event.delta_time)
+                    if cancel ~= nil then
                         -- Consume every edge even if a higher-priority action wins.
                         if cancel then handle_cancel(st)
                         elseif accept and MENU_TYPES[st.type].selectable then confirm(st)

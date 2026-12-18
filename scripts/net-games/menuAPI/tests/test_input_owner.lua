@@ -364,16 +364,26 @@ assert(first.state=='fulfilled' and next_promise and next_promise.state=='pendin
 arm(); press('Cancel'); assert(next_promise.value[1]==1,'legacy cancel index wrong')
 assert(next(panels)==nil); empty()
 local referee=require('scripts/ezlibs-custom/footbomb/referee_menu')
+local mode=referee.select_mode(player_id)
+arm(); press('Confirm'); assert(mode.state=='fulfilled' and mode.value[1]==0)
+local waiting=referee.select_waiting(player_id)
+assert(#MenuAPI.get_state(player_id).rows==2,'waiting menu must not append a third Cancel row')
+arm(); press('Cancel'); assert(waiting.state=='fulfilled' and waiting.value[1]==nil,'B must not cancel waiting match')
+waiting=referee.select_waiting(player_id)
+arm(); press('Confirm'); assert(waiting.state=='fulfilled' and waiting.value[1]==0)
+local join=referee.select_join(player_id)
+arm(); press('Cancel'); assert(join.state=='fulfilled' and join.value[1]==nil)
+assert(next(panels)==nil); empty()
 local match=referee.configure(player_id,{points_to_win=999,grace_enabled=true})
 assert(match.state=='pending',tostring(match.error))
 local setup=assert(MenuAPI.get_state(player_id)); arm()
 local count=panel_creates
 local arrow_id=setup.prefix..'_text_slice_row_1_right_1'
 local arrow=assert(positions[arrow_id]); local ax,ay=arrow.x,arrow.y
-press('UI Right'); assert(setup.slice_config.aligned_values[1].value=='1')
+press('UI Right'); assert(setup.rows[1].value==1)
 assert(panel_creates==count,'score adjustment recreated background')
 assert(arrow.x==ax and arrow.y==ay,'score adjustment moved right arrow')
-press('UI Down'); press('Confirm'); assert(setup.slice_config.aligned_values[2].value=='Off')
+press('UI Down'); press('Confirm'); assert(setup.rows[2].value==false)
 assert(panel_creates==count,'grace toggle recreated background')
 press('UI Down'); press('Confirm'); assert(match.state=='fulfilled' and match.value[1].points_to_win==1 and match.value[1].grace_enabled==false)
 assert(next(panels)==nil); empty()
@@ -738,18 +748,139 @@ Net.get_player_mugshot=function() return {texture_path='mug',animation_path='mug
 local candidates={{party={id='p1',leader_id='Alpha',members={'a'},max_members=4},joinable=true},
     {party={id='p2',leader_id='Beta',members={'b'},max_members=1},joinable=false}}
 local allowed=true
-local promise=Browser.select(player_id,candidates,{can_join=function() return allowed end})
+local applied
+local promise=Browser.select(player_id,candidates,{
+    options_for=function(id)
+        if id=='p1' then return {{id='join',text='Join party'}} end
+        return {{id='unavailable',text='Unavailable',enabled=false}}
+    end,
+    apply=function(id,choice)
+        if not allowed then return false,'Party is full.' end
+        applied=id; return choice=='join'
+    end,
+})
 local root=assert(MenuAPI.get_state(player_id)); assert(root.rows[1].text=="Alpha's Party" and root.rows[1].icon_scale==0.5)
-assert(root.rows[2].enabled==false and root.rows[2].right=='1/1')
+assert(root.rows[2].right=='1/1')
 assert(root.rows[1].highlight_tint and root.scroll_panels.body)
 local root_body=root.scroll_panels.body
-arm(); press('Confirm'); local child=assert(MenuAPI.get_state(player_id)); assert(child~=root and child.title=='Join party?')
+arm(); press('Confirm'); local child=assert(MenuAPI.get_state(player_id)); assert(child~=root and child.title=='Party options')
 assert(root.scroll_panels.body==root_body and child.layout.z>root.layout.z)
 arm(); press('Cancel'); assert(MenuAPI.get_state(player_id)==root and promise.state=='pending')
-arm(); press('Confirm'); assert(MenuAPI.get_state(player_id)~=root)
-allowed=false; arm(); press('Confirm'); assert(MenuAPI.get_state(player_id)==root and promise.state=='pending')
+arm(); press('Confirm'); child=assert(MenuAPI.get_state(player_id)); assert(child~=root)
+allowed=false; arm(); press('Confirm')
+assert(MenuAPI.get_state(player_id)==child and child.rows[1].text=='Party is full.' and not applied)
+arm(); press('Cancel'); assert(MenuAPI.get_state(player_id)==root and promise.state=='pending')
 allowed=true; arm(); press('Confirm'); arm(); press('Confirm')
-assert(promise.state=='fulfilled' and promise.value[1]=='p1' and not MenuAPI.is_open(player_id)); empty()
+assert(applied=='p1' and MenuAPI.get_state(player_id)==root and promise.state=='pending')
+arm(); press('Cancel'); assert(promise.state=='fulfilled' and not MenuAPI.is_open(player_id)); empty()
 local p=Browser.select(player_id,candidates); arm(); press('Confirm'); emit('player_area_transfer',{player_id=player_id})
 assert(p.state=='fulfilled' and p.value[1]==nil and not MenuAPI.is_open(player_id)); empty()
-print('PASS: party mugshots, disabled full rows, offset child, cancel, stale capacity, confirmed selection, transfer cleanup')
+print('PASS: party mugshots, offset child, live action errors, confirmed mutation, transfer cleanup')
+
+-- FootBomb custom selectors share the same polling safeguards, even though
+-- their arrow/skin visuals are not rendered by MenuAPI.
+do
+    local SelectorInput=require('scripts/ezlibs-custom/footbomb/selector_input')
+    local rep={control=assert(Interface.begin(player_id,{owner='footbomb:test', profile='minigame'}))}
+    SelectorInput.bind(rep)
+    local outputs={}
+    local active=true
+    Net:on('tick',function(event)
+        if not active then return end
+        local phase, action, value=SelectorInput.poll(rep,event.delta_time)
+        if action then outputs[#outputs+1]={phase,action,value} end
+    end)
+    local function raw(name,state)
+        emit('virtual_input',{player_id=player_id,events={{name=name,state=state}}})
+    end
+    local function expect(phase,action,value)
+        local e=table.remove(outputs,1)
+        assert(e and e[1]==phase and e[2]==action and e[3]==value,
+            'unexpected selector command: '..tostring(e and e[1])..' '..tostring(e and e[2])..' '..tostring(e and e[3]))
+        assert(#outputs==0,'extra input leaked through')
+    end
+    local function quiet() assert(#outputs==0,'stale input reached FootBomb') end
+    -- Direction and A held before entry (including repeat packets) are dropped.
+    raw('UI Left',1); raw('Confirm',1)
+    SelectorInput.activate(rep,'bomb')
+    for _=1,6 do raw('Confirm',2); tick(.08); quiet() end
+    raw('Confirm',3); raw('UI Left',3); tick(); tick(); tick(); quiet()
+    press('UI Right'); expect('bomb','navigate',1)
+    -- A quick direction tap that begins and ends before the poll is valid.
+    raw('UI Left',1); raw('UI Left',3); tick(); expect('bomb','navigate',-1)
+    -- Holding a skin direction cannot repeatedly respawn/repaint the preview.
+    raw('UI Right',1); tick(); expect('bomb','navigate',1)
+    tick(.25); tick(.25); quiet(); raw('UI Right',3); tick()
+    raw('Confirm',1); tick(); expect('bomb','confirm')
+    SelectorInput.activate(rep,'navi')
+    for _=1,6 do raw('Confirm',2); tick(.08); quiet() end
+    raw('Confirm',3); tick(); tick(); tick()
+    press('UI Up'); expect('navi','navigate',-1)
+    press('UI Down'); expect('navi','navigate',1)
+    -- Simultaneous navigation and A should only move; never accept old preview.
+    raw('UI Up',1); raw('Confirm',1); tick(); expect('navi','navigate',-1)
+    raw('UI Up',3); raw('Confirm',3); tick(); tick(); tick(); quiet()
+    -- Invalid directions cannot queue a later navigation. Fresh B on Navi
+    -- returns to the ball phase, and takes priority over simultaneous A/Down.
+    press('UI Left'); quiet()
+    raw('Cancel',1); raw('Confirm',1); raw('UI Down',1); tick()
+    expect('navi','back')
+    SelectorInput.activate(rep,'bomb')
+    for _=1,6 do raw('Cancel',2); raw('Confirm',2); tick(.08); quiet() end
+    raw('Cancel',3); raw('Confirm',3); raw('UI Down',3); tick(); tick(); tick()
+    press('Cancel'); quiet() -- no previous phase from ball selection
+    press('UI Right'); expect('bomb','navigate',1)
+    press('Confirm'); expect('bomb','confirm')
+    SelectorInput.activate(rep,'navi'); arm()
+    press('UI Up'); expect('navi','navigate',-1)
+    -- A child can own the same controller token. FootBomb must not steal its
+    -- Up/Down/A, and two focus transitions between ticks also re-arm the root.
+    local menu=assert(MenuAPI.open(player_id,{parent_session=rep.control,type='option_menu',rows={'first','second'},auto_cancel=false}))
+    arm(); press('UI Down'); assert(menu.cursor==2); quiet()
+    MenuAPI.close(player_id); arm(); tick(); tick(); quiet()
+    press('UI Down'); expect('navi','navigate',1)
+    -- An overlay that opens and closes between polls still triggers a guard.
+    local instant=assert(MenuAPI.open(player_id,{parent_session=rep.control,rows={'one'}}))
+    assert(instant)
+    MenuAPI.close(player_id)
+    raw('UI Up',1); tick(); quiet()
+    raw('UI Up',3); arm(); tick(); tick()
+    press('UI Up'); expect('navi','navigate',-1)
+    -- Same guard applies to Navi and direction confirmation submenus.
+    raw('Confirm',1); tick(); expect('navi','confirm')
+    SelectorInput.deactivate(rep)
+    local result=assert(SelectorInput.confirm(player_id,rep,'Use MegaMan?'))
+    assert(MenuAPI.get_state(player_id).control_session.parent==rep.control)
+    for _=1,6 do raw('Confirm',2); tick(.08); assert(result.state=='pending'); quiet() end
+    raw('Confirm',3); tick(); tick(); tick()
+    press('UI Down'); press('Confirm')
+    assert(result.state=='fulfilled' and result.value[1]=='no')
+    assert(rep.control:is_current() and not rep.selector_confirmation)
+    SelectorInput.activate(rep,'navi'); arm(); press('UI Down'); expect('navi','navigate',1)
+    press('Confirm'); expect('navi','confirm')
+    SelectorInput.deactivate(rep)
+    result=assert(SelectorInput.confirm(player_id,rep,'Use MegaMan?')); arm(); press('Confirm')
+    assert(result.state=='fulfilled' and result.value[1]=='yes')
+    assert(rep.control:is_current() and not rep.selector_confirmation)
+    SelectorInput.activate(rep,'direction'); arm()
+    press('UI Down'); press('Cancel'); quiet()
+    press('UI Left'); expect('direction','navigate','Left')
+    press('UI Up'); expect('direction','navigate','Up')
+    press('UI Right'); expect('direction','navigate','Right')
+    press('Confirm'); expect('direction','confirm')
+    SelectorInput.deactivate(rep)
+    result=assert(SelectorInput.confirm(player_id,rep,'Kick Right?')); arm(); press('Cancel')
+    assert(result.state=='fulfilled' and result.value[1]==nil)
+    SelectorInput.activate(rep,'direction'); arm(); tick(); quiet()
+    press('UI Up'); expect('direction','navigate','Up')
+    press('Confirm'); expect('direction','confirm')
+    SelectorInput.deactivate(rep)
+    result=assert(SelectorInput.confirm(player_id,rep,'Defend Up?'))
+    -- Match finish/disconnect shuts down its exact child, with no resource leak.
+    SelectorInput.deactivate(rep); tick()
+    assert(result.state=='fulfilled' and result.value[1]==nil and rep.control:is_current())
+    rep.control:close(); active=false
+    assert(not MenuAPI.is_open(player_id) and Interface.get_active(player_id)==nil)
+    empty(); assert(next(live)==nil)
+    print('PASS: FootBomb ball/Navi/direction, fresh A/B, quick taps, no hold repeats, child focus, confirm/No/B, match cleanup')
+end

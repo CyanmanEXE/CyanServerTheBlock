@@ -40,6 +40,8 @@ local constants = {
         SCOREBOARD_ANIMATION = ASSET_ROOT .. "ui/score-board.animation",
         FINAL_SCORE_SFX = ASSET_ROOT .. "sfx/winner.ogg",
         THUD_SFX = ASSET_ROOT .. "sfx/item-thud.ogg",
+        SELECTOR_PANEL_TEXTURE = "/server/assets/ui/menuAPI/hp-indicator.png",
+        SELECTOR_PANEL_ANIMATION = "/server/assets/ui/menuAPI/hp-indicator.animation",
         ROLE_PANEL_TEXTURE_KICKER = ASSET_ROOT .. "ui/kicker-role-box-9slice.png",
         ROLE_PANEL_TEXTURE_DEFENDER = ASSET_ROOT .. "ui/defender-role-box-9slice.png",
         -- Both role-specific textures use the shared 9-slice animation definition.
@@ -53,6 +55,13 @@ local constants = {
         CONFIRM_PROMPT = "Press A To Confirm",
         CONFIRM_PROMPT_SCALE = 2.0,
         CONFIRM_PROMPT_Y = 5,
+        BACK_PROMPT = "Press B To Go Back To Bomb Skin Selection",
+        BACK_PROMPT_SCALE = 1.5,
+        BACK_PROMPT_MARGIN = 5,
+        SELECTOR_PANEL_PADDING = 6,
+        SELECTOR_PANEL_OPACITY = 160, -- 0-255; background only
+        SELECTOR_PANEL_SLICE_SCALE = 2.0,
+        BOMB_NAME_Y = 114,
         NAVI_NAME_SCALE = 1.5,
         SCREEN_WIDTH = 240,
         SCREEN_HEIGHT = 160,
@@ -98,7 +107,11 @@ local constants = {
     },
 
     INPUT = {
-        DIRECTION_SETTLE_SECONDS = 0.30,
+        -- Same handoff/release policy as MenuAPI. One guard per phase,
+        -- not a cooldown between legitimate direction/skin changes.
+        input_settle_seconds = 0.20,
+        release_ticks_to_arm = 2,
+        allow_released_tap = true,
     },
 
     DIRECTIONS = {

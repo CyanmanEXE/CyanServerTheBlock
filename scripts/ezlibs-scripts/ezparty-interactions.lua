@@ -94,8 +94,11 @@ local function invite_in_scope(invite, area, recipient, region_id)
                 and region_contains(area, invite.recruitment_region_id, invite.from)))
 end
 
-local function available(pid, area, check_widget)
-    return Lobby.is_available(pid, {area_id=area, check_widget=check_widget})
+local function available(pid, area, check_widget, activity)
+    return Lobby.is_available(pid, {area_id=area, check_widget=check_widget,switch_activity=activity})
+end
+local function can_enter(pid,area,s)
+    return Party.can_enter_activity(pid,s.activity,{area_id=area})
 end
 -- A leader is the local recruitment anchor. A party associated with an
 -- activity cannot be changed by these prompts, even if another member is idle.
@@ -118,10 +121,11 @@ end
 function I.list_joinable(player_id, region_id, opts)
     local area = area_of(player_id)
     local result = {}
-    if not area or Party.get_for_player(player_id) or not available(player_id, area, false)
-        or (region_id and not region_contains(area, region_id, player_id)) then return result end
+    if not area or (region_id and not region_contains(area, region_id, player_id)) then return result end
+    local s=scope(area,region_id,opts)
+    if not can_enter(player_id,area,s) then return result end
     for _, p in ipairs(Party.list("public")) do
-        if matches(p,scope(area,region_id,opts)) and joinable(p, area, region_id) then result[#result+1] = p end
+        if matches(p,s) and joinable(p, area, region_id) then result[#result+1] = p end
     end
     return result
 end
@@ -138,7 +142,7 @@ end
 
 local function valid(ctx)
     return prompts[ctx.pid] == ctx and area_of(ctx.pid) == ctx.area
-        and available(ctx.pid, ctx.area, false)
+        and available(ctx.pid, ctx.area, false,ctx.scope.activity)
         and (not ctx.region_id or region_contains(ctx.area, ctx.region_id, ctx.pid))
 end
 local function message(ctx, msg)
@@ -172,10 +176,12 @@ end
 local function run(pid, opts, action)
     opts = opts or {}
     local area = area_of(pid)
-    if not area or prompts[pid] or not available(pid, area, not opts.npc_dialogue) then return nil end
+    if not area or prompts[pid] then return nil end
     local region_id = opts.region_id and tostring(opts.region_id)
     if region_id and not region_contains(area, region_id, pid) then return nil end
-    local ctx = {scope=scope(area,region_id,opts),pid=pid, area=area, mug=opts.mug, region_id=region_id, party_filter=opts.party_filter, menu_options=opts.menu_options}
+    local s=scope(area,region_id,opts)
+    if not available(pid,area,not opts.npc_dialogue,s.activity) then return nil end
+    local ctx = {scope=s,pid=pid, area=area, mug=opts.mug, region_id=region_id, party_filter=opts.party_filter, menu_options=opts.menu_options}
     prompts[pid] = ctx
     return Async.promisify(coroutine.create(function()
         local ok, err = pcall(action, ctx)
@@ -218,8 +224,7 @@ function I.list_visible(player_id, region_id, filter, opts)
             or (not s.selector and region_id and not region_contains(area,region_id,p.leader_id) and not Party.same_party(player_id,p.leader_id))
             or (filter and not filter(p)) then return end
         seen[p.id]=true
-        candidates[#candidates+1]={party=p,invite=invite,joinable=not Party.get_for_player(player_id)
-            and available(player_id,area,false) and #p.members<p.max_members and party_available(p,area)}
+        candidates[#candidates+1]={party=p,invite=invite,joinable=can_enter(player_id,area,s) and #p.members<p.max_members and party_available(p,area)}
     end
     for _,invite in ipairs(Party.list_invites()) do
         if invite.to==player_id and invite_in_scope(invite,area,player_id,region_id) then
@@ -245,11 +250,10 @@ local function browse(ctx)
     options.candidates=candidates
     options.get_actions=function()
         local own=Party.get_for_player(ctx.pid)
-        if own then
-            if not matches(own,ctx.scope) then return {{id="__leave_other",text="Leave current party",action=true}} end
-            return {}
-        end
-        return {{id='__create',text='Create party',action=true}}
+        local actions={}
+        if can_enter(ctx.pid,ctx.area,ctx.scope) then actions[#actions+1]={id='__create',text='Create party',action=true} end
+        if own and not matches(own,ctx.scope) then actions[#actions+1]={id="__leave_other",text="Leave current party",action=true} end
+        return actions
     end
     options.options_for=function(id)
         local rows={}
@@ -257,11 +261,11 @@ local function browse(ctx)
         local own=Party.get_for_player(ctx.pid)
         local item=current(id)
         if id=='__leave_other' and own then rows[1]={id='leave',text='Leave party'}
-        elseif id=='__create' and not own then rows[1]={id='create',text='Create party'}
+        elseif id=='__create' and can_enter(ctx.pid,ctx.area,ctx.scope) then rows[1]={id='create',text=own and 'Switch & create' or 'Create party'}
         elseif item and own and own.id==id then
             rows[1]={id='leave',text='Leave party'}
             if own.leader_id==ctx.pid then rows[2]={id=own.visibility=='public' and 'private' or 'public',text=own.visibility=='public' and 'Go private' or 'Go public'} end
-        elseif item and item.joinable then rows[1]={id='join',text='Join party'}
+        elseif item and item.joinable then rows[1]={id='join',text=own and 'Switch & join' or 'Join party'}
         else rows[1]={id='unavailable',text='Unavailable',enabled=false} end
         return rows
     end
@@ -269,13 +273,14 @@ local function browse(ctx)
         if not valid(ctx) then return false,'Recruitment area or availability changed.' end
         local own=Party.get_for_player(ctx.pid)
         local item=current(id)
-        if choice=='create' and id=='__create' and not own then
-            return Party.create(ctx.pid,{visibility='public',activity=ctx.scope.activity,mission_area_id=ctx.scope.mission_area_id})
+        if choice=='create' and id=='__create' and can_enter(ctx.pid,ctx.area,ctx.scope) then
+            local created,err=Party.create(ctx.pid,{visibility='public',activity=ctx.scope.activity,mission_area_id=ctx.scope.mission_area_id})
+            return created,err
         elseif choice=='leave' and id=='__leave_other' and own then
             for _,m in ipairs(own.members) do if m.online and not available(m.player_id,nil,false) then return false,'A party member is busy.' end end
             return Party.leave(ctx.pid)
         elseif choice=='join' then
-            if own then return false,'Leave your current party first.' end
+            if not can_enter(ctx.pid,ctx.area,ctx.scope) then return false,'Party or player is unavailable.' end
             if not item then return false,'That party is no longer in recruitment range.' end
             if #item.party.members>=item.party.max_members then return false,'Party is full.' end
             if not item.joinable then return false,'Party or player is unavailable.' end
@@ -319,10 +324,10 @@ function I.handle_actor_interaction(pid, actor, button)
     local region_id = shared_region(area,pid,actor)
     if not region_id and not config(area).actor then return false end
     run(pid, {region_id=region_id}, function(ctx)
-        if not available(actor, ctx.area, false) then message(ctx, "That player is busy."); return end
-        if Party.same_party(pid, actor) then message(ctx, "Already in your party."); return end
+        if not available(actor, ctx.area, false,ctx.scope.activity) then message(ctx, "That player is busy."); return end
+        if Party.same_party(pid, actor) and matches(Party.get_for_player(pid),ctx.scope) then message(ctx, "Already in your party."); return end
         local incoming = Party.get_invite(actor, pid)
-        if incoming then
+        if incoming and matches(Party.get(incoming.party_id),ctx.scope) then
             if not invite_in_scope(incoming, ctx.area, pid, ctx.region_id) then
                 message(ctx, "That invitation is for another recruitment region."); return
             end
@@ -331,23 +336,24 @@ function I.handle_actor_interaction(pid, actor, button)
             elseif answer == false and valid(ctx) then Party.decline(pid, incoming.id) end
             return
         end
-        if Party.get_invite(pid, actor) then message(ctx, "Invitation already sent."); return end
+        local outgoing=Party.get_invite(pid, actor)
+        if outgoing and matches(Party.get(outgoing.party_id),ctx.scope) then message(ctx, "Invitation already sent."); return end
         local own, other = Party.get_for_player(pid), Party.get_for_player(actor)
-        if other then
-            if not own and matches(other,ctx.scope) and joinable(other, ctx.area, ctx.region_id) then
+        if other and other.activity==ctx.scope.activity then
+            if can_enter(pid,ctx.area,ctx.scope) and matches(other,ctx.scope) and joinable(other, ctx.area, ctx.region_id) then
                 if confirm(ctx, "Join "..name(other.leader_id).."'s party?") then join(ctx, other.id) end
             else message(ctx, "That player already belongs to a party.") end
             return
         end
-        if own and (not matches(own,ctx.scope) or own.leader_id ~= pid or not party_available(own, ctx.area)
+        if own and own.activity==ctx.scope.activity and (not matches(own,ctx.scope) or own.leader_id ~= pid or not party_available(own, ctx.area)
             or #own.members >= own.max_members) then
             message(ctx, "Your party cannot recruit right now."); return
         end
         if not confirm(ctx, "Recruit "..name(actor).."?") then return end
         local current = Party.get_for_player(pid)
         if (own and (not current or own.id ~= current.id)) or (not own and current)
-            or (current and (not matches(current,ctx.scope) or not party_available(current, ctx.area)))
-            or not available(actor, ctx.area, false)
+            or (current and current.activity==ctx.scope.activity and (not matches(current,ctx.scope) or not party_available(current, ctx.area)))
+            or not can_enter(actor,ctx.area,ctx.scope)
             or (ctx.region_id and not region_contains(ctx.area, ctx.region_id, actor)) then
             message(ctx, "Recruitment details changed."); return
         end

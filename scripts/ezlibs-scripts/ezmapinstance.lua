@@ -243,6 +243,10 @@ end
 -- Lifecycle API
 -- ---------------------------------------------------------------------------
 
+local function can_use_instance(player_id,session_id)
+    return require("scripts/ezlibs-scripts/ezlobby").can_use_instance(player_id,session_id)
+end
+
 --- Clone a source area and register a new logical instance.
 --- Returns instance_record on success, or nil, error_message on failure.
 ---
@@ -269,13 +273,20 @@ function EzMapInstance.create(base_area_id, preferred_instance_id, options)
         return nil, "Net.clone_area is unavailable"
     end
 
+    if options.lobby_id and options.session_id then return nil,"Choose lobby_id or session_id, not both." end
+    local linked_id=options.lobby_id or options.session_id
     local requested = copy_array(options.player_ids)
     local seen = {}
     for _, pid in ipairs(requested) do
         if not valid_id(pid) or seen[pid] or player_to_instance[pid] then
             return nil, "initial member is invalid, duplicated, or already in an instance"
         end
+        if not can_use_instance(pid,linked_id) then return nil,"Player is not admitted to this map session." end
         seen[pid] = true
+    end
+    if options.session_id then
+        local lobby=require("scripts/ezlibs-scripts/ezlobby").get(options.session_id)
+        if not lobby or (lobby.state~="launching" and lobby.state~="active") then return nil,"Map session is not launching or active." end
     end
     if options.lobby_id then
         local lobby = require("scripts/ezlibs-scripts/ezlobby").get(options.lobby_id)
@@ -414,10 +425,8 @@ function EzMapInstance.register_player(instance_id, player_id)
         return false, "player_id is required"
     end
 
-    local linked_id=record.lobby_id or record.session_id
-    if linked_id then
-        local lobby,role=require("scripts/ezlibs-scripts/ezlobby").get_for_player(player_id)
-        if not lobby or lobby.id~=linked_id or role~="player" then return false,"player is not admitted to this lobby/session" end
+    if not can_use_instance(player_id,record.lobby_id or record.session_id) then
+        return false,"player is not admitted to this map session"
     end
     local previous_instance_id = player_to_instance[player_id]
     if previous_instance_id and previous_instance_id ~= instance_id then
@@ -502,11 +511,8 @@ function EzMapInstance.transfer_player(instance_id, player_id, x, y, z, warp_in,
 
     local previous = player_to_instance[player_id]
     if previous and previous ~= instance_id then return false, "player belongs to another instance" end
-    if record.lobby_id then
-        local lobby, role = require("scripts/ezlibs-scripts/ezlobby").get_for_player(player_id)
-        if not lobby or lobby.id ~= record.lobby_id or role ~= "player" then
-            return false, "player was not admitted to this lobby"
-        end
+    if not can_use_instance(player_id,record.lobby_id or record.session_id) then
+        return false,"player is not admitted to this map session"
     end
     -- Only nil selects the default. Lua's `warp_in or true` would turn an
     -- explicit false into true, preventing callers from requesting no warp-in.
