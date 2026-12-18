@@ -1,4 +1,4 @@
-local EzLobby = require("scripts/ezlibs-scripts/ezlobby")
+local EzLobby = require("scripts/activityAPI/lobby")
 local createLogger = require("scripts/logger/logger").createLogger
 
 local Log = createLogger({  

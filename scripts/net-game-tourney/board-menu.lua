@@ -28,7 +28,7 @@ Net:on('tick',function(e)
 end)
 function M.select(pid,build,valid,on_action)
     return Async.create_promise(function(resolve)
-        if Menu.is_open(pid) then resolve(nil); return end
+        if sessions[pid] or Menu.is_open(pid) then resolve(nil); return end
         local s={}; local result,finished
         local function finish(v)
             if finished then return end
@@ -40,12 +40,12 @@ function M.select(pid,build,valid,on_action)
             if not valid() then Menu.close(pid,{reason='scope_changed'}); return end
             local next_rows=build(); local key=signature(next_rows)
             if key~=last then
-                s.root.title=next_rows.title or "Tournament board"
+                Menu.set_title(pid,next_rows.title or "Tournament board")
                 Menu.set_rows(pid,next_rows,true); last=key
             end
         end
         s.root=Menu.open(pid,{type='option_menu',theme='liberation',title=rows.title or 'Tournament board',rows=rows,
-            visible_rows=rows.visible_rows or 9,anchor='center',scrollbar=true,auto_cancel=true,close_on_select=false,
+            replace_changed_glyphs=true,visible_rows=rows.visible_rows or 9,anchor='center',scrollbar=true,auto_cancel=true,close_on_select=false,
             layout={fixed_width=180,row_advance=15,fit_all_rows=rows.fit_all_rows~=false},
             on_confirm=function(row)
                 if not valid() then Menu.close(pid,{reason='scope_changed'}); return true end

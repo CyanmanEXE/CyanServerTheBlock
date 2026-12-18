@@ -12,7 +12,7 @@ logger.register_subsystem = function() return logger end
 package.preload["scripts/logger/logger"] = function()
   return {register = function() return logger end}
 end
-package.preload["scripts/ezlibs-scripts/ezmapinstance"] = function()
+package.preload["scripts/activityAPI/map"] = function()
   return { get_for_player = function() return nil end }
 end
 local last_player

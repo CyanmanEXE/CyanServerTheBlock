@@ -1,7 +1,7 @@
 -- Map-facing recruitment. EzParty owns social state; EzLobby owns activity state.
 -- Require this module from a custom script to open the same lightweight prompts.
-local Party = require("scripts/ezlibs-scripts/ezparty")
-local Lobby = require("scripts/ezlibs-scripts/ezlobby")
+local Party = require("scripts/activityAPI/party")
+local Lobby = require("scripts/activityAPI/lobby")
 local Emotes = require("scripts/libs/emotes")
 local I = {}
 local enabled_areas, boards, prompts, party_regions = {}, {}, {}, {}

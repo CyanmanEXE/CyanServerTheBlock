@@ -1,4 +1,4 @@
-local EzLobby = require("scripts/ezlibs-scripts/ezlobby")
+local EzLobby = require("scripts/activityAPI/lobby")
 local logger = require('scripts/logger/logger').register('ezencounters'):register_subsystem("main")
 local ezwarps = require('scripts/ezlibs-scripts/ezwarps/main')
 local ezmemory = require('scripts/ezlibs-scripts/ezmemory')

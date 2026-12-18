@@ -87,7 +87,7 @@
 | `liberations/preloader.lua` | `constants` |
 | `liberations/validation.lua` | `constants` |
 | `liberations/panel_registry.lua` | `constants` |
-| Shared party services | `scripts/ezlibs-scripts/ezparty`, `ezlobby` |
+| Shared party services | `scripts/activityAPI/party`, `ezlobby` |
 | `utils/exploding_effect.lua` | No explicit module dependencies |
 | `utils/paralyze_effect.lua` | No explicit module dependencies |
 | `utils/recover_effect.lua` | No explicit module dependencies |
@@ -917,7 +917,7 @@ The file has no explicit `require` dependencies. Its behavior is driven by the v
 <a id="part-21"></a>
 ## Part 21 — Shared Party Management
 
-Social membership is owned by `scripts/ezlibs-scripts/ezparty`; activity admission and readiness by `ezlobby`; map membership by `ezmapinstance`. Use the [shared API](../../PARTY_API.md) and [recruitment setup](../../PARTY_INTERACTIONS.md). The mission launcher validates its roster and owns transfers; joining a social party does not launch a mission.
+Social membership is owned by `scripts/activityAPI/party`; activity admission and readiness by `ezlobby`; map membership by `ezmapinstance`. Use the [shared API](../../PARTY_API.md) and [recruitment setup](../../PARTY_INTERACTIONS.md). The mission launcher validates its roster and owns transfers; joining a social party does not launch a mission.
 
 ---
 

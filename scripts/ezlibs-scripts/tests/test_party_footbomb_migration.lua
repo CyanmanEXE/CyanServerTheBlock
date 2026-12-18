@@ -24,9 +24,9 @@ package.preload["scripts/ezlibs-custom/footbomb/referee_menu"]=function()
     return {select_mode=function() return mode end,select_join=function() return join end,
         select_waiting=function() return 0 end,configure=function() return {points_to_win=5,grace_enabled=true} end}
 end
-local L=require("scripts/ezlibs-scripts/ezlobby")
-local P=require("scripts/ezlibs-scripts/ezparty")
-local M=require("scripts/ezlibs-scripts/ezmapinstance")
+local L=require("scripts/activityAPI/lobby")
+local P=require("scripts/activityAPI/party")
+local M=require("scripts/activityAPI/map")
 local FootBomb=require("scripts/ezlibs-custom/footbomb/main")
 local State=require("scripts/ezlibs-custom/footbomb/state")
 local function up(fn,key,new)

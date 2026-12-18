@@ -18,6 +18,7 @@ local function text_key(st, key) return st.prefix .. "_text_" .. key end
 -- Same stable-glyph strategy as the Liberation option menu. A render pass
 -- declares its desired slots, updates only changed glyphs, then removes extras.
 local pending = {}
+local glyph_generation = 0
 local function erase_glyph(pid, id)
     local ok = pcall(Displayer.Font.eraseGlyph, pid, id)
     if ok then if pending[pid] then pending[pid][id]=nil end; return end
@@ -70,11 +71,15 @@ local function draw_text(st, key, text, x, y, options)
             local old = slot.glyphs[index]
             if pending[st.player_id] then pending[st.player_id][id]=nil end
             seen[index] = true
-            if old and old.font ~= font then
-                erase_glyph(st.player_id, id)
+            if old and (old.font ~= font or (st.replace_changed_glyphs and not same_values(old.props, props))) then
+                erase_glyph(st.player_id, old.id)
                 slot.glyphs[index] = nil; old = nil
             end
             if not old then
+                if st.replace_changed_glyphs then
+                    glyph_generation = glyph_generation + 1
+                    id = id .. "_g" .. tostring(glyph_generation)
+                end
                 local draw_opts = copy_table(style); draw_opts.instance_id = id
                 -- Track attempted IDs before sending so partial failures can be cleaned.
                 slot.glyphs[index] = {id=id, font=font, props=nil}

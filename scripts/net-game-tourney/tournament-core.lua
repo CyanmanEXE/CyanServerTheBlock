@@ -1,7 +1,7 @@
 -- tournament-core.lua
 local TournamentCore = {}
 local State = require("scripts/net-game-tourney/tournament-state")
-local EzLobby = require("scripts/ezlibs-scripts/ezlobby")
+local EzLobby = require("scripts/activityAPI/lobby")
 
 -- -------------------------------------------------------------------------
 -- Helpers (no state)

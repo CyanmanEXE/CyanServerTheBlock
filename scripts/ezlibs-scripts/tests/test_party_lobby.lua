@@ -16,9 +16,9 @@ Net={
     transfer_player=function(pid,id) if not live[pid] then return false end areas[pid]=id; return true end,
     on=function(_,event,cb) handlers[event]=handlers[event] or {}; table.insert(handlers[event],cb) end,
 }
-local P=require("scripts/ezlibs-scripts/ezparty")
-local L=require("scripts/ezlibs-scripts/ezlobby")
-local M=require("scripts/ezlibs-scripts/ezmapinstance")
+local P=require("scripts/activityAPI/party")
+local L=require("scripts/activityAPI/lobby")
+local M=require("scripts/activityAPI/map")
 local function event(name,e)
     for _,cb in ipairs(handlers[name] or {}) do cb(e) end
 end

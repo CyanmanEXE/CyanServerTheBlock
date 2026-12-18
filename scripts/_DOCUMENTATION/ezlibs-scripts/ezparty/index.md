@@ -1,4 +1,4 @@
-# 📄 `scripts/ezlibs-scripts/ezparty.lua`
+# 📄 `scripts/activityAPI/party.lua`
 
 [🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../ezlibs-scripts/ezparty.lua)
 

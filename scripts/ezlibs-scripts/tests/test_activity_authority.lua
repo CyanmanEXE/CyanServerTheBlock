@@ -13,9 +13,9 @@ Net={
     transfer_player=function(pid,id)areas[pid]=id;return true end,
     on=function()end,
 }
-local L=require("scripts/ezlibs-scripts/ezlobby")
-local P=require("scripts/ezlibs-scripts/ezparty")
-local Map=require("scripts/ezlibs-scripts/ezmapinstance")
+local L=require("scripts/activityAPI/lobby")
+local P=require("scripts/activityAPI/party")
+local Map=require("scripts/activityAPI/map")
 local wait_hook
 Async={
     promisify=function(co)local ok,a,b,c=coroutine.resume(co);assert(ok,a);return {a,b,c} end,

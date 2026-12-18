@@ -1,4 +1,4 @@
-local EzLobby = require("scripts/ezlibs-scripts/ezlobby")
+local EzLobby = require("scripts/activityAPI/lobby")
 local PlayerControl = require("scripts/player-interface/main")
 EzLobby.install()
 --[[

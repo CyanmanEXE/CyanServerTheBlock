@@ -4,7 +4,7 @@
 
 local State = {}
 local MatchRules = require("scripts/net-game-tourney/match-rules")
-local EzLobby = require("scripts/ezlibs-scripts/ezlobby")
+local EzLobby = require("scripts/activityAPI/lobby")
 
 -- Core tables
 local tournaments = {}             -- tournament_id -> tournament table

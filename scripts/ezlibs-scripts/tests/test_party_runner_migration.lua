@@ -13,8 +13,8 @@ for _,name in ipairs({"scripts/player-interface/main","scripts/ezlibs-scripts/ez
     package.preload[name]=function() return {} end
 end
 package.preload["scripts/ezlibs-scripts/eztriggers/ezbottriggers"]=function() return {radius_triggers={},rectangle_triggers={}} end
-local L=require("scripts/ezlibs-scripts/ezlobby")
-local P=require("scripts/ezlibs-scripts/ezparty")
+local L=require("scripts/activityAPI/lobby")
+local P=require("scripts/activityAPI/party")
 local R=require("scripts/ezlibs-custom/endless-runner/endless-runner")
 local function up(fn,key,new)
     for i=1,100 do local k,v=debug.getupvalue(fn,i); if not k then break end

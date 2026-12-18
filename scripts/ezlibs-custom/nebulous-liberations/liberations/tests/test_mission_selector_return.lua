@@ -95,7 +95,7 @@ local EzMapInstance = {
     remove = function(name) shared_instances[name]=nil; return true end,
     get_for_player = function() return nil end,
 }
-package.preload["scripts/ezlibs-scripts/ezmapinstance"] = function() return EzMapInstance end
+package.preload["scripts/activityAPI/map"] = function() return EzMapInstance end
 local auto_ready=true
 local pending_ready={}
 local messages={}
@@ -123,7 +123,7 @@ package.preload["scripts/ezlibs-custom/nebulous-liberations/liberations/instance
         return latest_instance
     end}
 end
-local EzParty=require("scripts/ezlibs-scripts/ezparty")
+local EzParty=require("scripts/activityAPI/party")
 package.preload["scripts/ezlibs-custom/nebulous-liberations/liberations/validation"] =
     function() return {report=function() end} end
 package.preload["scripts/ezlibs-custom/nebulous-liberations/liberations/panel_registry"] =
@@ -235,7 +235,7 @@ same(transfer_events[n-1].player,"P","party first return player")
 same(transfer_events[n-1].y,21.5,"party first return y")
 
 -- Actual readiness callbacks must not transfer before all accept or after cancellation.
-local EzLobby=require("scripts/ezlibs-scripts/ezlobby")
+local EzLobby=require("scripts/activityAPI/lobby")
 player_areas.P="default"; player_areas.Q="default"
 auto_ready=false
 local count=#transfer_events

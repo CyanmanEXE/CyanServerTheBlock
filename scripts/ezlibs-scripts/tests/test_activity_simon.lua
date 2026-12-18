@@ -20,10 +20,10 @@ local noop_table=setmetatable({},{__index=function()return noop end})
 package.loaded["scripts/logger/logger"]={createLogger=function() return noop_table end}
 package.loaded["scripts/player-interface/main"]=noop_table
 package.loaded["scripts/net-games/main"]=noop_table
-package.loaded["scripts/ezlibs-scripts/ezmapinstance"]={get_for_player=noop}
-local P=require("scripts/ezlibs-scripts/ezparty")
-local L=require("scripts/ezlibs-scripts/ezlobby")
-require("scripts/simon-says")
+require("scripts/activityAPI/authority").map.get_for_player = ({get_for_player=noop}).get_for_player
+local P=require("scripts/activityAPI/party")
+local L=require("scripts/activityAPI/lobby")
+require("scripts/net-games/simon-activity-entry")
 local function fire(name,event) for _,cb in ipairs(hooks[name] or {}) do cb(event) end end
 local party=assert(P.create("P",{activity="tournament"}))
 local queue=assert(L.create("tournament",{persistent=true,require_ready=false}))

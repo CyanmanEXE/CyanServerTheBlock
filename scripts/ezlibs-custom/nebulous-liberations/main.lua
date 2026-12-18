@@ -8,7 +8,7 @@
 math.randomseed(os.time())
 
 local SharedLogger = require("scripts/logger/logger")
-local EzMapInstance = require("scripts/ezlibs-scripts/ezmapinstance")
+local EzMapInstance = require("scripts/activityAPI/map")
 local log = SharedLogger.register("nebulous-liberations"):register_subsystem("main")
 
 -- Fallback for the liberation order-points cap. A Liberation Config object
@@ -23,7 +23,7 @@ LibPlugin.MAX_ORDER_POINTS = MAX_ORDER_POINTS
 
 local Player = require("scripts/ezlibs-custom/nebulous-liberations/player")
 local Instance = require("scripts/ezlibs-custom/nebulous-liberations/liberations/instance")
-local EzLobby = require("scripts/ezlibs-scripts/ezlobby")
+local EzLobby = require("scripts/activityAPI/lobby")
 local GateParty = require("scripts/ezlibs-custom/nebulous-liberations/liberations/gate_party")
 local LIBERATION_LIMIT = 4
 local Constants = require("scripts/ezlibs-custom/nebulous-liberations/liberations/constants")

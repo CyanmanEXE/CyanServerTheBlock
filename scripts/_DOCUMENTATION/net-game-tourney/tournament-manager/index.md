@@ -69,7 +69,7 @@
 
 ## 🔗 Dependencies and runtime integration
 
-Literal imports: `scripts/net-game-tourney/tournament-core`, `scripts/net-game-tourney/tournament-flow`, `scripts/net-game-tourney/tournament-ui`, `scripts/net-game-tourney/tournament-npcs`, `scripts/net-game-tourney/tournament-state`, `scripts/ezlibs-scripts/ezlobby`, `scripts/net-game-tourney/match-rules`, `scripts/net-game-tourney/host-settings`, `scripts/net-game-tourney/board-menu`
+Literal imports: `scripts/net-game-tourney/tournament-core`, `scripts/net-game-tourney/tournament-flow`, `scripts/net-game-tourney/tournament-ui`, `scripts/net-game-tourney/tournament-npcs`, `scripts/net-game-tourney/tournament-state`, `scripts/activityAPI/lobby`, `scripts/net-game-tourney/match-rules`, `scripts/net-game-tourney/host-settings`, `scripts/net-game-tourney/board-menu`
 
 Net event subscriptions: `tick`
 

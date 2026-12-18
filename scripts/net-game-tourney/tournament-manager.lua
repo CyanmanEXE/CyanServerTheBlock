@@ -6,7 +6,7 @@ local TournamentFlow = require("scripts/net-game-tourney/tournament-flow")
 local TournamentUI = require("scripts/net-game-tourney/tournament-ui")
 local tournament_npcs = require("scripts/net-game-tourney/tournament-npcs")
 local State = require("scripts/net-game-tourney/tournament-state")
-local EzLobby = require("scripts/ezlibs-scripts/ezlobby")
+local EzLobby = require("scripts/activityAPI/lobby")
 local MatchRules = require("scripts/net-game-tourney/match-rules")
 local HostSettings = require("scripts/net-game-tourney/host-settings")
 

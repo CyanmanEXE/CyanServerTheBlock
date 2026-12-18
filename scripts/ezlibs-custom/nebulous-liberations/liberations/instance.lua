@@ -2286,7 +2286,7 @@ function Mission:clean_up()
     Preloader.clear(self.area_id)
     EnemyConfig.clear_area(self.area_id)
     if self.shared_instance then
-        local ok,err=require("scripts/ezlibs-scripts/ezmapinstance").remove(self.area_id)
+        local ok,err=require("scripts/activityAPI/map").remove(self.area_id)
         if not ok then
             log:error_data("Liberation instance removal failed",{instance_area_id=self.area_id,error=tostring(err)})
             self.disposed=false

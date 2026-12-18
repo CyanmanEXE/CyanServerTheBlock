@@ -1,7 +1,7 @@
 -- Real manager, EzLobby, core, state and flow. Mock only runtime/UI.
 local started, choices, check_rows
 local textbox_calls=0
-local P=require("scripts/ezlibs-scripts/ezparty")
+local P=require("scripts/activityAPI/party")
 local area={A="hub",B="hub",C="hub",D="hub"}
 local live={A=true,B=true,C=true,D=true}
 local board={id=1,type="Tournament Board",custom_properties={
@@ -25,7 +25,7 @@ Async={
     promisify=function(co) local ok,v,w=coroutine.resume(co); assert(ok,v); return {mock_promise=true,v=v,w=w} end,
     await=function(v) if type(v)=="table" and v.mock_promise then return v.v,v.w end; return v end, sleep=function() end
 }
-package.loaded["scripts/ezlibs-scripts/ezmapinstance"]={get_for_player=function() end}
+require("scripts/activityAPI/authority").map.get_for_player = ({get_for_player=function() end}).get_for_player
 package.loaded["scripts/player-interface/main"]={}
 package.loaded["scripts/net-game-tourney/tournament-ui"]={}
 package.loaded["scripts/net-game-tourney/ui-pos"]={
@@ -48,7 +48,7 @@ package.loaded["scripts/net-game-tourney/board-menu"]={
         end
     end
 }
-local L=require("scripts/ezlibs-scripts/ezlobby")
+local L=require("scripts/activityAPI/lobby")
 local Manager=require("scripts/net-game-tourney/tournament-manager")
 local State=require("scripts/net-game-tourney/tournament-state")
 local Core=require("scripts/net-game-tourney/tournament-core")

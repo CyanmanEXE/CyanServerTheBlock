@@ -12,9 +12,9 @@ For the Internal Test Server (ONB Lua 5.2-compatible syntax). This is an origina
 
 Require the canonical modules, not an old game-local party module:
 ```lua
-local Party = require("scripts/ezlibs-scripts/ezparty")
-local Lobby = require("scripts/ezlibs-scripts/ezlobby")
-local Map = require("scripts/ezlibs-scripts/ezmapinstance")
+local Party = require("scripts/activityAPI/party")
+local Lobby = require("scripts/activityAPI/lobby")
+local Map = require("scripts/activityAPI/map")
 ```
 The ezlibs main dispatcher calls `Lobby.install()` once. Standalone tournament initialization also calls it safely. It installs Party's lifecycle handlers and Lobby's lifecycle handlers idempotently. Do not create duplicate tick/disconnect handlers or manually tick the service in production. In isolated mocks, use the explicit `on_tick(dt)`, `handle_disconnect(pid)`, `handle_join(pid)` (Party) and `handle_transfer(pid)` (Lobby) hooks without installing.
 
@@ -128,7 +128,7 @@ Use high-level EzLobby operations instead of maintaining separate activity membe
 **Solo game:** start_solo creates the lobby, optionally links a compatible party, admits the player, marks them ready, and transitions to launching. Active sessions cannot be displaced. The caller commits after game setup and finishes after cleanup.
 
 ```lua
-local Lobby = require("scripts/ezlibs-scripts/ezlobby")
+local Lobby = require("scripts/activityAPI/lobby")
 local roster, err = Lobby.start_solo("my-game", player_id, {
     link_party = true,
     lobby = {area_id = Net.get_player_area(player_id)}

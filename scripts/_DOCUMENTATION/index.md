@@ -45,3 +45,7 @@ Current library guides, configuration references and source-declared APIs. Start
 | `test-runner` | [Open](test-runner/index.md) |
 | `utils` | [Open](utils/index.md) |
 | `world-attachment` | [Open](world-attachment/index.md) |
+
+## Standalone ActivityAPI
+
+[ActivityAPI architecture and ownership](../activityAPI/README.md)

@@ -1,4 +1,4 @@
-# 📄 `scripts/ezlibs-scripts/ezlobby.lua`
+# 📄 `scripts/activityAPI/lobby.lua`
 
 [🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../ezlibs-scripts/ezlobby.lua)
 
@@ -60,7 +60,7 @@
 
 ## 🔗 Dependencies and runtime integration
 
-Literal imports: `scripts/ezlibs-scripts/ezemitter`, `scripts/ezlibs-scripts/ezparty`, `scripts/ezlibs-scripts/ezmapinstance`
+Literal imports: `scripts/ezlibs-scripts/ezemitter`, `scripts/activityAPI/party`, `scripts/activityAPI/map`
 
 Net event subscriptions: `tick`, `player_disconnect`, `player_area_transfer`
 

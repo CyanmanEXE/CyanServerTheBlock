@@ -157,7 +157,7 @@ assert(scaled==1,"disposed instance scaled")
 instance.disposed=false
 print("PASS: engine-style deferred scaling and disposed instance")
 
-local Lobby=require("scripts/ezlibs-scripts/ezlobby")
+local Lobby=require("scripts/activityAPI/lobby")
 local function new_session()
     live=true
     if instance.lobby_id then Lobby.finish(instance.lobby_id,"test_reset") end

@@ -229,6 +229,7 @@ function MenuAPI.open(player_id, spec)
     local st = {
         player_id = player_id,
         text_slots = {}, sprite_slots = {},
+        replace_changed_glyphs = spec.replace_changed_glyphs == true,
         type = type_id,
         inline_profile = inline_profile,
         sliced = type_id >= 6 or spec.theme == "liberation",

@@ -34,7 +34,7 @@ All rounds retain match_format and normalized odd best_of. Single resolves in on
 
 ## 🔗 Dependencies and runtime integration
 
-Literal imports: `scripts/net-game-tourney/match-rules`, `scripts/ezlibs-scripts/ezlobby`, `scripts/net-game-tourney/tournament-npcs`, `scripts/net-game-tourney/ui-pos`
+Literal imports: `scripts/net-game-tourney/match-rules`, `scripts/activityAPI/lobby`, `scripts/net-game-tourney/tournament-npcs`, `scripts/net-game-tourney/ui-pos`
 
 Net event subscriptions: None
 

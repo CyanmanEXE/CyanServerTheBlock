@@ -74,8 +74,8 @@ local function browser(pid,leader,expected)
     error("missing party "..leader)
 end
 local function dismiss(pid) assert(pending[pid].kind=="browser"); respond(pid,nil) end
-local P=require("scripts/ezlibs-scripts/ezparty")
-local L=require("scripts/ezlibs-scripts/ezlobby")
+local P=require("scripts/activityAPI/party")
+local L=require("scripts/activityAPI/lobby")
 local I=require("scripts/ezlibs-scripts/ezparty-interactions")
 local T=require("scripts/ezlibs-scripts/eztriggers/eztriggers")
 local npc_event

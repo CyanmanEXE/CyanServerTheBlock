@@ -5,9 +5,9 @@ Net={is_player=function(p)return areas[p]~=nil end,get_player_area=function(p)re
     get_player_secret=function(p)return secrets[p] end,is_player_battling=function(p)return busy[p]==true end,
     get_player_area_custom_properties=function()return {} end,get_player_name=function(p)return p end,
     get_player_position=function()return {x=1,y=1,z=0} end,on=function()end}
-package.loaded["scripts/ezlibs-scripts/ezmapinstance"]={get_for_player=function()end}
-local P=require("scripts/ezlibs-scripts/ezparty")
-local L=require("scripts/ezlibs-scripts/ezlobby")
+require("scripts/activityAPI/authority").map.get_for_player = ({get_for_player=function()end}).get_for_player
+local P=require("scripts/activityAPI/party")
+local L=require("scripts/activityAPI/lobby")
 local I=require("scripts/ezlibs-scripts/ezparty-interactions")
 local function create(pid,activity,opts)
     opts=opts or {};opts.activity=activity;opts.visibility=opts.visibility or "public"

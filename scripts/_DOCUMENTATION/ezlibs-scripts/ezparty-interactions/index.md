@@ -63,7 +63,7 @@
 
 ## 🔗 Dependencies and runtime integration
 
-Literal imports: `scripts/ezlibs-scripts/ezparty`, `scripts/ezlibs-scripts/ezlobby`, `scripts/libs/emotes`, `scripts/ezlibs-scripts/ezparty-menu`, `scripts/ezlibs-scripts/eztriggers/eztriggers`, `scripts/ezlibs-scripts/object_registry`
+Literal imports: `scripts/activityAPI/party`, `scripts/activityAPI/lobby`, `scripts/libs/emotes`, `scripts/ezlibs-scripts/ezparty-menu`, `scripts/ezlibs-scripts/eztriggers/eztriggers`, `scripts/ezlibs-scripts/object_registry`
 
 No literal Net event subscriptions detected.
 

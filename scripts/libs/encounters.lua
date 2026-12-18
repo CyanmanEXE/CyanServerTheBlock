@@ -1,4 +1,4 @@
-local EzLobby = require("scripts/ezlibs-scripts/ezlobby")
+local EzLobby = require("scripts/activityAPI/lobby")
 local lib = {
     BIG_TILE_MOVEMENT = 1, -- users can't walk/run this far without help from the server
 }

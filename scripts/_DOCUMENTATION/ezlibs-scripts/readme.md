@@ -4426,7 +4426,7 @@ The module is a **utility API**, not an event plugin. It does not register `Net:
 ### Import
 
 ```lua
-local ezmapinstance = require("scripts/ezlibs-scripts/ezmapinstance")
+local ezmapinstance = require("scripts/activityAPI/map")
 ```
 
 No additional ezlibs modules are required by this utility. It relies on the host-provided `Net` API and Lua's `os.time()`.
@@ -4481,7 +4481,7 @@ The returned record contains:
 ### Example: create and prepare an instance
 
 ```lua
-local ezmapinstance = require("scripts/ezlibs-scripts/ezmapinstance")
+local ezmapinstance = require("scripts/activityAPI/map")
 
 local record, err = ezmapinstance.create(
     "dungeon_template",

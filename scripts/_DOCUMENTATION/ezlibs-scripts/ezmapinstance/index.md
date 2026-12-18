@@ -1,4 +1,4 @@
-# 📄 `scripts/ezlibs-scripts/ezmapinstance.lua`
+# 📄 `scripts/activityAPI/map.lua`
 
 [🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../ezlibs-scripts/ezmapinstance.lua)
 
@@ -52,7 +52,7 @@
 
 ## 🔗 Dependencies and runtime integration
 
-Literal imports: `scripts/ezlibs-scripts/ezlobby`
+Literal imports: `scripts/activityAPI/lobby`
 
 No literal Net event subscriptions detected.
 

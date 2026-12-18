@@ -104,7 +104,7 @@ Runner uses EzLobby.start_solo with link_party=true; the shared service resolves
 
 ## 🔗 Dependencies and runtime integration
 
-Literal imports: `scripts/player-interface/main`, `scripts/ezlibs-scripts/ezmapinstance`, `scripts/ezlibs-scripts/ezlobby`, `scripts/ezlibs-scripts/ezparty`, `scripts/ezlibs-scripts/ezmemory`, `scripts/ezlibs-scripts/eznpcs/eznpcs`, `scripts/ezlibs-scripts/eztriggers/ezbottriggers`, `scripts/avatar_registry/main`, `scripts/logger/logger`
+Literal imports: `scripts/player-interface/main`, `scripts/activityAPI/map`, `scripts/activityAPI/lobby`, `scripts/activityAPI/party`, `scripts/ezlibs-scripts/ezmemory`, `scripts/ezlibs-scripts/eznpcs/eznpcs`, `scripts/ezlibs-scripts/eztriggers/ezbottriggers`, `scripts/avatar_registry/main`, `scripts/logger/logger`
 
 Net event subscriptions: `tick`, `player_disconnect`, `battle_exit`
 

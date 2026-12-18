@@ -1,10 +1,10 @@
 local areas={A='hub',B='hub',C='hub',D='hub',E='remote',F='hub',G='hub'}
 Net={is_player=function(p)return areas[p]~=nil end,get_player_area=function(p)return areas[p] end,get_player_position=function()return {x=1,y=1,z=0} end,get_area_custom_properties=function()return {} end,on=function()end}
-package.loaded['scripts/ezlibs-scripts/ezmapinstance']={get_for_player=function()end}
+require("scripts/activityAPI/authority").map.get_for_player = ({get_for_player=function()end}).get_for_player
 package.loaded['scripts/ezlibs-scripts/eztriggers/eztriggers']={add_tile_interaction_trigger=function()return true end}
-local P=require('scripts/ezlibs-scripts/ezparty')
+local P=require('scripts/activityAPI/party')
 local I=require('scripts/ezlibs-scripts/ezparty-interactions')
-local L=require('scripts/ezlibs-scripts/ezlobby')
+local L=require('scripts/activityAPI/lobby')
 local function make(p,a,m) return assert(P.create(p,{visibility='public',activity=a,mission_area_id=m})) end
 local a=make('A','nebulous-liberations','mission_a');make('B','tournament');make('C','footbomb');make('D','nebulous-liberations','mission_b');make('E','nebulous-liberations','mission_c');make('G','social')
 local function region(id,opts) assert(I.register_party_area('hub',{id=id,type='Party Area Trigger',data={type='rect'},x=0,y=0,z=0,width=3,height=3},opts)) end

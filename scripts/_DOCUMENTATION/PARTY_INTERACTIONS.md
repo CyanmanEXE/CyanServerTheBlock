@@ -134,8 +134,8 @@ Recruitment opens the live [party browser](PARTY_MENU.md) directly, even with no
 
 ```lua
 local Recruit = require("scripts/ezlibs-scripts/ezparty-interactions")
-local Party = require("scripts/ezlibs-scripts/ezparty")
-local Lobby = require("scripts/ezlibs-scripts/ezlobby")
+local Party = require("scripts/activityAPI/party")
+local Lobby = require("scripts/activityAPI/lobby")
 ```
 
 | API | Description |

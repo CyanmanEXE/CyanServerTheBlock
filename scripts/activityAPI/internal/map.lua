@@ -1,3 +1,4 @@
+return function(services)
 -- ezmapinstance.lua
 -- Reusable map cloning, instance ownership, host/party metadata, and lifecycle.
 --
@@ -25,7 +26,7 @@ local EventEmitter
 do
     local loaded
     if type(require) == "function" then
-        local ok, module = pcall(require, "scripts/ezlibs-scripts/ezemitter")
+        local ok, module = pcall(require, "scripts/activityAPI/internal/emitter")
         if ok and type(module) == "table" and type(module.new) == "function" then
             loaded = module
         end
@@ -244,7 +245,7 @@ end
 -- ---------------------------------------------------------------------------
 
 local function can_use_instance(player_id,session_id)
-    return require("scripts/ezlibs-scripts/ezlobby").can_use_instance(player_id,session_id)
+    return services.lobby.can_use_instance(player_id,session_id)
 end
 
 --- Clone a source area and register a new logical instance.
@@ -285,11 +286,11 @@ function EzMapInstance.create(base_area_id, preferred_instance_id, options)
         seen[pid] = true
     end
     if options.session_id then
-        local lobby=require("scripts/ezlibs-scripts/ezlobby").get(options.session_id)
+        local lobby=services.lobby.get(options.session_id)
         if not lobby or (lobby.state~="launching" and lobby.state~="active") then return nil,"Map session is not launching or active." end
     end
     if options.lobby_id then
-        local lobby = require("scripts/ezlibs-scripts/ezlobby").get(options.lobby_id)
+        local lobby = services.lobby.get(options.lobby_id)
         if not lobby or lobby.state ~= "launching" then return nil, "lobby must be launching" end
         if options.party_id ~= lobby.party_id then return nil, "party does not match lobby" end
         if #requested ~= #lobby.player_ids then return nil, "instance roster must match lobby" end
@@ -394,7 +395,7 @@ function EzMapInstance.set_host(instance_id, player_id)
     end
     local previous_host_id = record.host_id
     if record.lobby_id and previous_host_id~=player_id then
-        local ok,err=require("scripts/ezlibs-scripts/ezlobby").set_host(record.lobby_id,previous_host_id,player_id)
+        local ok,err=services.lobby.set_host(record.lobby_id,previous_host_id,player_id)
         if not ok then return false,err end
     end
     record.host_id = player_id
@@ -474,7 +475,7 @@ function EzMapInstance.unregister_player(instance_id, player_id)
     local previous_host_id = record.host_id
     if previous_host_id == player_id then record.host_id = record.player_ids[1] end
     if removed and record.lobby_id then
-        require("scripts/ezlibs-scripts/ezlobby").leave(record.lobby_id, player_id, "instance_left")
+        services.lobby.leave(record.lobby_id, player_id, "instance_left")
     end
     if removed then emit_event(record, EzMapInstance.EVENT.PLAYER_LEFT, player_id) end
     if previous_host_id ~= record.host_id and not record.removed then
@@ -571,7 +572,7 @@ function EzMapInstance.remove(instance_id)
     end
     instances[instance_id] = nil
     if record.lobby_id then
-        require("scripts/ezlibs-scripts/ezlobby").finish(record.lobby_id, "instance_removed")
+        services.lobby.finish(record.lobby_id, "instance_removed")
     end
 
     -- Release any pending async iterators / listeners on the per-instance emitter.
@@ -583,3 +584,5 @@ function EzMapInstance.remove(instance_id)
 end
 
 return EzMapInstance
+
+end

@@ -1,5 +1,6 @@
+return function(services)
 -- Server-wide social parties. Membership is independent of game sessions.
-local Emitter = require("scripts/ezlibs-scripts/ezemitter")
+local Emitter = require("scripts/activityAPI/internal/emitter")
 local P = {DEFAULT_MAX_MEMBERS=4, DEFAULT_INVITE_SECONDS=30, DEFAULT_RECONNECT_SECONDS=60}
 P.events = Emitter.new():set_error_handler(function(err) print("[ezparty] listener failed: "..tostring(err)) end)
 local parties, by_player, by_secret, invites, invite_pairs = {}, {}, {}, {}, {}
@@ -98,7 +99,7 @@ function P._identity_available(pid)
     local m=p and member(p,pid)
     return m~=nil and m.secret==s and by_secret[s]==p.id
 end
-local function lobby_service() return require("scripts/ezlibs-scripts/ezlobby") end
+local function lobby_service() return services.lobby end
 local function entering(pid,activity,opts)
     if not live(pid) then return false,"Player is not connected." end
     local old=parties[by_player[pid]]
@@ -368,3 +369,5 @@ function P.install()
     end)
 end
 return P
+
+end

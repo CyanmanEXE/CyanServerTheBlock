@@ -4,7 +4,7 @@ local logger = require('scripts/logger/logger').register('ezlibs-main')
 local startup_start = os.clock()
 
 local helpers = require('scripts/ezlibs-scripts/helpers')
-require('scripts/ezlibs-scripts/ezlobby').install()
+require('scripts/activityAPI/authority').install()
 local ezbus = require('scripts/ezlibs-scripts/ezbus')   -- central event bus
 local eztriggers = require('scripts/ezlibs-scripts/eztriggers/eztriggers')
 local ezcache = require('scripts/ezlibs-scripts/ezcache')
@@ -271,3 +271,7 @@ Net:on("textbox_response", function(event)
 end)
 
 logger:info("[main] ezlibs loaded in " .. (os.clock() - startup_start) .. "s")
+-- Activity entrypoints run in this dispatcher environment, never as standalone scripts.
+require("scripts/net-game-tourney/activity-entry")
+require("scripts/net-games/simon-activity-entry")
+require("scripts/net-games/pvp-activity-entry")

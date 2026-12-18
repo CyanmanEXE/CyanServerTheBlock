@@ -1,7 +1,8 @@
+return function(services)
 -- Activity-specific membership, readiness, and session reservations.
 -- No UI or gameplay logic. One reservation per connection, across activities.
-local Emitter=require("scripts/ezlibs-scripts/ezemitter")
-local Party=require("scripts/ezlibs-scripts/ezparty")
+local Emitter=require("scripts/activityAPI/internal/emitter")
+local Party=services.party
 local L={}
 L.events=Emitter.new():set_error_handler(function(err) print("[ezlobby] listener failed: "..tostring(err)) end)
 local lobbies, keys, index, identity_index={}, {}, {}, {}
@@ -76,7 +77,7 @@ function L.is_available(pid,opts)
     if index[pid] and index[pid].id~=opts.lobby_id and not (opts.switch_activity and L.can_switch_waiting(pid,opts.switch_activity)) then return false,"Player is already registered or playing another activity." end
     local secret=identity(pid)
     if secret and identity_index[secret] and identity_index[secret]~=pid then return false,"Player identity is already reserved." end
-    local Map=require("scripts/ezlibs-scripts/ezmapinstance")
+    local Map=services.map
     local instance=Map.get_for_player(pid)
     if instance and (not opts.lobby_id or (instance.lobby_id~=opts.lobby_id and instance.session_id~=opts.lobby_id)) then
         return false,"Player is already in a map instance."
@@ -525,3 +526,5 @@ function L.install()
     Net:on("player_area_transfer",function(e) L.handle_transfer(e.player_id) end)
 end
 return L
+
+end

@@ -67,8 +67,8 @@ Events (ezbus)
     endless_runner_hp_changed
 --]]
 
-local EzMapInstance   = require("scripts/ezlibs-scripts/ezmapinstance")
-local EzLobby = require("scripts/ezlibs-scripts/ezlobby")
+local EzMapInstance   = require("scripts/activityAPI/map")
+local EzLobby = require("scripts/activityAPI/lobby")
 local ezmemory       = require("scripts/ezlibs-scripts/ezmemory")
 local eznpcs          = require("scripts/ezlibs-scripts/eznpcs/eznpcs")
 local ezbottriggers   = require("scripts/ezlibs-scripts/eztriggers/ezbottriggers")
