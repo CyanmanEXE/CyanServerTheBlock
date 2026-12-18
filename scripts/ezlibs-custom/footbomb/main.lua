@@ -1583,7 +1583,7 @@ local function setup_player_representation(player_id, instance, bot_record)
     SelectorInput.activate(rep, "bomb")
     async(function()
         await(Async.sleep(0.85))
-        if State.player_representations[player_id] == rep then
+        if State.player_representations[player_id] == rep and not rep.match_started then
             fade_player_in(player_id)
         end
     end)
@@ -1787,7 +1787,7 @@ fade_player_to_black = function(player_id)
         Net.fade_player_camera, player_id,
         { r = 0, g = 0, b = 0, a = 255 }, 0.8
     )
-    if not ok then
+    if not ok or err == false then
         log("Camera fade-to-black failed for "
             .. tostring(player_id) .. ": " .. tostring(err))
         return false
@@ -1813,7 +1813,7 @@ fade_player_in = function(player_id)
         Net.fade_player_camera, player_id,
         { r = 0, g = 0, b = 0, a = 0 }, 0.8
     )
-    if not ok then
+    if not ok or err == false then
         log("Camera fade-in failed for "
             .. tostring(player_id) .. ": " .. tostring(err))
         return false
@@ -2009,7 +2009,7 @@ local function set_defender_animation_for_round(instance_id, animation_state, ph
     -- at "Up" by the previous Kicker's assert_idle_u. That made the first-
     -- round IDLE_DEFENSE render with a different facing than subsequent
     -- rounds.
-    ensure_bot_direction(defender, "Up")
+    if not ensure_bot_direction(defender, "Up") then return false end
     local state = animation_state or AnimationStates.FOOTBOMB_IDLE_DEFENSE
     local ok, result = set_bot_animation_state(defender.id, state, true)
     -- Keep the bot record's bookkeeping in sync with the last accepted state
@@ -2042,7 +2042,7 @@ local function set_kicker_pose_for_round(instance_id)
     -- the role event bus allowed other queued role actions to briefly leave
     -- the kicker in a previous state during the round-start reveal.
     cancel_hold(kicker, "kicker-round-start-idle-ur")
-    ensure_bot_direction(kicker, "Up Right")
+    if not ensure_bot_direction(kicker, "Up Right") then return false end
     local animation_ok, animation_result =
         set_bot_animation_state(kicker.id, AnimationStates.IDLE_UR, true)
     -- Keep bot.animation_state in sync with the applied state so reassertions
@@ -2073,44 +2073,31 @@ local function apply_round_role_poses(instance_id, phase)
     return defender_ok and kicker_success
 end
 
--- Re-apply the round-start poses after fade-in has completed. Some clients
--- drop animation writes that arrive during the black-screen transition, so
--- the Kicker occasionally keeps its previous state (typically
--- FOOTBOMB_IDLE_DEFENSE from the skin-selection bot creation) even though
--- the server accepted IDLE_UR. Re-issuing the same write while the bot is
--- visible resolves it without touching gameplay logic.
-local function reassert_round_start_poses(instance_id)
+-- Keep the camera opaque through the final pose writes and client settle.
+-- Server acceptance is not a client render acknowledgement.
+local function settle_round_start_poses(instance_id, humans, phase)
     local bots = State.instance_bots[instance_id]
-    if not bots then return end
-    for _, bot in ipairs(bots) do
-        if bot._removed then
-            -- skip
-        elseif bot._hold_token then
-            -- an in-progress hold owns this bot; do not fight it
-        elseif bot.role == "Kicker" then
-            ensure_bot_direction(bot, "Up Right")
-            local ok, detail = set_bot_animation_state(
-                bot.id, AnimationStates.IDLE_UR, true
-            )
-            if ok and detail ~= false then
-                bot.animation_state = AnimationStates.IDLE_UR
+    if not bots then return false end
+    for _, entry in ipairs(humans) do
+        if State.player_representations[entry.player_id] == entry.rep then
+            entry.rep.camera_focus_active = true
+            if not focus_player_camera_for_round(entry.player_id, instance_id) then
+                return false
             end
-            log("KICKER_FLOW: post-fade reassertion bot=" .. tostring(bot.id)
-                .. " state=IDLE_UR success=" .. tostring(ok)
-                .. " detail=" .. tostring(detail))
-        elseif bot.role == "Defender" then
-            ensure_bot_direction(bot, "Up")
-            local ok, detail = set_bot_animation_state(
-                bot.id, AnimationStates.FOOTBOMB_IDLE_DEFENSE, true
-            )
-            if ok and detail ~= false then
-                bot.animation_state = AnimationStates.FOOTBOMB_IDLE_DEFENSE
-            end
-            log("DEFENDER_FLOW: post-fade reassertion bot=" .. tostring(bot.id)
-                .. " state=FOOTBOMB_IDLE_DEFENSE success=" .. tostring(ok)
-                .. " detail=" .. tostring(detail))
         end
     end
+    apply_round_role_poses(instance_id, phase .. "-initial")
+    for attempt = 1, 3 do
+        await(Async.sleep(Config.GAMEPLAY.ROUND_POSE_SETTLE_SECONDS))
+        if State.instance_bots[instance_id] ~= bots or bots.returning_players
+            or bots.match_complete then return false end
+        if apply_round_role_poses(instance_id, phase .. "-settle-" .. attempt) then
+            await(Async.sleep(Config.GAMEPLAY.ROUND_REVEAL_SETTLE_SECONDS))
+            return State.instance_bots[instance_id] == bots
+                and not bots.returning_players and not bots.match_complete
+        end
+    end
+    return false
 end
 
 local function prime_round_bot_animations(instance_id)
@@ -4136,10 +4123,14 @@ begin_next_round = function(instance_id)
     -- wait slightly longer before touching the bots' round-start poses.
     for _, entry in ipairs(humans) do
         if State.player_representations[entry.player_id] == entry.rep then
-            fade_player_to_black(entry.player_id)
+            if not fade_player_to_black(entry.player_id) then
+                complete_match_and_return(instance_id)
+                return
+            end
         end
     end
-    await(Async.sleep(0.9))
+    await(Async.sleep(Config.GAMEPLAY.ROUND_BLACK_SETTLE_SECONDS))
+    if State.instance_bots[instance_id] ~= bots or bots.returning_players or bots.match_complete then return end
     for _, bot in ipairs(bots) do
         local new_role = (bot.role == "Kicker") and "Defender" or "Kicker"
         assign_bot_role(bot, new_role, instance_id)
@@ -4166,13 +4157,12 @@ begin_next_round = function(instance_id)
     local bomb_spawned = spawn_bomb_bot_for_round(instance_id, humans)
     log("ROUND_SETUP: next-round bomb spawn instance="
         .. tostring(instance_id) .. " success=" .. tostring(bomb_spawned))
-    await(Async.sleep(0.25))
-    local poses_applied = apply_round_role_poses(instance_id, "next-round")
-    if not poses_applied then
-        -- Retry once while the cameras are still black; never reveal the bots
-        -- after a failed role-pose request without checking both roles again.
-        await(Async.sleep(0.15))
-        poses_applied = apply_round_role_poses(instance_id, "next-round-retry")
+    if not positioned or not bomb_spawned or not settle_round_start_poses(instance_id, humans, "next-round") then
+        log("ROUND_SETUP: next-round preparation failed; returning participants")
+        if State.instance_bots[instance_id] == bots and not bots.returning_players then
+            complete_match_and_return(instance_id)
+        end
+        return
     end
     hide_scoreboard_for_instance(instance_id)
     for _, entry in ipairs(humans) do
@@ -4185,19 +4175,13 @@ begin_next_round = function(instance_id)
         local player_id, rep = entry.player_id, entry.rep
         if State.player_representations[player_id] == rep then
             rep.camera_focus_active = true
-            focus_player_camera_for_round(player_id, instance_id)
             fade_player_in(player_id)
         end
     end
     log("ROUND_FLOW: next-round fade-in started instance=" .. tostring(instance_id))
     await(Async.sleep(0.85))
     bots.round_transition_active = false
-    -- The client may have dropped the round-setup animation writes that
-    -- arrived during the black-screen transition, leaving the Kicker stuck
-    -- on its pre-round state (typically FOOTBOMB_IDLE_DEFENSE from the
-    -- skin-selection bot creation). Re-issue the pose now that the bot is
-    -- visible so the client applies it. See reassert_round_start_poses.
-    reassert_round_start_poses(instance_id)
+    if State.instance_bots[instance_id] ~= bots or bots.returning_players or bots.match_complete then return end
     start_direction_selection(instance_id, humans)
     log("ROUND_FLOW: next round ready for direction selection instance="
         .. tostring(instance_id) .. " round=" .. tostring(bots.round_number))
@@ -4295,13 +4279,18 @@ local function try_begin_match(instance_id)
         local rep = entry.rep
         async(function()
             await(Async.sleep(0.25))
+            if State.instance_bots[instance_id] ~= bots or bots.returning_players or bots.match_complete then return end
             if State.player_representations[player_id] == rep then
-                fade_player_to_black(player_id)
+                if not fade_player_to_black(player_id) then
+                    complete_match_and_return(instance_id)
+                    return
+                end
             end
             fade_ready_count = fade_ready_count + 1
             if fade_ready_count == #human_reps and not transition_started then
                 transition_started = true
-                await(Async.sleep(0.9))
+                await(Async.sleep(Config.GAMEPLAY.ROUND_BLACK_SETTLE_SECONDS))
+                if State.instance_bots[instance_id] ~= bots or bots.returning_players or bots.match_complete then return end
                 log("ROUND_SETUP: moving both bots to their assigned positions instance="
                     .. tostring(instance_id))
                 local positioned = position_bots_for_round(instance_id)
@@ -4315,12 +4304,13 @@ local function try_begin_match(instance_id)
                 log("ROUND_SETUP: bot animation priming returned instance="
                     .. tostring(instance_id) .. " success="
                     .. tostring(animations_primed))
-                -- Always check and apply both role poses together after the
-                -- screen is black, including the very first round.
-                local poses_applied = apply_round_role_poses(instance_id, "first-round")
-                if not poses_applied then
-                    await(Async.sleep(0.15))
-                    poses_applied = apply_round_role_poses(instance_id, "first-round-retry")
+                if not positioned or not bomb_spawned or not animations_primed
+                    or not settle_round_start_poses(instance_id, human_reps, "first-round") then
+                    log("ROUND_SETUP: first-round preparation failed; returning participants")
+                    if State.instance_bots[instance_id] == bots and not bots.returning_players then
+                        complete_match_and_return(instance_id)
+                    end
+                    return
                 end
                 log("ROUND_SETUP: fading cameras in instance="
                     .. tostring(instance_id))
@@ -4329,7 +4319,6 @@ local function try_begin_match(instance_id)
                     local rep = participant.rep
                     if State.player_representations[player_id] == rep then
                         rep.camera_focus_active = true
-                        focus_player_camera_for_round(player_id, instance_id)
                         fade_player_in(player_id)
                     end
                 end
@@ -4344,11 +4333,8 @@ local function try_begin_match(instance_id)
                         draw_role_text(player_id, rep, role_bot.role)
                     end
                 end
-                -- Match the next-round path: reassert after fade-in so clients
-                -- that dropped the black-screen writes still show the correct
-                -- round-start pose. See reassert_round_start_poses.
                 await(Async.sleep(0.85))
-                reassert_round_start_poses(instance_id)
+                if State.instance_bots[instance_id] ~= bots or bots.returning_players or bots.match_complete then return end
                 start_direction_selection(instance_id, human_reps)
             end
         end)

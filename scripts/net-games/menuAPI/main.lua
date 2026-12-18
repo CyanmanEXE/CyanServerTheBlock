@@ -235,6 +235,7 @@ function MenuAPI.open(player_id, spec)
         sliced = type_id >= 6 or spec.theme == "liberation",
         slice_config = {},
         on_horizontal = spec.on_horizontal,
+        vertical_navigation_priority = spec.vertical_navigation_priority == true,
         on_confirm = spec.on_confirm,
         hide_on_suspend = spec.hide_on_suspend ~= false,
         silent = spec.silent == true,
@@ -504,7 +505,12 @@ Net:on("tick", function(event)
                         Input.step(st, ctrl, owner, cfg, event.delta_time)
                     if cancel ~= nil then
                         -- Consume every edge even if a higher-priority action wins.
-                        if cancel then handle_cancel(st)
+                        local vertical = direction == "Up" or direction == "UpLeft" or direction == "UpRight"
+                            or direction == "Down" or direction == "DownLeft" or direction == "DownRight"
+                        if st.vertical_navigation_priority and MENU_TYPES[st.type].vertical and vertical and (pressed or repeated) then
+                            Input.navigation_guard(st, ctrl, owner, {Up=true, Down=true, UpLeft=true, UpRight=true, DownLeft=true, DownRight=true})
+                            move_selection(st, (direction == "Up" or direction == "UpLeft" or direction == "UpRight") and -1 or 1)
+                        elseif cancel then handle_cancel(st)
                         elseif accept and MENU_TYPES[st.type].selectable then confirm(st)
                         elseif st.type == 4 then
                             if pressed and (direction == "Left" or direction == "Right") then move_selection(st, 1) end

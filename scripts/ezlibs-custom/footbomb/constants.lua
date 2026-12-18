@@ -127,8 +127,11 @@ local constants = {
         RESULT_KICKER_WALK_U_SPEED = 3,
         RESULT_BOMB_MOVE_SPEED = 9,
         -- Common flight and response clocks for all directions and outcomes.
-        RESULT_FLIGHT_SECONDS = 0.70,
-        RESULT_RESPONSE_SECONDS = 1.10,
+        ROUND_BLACK_SETTLE_SECONDS = 1.05,
+        ROUND_POSE_SETTLE_SECONDS = 0.35,
+        ROUND_REVEAL_SETTLE_SECONDS = 0.35,
+        RESULT_FLIGHT_SECONDS = 0.55,
+        RESULT_RESPONSE_SECONDS = 0.90,
         -- Contact within the authored Left/Right jump movement interval. This
         -- is also used to sample the exact matching Ball attachment point.
         RESULT_CATCH_JUMP_CONTACT_RATIO = 0.70,

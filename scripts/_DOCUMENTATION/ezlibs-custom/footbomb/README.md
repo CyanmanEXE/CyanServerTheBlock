@@ -221,3 +221,7 @@ should observe these events for logging/diagnostics only and must not issue thei
 The per-bot revision is a correlation/diagnostic ID, not a client render acknowledgement
 or a substitute for a match-phase validity check. Existing result-flow ownership and
 round guards remain responsible for deciding when a phase transition is still valid.
+
+### Round reveal sequencing
+
+First-round and subsequent round setup keep cameras opaque during bot repositioning, ball creation, camera focus, and both role pose writes. The kicker uses `IDLE_UR` facing Up Right; the defender uses `FOOTBOMB_IDLE_DEFENSE` facing Up. `ROUND_BLACK_SETTLE_SECONDS` (1.05), `ROUND_POSE_SETTLE_SECONDS` (0.35), and `ROUND_REVEAL_SETTLE_SECONDS` (0.35) in `constants.lua` control the preparation intervals. Final pose writes occur before fade-in, not after it. Failed preparation uses the existing match return path. These intervals are server-side settling margins, not client render acknowledgements.

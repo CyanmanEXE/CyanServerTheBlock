@@ -16,6 +16,7 @@ local function select_menu(player_id, title, rows, callbacks)
     spec.rows = rows
     spec.visible_rows = #rows
     spec.silent = true
+    spec.vertical_navigation_priority = true
     spec.auto_cancel = false -- explicit rows; B resolves nil without selecting an action
     return MenuAPI.select(player_id, spec)
 end

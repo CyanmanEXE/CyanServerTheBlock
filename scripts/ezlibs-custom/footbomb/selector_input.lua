@@ -47,17 +47,28 @@ function M.poll(rep, dt)
         Input.guard(st, Config)
     end
     local cancel, accept, direction, pressed = Input.step(st, ctrl, owner, Config, dt)
-    -- Consume all edges even if an action is irrelevant for this phase.
-    -- Cancel takes priority over navigation and Confirm. Only the Navi
-    -- selector has a previous phase; other base selectors ignore Cancel.
+    -- A diagonal follows the selector's own axis, never the other axis.
+    if st.phase == "bomb" then
+        if direction == "UpLeft" or direction == "DownLeft" then direction = "Left" end
+        if direction == "UpRight" or direction == "DownRight" then direction = "Right" end
+    elseif st.phase == "navi" then
+        if direction == "UpLeft" or direction == "UpRight" then direction = "Up" end
+        if direction == "DownLeft" or direction == "DownRight" then direction = "Down" end
+    end
+    local value = pressed and directions[st.phase][direction]
+    if value then
+        local allowed = {}
+        for action in pairs(directions[st.phase]) do allowed[action] = true end
+        if st.phase ~= "direction" then
+            allowed.UpLeft, allowed.UpRight, allowed.DownLeft, allowed.DownRight = true, true, true, true
+        end
+        Input.navigation_guard(st, ctrl, owner, allowed)
+        return st.phase, "navigate", value
+    end
     if cancel then
         if st.phase == "navi" then return st.phase, "back" end
         return
     end
-    local value = pressed and directions[st.phase][direction]
-    -- A direction change wins over a simultaneous Confirm to prevent
-    -- confirming the previously highlighted skin/direction by accident.
-    if value then return st.phase, "navigate", value end
     if accept then return st.phase, "confirm" end
 end
 

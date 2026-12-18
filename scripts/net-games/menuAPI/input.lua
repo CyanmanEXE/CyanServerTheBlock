@@ -58,4 +58,16 @@ local function step(st, ctrl, owner, cfg, dt)
     return cancel, accept, direction, pressed, repeated
 end
 
-return {guard=guard_input, fresh=fresh_press, navigation=read_navigation, step=step, actions=ACTIONS}
+-- Discard incompatible edges and block held actions until released, without
+-- swallowing the navigation axis or restarting the transition timer.
+local function navigation_guard(st, ctrl, owner, allowed)
+    local blocked = {}
+    for _, action in ipairs(ACTIONS) do
+        if not allowed[action] then blocked[#blocked+1] = action end
+    end
+    st.release_ticks.Confirm = 0
+    st.release_ticks.Cancel = 0
+    ctrl:require_release(blocked, owner)
+end
+
+return {navigation_guard=navigation_guard, guard=guard_input, fresh=fresh_press, navigation=read_navigation, step=step, actions=ACTIONS}
