@@ -91,7 +91,7 @@ MenuAPI list.
 
 ```lua
 local Input = require("scripts/net-games/menuAPI/input")
-local cfg = {input_settle_seconds=0.20, release_ticks_to_arm=2}
+local cfg = {input_settle_seconds=0.20}
 local st = {control_session=session}
 session:poll({}) -- choose polling instead of input callbacks
 session:on_suspend(function() st.focus_lost = true end)
@@ -118,15 +118,41 @@ else
 end
 ```
 
-`Input.guard` discards old edges, requires release of held buttons,
-resets Confirm/Cancel arming, and begins the short swallow interval.
-`Input.step` returns nil during the settle interval; it also guards at
-the end of settling. Once ready, it consumes Confirm, Cancel and every
-navigation edge in the current sample, returning both direction-press and
-repeat information. The caller chooses one action and performs its own
-UI/game-state validation. Do not poll by owner token alone: parent and
-child PlayerControl sessions may share that token. Do not call the guard
-on every ordinary selection change.
+### Responsive Confirm and Cancel
+
+`Input.guard` discards old edges, snapshots the controller's physical
+button history, and starts the short transition interval (0.20 s by
+default). A/B now use explicit Pressed events instead of waiting for
+neutral polling ticks. A release followed by a new press can be
+recognized even between two server ticks. The first fresh press after
+the transition is also valid immediately.
+
+During the transition, an ambiguous initial press is still discarded:
+it could be the interaction that opened the menu. A genuine release
+of the same button followed by a new press can act before the interval
+ends; held directional inputs still prevent confirmation during this
+interval. Held, scroll/repeat, duplicate release and synthetic release
+events do not themselves confirm or cancel anything. A longer separate
+controller swallow remains authoritative. Directional settling remains
+unchanged.
+
+`Input.step` returns nil while the transition is settling unless a
+deliberate button gesture is eligible. On the settle boundary it clears
+directional edges, without replacing the button-history baseline.
+Once ready, it consumes Confirm, Cancel and every navigation edge in
+the current sample, returning both direction-press and repeat information.
+The caller chooses one action and performs its own UI/game-state
+validation. Do not poll by owner token alone: parent and child
+PlayerControl sessions may share that token. Snapshot on the actual
+focus-return callback rather than waiting for the next tick.
+Do not restart the transition guard on each ordinary selection change;
+`Input.navigation_guard` discards incompatible edges and rebases the
+A/B history without requiring a neutral poll.
+
+An optional `release_ticks_to_arm` setting is only used by the legacy
+logical-edge fallback for a nonstandard controller that cannot provide
+physical history. The actual shared InputController uses event-based
+arming regardless of that value.
 
 Custom UI may set `allow_released_tap=true` to accept a single direction
 edge released between polling ticks when no direction is active; standard
@@ -146,8 +172,8 @@ See [slice fit](layouts/slice_fit/index.md), [party browser](../../PARTY_MENU.md
 ## Settings menus
 
 Use `input_policy = "settings"` in the menu spec for adjustable rows.
-This policy is opt-in; ordinary menus continue to use their original
-input/repeat behavior.
+This directional policy is opt-in; ordinary menus retain their original
+directional input/repeat behavior. All menus use responsive A/B arming.
 
 - Vertical navigation wins diagonal input. A held horizontal direction
   must be released before it can adjust the newly selected row.
@@ -156,9 +182,9 @@ input/repeat behavior.
   `MenuAPI.config.settings_first_repeat_seconds` (default 0.42 s)
   and then at `settings_repeat_seconds` (default 0.16 s).
 - Boolean rows with `row.adjust.kind = "toggle"` ignore held repeats.
-- Confirm/Cancel require a fresh physical press after transition guards,
-  with the D-pad released. Late held packets and synthetic releases
-  cannot trigger another action.
+- Confirm/Cancel require a fresh physical press with the D-pad released.
+  They use the shared event-based arming described above; there is no
+  extra neutral-tick delay after row changes.
 
 The policy consumes physical-axis snapshots from the active,
 owner-checked InputController; it does not claim input or register

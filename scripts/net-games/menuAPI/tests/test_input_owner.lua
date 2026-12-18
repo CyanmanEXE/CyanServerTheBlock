@@ -134,7 +134,7 @@ assert(st.cursor == 2, 'First unowned ability should be selected')
 assert(st.control_session:is_current(), 'Menu did not own PlayerInterface focus')
 assert(ctrl:get_input_owner() ~= nil, 'Controller was not claimed')
 tick(0.2) -- clear the post-open stale-input guard
-tick(); tick() -- two neutral samples arm Confirm and Cancel
+tick(); tick() -- ordinary idle updates after entry
 
 -- Verify real Up/Down events reach MenuAPI with its owner token.
 press('UI Down')
@@ -363,6 +363,99 @@ arm(); press('Confirm')
 assert(first.state=='fulfilled' and next_promise and next_promise.state=='pending','immediate promise handoff lost to closing control session')
 arm(); press('Cancel'); assert(next_promise.value[1]==1,'legacy cancel index wrong')
 assert(next(panels)==nil); empty()
+-- Shared A/B edge-based arming. All cases exercise the real controller,
+-- not simulated UI-edge flags. Deliberate taps must not need a neutral tick.
+do
+    local function one()
+        return MenuAPI.select(player_id,{type='option_menu',rows={{id='yes',text='Yes'}},auto_cancel=false})
+    end
+    -- Late opening interaction A, delivered after the menu is already open:
+    -- discard this first ambiguous press even if it goes up before polling.
+    local result=one()
+    raw('Confirm',1); raw('Confirm',3); tick(.01)
+    assert(result.state=='pending','opening A confirmed the menu')
+    -- The real release above is sufficient evidence of a new gesture.
+    raw('Confirm',1); tick(.01)
+    assert(result.state=='fulfilled' and result.value[1]=='yes','genuine re-press during settle was lost')
+    raw('Confirm',3); tick(.02); empty()
+    -- Existing held A across entry, genuine release and new press arrive
+    -- between polls. Do not require another release/tap to accept.
+    raw('Confirm',1)
+    result=one(); tick(.02); assert(result.state=='pending')
+    raw('Confirm',3); raw('Confirm',1); raw('Confirm',3); tick(.01)
+    assert(result.state=='fulfilled' and result.value[1]=='yes','release/re-press between polls was lost')
+    empty()
+    -- First fresh press at the boundary, before any neutral samples.
+    result=one(); tick(.25)
+    raw('Confirm',1); tick(.01)
+    assert(result.state=='fulfilled' and result.value[1]=='yes','first fresh A after settle was dropped')
+    raw('Confirm',3); tick(.02); empty()
+    -- B must also work at the boundary (including a quick tap).
+    result=one(); tick(.25)
+    raw('Cancel',1); raw('Cancel',3); tick(.01)
+    assert(result.state=='fulfilled' and result.value[1]==nil,'first fresh B after settle was dropped')
+    empty()
+    -- Synthetic non-direction releases cannot manufacture a new A press
+    -- from state=2 or repeat=4 packets, even on ordinary non-settings menus.
+    raw('Confirm',1)
+    result=one()
+    for _=1,8 do
+        tick(.09); raw('Confirm',2); tick(.09); raw('Confirm',4); tick(.09)
+        assert(result.state=='pending','held or repeat packet selected an ordinary menu')
+    end
+    -- State 1 is an intentional press even if the most recent packet was
+    -- Held and a client release packet was omitted. No synthetic edge alone.
+    raw('Confirm',2); raw('Confirm',1); tick(.01)
+    assert(result.state=='fulfilled' and result.value[1]=='yes','explicit press after late held packet lost')
+    raw('Confirm',3); tick(.02); empty()
+    -- Settings row changes must not require a neutral poll after navigation.
+    local p=MenuAPI.select(player_id,{type='option_menu',input_policy='settings',
+        rows={{id='toggle',text='Toggle',value=true,adjust={kind='toggle'}},{id='finish',text='Finish'}},
+        auto_cancel=false})
+    local st=assert(MenuAPI.get_state(player_id)); tick(.25)
+    raw('Confirm',1); tick(.01)
+    assert(st.rows[1].value==false,'first fresh A did not toggle settings')
+    raw('Confirm',3); raw('UI Down',1); tick(.02); assert(st.cursor==2)
+    raw('UI Down',3); raw('Confirm',1); tick(.01)
+    assert(p.state=='fulfilled' and p.value[1]=='finish','fresh A after row navigation was lost')
+    raw('Confirm',3); tick(.02); empty()
+    -- Re-arm at actual focus return. Parent receives no input from child,
+    -- but a new release/press before the first resumed tick is valid.
+    local parent=one(); tick(.25)
+    local child=one(); tick(.25)
+    raw('Cancel',1); tick(.01)
+    assert(child.state=='fulfilled' and parent.state=='pending')
+    raw('Cancel',3); tick(.25)
+    raw('Confirm',1); tick(.01)
+    assert(parent.state=='fulfilled' and parent.value[1]=='yes','parent did not rearm after child closed')
+    raw('Confirm',3); tick(.02); empty()
+    -- Same-button release/re-press across a child closing in the A handler.
+    parent=one(); tick(.25); child=one(); tick(.25)
+    raw('Confirm',1); tick(.01)
+    assert(child.state=='fulfilled' and parent.state=='pending')
+    raw('Confirm',3); raw('Confirm',1); tick(.01)
+    assert(parent.state=='fulfilled' and parent.value[1]=='yes','same-tick focus-return A was lost')
+    raw('Confirm',3); tick(.02); empty()
+    -- Duplicate release packets are not evidence of another gesture.
+    raw('Confirm',1); raw('Confirm',3); tick(.01)
+    result=one(); raw('Confirm',3); raw('Confirm',1); tick(.01)
+    assert(result.state=='pending','duplicate release allowed late opener through guard')
+    raw('Confirm',3); raw('Confirm',1); tick(.01)
+    assert(result.state=='fulfilled','actual new release/press did not rearm')
+    raw('Confirm',3); tick(.02); empty()
+    -- A longer owner-imposed swallow must still take precedence.
+    result=one()
+    local ctrl,owner=MenuAPI.get_state(player_id).control_session:input()
+    assert(ctrl:get_physical_input_snapshot({})==nil,'foreign owner read button history')
+    ctrl:swallow(.5,owner)
+    raw('Confirm',1); raw('Confirm',3); raw('Confirm',1); tick(.01)
+    assert(result.state=='pending','menu bypassed independent longer swallow')
+    raw('Confirm',3); tick(.25); tick(.25)
+    raw('Confirm',1); tick(.01)
+    assert(result.state=='fulfilled','menu failed to recover after longer swallow')
+    raw('Confirm',3); tick(.02); empty()
+    print('PASS: responsive physical A/B, late opening press, quick re-press, first post-settle tap, held packet rejection, row and focus handoff')
+end
 local referee=require('scripts/ezlibs-custom/footbomb/referee_menu')
 local mode=referee.select_mode(player_id)
 arm(); press('Confirm'); assert(mode.state=='fulfilled' and mode.value[1]==0)
@@ -886,6 +979,16 @@ do
         assert(#outputs==0,'extra input leaked through')
     end
     local function quiet() assert(#outputs==0,'stale input reached FootBomb') end
+    -- Custom selectors use the same physical A/B history. A real new press
+    -- inside their settle interval must work without waiting two polls.
+    raw('Confirm',1); SelectorInput.activate(rep,'bomb')
+    raw('Confirm',3); raw('Confirm',1); tick(.01)
+    expect('bomb','confirm')
+    raw('Confirm',3); tick(.01)
+    raw('Cancel',1); SelectorInput.activate(rep,'navi')
+    raw('Cancel',3); raw('Cancel',1); tick(.01)
+    expect('navi','back')
+    raw('Cancel',3); tick(.02); quiet()
     -- Direction and A held before entry (including repeat packets) are dropped.
     raw('UI Left',1); raw('Confirm',1)
     SelectorInput.activate(rep,'bomb')

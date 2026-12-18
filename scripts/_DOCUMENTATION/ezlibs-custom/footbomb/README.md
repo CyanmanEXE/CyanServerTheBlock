@@ -31,8 +31,11 @@ the next row's value: both horizontal directions must first be released.
 Opposing directions are ignored until their axis is released. Release the
 D-pad before pressing A/B. Menu entry and focus return discard held input
 and stale presses; late held-button packets do not rearm confirmation.
-These protections apply to the referee menus without changing ordinary
-MenuAPI lists or FootBomb's independent skin/direction selectors.
+A genuine release and re-press works without additional neutral polling
+ticks, even during the short opening guard. The first fresh A/B after
+settling is accepted immediately. Directional settings protections
+remain specific to the referee; all menus and FootBomb selectors share
+the responsive button policy.
 
 With Grace off, reaching or exceeding the winning score ends the match.
 With Grace on, the trailing player gets a final chance; a tie continues
@@ -95,6 +98,8 @@ Skin and direction selectors use the shared MenuAPI polling guard. All
 confirmation and power-up menus are child sessions of the match's
 PlayerControl session. Held Confirm, Cancel, incompatible directional
 inputs and stale inputs after navigation or a phase change are discarded.
+A genuine release and re-press is recognized between polls; the guard
+does not impose additional idle ticks before accepting a new A or B.
 The parent match retains camera/input ownership until the match ends.
 Menus and labels are erased on completion, disconnect, transfer or
 match teardown.

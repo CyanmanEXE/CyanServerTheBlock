@@ -29,7 +29,7 @@ local cfg = {
 
     lock_input_by_default = true,
     input_settle_seconds = 0.20,
-    release_ticks_to_arm = 2,
+    release_ticks_to_arm = 2, -- fallback only for controllers without physical history
     settings_first_repeat_seconds = 0.42,
     settings_repeat_seconds = 0.16,
     asset_root = "/server/assets/ui/menuAPI/",
@@ -365,6 +365,13 @@ function MenuAPI.open(player_id, spec)
     session:on_suspend(function()
         st.focus_lost = true
         if st.hide_on_suspend then cleanup(st); st.dirty=true end
+    end)
+    session:on_resume(function()
+        -- Snapshot the focus handoff now, not on the next server tick.
+        -- A genuine release/re-press between those ticks is new input.
+        if st.focus_lost and not st._disposed then
+            st.focus_lost = not guard_input(st)
+        end
     end)
 
     -- Ensure font assets exist even if MenuAPI was required after player_join.

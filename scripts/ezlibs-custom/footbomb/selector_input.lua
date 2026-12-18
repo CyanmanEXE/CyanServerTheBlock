@@ -17,6 +17,10 @@ function M.bind(rep)
     rep.control:on_suspend(function()
         if rep.selector_input then rep.selector_input.focus_lost = true end
     end)
+    rep.control:on_resume(function()
+        local st = rep.selector_input
+        if st and st.focus_lost then st.focus_lost = not Input.guard(st, Config) end
+    end)
 end
 
 function M.activate(rep, phase)

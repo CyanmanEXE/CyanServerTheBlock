@@ -24,6 +24,8 @@ return to neutral before another adjustment. Toggle rows accept a
 single edge only. Number rows and list navigation accept a deliberate
 press followed by a 0.42 s initial repeat delay and 0.16 s intervals.
 Menu transitions and focus returns discard held inputs. Confirm/Cancel
-require fresh presses with the D-pad released. B or forced closure resolves nil; B never cancels a waiting
+require fresh presses with the D-pad released. Confirm/Cancel use explicit
+physical press history, so a real release and re-press re-arms without
+additional neutral polling ticks. B or forced closure resolves nil; B never cancels a waiting
 match. Stale interactions cannot submit rules. The lobby shares the host
 rules with the instance in both NPC and human modes.

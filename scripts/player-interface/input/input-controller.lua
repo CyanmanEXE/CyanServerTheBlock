@@ -136,9 +136,15 @@ function InputController:_init(player_id, button_mappings, direction_raw_names, 
 
     self.raw_states = {}
     self.raw_last_seen = {}
-    -- Monotonic physical press sequences are read by opt-in strict menus.
+    -- Monotonic physical press sequences are read by guarded UI.
     -- Synthetic direction/release transitions must not manufacture a press.
     self.physical_press_serials = {}
+    -- Explicit release history is separate from the synthetic 60ms release.
+    -- A menu can distinguish a real re-press during its transition from a
+    -- late opening button packet without waiting for neutral polling ticks.
+    self.physical_button_releases = {}
+    self.physical_button_presses = {}
+    self.physical_raw_button_state = {}
     self.logical = {}
     self.prev_direction = nil
     self.pressed_actions = {}
@@ -242,6 +248,7 @@ end
 
 function InputController:_clear_transient_state()
     self.raw_states = {}
+    self.physical_raw_button_state = {}
     self.raw_last_seen = {}
     self.logical = {}
     self.prev_direction = nil
@@ -526,12 +533,28 @@ function InputController:handle_raw_input(events)
     end
     for _, ev in ipairs(normalized) do
         local name, state = ev.name, ev.state
-        -- Button state 2 (held) arriving after a synthetic timeout is not
-        -- a new intentional press. Record explicit press events separately.
-        if state == 1 and not self.direction_raw_names[name]
-            and not raw_is_down(self.raw_states[name]) then
+        -- Only protocol Pressed (1) can create a new button gesture.
+        -- A Held (2) packet after a synthetic timeout is not a press.
+        -- State 1 after Held/Scroll is explicit even if a release packet
+        -- was lost. Repeated identical Pressed while still down is ignored.
+        if not self.direction_raw_names[name] then
+            local prior = self.raw_states[name]
+            local prior_explicit = self.physical_raw_button_state[name]
+            self.physical_raw_button_state[name] = state
             for _, action in ipairs(self.raw_to_actions[name] or {}) do
-                note_physical_press(self, action)
+                local releases = self.physical_button_releases
+                local last_press = self.physical_button_presses[action]
+                if state == 3 and prior_explicit ~= 3 then
+                    releases[action] = (releases[action] or 0) + 1
+                elseif state == 1 and (prior ~= 1 or
+                    (last_press and (releases[action] or 0) > last_press.releases)) then
+                    note_physical_press(self, action)
+                    self.physical_button_presses[action] = {
+                        serial = self.physical_press_serials[action],
+                        at = self.time,
+                        releases = releases[action] or 0,
+                    }
+                end
             end
         end
         self.raw_states[name] = state
@@ -777,17 +800,29 @@ function InputController:end_camera_guard()
     self.camera_blocked_axes = nil
 end
 
--- Owner-scoped, non-destructive snapshot for menus that need to distinguish
--- physical gestures from synthesized logical edges. Opposing directions
--- remain visible independently even when the resolved direction is nil.
+-- Owner-scoped, non-destructive snapshot for guarded menus. Opposing
+-- directions remain independently visible; button_presses records the
+-- timestamp and explicit release count at the latest genuine press.
+-- A synthesized release never increments button_releases.
 function InputController:get_physical_input_snapshot(owner)
     if not can_access_input(self, owner) or not self:is_active() then return nil end
-    local snapshot = {held={}, presses={}}
+    local snapshot = {
+        held={}, presses={}, button_presses={}, button_releases={},
+        time=self.time, swallow_until=self.swallow_until,
+    }
     for dir in pairs(DPad.Directions) do
         snapshot.held[dir] = direction_is_physically_down(self, dir)
     end
     for action, serial in pairs(self.physical_press_serials) do
         snapshot.presses[action] = serial
+    end
+    for action, count in pairs(self.physical_button_releases) do
+        snapshot.button_releases[action] = count
+    end
+    for action, event in pairs(self.physical_button_presses) do
+        snapshot.button_presses[action] = {
+            serial=event.serial, at=event.at, releases=event.releases,
+        }
     end
     return snapshot
 end

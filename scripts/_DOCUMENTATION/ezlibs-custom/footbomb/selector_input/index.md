@@ -4,7 +4,7 @@
 
 | Call | Purpose |
 |---|---|
-| `bind(rep)` | Bind polling and focus-suspend tracking to rep.control. |
+| `bind(rep)` | Bind polling and focus suspend/resume tracking to rep.control. |
 | `activate(rep, phase)` | Start a guarded selector: bomb, navi or direction. |
 | `poll(rep, delta_time)` | Returns phase, action, value for one accepted command, or nil. Skin navigation returns ±1, direction navigation returns Left/Up/Right. Fresh B on Navi returns navi, back. Navigation has priority over simultaneous A/B. |
 | `deactivate(rep)` | Stop polling, discard edges and close only the exact owned child if alive. |
@@ -15,3 +15,10 @@ Both child menu helpers refuse to open over an unrelated menu. The
 parent match retains its PlayerControl ownership; closing the child does
 not release the match's native capture. Closing or transferring the
 match resolves pending child choices and cleans up the menu.
+
+The selectors use [MenuAPI's shared input guard](../../../net-games/menuAPI/input/index.md).
+Focus return snapshots inherited button history immediately. Direction
+navigation discards incompatible inputs, but a subsequent explicit A/B
+press needs no additional neutral polling ticks. While settling, a
+genuine same-button release and re-press may be accepted without waiting
+for the transition timer, provided no directional button is held.

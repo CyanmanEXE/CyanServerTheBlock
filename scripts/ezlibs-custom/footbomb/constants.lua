@@ -115,7 +115,7 @@ local constants = {
         -- Same handoff/release policy as MenuAPI. One guard per phase,
         -- not a cooldown between legitimate direction/skin changes.
         input_settle_seconds = 0.20,
-        release_ticks_to_arm = 2,
+        release_ticks_to_arm = 2, -- fallback for controllers without physical history
         allow_released_tap = true,
     },
 

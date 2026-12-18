@@ -1,9 +1,9 @@
 local DIRECTIONS = {"Up", "Down", "Left", "Right", "UpLeft", "UpRight", "DownLeft", "DownRight"}
 local ACTIONS = {"Up", "Down", "Left", "Right", "UpLeft", "UpRight", "DownLeft", "DownRight", "Confirm", "Cancel"}
 -- Settings menus need stricter physical-axis isolation than ordinary lists.
--- Opt in per menu; all other callers retain their existing edge/repeat policy.
-local function reset_settings(st, ctrl, owner)
-    local raw = ctrl:get_physical_input_snapshot(owner)
+-- Opt in per menu; all other callers retain their existing directional policy.
+local function reset_settings(st, ctrl, owner, raw)
+    raw = raw or ctrl:get_physical_input_snapshot(owner)
     if not raw then st.settings_sample = nil; return end
     local held = raw.held
     st.settings_sample = {
@@ -13,11 +13,10 @@ local function reset_settings(st, ctrl, owner)
     }
 end
 
-local function settings_sample(st, ctrl, owner, cfg, dt, cancel, accept)
-    local raw = ctrl:get_physical_input_snapshot(owner)
+local function settings_sample(st, ctrl, owner, cfg, dt, cancel, accept, raw)
     if not raw then return false, false, nil, false, false end
     if not st.settings_sample then
-        reset_settings(st, ctrl, owner)
+        reset_settings(st, ctrl, owner, raw)
         return false, false, nil, false, false
     end
     local sample = st.settings_sample
@@ -27,9 +26,6 @@ local function settings_sample(st, ctrl, owner, cfg, dt, cancel, accept)
     local function fresh(action)
         return (presses[action] or 0) ~= (previous[action] or 0)
     end
-    -- Existing release-tick arming is still required; a held packet alone
-    -- cannot turn a synthesized non-direction release into a new A/B press.
-    cancel, accept = cancel and fresh("Cancel"), accept and fresh("Confirm")
     local h, v = sample.horizontal, sample.vertical
     local h_down, v_down = held.Left or held.Right, held.Up or held.Down
     local h_dir = held.Left and not held.Right and "Left"
@@ -79,24 +75,72 @@ local function settings_sample(st, ctrl, owner, cfg, dt, cancel, accept)
     return cancel, accept, direction, pressed or false, repeated or false
 end
 
-local function guard_input(st, cfg)
+-- Owner-scoped physical button history. The opening edge is snapshotted
+-- immediately, not after two neutral ticks. A real release + re-press can
+-- be recognized even if both events arrive before the next UI poll.
+local BUTTONS = {"Confirm", "Cancel"}
+local EPSILON = 1e-9
+
+local function snapshot(ctrl, owner)
+    if ctrl.get_physical_input_snapshot then
+        return ctrl:get_physical_input_snapshot(owner)
+    end
+end
+
+local function reset_buttons(st, raw, seconds)
     st.release_ticks = {Confirm=0, Cancel=0}
+    st.button_guard = nil
+    if not raw or not raw.button_presses or not raw.button_releases then return end
+    local guard = {until_time=raw.time + seconds, seen={}, released={}}
+    for _, action in ipairs(BUTTONS) do
+        guard.seen[action] = raw.presses[action] or 0
+        guard.released[action] = raw.button_releases[action] or 0
+    end
+    st.button_guard = guard
+end
+
+local function guard_input(st, cfg)
     st.settings_sample = nil
     st.settle = math.max(0, tonumber(cfg.input_settle_seconds) or 0.20)
     local ok, err = st.control_session:guard_input(st.settle, ACTIONS)
-    if ok and st.input_policy=="settings" then
+    reset_buttons(st, nil, 0)
+    if ok then
         local ctrl, owner = st.control_session:input()
-        if ctrl then reset_settings(st, ctrl, owner) end
+        if ctrl then
+            local raw = snapshot(ctrl, owner)
+            reset_buttons(st, raw, st.settle)
+            if st.input_policy=="settings" then reset_settings(st, ctrl, owner, raw) end
+        end
     end
     return ok, err
 end
 
-local function fresh_press(st, ctrl, owner, action, cfg)
+local function fresh_press(st, ctrl, owner, action, cfg, raw)
+    -- Consume the ordinary edge too, so no other route can replay it.
     local pressed = ctrl:is_action_pressed(action, owner)
+    raw = raw or snapshot(ctrl, owner)
+    if raw and raw.button_presses and raw.button_releases then
+        if not st.button_guard then
+            reset_buttons(st, raw, st.settle or 0)
+            return false
+        end
+        local guard = st.button_guard
+        local event = raw.button_presses[action]
+        if not event or event.serial == guard.seen[action] then return false end
+        guard.seen[action] = event.serial
+        -- Do not bypass a longer swallow interval imposed by another
+        -- control transition. An explicit re-press may bypass only our own
+        -- short settle guard; inherited A/held packets cannot do so.
+        if raw.swallow_until > guard.until_time + EPSILON
+            and event.at + EPSILON < raw.swallow_until then return false end
+        return event.at + EPSILON >= guard.until_time
+            or event.releases > guard.released[action]
+    end
+    -- Nonstandard controllers without physical history retain the previous
+    -- conservative logical-edge fallback, rather than treating Held as A.
+    if ctrl.get_physical_input_snapshot and not raw then return false end
     local count = st.release_ticks[action]
     local required = math.max(1, math.floor(tonumber(cfg.release_ticks_to_arm) or 2))
-    -- A short tap can already be released (including the controller's
-    -- synthetic non-direction release) before the tick polls its edge.
     if pressed then
         st.release_ticks[action] = 0
         return count >= required
@@ -132,19 +176,38 @@ end
 -- with every navigation edge, before any caller dispatches an action.
 -- The caller must obtain ctrl/owner from its own current control session.
 local function step(st, ctrl, owner, cfg, dt)
-    if st.settle > 0 then
-        st.settle = math.max(0, st.settle - math.max(0, tonumber(dt) or 0))
-        if st.settle == 0 then
-            st.control_session:guard_input(0, ACTIONS)
-            if st.input_policy=="settings" then reset_settings(st, ctrl, owner) end
+    local raw = snapshot(ctrl, owner)
+    local settling = st.settle > 0
+    if settling then
+        if st.button_guard and raw then
+            st.settle = math.max(0, st.button_guard.until_time - raw.time)
+            if st.settle < EPSILON then st.settle = 0 end
+        else
+            st.settle = math.max(0, st.settle - math.max(0, tonumber(dt) or 0))
         end
+        if st.settle == 0 then
+            -- Clear directional edges at the boundary, but never replace
+            -- the button baseline: that would discard a newly arrived tap.
+            st.control_session:guard_input(0, DIRECTIONS)
+            if st.input_policy=="settings" then reset_settings(st, ctrl, owner, raw) end
+        end
+        if not st.button_guard then return nil end
+    end
+    local cancel = fresh_press(st, ctrl, owner, "Cancel", cfg, raw)
+    local accept = fresh_press(st, ctrl, owner, "Confirm", cfg, raw)
+    if settling then
+        -- A genuine release/re-press can confirm while settling; do not
+        -- navigate during the guard or confirm alongside a held D-pad.
+        local held = raw and raw.held
+        if held and (held.Left or held.Right or held.Up or held.Down) then
+            cancel, accept = false, false
+        end
+        if cancel or accept then return cancel, accept, nil, false, false end
         return nil
     end
-    local cancel = fresh_press(st, ctrl, owner, "Cancel", cfg)
-    local accept = fresh_press(st, ctrl, owner, "Confirm", cfg)
     local direction, pressed, repeated = read_navigation(ctrl, owner, cfg.allow_released_tap)
     if st.input_policy=="settings" then
-        return settings_sample(st, ctrl, owner, cfg, dt, cancel, accept)
+        return settings_sample(st, ctrl, owner, cfg, dt, cancel, accept, raw)
     end
     return cancel, accept, direction, pressed, repeated
 end
@@ -156,9 +219,10 @@ local function navigation_guard(st, ctrl, owner, allowed)
     for _, action in ipairs(ACTIONS) do
         if not allowed[action] then blocked[#blocked+1] = action end
     end
-    st.release_ticks.Confirm = 0
-    st.release_ticks.Cancel = 0
     ctrl:require_release(blocked, owner)
+    -- This navigation gesture consumes any simultaneous A/B. The next
+    -- physical press is eligible without an extra neutral poll.
+    reset_buttons(st, snapshot(ctrl, owner), 0)
 end
 
 return {navigation_guard=navigation_guard, guard=guard_input, fresh=fresh_press, navigation=read_navigation, step=step, actions=ACTIONS}
