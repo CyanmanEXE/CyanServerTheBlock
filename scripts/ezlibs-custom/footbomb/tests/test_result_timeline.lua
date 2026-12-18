@@ -104,3 +104,17 @@ assert(overrides==2,'planned flight duration not forwarded for both ball tracks'
 assert(main_source:find('ResultTimeline.catch_contact_elapsed',1,true),
     'world-space catch point must be sampled using the planner contact ratio')
 print('PASS: projected motion, 9 directions, matching/center catch windows, common flight clock, fallback, frame clock, runtime integration')
+-- Fast profile with normalized 0.38s movement and 0.04s landing.
+for _,kick in ipairs({'Left','Up','Right'}) do
+    for _,defense in ipairs({'Left','Up','Right'}) do
+        local side=defense~='Up'
+        local match=kick==defense
+        local p=plan({bomb_start=P(0,0),bomb_target=P(5,5),catch_target=match and P(2,2) or nil,
+            bomb_speed=9,matching_jump=match and side,center_catch=match and not side,
+            jump_movement_duration=side and .38 or 0,jump_animation_duration=side and .42 or 0,
+            flight_duration=.30,response_duration=.48,catch_contact_ratio=.70})
+        near(p.bomb_duration,.30);near(p.response_duration,.48)
+        if side then near(p.defender_delay,.034);near(p.defender_end,.454) end
+    end
+end
+print('PASS: fast profile all nine direction pairs')

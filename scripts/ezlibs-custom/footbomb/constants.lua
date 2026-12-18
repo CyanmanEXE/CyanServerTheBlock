@@ -53,8 +53,9 @@ local constants = {
     UI = {
         OFF_MAP_POSITION = { x = -1000, y = -1000, z = 0 },
         CONFIRM_PROMPT = "Press A To Confirm",
-        CONFIRM_PROMPT_SCALE = 2.0,
+        CONFIRM_PROMPT_SCALE = 1.5,
         CONFIRM_PROMPT_Y = 5,
+        DIRECTION_CONFIRM_PROMPT_Y = 79, -- panel top at raw Y=152, between arrows and ball
         BACK_PROMPT = "Press B To Go Back To Bomb Skin Selection",
         BACK_PROMPT_SCALE = 1.5,
         BACK_PROMPT_MARGIN = 5,
@@ -74,16 +75,16 @@ local constants = {
         SCORE_BOX_WIDTH = 52,
         SCORE_BOX_HEIGHT = 55,
         SCORE_TEXT_SCALE = 4.0,
-        ROLE_TEXT_Y = 142,
+        ROLE_TEXT_Y = 146,
         ROLE_TEXT_SCALE = 2.0,
-        ROLE_PANEL_Y = 260,
+        ROLE_PANEL_Y = 268,
         -- Keep horizontal inset at 6 while adding a little more room above/below.
         ROLE_PANEL_PADDING = { horizontal = 6, vertical = 8 },
         -- Small inset on every side of each role-panel child. The sliced-panel
         -- layout includes this child padding in its measured auto-size.
         ROLE_PANEL_CHILD_PADDING = 2,
         ROLE_PANEL_SLICE_SCALE = 2.0,
-        ROLE_ICON_SCALE = 1.0,
+        ROLE_ICON_SCALE = 2.0,
         -- Horizontal gap between the left icon, role text, and right icon.
         ROLE_ICON_GAP = 8,
         ROLE_ICON_STATE_KICKER = "KICKER",
@@ -102,6 +103,7 @@ local constants = {
         DIRECTION_CURSOR_X = { 40, SCREEN_CENTER.x, 200 },
         DIRECTION_CURSOR_Y = SCREEN_CENTER.y - 18,
         DIRECTION_CURSOR_SCALE = 2.0,
+        DIRECTION_CURSOR_KICKER_Y_OFFSET = 6, -- compensate CURSOR_UP origin (virtual pixels)
         DIRECTION_CURSOR_BOB_OFFSET = 5,
         DIRECTION_CURSOR_BOB_TICKS = 2,
     },
@@ -130,8 +132,10 @@ local constants = {
         ROUND_BLACK_SETTLE_SECONDS = 1.05,
         ROUND_POSE_SETTLE_SECONDS = 0.35,
         ROUND_REVEAL_SETTLE_SECONDS = 0.35,
-        RESULT_FLIGHT_SECONDS = 0.55,
-        RESULT_RESPONSE_SECONDS = 0.90,
+        RESULT_FLIGHT_SECONDS = 0.30,
+        RESULT_RESPONSE_SECONDS = 0.48,
+        RESULT_KICK_STEP_SECONDS = 0.20,
+        RESULT_EFFECT_HOLD_SECONDS = 0.30,
         -- Contact within the authored Left/Right jump movement interval. This
         -- is also used to sample the exact matching Ball attachment point.
         RESULT_CATCH_JUMP_CONTACT_RATIO = 0.70,
@@ -140,8 +144,8 @@ local constants = {
         RESULT_DEFENDER_JUMP_SPEED = 5,
         -- Sampling cadence for the client-side position keyframes. No server-
         -- tick position polling; one interpolated track per movement.
-        RESULT_JUMP_SAMPLE_SECONDS = 0.05,
-        RESULT_ATTACHMENT_SAMPLE_SECONDS = 0.05,
+        RESULT_JUMP_SAMPLE_SECONDS = 0.025,
+        RESULT_ATTACHMENT_SAMPLE_SECONDS = 0.025,
         -- Single insurance reassert for the non-looping jump -> looping END
         -- transition. Reasserting repeatedly every 0.2s reset the pose.
         RESULT_END_POSE_REASSERT_SECONDS = 0.08,

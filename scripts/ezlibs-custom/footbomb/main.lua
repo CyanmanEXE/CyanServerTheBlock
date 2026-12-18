@@ -285,9 +285,9 @@ local function draw_selector_label(player_id, id, text, scale, y, bottom)
         (raw_y + pad) / 2, 100, "THICK", scale)
 end
 
-local function draw_confirm_prompt(player_id, text_id, text)
+local function draw_confirm_prompt(player_id, text_id, text, direction_prompt)
     draw_selector_label(player_id, text_id, text or Config.UI.CONFIRM_PROMPT,
-        Config.UI.CONFIRM_PROMPT_SCALE, Config.UI.CONFIRM_PROMPT_Y)
+        Config.UI.CONFIRM_PROMPT_SCALE, direction_prompt and Config.UI.DIRECTION_CONFIRM_PROMPT_Y or Config.UI.CONFIRM_PROMPT_Y)
 end
 
 local function draw_back_prompt(player_id, text_id)
@@ -1285,6 +1285,7 @@ local function draw_direction_cursor(player_id, rep, direction, y)
     local arrow_color = red
     if role_check == "Kicker" then
         arrow_state = "CURSOR_UP"; arrow_color = red
+        y = y + Config.UI.DIRECTION_CURSOR_KICKER_Y_OFFSET
     elseif role_check == "Defender" then
         arrow_state = "CURSOR_DOWN"; arrow_color = blue
     else
@@ -2377,7 +2378,8 @@ local function move_bot_smoothly(bot, target, speed, phase, animation_state, dur
     )
     if not natural_duration then return false end
     -- Explicit response clocks override geometric travel estimates.
-    local duration = math.max(0.12, tonumber(duration_override) or natural_duration)
+    local duration = duration_override and math.max(0.01, tonumber(duration_override) or natural_duration)
+        or natural_duration
     local keyframes = {
         {
             properties = {
@@ -3084,7 +3086,7 @@ local function subscribe_kicker_handlers(bot, emitter, on)
                 if step_ok then
                     step_ok = move_bot_smoothly(
                         bot, move_forward, Config.GAMEPLAY.RESULT_KICKER_WALK_UR_SPEED,
-                        "kicker-walk-to-move-forward"
+                        "kicker-walk-to-move-forward", nil, Config.GAMEPLAY.RESULT_KICK_STEP_SECONDS
                     )
                 end
                 if step_ok then
@@ -3095,7 +3097,7 @@ local function subscribe_kicker_handlers(bot, emitter, on)
                 if step_ok then
                     step_ok = move_bot_smoothly(
                         bot, bomb_point, Config.GAMEPLAY.RESULT_KICKER_WALK_U_SPEED,
-                        "kicker-walk-to-bomb"
+                        "kicker-walk-to-bomb", nil, Config.GAMEPLAY.RESULT_KICK_STEP_SECONDS
                     )
                 end
                 return step_ok
@@ -3903,15 +3905,6 @@ local function resolve_round_winner(instance_id)
 
             award_round_point(instance_id, kicker, defender, winner)
 
-            log("ROUND_FLOW: result hold started instance=" .. tostring(instance_id)
-                .. " seconds=1.5")
-            await(Async.sleep(1.5))
-            bots.ball_follow_active = false
-            round_events:emit(ROUND_EVENT.ROUND_HOLD_COMPLETE, {})
-
-            role_events.defender:emit("assert_hold", defender.direction_choice)
-            role_events.kicker:emit("assert_idle_u")
-
             if winner.role == "Kicker" then
                 local bomb_bot = bots.bomb_bot
                 if bomb_bot and bomb_bot.id then
@@ -3933,6 +3926,14 @@ local function resolve_round_winner(instance_id)
                         .. tostring(instance_id))
                 end
             end
+
+            local result_hold = Config.GAMEPLAY.RESULT_EFFECT_HOLD_SECONDS
+            log("ROUND_FLOW: result hold started instance=" .. tostring(instance_id)
+                .. " seconds=" .. tostring(result_hold))
+            await(Async.sleep(result_hold))
+            if State.instance_bots[instance_id] ~= bots then return end
+            bots.ball_follow_active = false
+            round_events:emit(ROUND_EVENT.ROUND_HOLD_COMPLETE, {})
 
             local humans = {}
             for player_id, rep in pairs(State.player_representations) do
@@ -4088,7 +4089,7 @@ local function start_direction_selection(instance_id, human_reps)
             rep.selected_direction = nil
             rep.confirming = false
             show_direction_selector_ui(player_id, rep)
-            draw_confirm_prompt(player_id, rep.confirm_prompt_text_id)
+            draw_confirm_prompt(player_id, rep.confirm_prompt_text_id, nil, true)
             SelectorInput.activate(rep, "direction")
             log("DIRECTION_FLOW: selection prompt ready player="
                 .. tostring(player_id) .. " role=" .. tostring(bots[rep.slot].role)
@@ -4218,14 +4219,14 @@ local function confirm_direction_selection(player_id, rep)
         rep.confirming = false
         if accepted then
             rep.direction_selection_confirmed = true
-            draw_confirm_prompt(player_id, rep.confirm_prompt_text_id, "Waiting for opponent")
+            draw_confirm_prompt(player_id, rep.confirm_prompt_text_id, "Waiting for opponent", true)
             finish_direction_selection_if_ready(rep.instance_id)
         else
             -- No/B preserves the selected arrow. A new press is needed;
             -- neither the dialog's navigation nor its closing button leaks.
             rep.direction_selection_active = true
             show_direction_selector_ui(player_id, rep)
-            draw_confirm_prompt(player_id, rep.confirm_prompt_text_id)
+            draw_confirm_prompt(player_id, rep.confirm_prompt_text_id, nil, true)
             SelectorInput.activate(rep, "direction")
         end
     end)
