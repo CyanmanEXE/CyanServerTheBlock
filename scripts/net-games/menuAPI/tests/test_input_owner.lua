@@ -383,10 +383,96 @@ local arrow=assert(positions[arrow_id]); local ax,ay=arrow.x,arrow.y
 press('UI Right'); assert(setup.rows[1].value==1)
 assert(panel_creates==count,'score adjustment recreated background')
 assert(arrow.x==ax and arrow.y==ay,'score adjustment moved right arrow')
-press('UI Down'); press('Confirm'); assert(setup.rows[2].value==false)
+press('UI Down'); arm(); press('Confirm'); assert(setup.rows[2].value==false)
 assert(panel_creates==count,'grace toggle recreated background')
-press('UI Down'); press('Confirm'); assert(match.state=='fulfilled' and match.value[1].points_to_win==1 and match.value[1].grace_enabled==false)
+press('UI Down'); arm(); press('Confirm'); assert(setup.rows[3].value==false)
+press('UI Down'); arm(); press('UI Right'); assert(setup.rows[4].value==2)
+press('UI Down'); arm(); press('UI Right'); assert(setup.rows[5].value==4)
+press('UI Down'); arm(); press('Confirm')
+assert(match.state=='fulfilled' and match.value[1].points_to_win==1 and match.value[1].grace_enabled==false)
+assert(match.value[1].powerups_enabled==false and match.value[1].small_bomb_points==2 and match.value[1].big_bomb_points==4)
 assert(next(panels)==nil); empty()
+-- Referee's opt-in settings policy: actual raw packets and physical axes.
+-- Verify the cases that logical direction-release guards alone miss.
+do
+    local guarded=referee.configure(player_id,{points_to_win=10,grace_enabled=true})
+    local st=assert(MenuAPI.get_state(player_id)); arm()
+    assert(st.input_policy=="settings")
+    -- Hold horizontal, press Down, then release Down while horizontal stays
+    -- down. A synthesized Right edge must not touch the next row.
+    raw('UI Right',1); tick(.02); assert(st.rows[1].value==11)
+    raw('UI Down',1); tick(.02); assert(st.cursor==2 and st.rows[2].value==true)
+    raw('UI Down',3); tick(.02)
+    for _=1,20 do raw('UI Right',4); tick(.05) end
+    assert(st.cursor==2 and st.rows[2].value==true,'held horizontal crossed a row')
+    raw('UI Right',3); tick()
+    -- A new deliberate horizontal tap toggles exactly once, even with client
+    -- scroll packets and the controller's own generated repeat packets.
+    raw('UI Right',1); tick(.02); assert(st.rows[2].value==false)
+    for _=1,40 do raw('UI Right',4); tick(.05) end
+    assert(st.rows[2].value==false,'toggle repeated while held')
+    raw('UI Right',3); tick()
+    press('UI Left'); assert(st.rows[2].value==true,'fresh toggle did not work')
+    -- A diagonal vertical button changing shape must not double-navigate.
+    raw('UI Down',1); tick(.02); assert(st.cursor==3)
+    raw('UI Right',1); tick(.02); assert(st.cursor==3)
+    raw('UI Right',3); tick(.02); assert(st.cursor==3)
+    raw('UI Down',3); tick(); arm()
+    -- A Confirm packet can synthesize release after 60ms. Late held packets
+    -- are not new intentional presses and cannot oscillate Power-Ups.
+    raw('Confirm',1); tick(.04); assert(st.rows[3].value==false)
+    for _=1,8 do tick(.08); tick(.08); tick(.08); raw('Confirm',2); tick(.08) end
+    assert(st.rows[3].value==false,'late held A toggled power-ups')
+    raw('Confirm',3); arm(); press('Confirm'); assert(st.rows[3].value==true)
+    press('UI Down'); assert(st.cursor==4); arm()
+    -- Numeric hold: immediate single step, 0.42s initial delay, paced
+    -- repeats, at most one per late tick even with many scroll packets.
+    raw('UI Right',1); tick(.02); assert(st.rows[4].value==2)
+    for _=1,7 do raw('UI Right',4); tick(.05) end
+    assert(st.rows[4].value==2,'value repeated before initial delay')
+    raw('UI Right',4); tick(.08); assert(st.rows[4].value==3)
+    for _=1,3 do raw('UI Right',4); tick(.04) end
+    assert(st.rows[4].value==3,'value repeated before paced interval')
+    raw('UI Right',4); tick(.04); assert(st.rows[4].value==4)
+    for _=1,10 do raw('UI Right',4) end; tick(1)
+    assert(st.rows[4].value==5,'a slow tick replayed repeat backlog')
+    -- Pressing A mid-axis cannot toggle/confirm anything. After scrolling
+    -- down, held Right must not leak onto Big Bomb Pts.
+    raw('Confirm',1); raw('UI Down',1); tick(.02)
+    assert(st.cursor==5 and st.rows[5].value==3)
+    raw('UI Down',3); raw('Confirm',3); tick(.02)
+    for _=1,10 do tick(.1) end
+    assert(st.rows[5].value==3)
+    raw('UI Right',3); tick(); press('UI Right'); assert(st.rows[5].value==4)
+    -- Opposite directions cancel physically: releasing just one must not
+    -- reinterpret the other previously held key as an intentional press.
+    raw('UI Left',1); raw('UI Right',1); tick(.02)
+    raw('UI Left',3); tick(.02); tick(.25)
+    assert(st.rows[5].value==4,'opposite-axis release changed value')
+    raw('UI Right',3); tick(); press('UI Right'); assert(st.rows[5].value==5)
+    -- Carryover across focus changes: still-held Right after a child closes
+    -- must wait for neutral, then the next tap remains responsive.
+    raw('UI Right',1); tick(.02); assert(st.rows[5].value==6)
+    local overlay=assert(MenuAPI.open(player_id,{type='option_menu',rows={'Child'}}))
+    assert(overlay and MenuAPI.close(player_id)); arm()
+    for _=1,5 do tick(.2) end
+    assert(st.rows[5].value==6,'resume leaked a held direction')
+    raw('UI Right',3); tick(); press('UI Right'); assert(st.rows[5].value==7)
+    press('UI Down'); arm(); press('Confirm')
+    assert(guarded.state=='fulfilled' and guarded.value[1].big_bomb_points==7)
+    empty()
+    -- Carryover across fresh menus, even after synthetic non-direction
+    -- release of the A press used to open the next menu.
+    local mode=referee.select_mode(player_id); arm()
+    raw('Confirm',1); tick(.02); assert(mode.state=='fulfilled')
+    local next_mode=referee.select_mode(player_id); arm()
+    for _=1,8 do raw('Confirm',2); tick(.08); tick(.08); tick(.08) end
+    assert(next_mode.state=='pending','held A selected a newly opened referee menu')
+    raw('Confirm',3); arm(); press('Cancel')
+    assert(next_mode.state=='fulfilled' and next_mode.value[1]==nil)
+    empty()
+    print('PASS: referee physical-axis isolation, single-toggle presses, paced repeats, late held A, opposite directions, focus and menu handoff')
+end
 -- Native adjustable rows, auto-cancel, scrolling, and mug ownership.
 local selected=MenuAPI.select(player_id,{type='settings_menu',title='Settings',visible_rows=3,anchor='center',mugshot={texture_path='mug',animation_path='mug.animation'},rows={
     {id='score',text='Score',value=5,adjust={kind='number',min=1,max=999,wrap=true}},
@@ -820,17 +906,19 @@ do
     -- Simultaneous navigation and A should only move; never accept old preview.
     raw('UI Up',1); raw('Confirm',1); tick(); expect('navi','navigate',-1)
     raw('UI Up',3); raw('Confirm',3); tick(); tick(); tick(); quiet()
-    -- Invalid directions cannot queue a later navigation. Fresh B on Navi
-    -- returns to the ball phase, and takes priority over simultaneous A/Down.
+    -- Navigation takes priority over simultaneous A/B, matching the current
+    -- FootBomb selector contract. A newly pressed B returns to the ball phase.
     press('UI Left'); quiet()
     raw('Cancel',1); raw('Confirm',1); raw('UI Down',1); tick()
-    expect('navi','back')
+    expect('navi','navigate',1)
+    raw('Cancel',3); raw('Confirm',3); raw('UI Down',3); arm(); quiet()
+    raw('Cancel',1); tick(); expect('navi','back')
     SelectorInput.activate(rep,'bomb')
     for _=1,6 do raw('Cancel',2); raw('Confirm',2); tick(.08); quiet() end
     raw('Cancel',3); raw('Confirm',3); raw('UI Down',3); tick(); tick(); tick()
     press('Cancel'); quiet() -- no previous phase from ball selection
     press('UI Right'); expect('bomb','navigate',1)
-    press('Confirm'); expect('bomb','confirm')
+    arm(); press('Confirm'); expect('bomb','confirm')
     SelectorInput.activate(rep,'navi'); arm()
     press('UI Up'); expect('navi','navigate',-1)
     -- A child can own the same controller token. FootBomb must not steal its
@@ -847,17 +935,17 @@ do
     raw('UI Up',3); arm(); tick(); tick()
     press('UI Up'); expect('navi','navigate',-1)
     -- Same guard applies to Navi and direction confirmation submenus.
-    raw('Confirm',1); tick(); expect('navi','confirm')
+    arm(); raw('Confirm',1); tick(); expect('navi','confirm')
     SelectorInput.deactivate(rep)
     local result=assert(SelectorInput.confirm(player_id,rep,'Use MegaMan?'))
     assert(MenuAPI.get_state(player_id).control_session.parent==rep.control)
     for _=1,6 do raw('Confirm',2); tick(.08); assert(result.state=='pending'); quiet() end
     raw('Confirm',3); tick(); tick(); tick()
-    press('UI Down'); press('Confirm')
+    press('UI Down'); arm(); press('Confirm')
     assert(result.state=='fulfilled' and result.value[1]=='no')
     assert(rep.control:is_current() and not rep.selector_confirmation)
     SelectorInput.activate(rep,'navi'); arm(); press('UI Down'); expect('navi','navigate',1)
-    press('Confirm'); expect('navi','confirm')
+    arm(); press('Confirm'); expect('navi','confirm')
     SelectorInput.deactivate(rep)
     result=assert(SelectorInput.confirm(player_id,rep,'Use MegaMan?')); arm(); press('Confirm')
     assert(result.state=='fulfilled' and result.value[1]=='yes')
@@ -867,18 +955,38 @@ do
     press('UI Left'); expect('direction','navigate','Left')
     press('UI Up'); expect('direction','navigate','Up')
     press('UI Right'); expect('direction','navigate','Right')
-    press('Confirm'); expect('direction','confirm')
+    arm(); press('Confirm'); expect('direction','confirm')
     SelectorInput.deactivate(rep)
     result=assert(SelectorInput.confirm(player_id,rep,'Kick Right?')); arm(); press('Cancel')
     assert(result.state=='fulfilled' and result.value[1]==nil)
     SelectorInput.activate(rep,'direction'); arm(); tick(); quiet()
     press('UI Up'); expect('direction','navigate','Up')
-    press('Confirm'); expect('direction','confirm')
+    arm(); press('Confirm'); expect('direction','confirm')
     SelectorInput.deactivate(rep)
     result=assert(SelectorInput.confirm(player_id,rep,'Defend Up?'))
     -- Match finish/disconnect shuts down its exact child, with no resource leak.
     SelectorInput.deactivate(rep); tick()
     assert(result.state=='fulfilled' and result.value[1]==nil and rep.control:is_current())
+    -- Power-up choice is exactly one of three, B cannot skip, and held A
+    -- carried into this round cannot choose a power or a direction.
+    raw('Confirm',1); tick()
+    local powers=assert(SelectorInput.choose_powerup(player_id,rep,'Kicker',{
+        {id='big_bomb',text='Big Bomb'}, {id='power_kick',text='Power Kick'}, {id='trick_shot',text='Trick Shot'},
+    }))
+    for _=1,6 do raw('Confirm',2); tick(.08); assert(powers.state=='pending'); quiet() end
+    raw('Confirm',3); arm()
+    press('Cancel'); assert(powers.state=='pending')
+    press('UI Down'); arm(); press('Confirm')
+    assert(powers.state=='fulfilled' and powers.value[1]=='power_kick')
+    assert(rep.control:is_current() and not rep.selector_confirmation)
+    SelectorInput.activate(rep,'direction'); arm(); quiet()
+    press('UI Right'); expect('direction','navigate','Right')
+    SelectorInput.deactivate(rep)
+    powers=assert(SelectorInput.choose_powerup(player_id,rep,'Defender',{
+        {id='bomb_guard',text='Bomb Guard'}, {id='wide_guard',text='Wide Guard'}, {id='power_guard',text='Power Guard'},
+    }))
+    SelectorInput.deactivate(rep); tick()
+    assert(powers.state=='fulfilled' and powers.value[1]==nil and rep.control:is_current())
     rep.control:close(); active=false
     assert(not MenuAPI.is_open(player_id) and Interface.get_active(player_id)==nil)
     empty(); assert(next(live)==nil)

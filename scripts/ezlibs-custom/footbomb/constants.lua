@@ -23,6 +23,9 @@ local constants = {
         POINTS_TO_WIN = 10,
         -- Preserve the current final-chance rule unless the host turns it off.
         GRACE_ENABLED = true,
+        POWERUPS_ENABLED = true,
+        SMALL_BOMB_POINTS = 1,
+        BIG_BOMB_POINTS = 3,
         ASSET_NAME = "ref-prog",
         MUGSHOT_NAME = "ref-prog-mug",
     },
@@ -80,8 +83,8 @@ local constants = {
         ROLE_PANEL_Y = 268,
         -- Keep horizontal inset at 6 while adding a little more room above/below.
         ROLE_PANEL_PADDING = { horizontal = 6, vertical = 8 },
-        -- Small inset on every side of each role-panel child. The sliced-panel
-        -- layout includes this child padding in its measured auto-size.
+        -- Inset on every side of each role-panel child, included in the
+        -- shared fixed-size envelope.
         ROLE_PANEL_CHILD_PADDING = 2,
         ROLE_PANEL_SLICE_SCALE = 2.0,
         ROLE_ICON_SCALE = 2.0,
@@ -121,6 +124,7 @@ local constants = {
     },
 
     GAMEPLAY = {
+        MAX_BOMB_POINTS = 99,
         -- All translational speeds are in projected isometric half-tile-width
         -- units per second, not raw map x/y tiles per second. The ball's old
         -- effective speed was 3 * 3; store that 9 directly to avoid a hidden
@@ -133,6 +137,7 @@ local constants = {
         ROUND_POSE_SETTLE_SECONDS = 0.35,
         ROUND_REVEAL_SETTLE_SECONDS = 0.35,
         RESULT_FLIGHT_SECONDS = 0.30,
+        POWER_KICK_FLIGHT_SECONDS = 0.18, -- deliberate fast-goal exception
         RESULT_RESPONSE_SECONDS = 0.48,
         RESULT_KICK_STEP_SECONDS = 0.20,
         RESULT_EFFECT_HOLD_SECONDS = 0.30,

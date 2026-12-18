@@ -74,28 +74,51 @@ end
 
 -- Use a child MenuAPI session, so a held A that opened this menu cannot
 -- immediately accept it. B or No returns to the previously active selector.
-function M.confirm(player_id, rep, title)
+local function select_child(player_id, rep, spec)
     if not rep.control or not rep.control:is_current() then return nil end
     local MenuAPI = require("scripts/net-games/menuAPI/main")
-    local promise = MenuAPI.select(player_id, {
-        parent_session = rep.control,
+    if MenuAPI.is_open(player_id) then return nil end
+    spec.parent_session = rep.control
+    local on_close = spec.on_close
+    spec.on_close = function(reason, st)
+        if rep.selector_confirmation == st.control_session then
+            rep.selector_confirmation = nil
+        end
+        if on_close then on_close(reason, st) end
+    end
+    local promise = MenuAPI.select(player_id, spec)
+    local st = MenuAPI.get_state(player_id)
+    if st and st.control_session.parent == rep.control then
+        rep.selector_confirmation = st.control_session
+    end
+    return promise
+end
+
+function M.confirm(player_id, rep, title)
+    return select_child(player_id, rep, {
         type = "option_menu",
         title = title,
         rows = {{id = "yes", text = "Yes"}, {id = "no", text = "No"}},
         auto_cancel = false,
         visible_rows = 2,
         slice_config = {centered = true, counter = false},
-        on_close = function(_, st)
-            if rep.selector_confirmation == st.control_session then
-                rep.selector_confirmation = nil
-            end
-        end,
     })
-    local st = MenuAPI.get_state(player_id)
-    if st and st.control_session.parent == rep.control then
-        rep.selector_confirmation = st.control_session
-    end
-    return promise
+end
+
+-- A power-up choice is mandatory while the match is active. B cannot skip
+-- it; forced closure/transfer resolves nil and the controller tears down.
+function M.choose_powerup(player_id, rep, role, rows)
+    return select_child(player_id, rep, {
+        type = "option_menu",
+        title = role .. " Power-Up",
+        rows = rows,
+        auto_cancel = false,
+        visible_rows = 3,
+        vertical_navigation_priority = true,
+        layout = {balance_cursor_padding = true, row_scale = 1.5},
+        slice_config = {centered = true, counter = false},
+        on_cancel = function() return true end,
+    })
 end
 
 return M

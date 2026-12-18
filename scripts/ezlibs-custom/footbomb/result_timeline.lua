@@ -114,6 +114,13 @@ function ResultTimeline.plan_response(options)
     bomb_duration = math.max(flight, contact_elapsed)
     local bomb_delay = 0
     local defender_delay = math.max(0, bomb_duration - contact_elapsed)
+    local fast_goal = tonumber(options.fast_goal_duration)
+    -- Only an uncaught Power Kick can bypass the normal contact clock. The
+    -- defender still plays the entire authored jump/landing sequence.
+    if fast_goal and not matching and not center then
+        bomb_duration = math.max(minimum, math.min(flight, fast_goal))
+        defender_delay = 0
+    end
     if jump_movement == 0 then defender_delay = 0 end
     local contact_time = bomb_duration
     local defender_end = defender_delay + jump_animation

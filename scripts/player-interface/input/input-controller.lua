@@ -136,6 +136,9 @@ function InputController:_init(player_id, button_mappings, direction_raw_names, 
 
     self.raw_states = {}
     self.raw_last_seen = {}
+    -- Monotonic physical press sequences are read by opt-in strict menus.
+    -- Synthetic direction/release transitions must not manufacture a press.
+    self.physical_press_serials = {}
     self.logical = {}
     self.prev_direction = nil
     self.pressed_actions = {}
@@ -476,6 +479,24 @@ end
 -- Input handling
 -- ---------------------------------------------------------------------------
 
+local function raw_is_down(state)
+    return state == 1 or state == 2 or state == 4
+end
+
+local function direction_is_physically_down(self, direction)
+    for _, alias in ipairs(DPad.Directions[direction] or {}) do
+        if self.direction_raw_names[alias] and raw_is_down(self.raw_states[alias]) then
+            return true
+        end
+    end
+    return false
+end
+
+local function note_physical_press(self, action)
+    local serials = self.physical_press_serials
+    serials[action] = (serials[action] or 0) + 1
+end
+
 function InputController:handle_raw_input(events)
     if not self:is_active() then return end
     local normalized = normalize_events(events)
@@ -495,8 +516,24 @@ function InputController:handle_raw_input(events)
             end
         end
     end
+    -- Capture actual cardinal-axis transitions before alias reconciliation.
+    -- A diagonal becoming a cardinal direction does not constitute a new
+    -- physical press of that cardinal button.
+    for dir, state in pairs(direction_updates) do
+        if state ~= 3 and not direction_is_physically_down(self, dir) then
+            note_physical_press(self, dir)
+        end
+    end
     for _, ev in ipairs(normalized) do
         local name, state = ev.name, ev.state
+        -- Button state 2 (held) arriving after a synthetic timeout is not
+        -- a new intentional press. Record explicit press events separately.
+        if state == 1 and not self.direction_raw_names[name]
+            and not raw_is_down(self.raw_states[name]) then
+            for _, action in ipairs(self.raw_to_actions[name] or {}) do
+                note_physical_press(self, action)
+            end
+        end
         self.raw_states[name] = state
         self.raw_last_seen[name] = self.time
 
@@ -738,6 +775,21 @@ end
 function InputController:end_camera_guard()
     self.camera_guard_until = 0
     self.camera_blocked_axes = nil
+end
+
+-- Owner-scoped, non-destructive snapshot for menus that need to distinguish
+-- physical gestures from synthesized logical edges. Opposing directions
+-- remain visible independently even when the resolved direction is nil.
+function InputController:get_physical_input_snapshot(owner)
+    if not can_access_input(self, owner) or not self:is_active() then return nil end
+    local snapshot = {held={}, presses={}}
+    for dir in pairs(DPad.Directions) do
+        snapshot.held[dir] = direction_is_physically_down(self, dir)
+    end
+    for action, serial in pairs(self.physical_press_serials) do
+        snapshot.presses[action] = serial
+    end
+    return snapshot
 end
 
 function InputController:get_active_direction(owner)

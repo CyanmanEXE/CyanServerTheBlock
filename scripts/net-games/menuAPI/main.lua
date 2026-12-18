@@ -30,6 +30,8 @@ local cfg = {
     lock_input_by_default = true,
     input_settle_seconds = 0.20,
     release_ticks_to_arm = 2,
+    settings_first_repeat_seconds = 0.42,
+    settings_repeat_seconds = 0.16,
     asset_root = "/server/assets/ui/menuAPI/",
 }
 MenuAPI.config = cfg
@@ -235,7 +237,8 @@ function MenuAPI.open(player_id, spec)
         sliced = type_id >= 6 or spec.theme == "liberation",
         slice_config = {},
         on_horizontal = spec.on_horizontal,
-        vertical_navigation_priority = spec.vertical_navigation_priority == true,
+        input_policy = spec.input_policy,
+        vertical_navigation_priority = spec.vertical_navigation_priority == true or spec.input_policy == "settings",
         on_confirm = spec.on_confirm,
         hide_on_suspend = spec.hide_on_suspend ~= false,
         silent = spec.silent == true,
@@ -524,7 +527,14 @@ Net:on("tick", function(event)
                                         if ok and handled then st.dirty=true
                                         elseif ok and active(player_id)==st and st.type==5 and not row.adjust then MenuAPI.scroll_profile(player_id,delta) end
                                     elseif row.adjust then
-                                        if Rows.adjust(row,delta) then st.dirty=true; invoke(row.on_change,row.value,row,st) end
+                                        if st.input_policy=="settings" and repeated and row.adjust.kind=="toggle" then
+                                            -- Toggles are one change per deliberate press, not an auto-repeat.
+                                        elseif Rows.adjust(row,delta) then
+                                            if st.input_policy=="settings" then
+                                                Input.navigation_guard(st,ctrl,owner,{Left=true,Right=true})
+                                            end
+                                            st.dirty=true; invoke(row.on_change,row.value,row,st)
+                                        end
                                     elseif st.type==5 then MenuAPI.scroll_profile(player_id,delta)
                                     end
                                 elseif st.type==5 then MenuAPI.scroll_profile(player_id,delta)

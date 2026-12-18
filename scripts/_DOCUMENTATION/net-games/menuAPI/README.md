@@ -142,3 +142,25 @@ The `layouts/slice_fit.lua` policy accepts `slice_fit_x`, `slice_fit_y`, `slice_
 Use `MenuAPI.set_rows(player_id, rows, true)` to refresh while retaining selection where possible. `row.highlight_tint` overrides selected enabled row tint. `hide_on_suspend=false` retains parent visuals behind a higher-z child. `layout.fixed_width`, `row_advance` and `fit_all_rows` support fixed-width adaptive lists. Tournament roster rows use `selectable=false`, `roster=true`, `roster_columns` and optional `second_cell`; the scrollbar-backed panel can retain its decorative track without drawing a thumb when all rows fit.
 
 See [slice fit](layouts/slice_fit/index.md), [party browser](../../PARTY_MENU.md) and [tournament board](../../net-game-tourney/BOARD_MENU.md).
+
+## Settings menus
+
+Use `input_policy = "settings"` in the menu spec for adjustable rows.
+This policy is opt-in; ordinary menus continue to use their original
+input/repeat behavior.
+
+- Vertical navigation wins diagonal input. A held horizontal direction
+  must be released before it can adjust the newly selected row.
+- Opposing directions block their axis until neutral.
+- Number adjustments and list navigation repeat after
+  `MenuAPI.config.settings_first_repeat_seconds` (default 0.42 s)
+  and then at `settings_repeat_seconds` (default 0.16 s).
+- Boolean rows with `row.adjust.kind = "toggle"` ignore held repeats.
+- Confirm/Cancel require a fresh physical press after transition guards,
+  with the D-pad released. Late held packets and synthetic releases
+  cannot trigger another action.
+
+The policy consumes physical-axis snapshots from the active,
+owner-checked InputController; it does not claim input or register
+new event handlers. For examples see the
+[FootBomb referee menu](../../ezlibs-custom/footbomb/referee_menu/index.md).

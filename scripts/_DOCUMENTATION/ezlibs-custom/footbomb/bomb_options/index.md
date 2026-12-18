@@ -2,18 +2,10 @@
 
 [🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../ezlibs-custom/footbomb/bomb_options.lua)
 
-## Source-declared functions
-
-| Line | Signature |
-|---:|---|
-| — | No named function declarations detected |
-
-## 🔗 Dependencies and runtime integration
-
-No literal `require` imports detected.
-
-No literal Net event subscriptions detected.
-
-No direct Net API references detected.
-
-> Static source scan: 7 lines, SHA-256 prefix `58ac4418b475acd9`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+Each entry names a selectable ball skin and its asset basename under
+`/server/assets/net-game-footbomb/bombs/`. The same texture and animation
+files provide Preview, Small-Bomb and Big-Bomb states. The kicker's skin
+is used for both bomb sizes; an NPC kicker uses the human participant's
+selected skin. The controller selects the state before actor spawn and
+preserves it throughout flight and catch. Existing animation assets need
+no modification.

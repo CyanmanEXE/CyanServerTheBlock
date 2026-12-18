@@ -172,7 +172,8 @@ local function geometry(st,inline_mug)
             row_end=fields.right+arrow
         end
         local inset=inline_dimensions(fit)
-        local w=ceil(math.max(panel_fit.min_w,title_w+2*header.pad_x,row_end+pad+inset))
+        local right_pad=L.balance_cursor_padding and row_x or pad
+        local w=ceil(math.max(panel_fit.min_w,title_w+2*header.pad_x,row_end+right_pad+inset))
         if st.type==4 then
             local lx=math.max(pad,L.line_x or 13)
             local line_scale=positive(L.line_scale,1.5)*fit

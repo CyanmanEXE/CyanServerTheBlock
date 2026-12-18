@@ -44,3 +44,7 @@ No literal Net event subscriptions detected.
 No direct Net API references detected.
 
 > Static source scan: 371 lines, SHA-256 prefix `aefa96227800f783`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+
+### Balanced cursor padding
+
+Set `layout.balance_cursor_padding = true` to reserve the same right-side margin as the computed left row-text offset (including cursor space). FootBomb referee menus enable this option. Width fitting and anchoring remain automatic.

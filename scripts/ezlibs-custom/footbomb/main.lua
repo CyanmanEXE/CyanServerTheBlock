@@ -17,6 +17,8 @@ local EventEmitter = require("scripts/ezlibs-scripts/ezemitter")
 
 local Config = require("scripts/ezlibs-custom/footbomb/constants")
 local RefereeMenu = require("scripts/ezlibs-custom/footbomb/referee_menu")
+local Powerups = require("scripts/ezlibs-custom/footbomb/powerups")
+local RolePanelLayout = require("scripts/ezlibs-custom/footbomb/role_panel_layout")
 local AnimationStates = require("scripts/ezlibs-custom/footbomb/animation_states")
 local NAVI_OPTIONS = require("scripts/ezlibs-custom/footbomb/navi_options")
 local BOMB_OPTIONS = require("scripts/ezlibs-custom/footbomb/bomb_options")
@@ -320,78 +322,13 @@ local function build_role_panel(player_id, rep, role)
         return nil
     end
 
-    local icon_state = (role == "Kicker")
-        and Config.UI.ROLE_ICON_STATE_KICKER
-        or  Config.UI.ROLE_ICON_STATE_DEFENDER
-
-    -- Same sprite def used for both left and right icons.
-    local icon_sprite = Displayer.Builder.spriteDef(
-        Config.ASSETS.ROLE_ICONS_TEXTURE, Config.ASSETS.ROLE_ICONS_ANIMATION, icon_state,
-        { sx = 1, sy = 1 }
-    )
-
-    local function make_icon_child()
-        return Displayer.Builder.panelSpritesChild({ icon_sprite }, {
-            sprite_scale = Config.UI.ROLE_ICON_SCALE,
-            columns = 1,
-            column_spacing = 0,
-            row_spacing = 0,
-            sprite_align = "center",
-            valign = "middle",
-        })
-    end
-
-    local children = {
-        make_icon_child(),
-        Displayer.Builder.panelTextChild(tostring(role), {
-            font = "THICK",
-            scale = Config.UI.ROLE_TEXT_SCALE,
-            color = { r = 255, g = 255, b = 255, a = 255 },
-            halign = "center",
-            valign = "middle",
-        }),
-        make_icon_child(),
-    }
-
-    local options = Displayer.Builder.rowPanelOptions({
-        auto_size = true,
-        padding = Config.UI.ROLE_PANEL_PADDING,
-        -- Inset each icon/text child; sliced-sprite includes these in auto-size.
-        child_padding = Config.UI.ROLE_PANEL_CHILD_PADDING,
-        -- Explicit main-axis spacing between icon, text, and icon in this row.
-        main_axis_spacing = Config.UI.ROLE_ICON_GAP,
-        z = 101,
-        slice_scale = Config.UI.ROLE_PANEL_SLICE_SCALE,
-        children = children,
-    })
-
-    -- Create at x=0 first; auto_size must run once to know our width, then
-    -- we reposition to the centered X. This is two redraws on the same
-    -- logical_id, but only happens at round start / role swap.
-    local panel, err = Displayer.SlicedPanel.createWithChildren(
-        player_id, rep.role_panel_id,
-        0, Config.UI.ROLE_PANEL_Y,
-        role_panel_style,
-        options
-    )
+    local panel, err = RolePanelLayout.build(
+        Displayer, TextLayout, player_id, rep.role_panel_id, role, role_panel_style, Config)
     if not panel then
         log("ROLE_FLOW: role panel build failed player=" .. tostring(player_id)
             .. " role=" .. tostring(role) .. " error=" .. tostring(err))
         return nil
     end
-
-    local panel_width, panel_height = panel:getSize()
-    if not panel_width or panel_width <= 0 or not panel_height or panel_height <= 0 then
-        log("ROLE_FLOW: role panel has invalid size player=" .. tostring(player_id)
-            .. " role=" .. tostring(role)
-            .. " w=" .. tostring(panel_width) .. " h=" .. tostring(panel_height))
-        Displayer.SlicedPanel.remove(player_id, rep.role_panel_id)
-        return nil
-    end
-
-    local screen_w = Displayer:getScreenDimensions()  -- 480, 320
-    local panel_x = math.max(0, math.floor((screen_w - panel_width) / 2))
-    panel:setPosition(panel_x, Config.UI.ROLE_PANEL_Y)
     return panel
 end
 
@@ -751,6 +688,7 @@ local function create_match_bots(instance, spawn_points, vs_npc)
             position = { x = position.x, y = position.y, z = position.z },
             skin_index = skin_index,
             fixed_skin = vs_npc and slot == 2,
+            is_npc = vs_npc and slot == 2,
             navi_name = skin.name,
             texture_path = skin.texture,
             animation_path = skin.animation,
@@ -1157,6 +1095,7 @@ local function make_instance(roster, source_area_id, object, mode, rules)
     local grace_enabled = rules and rules.grace_enabled
     if grace_enabled == nil then grace_enabled = Config.DEFAULTS.GRACE_ENABLED end
     grace_enabled = grace_enabled ~= false
+    local power_rules = Powerups.normalize_rules(rules)
     local instance_template = as_string(props["Instance Map"], Config.DEFAULTS.INSTANCE_MAP)
     log("INSTANCE_FLOW: cloning FootBomb template=" .. tostring(instance_template)
         .. " source_area=" .. tostring(source_area_id)
@@ -1174,7 +1113,10 @@ local function make_instance(roster, source_area_id, object, mode, rules)
                 game = "footbomb", mode = mode,
                 return_area_id = source_area_id,
                 points_to_win = configured_points,
-                grace_enabled = grace_enabled
+                grace_enabled = grace_enabled,
+                powerups_enabled = power_rules.powerups_enabled,
+                small_bomb_points = power_rules.small_bomb_points,
+                big_bomb_points = power_rules.big_bomb_points,
             }
         }
     )
@@ -1201,6 +1143,7 @@ local function make_instance(roster, source_area_id, object, mode, rules)
     end
     bots.points_to_win = configured_points
     bots.grace_enabled = grace_enabled
+    bots.power_rules = power_rules
     bots.return_area_id = source_area_id
     local ref_x = tonumber(object.x)
     local ref_y = tonumber(object.y)
@@ -1225,6 +1168,9 @@ local function make_instance(roster, source_area_id, object, mode, rules)
     bots.match_complete = false
     log("MATCH_RULES: configured points_to_win=" .. tostring(configured_points)
         .. " grace_enabled=" .. tostring(grace_enabled)
+        .. " powerups=" .. tostring(power_rules.powerups_enabled)
+        .. " small_bomb_points=" .. tostring(power_rules.small_bomb_points)
+        .. " big_bomb_points=" .. tostring(power_rules.big_bomb_points)
         .. " return_area_id=" .. tostring(source_area_id)
         .. " instance=" .. tostring(instance.id))
     return instance, spawn_points
@@ -1925,6 +1871,8 @@ local function spawn_bomb_bot_for_round(instance_id, human_reps)
     if bomb_skin_index < 1 or bomb_skin_index > #BOMB_OPTIONS then
         bomb_skin_index = 1
     end
+    local bomb_state = Powerups.is_big(bots.power_rules, bots.round_powerups and bots.round_powerups.Kicker)
+        and AnimationStates.BIG_BOMB or AnimationStates.SMALL_BOMB
     local option = BOMB_OPTIONS[bomb_skin_index] or BOMB_OPTIONS[1]
     local texture_path = Config.ASSETS.BOMB_FOLDER .. option.asset_name .. ".png"
     local animation_path = Config.ASSETS.BOMB_FOLDER .. option.asset_name .. ".animation"
@@ -1947,7 +1895,7 @@ local function spawn_bomb_bot_for_round(instance_id, human_reps)
         area_id = kicker.area_id,
         texture_path = texture_path,
         animation_path = animation_path,
-        animation = AnimationStates.SMALL_BOMB,
+        animation = bomb_state,
         x = point.x, y = point.y, z = point.z or 0,
         direction = "Down",
         solid = false, size = 0.2, warp_in = false, dont_face_player = true
@@ -1968,7 +1916,7 @@ local function spawn_bomb_bot_for_round(instance_id, human_reps)
         skin_name = option.name,
         texture_path = texture_path,
         animation_path = animation_path,
-        animation_state = AnimationStates.SMALL_BOMB,
+        animation_state = bomb_state,
         position = { x = point.x, y = point.y, z = point.z or 0 }
     }
     if type(Net.set_bot_avatar) == "function" then
@@ -1980,9 +1928,9 @@ local function spawn_bomb_bot_for_round(instance_id, human_reps)
             .. " return=" .. tostring(avatar_result))
     end
     local animation_ok, animation_result = set_bot_animation_state(
-        bomb_id, AnimationStates.SMALL_BOMB, true
+        bomb_id, bomb_state, true
     )
-    log("BOMB_FLOW: Small-Bomb animation request returned bot="
+    log("BOMB_FLOW: " .. bomb_state .. " animation request returned bot="
         .. tostring(bomb_id) .. " success=" .. tostring(animation_ok)
         .. " detail=" .. tostring(animation_result))
     return animation_ok
@@ -2208,6 +2156,12 @@ local function draw_scoreboard_for_player(player_id, rep, bots)
     local score_text_one = tostring(bots.player_one_score or 0)
     local score_text_two = tostring(bots.player_two_score or 0)
     local score_text_options = { font = "THICK", scale = Config.UI.SCORE_TEXT_SCALE }
+    local available = Config.UI.SCORE_BOX_WIDTH - 4
+    local widest = math.max(TextLayout.measureLine(score_text_one, score_text_options),
+        TextLayout.measureLine(score_text_two, score_text_options))
+    if widest > available then
+        score_text_options.scale = score_text_options.scale * available / widest
+    end
     local function measure_score(text)
         local measured_width, measured_height = TextLayout.measure(text, score_text_options)
         if type(measured_width) == "table" then
@@ -2250,7 +2204,7 @@ local function draw_scoreboard_for_player(player_id, rep, bots)
         pcall(games.draw_advanced_text, player_id, score_text, {
             text_id = text_id,
             x = math.floor(x + 0.5), y = math.floor(y + 0.5),
-            z = 101, font = "THICK", scale = Config.UI.SCORE_TEXT_SCALE,
+            z = 101, font = "THICK", scale = score_text_options.scale,
             r = r, g = g, b = b,
             opacity = 255, a = 255, color_mode = 0,
         })
@@ -2510,10 +2464,11 @@ end
 local function award_round_point(instance_id, kicker, defender, winner)
     local bots = State.instance_bots[instance_id]
     if not bots or bots.round_winner or bots.match_complete then return end
+    local points = bots.round_outcome and bots.round_outcome.points or 1
     if winner.slot == 1 then
-        bots.player_one_score = (bots.player_one_score or 0) + 1
+        bots.player_one_score = (bots.player_one_score or 0) + points
     else
-        bots.player_two_score = (bots.player_two_score or 0) + 1
+        bots.player_two_score = (bots.player_two_score or 0) + points
     end
     bots.round_winner = winner.role
     log("SCORE_FLOW: round point recorded; scoreboard waits for black transition instance="
@@ -2522,6 +2477,7 @@ local function award_round_point(instance_id, kicker, defender, winner)
         .. " defender_direction=" .. tostring(defender.direction_choice)
         .. " winner=" .. tostring(winner.role)
         .. " winner_slot=" .. tostring(winner.slot)
+        .. " points=" .. tostring(points)
         .. " player_one_score=" .. tostring(bots.player_one_score)
         .. " player_two_score=" .. tostring(bots.player_two_score))
 end
@@ -3508,16 +3464,24 @@ local function resolve_round_winner(instance_id)
             .. tostring(instance_id))
         return
     end
-    local winner = kicker.direction_choice == defender.direction_choice
-        and defender or kicker
-    local target_name = RESULT_TARGET_BY_DIRECTION[kicker.direction_choice]
+    local selected_powers = bots.round_powerups or {}
+    local outcome = Powerups.resolve(bots.power_rules, selected_powers.Kicker,
+        selected_powers.Defender, kicker.direction_choice, defender.direction_choice)
+    local winner = outcome.winner == "Defender" and defender or kicker
+    local target_name = RESULT_TARGET_BY_DIRECTION[outcome.kick_direction]
     local bomb_target = target_name and points[target_name]
     if not bomb_target then
         log("RESULT_FLOW: invalid kicker direction/target instance="
             .. tostring(instance_id) .. " direction=" .. tostring(kicker.direction_choice))
         return
     end
+    bots.round_outcome = outcome
     bots.result_animation_active = true
+    log("POWERUP_FLOW: round resolved instance=" .. tostring(instance_id)
+        .. " kicker=" .. outcome.kicker_power .. " defender=" .. outcome.defender_power
+        .. " selected=" .. outcome.chosen_kick .. "/" .. outcome.chosen_guard
+        .. " effective=" .. outcome.kick_direction .. "/" .. outcome.defender_direction
+        .. " winner=" .. outcome.winner .. " points=" .. outcome.points)
     log("RESULT_FLOW: starting result animation instance=" .. tostring(instance_id)
         .. " kicker_direction=" .. tostring(kicker.direction_choice)
         .. " defender_direction=" .. tostring(defender.direction_choice)
@@ -3564,10 +3528,10 @@ local function resolve_round_winner(instance_id)
 
             local defender_target_name = ({
                 Left = "Defender 1", Up = "Defender 2", Right = "Defender 3",
-            })[defender.direction_choice]
+            })[outcome.defender_direction]
             local defender_target = points[defender_target_name]
-            local defender_direction = defender.direction_choice == "Left" and "Left"
-                or (defender.direction_choice == "Right" and "Right" or "Up")
+            local defender_direction = outcome.defender_direction == "Left" and "Left"
+                or (outcome.defender_direction == "Right" and "Right" or "Up")
 
             if not defender_target then
                 log("RESULT_FLOW: defender target missing name="
@@ -3586,9 +3550,9 @@ local function resolve_round_winner(instance_id)
             end
 
             -- Determine jump animation and measure its MOVEMENT duration.
-            local jump_state = (defender.direction_choice == "Left"
+            local jump_state = (outcome.defender_direction == "Left"
                 and AnimationStates.FOOTBOMB_JUMP_LEFT)
-                or (defender.direction_choice == "Right"
+                or (outcome.defender_direction == "Right"
                     and AnimationStates.FOOTBOMB_JUMP_RIGHT)
                 or nil
             local jump_movement_duration = 0
@@ -3627,9 +3591,9 @@ local function resolve_round_winner(instance_id)
             local bomb_start = bots.bomb_bot.position
                 or read_bot_position(bots.bomb_bot) or points.Bomb
             local is_matching_jump = winner.role == "Defender"
-                and (defender.direction_choice == "Left" or defender.direction_choice == "Right")
+                and (outcome.defender_direction == "Left" or outcome.defender_direction == "Right")
             local is_center_catch = winner.role == "Defender"
-                and kicker.direction_choice == "Up" and defender.direction_choice == "Up"
+                and outcome.kick_direction == "Up" and outcome.defender_direction == "Up"
             local planned_start_position = {
                 x = tonumber(defender_start.x) or 0,
                 y = tonumber(defender_start.y) or 0,
@@ -3687,6 +3651,8 @@ local function resolve_round_winner(instance_id)
                 center_catch = is_center_catch,
                 catch_contact_ratio = Config.GAMEPLAY.RESULT_CATCH_JUMP_CONTACT_RATIO,
                 flight_duration = Config.GAMEPLAY.RESULT_FLIGHT_SECONDS,
+                fast_goal_duration = outcome.kicker_power == "power_kick"
+                    and winner.role == "Kicker" and Config.GAMEPLAY.POWER_KICK_FLIGHT_SECONDS or nil,
                 response_duration = Config.GAMEPLAY.RESULT_RESPONSE_SECONDS,
                 minimum_duration = 0.12,
             })
@@ -3707,8 +3673,8 @@ local function resolve_round_winner(instance_id)
                 and jump_movement_duration or response_plan.response_duration
             local shared_duration = response_plan.response_duration
             log("TIMING_PLAN: instance=" .. tostring(instance_id)
-                .. " kicker=" .. tostring(kicker.direction_choice)
-                .. " defender=" .. tostring(defender.direction_choice)
+                .. " kicker=" .. tostring(outcome.kick_direction)
+                .. " defender=" .. tostring(outcome.defender_direction)
                 .. " projected_distance=" .. tostring(response_plan.bomb_distance)
                 .. " bomb_speed=" .. tostring(bomb_speed)
                 .. " natural_bomb_duration=" .. tostring(response_plan.natural_bomb_duration)
@@ -3730,8 +3696,8 @@ local function resolve_round_winner(instance_id)
             -- not at the start of the defender's separate animation timeline.
             local function launch_ball_event()
                 round_events:emit(ROUND_EVENT.BOMB_LAUNCHED, {
-                    kicker_direction = kicker.direction_choice,
-                    defender_direction = defender.direction_choice,
+                    kicker_direction = outcome.kick_direction,
+                    defender_direction = outcome.defender_direction,
                 })
             end
 
@@ -3778,7 +3744,7 @@ local function resolve_round_winner(instance_id)
             -- flight. With a matched catch the new ball track lasts until the
             -- planned contact frame, rather than arriving before the jump is
             -- visible on the client.
-            if defender.direction_choice == "Left" or defender.direction_choice == "Right" then
+            if outcome.defender_direction == "Left" or outcome.defender_direction == "Right" then
                 async(function()
                     if response_plan.defender_delay > 0 then
                         await(Async.sleep(response_plan.defender_delay))
@@ -3837,7 +3803,7 @@ local function resolve_round_winner(instance_id)
                 end)
             else
                 async(function()
-                    if defender.direction_choice == "Up" then
+                    if outcome.defender_direction == "Up" then
                         role_events.defender:emit("assert_ready")
                     end
                     launch_ball_event()
@@ -3887,7 +3853,7 @@ local function resolve_round_winner(instance_id)
 
             -- With the END states now authored, Left/Right jump conclusions
             -- hold the authored landing pose; Up still holds READY_DEFENSE.
-            role_events.defender:emit("assert_hold", defender.direction_choice)
+            role_events.defender:emit("assert_hold", outcome.defender_direction)
             role_events.kicker:emit("assert_idle_u")
             round_events:emit(ROUND_EVENT.DEFENDER_HOLD_STARTED, {})
 
@@ -3957,6 +3923,18 @@ local function resolve_round_winner(instance_id)
             round_events:emit(ROUND_EVENT.ROUND_CAMERA_FADED, {})
 
             update_scoreboard(instance_id)
+            if bots.power_rules.powerups_enabled then
+                local kick_name = Powerups.get("Kicker", outcome.kicker_power).name
+                local guard_name = Powerups.get("Defender", outcome.defender_power).name
+                for _, entry in ipairs(humans) do
+                    if representation_is_current(entry.player_id, entry.rep) then
+                        draw_selector_label(entry.player_id, entry.rep.skin_text_id,
+                            kick_name .. " / " .. guard_name, 1.5, 5)
+                        draw_selector_label(entry.player_id, entry.rep.back_prompt_text_id,
+                            outcome.winner .. " +" .. outcome.points, 1.5, 0, true)
+                    end
+                end
+            end
             log("SCORE_FLOW: scoreboard updated during black transition instance="
                 .. tostring(instance_id)
                 .. " player_one_score=" .. tostring(bots.player_one_score or 0)
@@ -4043,13 +4021,15 @@ local function finish_direction_selection_if_ready(instance_id)
     end
     if #humans == 0 then return end
     for slot, bot in ipairs(bots) do
-        if not human_slots[slot] then
+        if bot.is_npc then
             bot.direction_choice = draw_npc_direction(bot)
             log("DIRECTION_FLOW: server chose NPC direction instance="
                 .. tostring(instance_id) .. " slot=" .. tostring(slot)
                 .. " role=" .. tostring(bot.role)
                 .. " direction=" .. tostring(bot.direction_choice)
                 .. " bag_remaining=" .. tostring(#(bot._direction_bag or {})))
+        elseif not human_slots[slot] then
+            return -- departure handling owns teardown; never AI-fill a human slot
         end
     end
     bots.directions_resolved = true
@@ -4090,6 +4070,11 @@ local function start_direction_selection(instance_id, human_reps)
             rep.confirming = false
             show_direction_selector_ui(player_id, rep)
             draw_confirm_prompt(player_id, rep.confirm_prompt_text_id, nil, true)
+            if bots.power_rules.powerups_enabled then
+                local role = bots[rep.slot].role
+                local power = Powerups.get(role, bots.round_powerups[role])
+                draw_selector_label(player_id, rep.skin_text_id, power.name, 1.5, 5)
+            end
             SelectorInput.activate(rep, "direction")
             log("DIRECTION_FLOW: selection prompt ready player="
                 .. tostring(player_id) .. " role=" .. tostring(bots[rep.slot].role)
@@ -4098,6 +4083,79 @@ local function start_direction_selection(instance_id, human_reps)
     end
     log("DIRECTION_FLOW: started direction selection instance=" .. tostring(instance_id)
         .. " human_count=" .. tostring(#human_reps))
+end
+
+-- Open every human menu before awaiting any of them. Only after all choices
+-- are locked may the new bomb size be revealed or the direction phase begin.
+local function choose_round_powerups(instance_id, humans)
+    local bots = State.instance_bots[instance_id]
+    if not bots then return false end
+    local round = bots.round_number
+    bots.round_powerups = nil
+    bots.round_outcome = nil
+    local function current()
+        if State.instance_bots[instance_id] ~= bots or bots.round_number ~= round
+            or bots.returning_players or bots.match_complete then return false end
+        for _, entry in ipairs(humans) do
+            if not representation_is_current(entry.player_id, entry.rep) then return false end
+        end
+        return #humans > 0
+    end
+    if not current() then return false end
+    for _, entry in ipairs(humans) do
+        hide_selector_ui(entry.player_id, entry.rep)
+    end
+    if not bots.power_rules.powerups_enabled then
+        bots.round_powerups = {Kicker=Powerups.standard("Kicker"), Defender=Powerups.standard("Defender")}
+        return true
+    end
+    hide_scoreboard_for_instance(instance_id)
+    local selected, pending, human_slots = {}, {}, {}
+    for _, entry in ipairs(humans) do
+        local rep, player_id = entry.rep, entry.player_id
+        local bot = bots[rep.slot]
+        if not bot or bot.is_npc or human_slots[rep.slot] then return false end
+        human_slots[rep.slot] = true
+        local role = bot.role
+        local offers = Powerups.offer(role)
+        -- Keep the match's PlayerControl session; only the child acquires
+        -- temporary UI focus. The usual guard prevents held A from selecting.
+        SelectorInput.deactivate(rep)
+        local promise = SelectorInput.choose_powerup(player_id, rep, role,
+            Powerups.menu_rows(offers, bots.power_rules))
+        if not promise then return false end
+        pending[#pending+1] = {
+            role=role, offers=offers, promise=promise,
+            on_choice=function(choice)
+                if current() then
+                    -- Only this player sees their own locked choice.
+                    pcall(draw_selector_label, player_id, rep.confirm_prompt_text_id,
+                        Powerups.get(role, choice).name .. " - Waiting", 1.5, 5)
+                end
+            end,
+        }
+    end
+    for slot, bot in ipairs(bots) do
+        if bot.is_npc then
+            -- Always choose for this NPC's current role before awaiting the
+            -- human. No client prompt or dependency on their selection.
+            selected[bot.role] = Powerups.choose_npc(bot.role)
+            log("POWERUP_FLOW: NPC selected instance=" .. tostring(instance_id)
+                .. " round=" .. tostring(round) .. " role=" .. tostring(bot.role)
+                .. " choice=" .. tostring(selected[bot.role]))
+        elseif not human_slots[slot] then
+            -- A missing human player must not silently turn into an NPC.
+            return false
+        end
+    end
+    local ready = await(Powerups.collect_choices(pending, selected, current))
+    if not ready then return false end
+    if not current() or not selected.Kicker or not selected.Defender then return false end
+    for _, entry in ipairs(humans) do
+        hide_selector_ui(entry.player_id, entry.rep)
+    end
+    bots.round_powerups = selected
+    return true
 end
 
 begin_next_round = function(instance_id)
@@ -4152,6 +4210,12 @@ begin_next_round = function(instance_id)
         .. " round=" .. tostring(bots.round_number)
         .. " player_one_role=" .. tostring(bots[1] and bots[1].role)
         .. " player_two_role=" .. tostring(bots[2] and bots[2].role))
+    if not choose_round_powerups(instance_id, humans) then
+        if State.instance_bots[instance_id] == bots and not bots.returning_players then
+            complete_match_and_return(instance_id)
+        end
+        return
+    end
     local positioned = position_bots_for_round(instance_id)
     log("ROUND_SETUP: next-round bot positioning instance="
         .. tostring(instance_id) .. " success=" .. tostring(positioned))
@@ -4227,6 +4291,10 @@ local function confirm_direction_selection(player_id, rep)
             rep.direction_selection_active = true
             show_direction_selector_ui(player_id, rep)
             draw_confirm_prompt(player_id, rep.confirm_prompt_text_id, nil, true)
+            if bots.power_rules.powerups_enabled then
+                local power = Powerups.get(role, bots.round_powerups[role])
+                draw_selector_label(player_id, rep.skin_text_id, power.name, 1.5, 5)
+            end
             SelectorInput.activate(rep, "direction")
         end
     end)
@@ -4245,6 +4313,7 @@ local function try_begin_match(instance_id)
     if #human_reps == 0 then return end
     if bots.match_started then return end
     bots.match_started = true
+    bots.round_number = 1
     local kicker_slot = math.random(1, 2)
     local role_1 = kicker_slot == 1 and "Kicker" or "Defender"
     local role_2 = kicker_slot == 2 and "Kicker" or "Defender"
@@ -4259,6 +4328,9 @@ local function try_begin_match(instance_id)
                 host_id = record.host_id,
                 player_ids = record.player_ids,
                 points_to_win = bots.points_to_win,
+                powerups_enabled = bots.power_rules.powerups_enabled,
+                small_bomb_points = bots.power_rules.small_bomb_points,
+                big_bomb_points = bots.power_rules.big_bomb_points,
                 player_one_role = bots[1].role,
                 player_two_role = bots[2].role,
             })
@@ -4294,6 +4366,12 @@ local function try_begin_match(instance_id)
                 if State.instance_bots[instance_id] ~= bots or bots.returning_players or bots.match_complete then return end
                 log("ROUND_SETUP: moving both bots to their assigned positions instance="
                     .. tostring(instance_id))
+                if not choose_round_powerups(instance_id, human_reps) then
+                    if State.instance_bots[instance_id] == bots and not bots.returning_players then
+                        complete_match_and_return(instance_id)
+                    end
+                    return
+                end
                 local positioned = position_bots_for_round(instance_id)
                 log("ROUND_SETUP: bot positioning calls complete instance="
                     .. tostring(instance_id) .. " success=" .. tostring(positioned))
@@ -4457,7 +4535,9 @@ local function explain_footbomb(player_id, area_id, npc)
         "Welcome to FootBomb! Two Navis take turns as Kicker and Defender.",
         "Both choose Left, Up, or Right. If the Defender guesses the Kicker's direction, the Defender scores. Otherwise, the Kicker scores.",
         "The first side to reach the winning score wins. With Grace on, the trailing side gets a final chance; a tie keeps the match going.",
-        "The host chooses the winning score and whether Grace is enabled before the match begins. Have fun!",
+        "If Power-Ups are enabled, each round begins with three random choices for your role. Pick one before choosing a direction.",
+        "Big Bomb increases the points at stake. Power Kick beats a correctly guessed direction unless the Defender chose Power Guard.",
+        "The host can set the winning score, Grace, Power-Ups, and the points for both bomb sizes. Have fun!",
     }
     for _, message in ipairs(messages) do
         if not referee_interaction_current(player_id, area_id) then return end
