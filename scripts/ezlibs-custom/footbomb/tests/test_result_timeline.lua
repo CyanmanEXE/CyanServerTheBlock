@@ -42,7 +42,8 @@ for _,kick in ipairs({'Left','Up','Right'}) do
             catch_minimum_duration=0.70,catch_contact_ratio=0.70,
         })
         assert(candidate.bomb_duration>0)
-        assert(candidate.bomb_duration+1e-8>=candidate.natural_bomb_duration)
+        near(candidate.bomb_duration,.70)
+        near(candidate.response_duration,1.1)
         near(candidate.bomb_delay,0) -- no fast burst after a long launch pause
         if matching then
             near(candidate.contact_elapsed,0.70)
@@ -55,7 +56,7 @@ for _,kick in ipairs({'Left','Up','Right'}) do
             assert(candidate.bomb_duration>=0.70)
             near(candidate.defender_delay,0)
         else
-            near(candidate.bomb_duration,candidate.natural_bomb_duration)
+            near(candidate.bomb_duration,.70)
             near(candidate.defender_delay,0)
         end
         count=count+1
@@ -74,8 +75,8 @@ local long=plan({bomb_start=P(0,0),catch_target=P(15,15),bomb_target=P(9,9),
     bomb_speed=3,matching_jump=true,jump_movement_duration=1,
     jump_animation_duration=1.1,catch_minimum_duration=.70,catch_contact_ratio=.70})
 assert(long.natural_bomb_duration>.70)
-near(long.bomb_duration,long.natural_bomb_duration)
-assert(long.defender_delay>0)
+near(long.bomb_duration,.70)
+near(long.defender_delay,0)
 near(long.contact_time,long.defender_delay+.70)
 -- Center catch must have a visible flight despite lacking a jump animation.
 local center=plan({bomb_start=P(0,0),catch_target=P(.01,.01),bomb_target=P(5,5),
@@ -86,7 +87,7 @@ local fallback=plan({bomb_start=P(0,0),bomb_target=P(5,5),
     bomb_speed=9,matching_jump=true,jump_movement_duration=1,
     jump_animation_duration=1.1})
 assert(not fallback.matching_jump and fallback.bomb_destination.x==5)
-near(fallback.bomb_duration,fallback.natural_bomb_duration)
+near(fallback.bomb_duration,.70)
 -- Frame clock and follower sampling unchanged.
 local state={framelist={{duration=.1},{duration=.2},{duration=.5},{duration=.2},{duration=.1}}}
 local timing=Timeline.state_timing(state)
@@ -102,4 +103,4 @@ local _,overrides=main_source:gsub('nil, response_plan%.bomb_duration','')
 assert(overrides==2,'planned flight duration not forwarded for both ball tracks')
 assert(main_source:find('ResultTimeline.catch_contact_elapsed',1,true),
     'world-space catch point must be sampled using the planner contact ratio')
-print('PASS: projected motion, 9 directions, matching/center catch windows, no acceleration, fallback, frame clock, runtime integration')
+print('PASS: projected motion, 9 directions, matching/center catch windows, common flight clock, fallback, frame clock, runtime integration')

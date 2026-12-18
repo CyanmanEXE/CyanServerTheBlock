@@ -1,4 +1,4 @@
-> **Current catch timing:** matching Left/Left and Right/Right catches use `RESULT_CATCH_JUMP_CONTACT_RATIO` (default 0.70 of jump movement) and `RESULT_CATCH_MIN_FLIGHT_SECONDS` (default 0.70s). Up/Up uses the same minimum flight. See [TIMING.md](TIMING.md). Earlier descriptions of midpoint/instant center catches are historical.
+> **Current result timing:** all shots share the flight and response clocks described in [TIMING.md](TIMING.md).
 
 # FootBomb animation parser versioning
 

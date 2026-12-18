@@ -90,11 +90,7 @@ function ResultTimeline.catch_contact_elapsed(jump_movement_duration, ratio)
     return duration * ratio, ratio
 end
 
--- Plan ONE launch. A successful catch has a readable minimum ball-flight
--- window. A short natural flight is stretched (never sped up) to that window,
--- and jumping catches meet the same authored Ball point at the chosen contact
--- fraction. For unusually long flights, the defender may launch later rather
--- than accelerating the ball. Misses always retain their natural speed.
+-- Plan one outcome-independent flight window and authored jump contact.
 function ResultTimeline.plan_response(options)
     options = options or {}
     local matching = options.matching_jump == true and type(options.catch_target) == "table"
@@ -107,35 +103,29 @@ function ResultTimeline.plan_response(options)
     )
     if not bomb_duration then return nil, distance_or_error end
     local natural_bomb_duration = bomb_duration
-    local catch_minimum = math.max(minimum,
-        tonumber(options.catch_minimum_duration) or 0.70)
+    local flight = math.max(minimum, tonumber(options.flight_duration) or 0.70)
     local jump_movement = math.max(0, tonumber(options.jump_movement_duration) or 0)
     local jump_animation = math.max(jump_movement,
         tonumber(options.jump_animation_duration) or jump_movement)
-    local contact_elapsed, contact_ratio, bomb_delay, defender_delay = 0, nil, 0, 0
-    if matching then
-        if jump_movement <= 0 then return nil, "matching jump missing movement duration" end
-        contact_elapsed, contact_ratio = ResultTimeline.catch_contact_elapsed(
-            jump_movement, options.catch_contact_ratio)
-        -- Most shots are so short that their natural duration is below the
-        -- midpoint of the jump. Stretch the movement itself, not a pre-launch
-        -- pause followed by a nearly instantaneous catch.
-        bomb_duration = math.max(bomb_duration, catch_minimum, contact_elapsed)
-        defender_delay = math.max(0, bomb_duration - contact_elapsed)
-    elseif center then
-        -- Up/Up has no jump but should not instantly switch to caught.
-        bomb_duration = math.max(bomb_duration, catch_minimum)
-    end
-    local contact_time = bomb_delay + bomb_duration
+    local contact_elapsed, contact_ratio = ResultTimeline.catch_contact_elapsed(
+        jump_movement, options.catch_contact_ratio)
+    -- Identical timing for catches and misses with the same defender animation.
+    -- Extend only for unusually long authored contact clocks, not shot outcome.
+    bomb_duration = math.max(flight, contact_elapsed)
+    local bomb_delay = 0
+    local defender_delay = math.max(0, bomb_duration - contact_elapsed)
+    if jump_movement == 0 then defender_delay = 0 end
+    local contact_time = bomb_duration
     local defender_end = defender_delay + jump_animation
     local ball_end = matching and (contact_time + jump_animation - contact_elapsed)
         or contact_time
-    local response_duration = math.max(minimum, defender_end, ball_end)
+    local response_duration = math.max(minimum, tonumber(options.response_duration) or 1.1,
+        defender_end, ball_end)
     return {
         bomb_destination = destination,
         bomb_duration = bomb_duration,
         natural_bomb_duration = natural_bomb_duration,
-        catch_minimum_duration = (matching or center) and catch_minimum or nil,
+        flight_duration = flight,
         bomb_distance = distance_or_error,
         bomb_delay = bomb_delay,
         defender_delay = defender_delay,

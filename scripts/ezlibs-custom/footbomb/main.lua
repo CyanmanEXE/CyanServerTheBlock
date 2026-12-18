@@ -2379,7 +2379,6 @@ local function move_bot_smoothly(bot, target, speed, phase, animation_state, dur
             .. tostring(bot.id) .. " phase=" .. tostring(phase))
         return false
     end
-    animation_state = animation_state or bot.animation_state
     local sx, sy, sz = tonumber(start.x) or 0, tonumber(start.y) or 0, tonumber(start.z) or 0
     local tx, ty, tz = tonumber(target.x) or sx, tonumber(target.y) or sy, tonumber(target.z) or sz
     local tile_width, tile_height = result_tile_dimensions(bot)
@@ -2390,8 +2389,7 @@ local function move_bot_smoothly(bot, target, speed, phase, animation_state, dur
         tile_width, tile_height, 0.12
     )
     if not natural_duration then return false end
-    -- Duration overrides are supported for other existing callers, but the
-    -- FootBomb response planner never overrides the ball's natural speed.
+    -- Explicit response clocks override geometric travel estimates.
     local duration = math.max(0.12, tonumber(duration_override) or natural_duration)
     local keyframes = {
         {
@@ -3634,9 +3632,7 @@ local function resolve_round_winner(instance_id)
             end
 
             -- One deterministic response plan for ALL nine direction pairs.
-            -- Plan exact contact coordinates once. On catches, a short natural
-            -- flight is deliberately stretched to the contact animation frame;
-            -- misses use normal projected speed. Never silently accelerate.
+            -- Plan exact contact coordinates once using a common flight clock.
             local bomb_speed = math.max(0.01,
                 tonumber(Config.GAMEPLAY.RESULT_BOMB_MOVE_SPEED) or 9)
             local bomb_start = bots.bomb_bot.position
@@ -3701,7 +3697,8 @@ local function resolve_round_winner(instance_id)
                 matching_jump = is_matching_jump,
                 center_catch = is_center_catch,
                 catch_contact_ratio = Config.GAMEPLAY.RESULT_CATCH_JUMP_CONTACT_RATIO,
-                catch_minimum_duration = Config.GAMEPLAY.RESULT_CATCH_MIN_FLIGHT_SECONDS,
+                flight_duration = Config.GAMEPLAY.RESULT_FLIGHT_SECONDS,
+                response_duration = Config.GAMEPLAY.RESULT_RESPONSE_SECONDS,
                 minimum_duration = 0.12,
             })
             if not response_plan then
@@ -3727,7 +3724,7 @@ local function resolve_round_winner(instance_id)
                 .. " bomb_speed=" .. tostring(bomb_speed)
                 .. " natural_bomb_duration=" .. tostring(response_plan.natural_bomb_duration)
                 .. " bomb_duration=" .. tostring(response_plan.bomb_duration)
-                .. " catch_minimum_duration=" .. tostring(response_plan.catch_minimum_duration)
+                .. " flight_duration=" .. tostring(response_plan.flight_duration)
                 .. " contact_ratio=" .. tostring(response_plan.contact_ratio)
                 .. " bomb_delay=" .. tostring(response_plan.bomb_delay)
                 .. " defender_delay=" .. tostring(response_plan.defender_delay)
@@ -3805,13 +3802,18 @@ local function resolve_round_winner(instance_id)
                         jump_final_frame_start > 0 and jump_final_frame_start
                             or defender_move_duration
                     ))
+                    local remaining = shared_duration - response_plan.defender_end
+                    if remaining > 0 then await(Async.sleep(remaining)) end
                     mark_response_actor_done("defender", defender_ok)
                 end)
             else
                 defender.position = {
                     x = defender_target.x, y = defender_target.y, z = defender_target.z
                 }
-                mark_response_actor_done("defender", true)
+                async(function()
+                    await(Async.sleep(shared_duration))
+                    mark_response_actor_done("defender", true)
+                end)
             end
 
 

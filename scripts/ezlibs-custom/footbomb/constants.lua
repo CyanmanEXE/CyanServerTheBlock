@@ -126,10 +126,9 @@ local constants = {
         RESULT_KICKER_WALK_UR_SPEED = 3,
         RESULT_KICKER_WALK_U_SPEED = 3,
         RESULT_BOMB_MOVE_SPEED = 9,
-        -- Successful catches use a readable contact window. A fast natural
-        -- flight must not snap to a defender's hand before the jump has visibly
-        -- progressed. Misses still use RESULT_BOMB_MOVE_SPEED unchanged.
-        RESULT_CATCH_MIN_FLIGHT_SECONDS = 0.70,
+        -- Common flight and response clocks for all directions and outcomes.
+        RESULT_FLIGHT_SECONDS = 0.70,
+        RESULT_RESPONSE_SECONDS = 1.10,
         -- Contact within the authored Left/Right jump movement interval. This
         -- is also used to sample the exact matching Ball attachment point.
         RESULT_CATCH_JUMP_CONTACT_RATIO = 0.70,
