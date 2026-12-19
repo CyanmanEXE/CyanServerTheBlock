@@ -19,7 +19,7 @@
 | 163 | `ezemail.resend_all(player_id)` |
 | 225 | `ezemail.send_once(player_id, mail, opts)` |
 | 271 | `ezemail.send_temp(player_id, mail, opts)` |
-| 293 | `ezemail.send_test_email(player_id, delay_seconds)` |
+| 297 | `ezemail.send_test_email(player_id, delay_seconds)` |
 
 ## 🔗 Dependencies and runtime integration
 
@@ -29,4 +29,8 @@ Net event subscriptions: `player_join`, `email_read`
 
 Net API references: `get_player_mugshot`, `message_player`, `on`, `provide_asset_for_player`, `ring_player_hud`, `send_player_email`
 
-> Static source scan: 346 lines, SHA-256 prefix `784e161fde19bc50`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 350 lines, SHA-256 prefix `e3340301066fd3e7`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+
+## Temporary email dispatch
+
+`send_temp(player_id, mail, opts)` returns true when the native session mail send succeeds, false if it fails or is unavailable. It does not persist the email. The deployment announcement bridge uses `notify=false` to avoid opening a textbox during a battle or owned menu.

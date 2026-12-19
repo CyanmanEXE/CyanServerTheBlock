@@ -34,3 +34,4 @@ Net API references: `on`
 |---|---|
 | `announcements_feed` | [Open](announcements_feed/index.md) |
 | `ezannounce` | [Open](ezannounce/index.md) |
+| Deployment announcements | [Open](deployment_notice/index.md) |

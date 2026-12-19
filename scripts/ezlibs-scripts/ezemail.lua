@@ -270,12 +270,15 @@ end
 -- Still supports notify timing (ring -> wait -> message).
 function ezemail.send_temp(player_id, mail, opts)
     opts = opts or {}
-    if not mail or not mail.id then return end
-    if not Net.send_player_email then return end
+    if not mail or not mail.id or not Net.send_player_email then return false end
 
-    pcall(function()
+    local ok, result = pcall(function()
         _preload_email_assets(player_id, mail)
-        Net.send_player_email(player_id, mail)
+        return Net.send_player_email(player_id, mail)
+    end)
+    if not ok or result == false then return false end
+    -- Mail dispatch succeeded, even if a separate event listener fails.
+    pcall(function()
         ezbus:emit("email_sent", {
             player_id = player_id,
             email_id = mail.id,
@@ -288,6 +291,7 @@ function ezemail.send_temp(player_id, mail, opts)
         local delay = opts.notify_delay or NEW_MAIL_MESSAGE_DELAY
         _notify_new_mail(player_id, msg, delay)
     end
+    return true
 end
 
 function ezemail.send_test_email(player_id, delay_seconds)

@@ -2381,7 +2381,7 @@ _notify_new_mail(player_id, msg, delay_seconds) — rings the player HUD (Net.ri
 | --- | --- | --- | --- |
 | `ezemail.resend_all(player_id)` | player_id | — | Prunes tombstoned mails from memory. Re‑sends every stored mail to the current session, marking them read = true (both in memory and in the copy sent). |
 | `ezemail.send_once(player_id, mail, opts)` | mail: table, opts: table? | — | Persists + sends if new. Only notifies the first time. opts = {notify=bool, notify_message=string, notify_delay=number, notify_use_player_mug=bool} (last is unused). |
-| `ezemail.send_temp(player_id, mail, opts)` | mail: table, opts: table? | — | Sends without persisting. Notifies when opts.notify ~= false. |
+| `ezemail.send_temp(player_id, mail, opts)` | mail: table, opts: table? | boolean | True when native mail dispatch succeeds; false on failure. Sends without persisting. Notifies when opts.notify ~= false. |
 | `ezemail.send_test_email(player_id, delay_seconds)` |  | — | Builds a test mail with id "EZTEST_<safe_secret>_<os.time()>", title "Test", from "MailSys", body with the delay, mug paths for denpa-warp-sf2.png / mug.animation. Sends via send_temp. |
 
 opts keys (both send_once and send_temp):
@@ -2408,7 +2408,7 @@ Notify only when first_time and opts.notify ~= false.
 
 ### send_temp semantics
 
-Always sends (no memory persistence).
+Attempts native session dispatch (no memory persistence). Returns true on accepted dispatch or false if unavailable/failing.
 
 Emits ezbus:emit("email_sent", {player_id, email_id, persistent=false}).
 
@@ -2514,6 +2514,7 @@ _reload_feed() — clears package.loaded[FEED_MODULE], re‑requires it, compare
 | `ezannounce.send_missing(player_id)` | player_id | — | Loads feed; builds a tombstone set; finds every feed entry that (a) is not tombstoned, (b) passes _is_active, (c) has not been sent to this player yet. Sorts pending entries by priority desc, then starts_at desc. Sends each via ezemail.send_once, but only the first entry triggers a notify. Emits ezbus:emit("announcement_sent", {player_id, announcement_id}) for each entry. |
 | `ezannounce.broadcast_missing_to_online()` | — | — | Iterates _online and calls send_missing(pid). |
 | `ezannounce.start_watch(interval)` | number? (default 10) | — | Starts a polling loop that reloads the feed and broadcasts to online players when it changes. Idempotent (_watch_started). |
+| `ezannounce.start_deployment_watch()` | — | — | Starts the independent [planned server update notice bridge](ezannounce/deployment_notice/index.md). Sends temporary maintenance email and acknowledges the deployment monitor only after successful dispatch to current online players. |
 
 ### Tombstone support
 

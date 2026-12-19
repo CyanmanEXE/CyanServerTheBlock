@@ -196,4 +196,12 @@ end
 
 ezannounce.start_watch()
 
+-- The systemd repo monitor publishes a bounded data-only runtime notice.
+-- Separate from the authored, persistent announcement feed.
+local deployment_notice = require('scripts/ezlibs-scripts/ezannounce/deployment_notice')
+ezannounce.start_deployment_watch = function()
+  deployment_notice.start(ezemail, ezbus)
+end
+ezannounce.start_deployment_watch()
+
 return ezannounce
