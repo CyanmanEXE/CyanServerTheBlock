@@ -123,6 +123,7 @@ Every value above is present in the actual map. Replace only the referenced IDs 
 | `OW Attack Damage`, `OW Damage Multiplier`, `OW Defense Multiplier` | Optional | Positive numbers override relevant overworld statistics |
 | `Battle Attack Multiplier`, `Battle Defense Multiplier` | Optional | Positive numbers override battle modifiers |
 | `AI Type` | Optional | `Auto` or one of the schema's enemy AI profiles; the runtime validator currently lists fewer enum values than the Tiled editor, so check the validator for the chosen type |
+| `OW Movement Style` | Optional | Auto (inherit), Warp (blur/snap), Smooth (interpolate); defaults to the template style. Applies to AI and commanded movement. |
 | `OW Attack Shape`, `OW Attack Range`, `OW Movement Mode`, `OW Movement Tiles` | Optional | Override a template's own attack/movement profile; `OW Movement Tiles=0` explicitly allows no movement |
 | `OW Telegraph Seconds`, `OW Windup Seconds`, `OW Step Seconds` | Optional | Positive numbers override action timing |
 | `Heal Percent Per Turn`, `Heal Flat Per Turn` | Optional | `-1` is inherit; `0` is explicitly disabled; boss default percentage is `10` if no value resolves |

@@ -14,7 +14,6 @@
 | 135 | `tile_step(value)` |
 | 146 | `Selector.return_destination_for_npc(npc, area_id)` |
 | 181 | `Selector.register(plugin)` |
-| 187 | `action(npc, player_id, dialogue, relay_object)` |
 
 ## 🔗 Dependencies and runtime integration
 
@@ -24,4 +23,4 @@ No literal Net event subscriptions detected.
 
 Net API references: `get_area_name`, `get_object_by_id`, `get_player_area`, `is_player`, `list_areas`, `list_objects`
 
-> Static source scan: 263 lines, SHA-256 prefix `010b3ec1d015bb1d`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 264 lines, SHA-256 prefix `2a137ec88560112d`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

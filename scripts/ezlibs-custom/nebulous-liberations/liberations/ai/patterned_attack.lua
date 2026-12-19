@@ -1,3 +1,4 @@
+local Actor = require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemy_actor")
 -- Data-driven Liberation OW attack runner. Uses existing Net, Async, Selection,
 -- EnemyHelpers and GuardInterception APIs; no battle mod hooks are changed.
 -- Shapes are relative to UP_RIGHT and rotated by Selection itself.
@@ -158,37 +159,30 @@ local function animate_enemy(enemy, state, direction)
     local suffix=DIR[direction] and DIR[direction].suffix
     if not suffix or not enemy.id then return end
     local animation=state.."_"..suffix
-    Net.animate_bot(enemy.id,animation)
+    Actor.animate(enemy, animation)
 end
 
-function Attack.take_turn(enemy)
+function Attack.take_turn(enemy, plan)
     local co=coroutine.create(function()
         if not enemy or not enemy.id or not enemy.instance then return end
         local profile=enemy.attack_profile
         if type(profile)~="table" then return end
         local stages=expanded_stages(profile)
         if #stages==0 then return end
-        local chosen=Attack.choose_plan(enemy,profile,stages)
+        local chosen=plan and {x=enemy.x,y=enemy.y,direction=plan.direction}
+            or Attack.choose_plan(enemy,profile,stages)
         -- No hittable player = no attack (as requested for Mettaurs too).
         if not chosen then return end
         if chosen.x~=enemy.x or chosen.y~=enemy.y then
-            -- Patterned enemies slide across the OW with existing X/Y
-            -- keyframes rather than the legacy disappear/transfer warp.
-            if type(EnemyHelpers.move_smooth) == "function" then
-                Async.await(EnemyHelpers.move_smooth(enemy.instance,enemy,
-                    chosen.x,chosen.y,enemy.z,chosen.direction))
-            else
-                print("[NL_AI][MOVE_SMOOTH_UNAVAILABLE]", tostring(enemy.template_name))
-                return
-            end
+            Async.await(EnemyHelpers.reposition(enemy.instance,enemy,
+                chosen.x,chosen.y,enemy.z,chosen.direction))
             if chosen.x ~= enemy.x or chosen.y ~= enemy.y then
-                -- A failed keyframe must not turn into a distant invisible hit.
-                print("[NL_AI][SMOOTH_MOVE_NOT_COMPLETED]", tostring(enemy.template_name))
+                -- A failed move must not turn into a distant invisible hit.
                 return
             end
         end
         enemy.direction=chosen.direction
-        Net.set_bot_direction(enemy.id,chosen.direction)
+        Actor.face(enemy, chosen.direction)
         -- Telegraph shape may be larger than the impact shape.
         local telegraph=profile.telegraph or stages[1]
         set_stage(enemy,telegraph,chosen.direction)

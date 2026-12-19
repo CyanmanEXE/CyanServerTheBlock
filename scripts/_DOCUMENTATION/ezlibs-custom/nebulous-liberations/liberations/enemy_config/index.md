@@ -23,8 +23,8 @@
 | 121 | `text(value)` |
 | 122 | `bot_text(key)` |
 | 123 | `enc_text(key)` |
-| 181 | `Config.apply(enemy, cfg)` |
-| 206 | `clone(value)` |
+| 193 | `Config.apply(enemy, cfg)` |
+| 219 | `clone(value)` |
 
 ## 🔗 Dependencies and runtime integration
 
@@ -34,4 +34,4 @@ No literal Net event subscriptions detected.
 
 Net API references: `get_object_by_id`, `list_objects`
 
-> Static source scan: 248 lines, SHA-256 prefix `229d7f927e5e6446`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 261 lines, SHA-256 prefix `4164bb60dbcaf235`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

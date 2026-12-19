@@ -1,0 +1,209 @@
+-- Offline regression for the human boss and command preview rules.
+local prefix="scripts/ezlibs-custom/nebulous-liberations/liberations/"
+local function mock(name,value) package.preload[name]=function() return value end end
+local states={B={max=1000,hp=900},P={max=500,hp=400},Q={max=500,hp=500}}
+local players={B=true,P=true,Q=true}
+local bots={M=true,X=true}
+local writes,dispatches,centers,bot_ops=0,0,0,0
+local coords={B={x=2.5,y=2.5,z=0}}
+Net={
+    is_player=function(id) return players[id]==true end,
+    get_player_area=function() return "arena" end,
+    is_player_battling=function() return false end,
+    is_bot=function(id) return bots[id]==true end,
+    get_tile=function(_,x,y,z) return {gid=(z==0 and x>=0 and x<=5 and y>=0 and y<=5) and 1 or 0} end,
+    animate_bot=function() bot_ops=bot_ops+1 end,
+    set_bot_direction=function() bot_ops=bot_ops+1 end,
+    get_bot_direction=function() return "Up Right" end,
+    animate_player=function() end,
+    get_player_position=function(id) return coords[id] end,
+    animate_player_properties=function(id,f)
+        assert(id=="B");local p=f[1].properties
+        coords[id]={x=p[1].value,y=p[2].value,z=p[3].value};centers=centers+1
+    end,
+}
+Async={}
+function Async.create_promise(executor)
+    local done,value,list=false,nil,{}
+    local p={and_then=function(f) assert(type(f)=="function");if done then f(value) else list[#list+1]=f end end}
+    executor(function(v) assert(not done);done,value=true,v;for _,f in ipairs(list) do f(v) end end)
+    return p
+end
+function Async.await(p)
+    local done,value=false,nil
+    local co=coroutine.running()
+    p.and_then(function(v) value=v;if not done then done=true else assert(coroutine.resume(co,v)) end end)
+    if done then return value end
+    done=true;return coroutine.yield()
+end
+function Async.sleep() return Async.create_promise(function(r) r(true) end) end
+local memory={
+    get_effective_player_health=function(id) return states[id].max,states[id].hp end,
+    set_player_health_state=function(id,max,current,persist)
+        assert(persist==false,"versus HP must be temporary")
+        assert(players[id]);writes=writes+1;states[id]={max=max,hp=current};return true
+    end
+}
+mock("scripts/ezlibs-scripts/ezmemory",memory)
+mock(prefix.."hp_indicators",{update_enemy_hp=function() end,update_player_hp=function() end})
+mock("scripts/player-interface/main",{acquire_capture=function() end,release_capture=function() end})
+local function wrapper(id,x,y)
+    return {id=id,x=x,y=y,z=0,is_battling=function(self) return self.resolve_battle~=nil end}
+end
+local attacker,boss=wrapper("P",2.5,.5),wrapper("B",2.5,2.5)
+local lobby={
+    can_start_battles=function(ids,session) assert(ids[1]=="P" and ids[2]=="B" and session.lobby_id=="L");return true end,
+    initiate_pvp=function(a,b,opts)
+        assert(a=="P" and b=="B" and opts.native and opts.session.activity=="nebulous-liberations")
+        assert(attacker.resolve_battle and boss.resolve_battle,"reserve both before dispatch")
+        assert(opts.prepare())
+        dispatches=dispatches+1
+        return true
+    end
+}
+mock("scripts/activityAPI/lobby",lobby)
+local V=require(prefix.."versus_battle")
+local Actor=require(prefix.."enemy_actor")
+local Direction=require("scripts/libs/direction")
+local S=require(prefix.."selection")
+-- Selection collision and preview geometry have identical coordinates for
+-- asymmetric patterns in every supported orientation.
+for _,direction in ipairs({Direction.UP_RIGHT,Direction.UP_LEFT,Direction.DOWN_RIGHT,Direction.DOWN_LEFT}) do
+    local s=S:new({});s:set_filter(function() return true end)
+    s:set_shape({{1,0,1},{0,1,0}},1,-2)
+    s:move({x=3,y=3,z=0},direction)
+    local mapped={}
+    for _,p in ipairs(s:cells()) do mapped[("%d:%d"):format(p.x,p.y)]=true end
+    for x=-1,7 do for y=-1,7 do
+        assert(s:is_within(x,y,0)==(mapped[("%d:%d"):format(x,y)]==true),"preview mismatch")
+    end end
+end
+local m={area_id="arena",commander_player=boss,commander_id="B",lobby_id="L",enemies={},player_sessions={},
+    boss_definitions={{group_id="boss",object_id=1}}, set_versus_result=function(self,r) self.versus_result=r end}
+local e={id="B",player_id="B",instance=m,x=2,y=2,z=0,health=1000,max_health=1200,is_boss=true,ai_type="simple_charge",direction=Direction.UP_RIGHT}
+local minion={id="M",instance=m,x=1,y=1,z=0,health=50,source_dark_hole={custom_properties={["Boss ID 1"]="boss"}}}
+local unrelated={id="X",instance=m,x=4,y=4,z=0,health=50,source_dark_hole={custom_properties={["Boss ID 1"]="other"}}}
+m.boss=e;m.enemies={e,minion,unrelated}
+local s={player=attacker,max_health=600,health=450,is_active=function() return not m.versus_result end,paralyze=function(self) self.paralyzed=true end}
+m.player_sessions.P=s
+local q={player=wrapper("Q",3.5,2.5),max_health=600,health=500,is_active=function() return true end}
+m.player_sessions.Q=q
+
+mock(prefix.."enemy_helpers",{can_move_to=function(_,x,y,z,moving)
+    for _,piece in ipairs(m.enemies) do if piece~=moving and piece.x==x and piece.y==y and piece.z==z then return false end end
+    return true
+end})
+mock(prefix.."enemy_templates",{command_attack_kind=function(en) return en.ai_type end,ai={}})
+mock(prefix.."ai/patterned_attack",{})
+local R=require(prefix.."commander_rules")
+assert(R.controlled(m,e) and R.controlled(m,minion) and not R.controlled(m,unrelated))
+e.selection={selection=S:new(m)};e.selection.selection:set_shape({{1},{1}},0,0)
+local path=R.moves(m,e)
+assert(#path>0)
+for _,dest in ipairs(path) do
+    assert(#dest.path<=2)
+    for _,step in ipairs(dest.path) do assert(not(step.x==3 and step.y==2),"occupied player tile") end
+end
+local cells,hits=R.preview(m,e,{direction=Direction.UP_RIGHT})
+assert(#cells==2 and #hits==1 and hits[1]==s)
+assert(R.valid_attack(m,e,{direction=Direction.UP_RIGHT}))
+assert(not R.valid_attack(m,e,{direction=Direction.DOWN_LEFT}))
+-- The boss is a PLAYER, not a duplicate bot. Movement uses player frames.
+local ok,err=coroutine.resume(coroutine.create(function()
+    assert(Actor.move_player(e,2,3,0,Direction.DOWN_LEFT,.2))
+end));assert(ok,err)
+assert(e.x==2 and e.y==3 and coords.B.y==3.5 and centers==1 and bot_ops==0)
+assert(V.snapshot(m,boss) and V.snapshot(m,attacker))
+assert(V.sync_boss(m) and states.B.max==1200 and states.B.hp==1000)
+-- Both actual battle reports are required, and second challenge is rejected.
+local won,why
+local co=coroutine.create(function() won,why=V.challenge(m,s,e) end)
+assert(coroutine.resume(co));assert(dispatches==1 and m.versus_duel)
+local busy,reason=V.challenge(m,s,e);assert(not busy and reason=="busy")
+local callback=attacker.resolve_battle;attacker.resolve_battle=nil
+callback({reason=2,health=0})
+assert(m.versus_duel and states.B.hp==1000)
+callback=boss.resolve_battle;boss.resolve_battle=nil
+callback({reason=1,health=750})
+assert(coroutine.status(co)=="dead" and not won and why=="resolved")
+assert(s.health==0 and s.paralyzed and e.health==750 and states.B.hp==750)
+assert(V.outcome({reason=1},{reason=1})==nil and V.outcome({reason=1},{reason=2})=="liberator")
+assert(V.outcome({reason=1},{reason=2,missing_battle_results=true})==nil)
+s.health=400;s.paralyzed=false
+co=coroutine.create(function() won,why=V.challenge(m,s,e) end)
+assert(coroutine.resume(co));assert(dispatches==2)
+callback=boss.resolve_battle;boss.resolve_battle=nil;callback({reason=2,health=0})
+callback=attacker.resolve_battle;attacker.resolve_battle=nil;callback({reason=1,health=200})
+assert(won and why=="resolved" and states.B.hp==0 and states.P.hp==200)
+V.restore(m,"B");V.restore(m,"P")
+assert(states.B.hp==900 and states.B.max==1000 and states.P.hp==400 and states.P.max==500)
+assert(V.valid_hp(3000)==3000 and not V.valid_hp(0) and not V.valid_hp(10000))
+print("PASS: real player actor, command ownership and movement, exact preview, reserved PvP, two-sided HP, restoration")
+
+-- Drive the actual command menu coroutine through a piece, its replacement
+-- action menu, movement choice, Back, and End phase. All menu promises use
+-- the native dot-listener convention.
+local root={alive=true}
+local camera={slide_to=function(_,x,y,z) centers=centers+1 end,move_to=function() end}
+function root:camera() return camera end
+function root:poll() end
+function root:is_current() return self.alive end
+function root:input() return {},self end
+function root:on_close(fn) self.closed=fn end
+function root:is_alive() return self.alive end
+function root:close() self.alive=false;if self.closed then self.closed() end end
+package.loaded["scripts/player-interface/main"].begin=function(id,opts)
+    assert(id=="B" and opts.camera=="exclusive");return root
+end
+local logger={warn_data=function() end,error_data=function() end}; logger.register_subsystem=function() return logger end; mock("scripts/logger/logger",{register=function() return logger end})
+mock(prefix.."preloader",{ensure_paths=function() return false end})
+local marks,excluded=0,0
+Net.get_tileset=function(_,p) return {first_gid=p:find("attack indicator",1,true) and 20 or 10} end
+Net.create_object=function(_,o) marks=marks+1;return marks end
+Net.exclude_object_for_player=function(id) assert(id=="P" or id=="Q");excluded=excluded+1 end
+Net.remove_object=function() end
+Net.get_player_name=function(id) return id end
+m.players={attacker,q.player}
+e.health=700;e.x=2;e.y=2;e.display_name="Human Boss"
+m.versus_result=nil
+local Helpers=package.loaded[prefix.."enemy_helpers"]
+Helpers.movement_style=function() return "warp" end
+Helpers.reposition=function(_,piece,x,y,z,d)
+    piece.x,piece.y,piece.z=x,y,z
+    return Async.create_promise(function(resolve) resolve(true) end)
+end
+local menu_calls,state={},nil
+local next_choices={"1","move","move","back","end"}
+mock("scripts/net-games/menuAPI/main",{
+    select=function(id,spec)
+        assert(id=="B" and spec.parent_session==root and spec.visible_rows==4)
+        menu_calls[#menu_calls+1]=spec.title
+        local chosen=table.remove(next_choices,1)
+        assert(chosen)
+        local row
+        for i,r in ipairs(spec.rows) do
+            if r.id==chosen then assert(r.enabled~=false);row=i;break end
+        end
+        assert(row,"missing selected row "..chosen)
+        state={control_session={parent=root},rows=spec.rows,cursor=row}
+        return Async.create_promise(function(resolve) resolve(chosen) end)
+    end,
+    get_state=function() return state end
+})
+-- The fully integrated real Input/renderer test is in test_slice_fit.
+-- Here make a deliberate accept on the next mission tick.
+mock("scripts/net-games/menuAPI/input",{
+    guard=function() return true end,
+    step=function() return false,true,nil,false,false end,
+})
+local Commander=require(prefix.."commander")
+assert(Commander.prepare(m))
+local co=coroutine.create(function() assert(Commander.run(m)) end)
+local ok,err=coroutine.resume(co);assert(ok,err)
+assert(coroutine.status(co)=="suspended" and m.commander.selector)
+Commander.tick(m,.25)
+assert(coroutine.status(co)=="dead" and #next_choices==0)
+assert(table.concat(menu_calls,"|")=="Choose Piece|Human Boss|Move Human Boss|Human Boss|Choose Piece")
+assert(marks>0 and excluded==marks*2 and centers>2)
+Commander.stop(m);assert(not root.alive and not m.commander.active and #m.commander.objects==0)
+print("PASS: managed piece menu flow, movement, back navigation, private indicator cleanup")

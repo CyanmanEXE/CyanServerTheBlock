@@ -39,4 +39,4 @@ Net event subscriptions: `player_move`, `player_area_transfer`
 
 Net API references: `exclude_actor_for_player`, `get_player_position`, `on`, `provide_asset`, `provide_asset_for_player`
 
-> Static source scan: 490 lines, SHA-256 prefix `f01f7d5eef34391e`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 490 lines, SHA-256 prefix `93eb7f5662d36d29`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

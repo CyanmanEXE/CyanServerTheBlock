@@ -4,6 +4,9 @@
 local Constants = {}
 
 -- Defaults used when a Liberation Config object omits optional settings.
+-- One human boss at most; ordinary missions have only liberators.
+Constants.TeamLimits = { Liberators = 8, Boss = 1, Total = 9 }
+
 Constants.Defaults = {
     MaxOrderPoints = 9,
 }

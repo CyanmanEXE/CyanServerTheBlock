@@ -13,8 +13,9 @@
 | 59 | `Selection:set_shape(shape, shape_offset_x, shape_offset_y)` |
 | 65 | `Selection:move(position, direction)` |
 | 72 | `Selection:is_within(x, y, z)` |
-| 128 | `Selection:indicate()` |
-| 180 | `Selection:remove_indicators()` |
+| 116 | `Selection:cells()` |
+| 162 | `Selection:indicate()` |
+| 173 | `Selection:remove_indicators()` |
 
 ## 🔗 Dependencies and runtime integration
 
@@ -24,4 +25,4 @@ No literal Net event subscriptions detected.
 
 Net API references: `create_object`, `remove_object`
 
-> Static source scan: 189 lines, SHA-256 prefix `22a4901ae3afbf9d`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 182 lines, SHA-256 prefix `af2c7ea0b1c6874d`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

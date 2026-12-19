@@ -7,6 +7,7 @@ return function(EnemyTemplates)
         texture_path=ROOT..'npcs/roll_ow.png',
         animation_path=ROOT..'npcs/roll_ow.animation',
         ai_type='roll_heart_whip',attack_damage=18,
+        movement_style='warp',
         shape={{1}},shape_offset_x=0,shape_offset_y=0,
         is_special_encounter=true,has_attack_animation=true,
         preload_assets={

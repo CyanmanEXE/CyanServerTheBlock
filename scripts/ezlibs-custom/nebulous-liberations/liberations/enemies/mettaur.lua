@@ -1,3 +1,4 @@
+local Actor = require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemy_actor")
 -- Mettaur overworld template and directional shockwave AI.
 -- Registered by enemy_templates.lua after its shared AI helpers are defined.
 -- No separate enemy constructor: EnemyTemplates.create handles instance lifecycle.
@@ -122,9 +123,10 @@ local function sessions_at_shockwave_step(self, direction, sessions)
     return groups
 end
 
-function EnemyTemplates.ai.shockwave_line(self)
+function EnemyTemplates.ai.shockwave_line(self, plan)
     local co = coroutine.create(function()
-        local firing_position = find_shockwave_firing_position(self)
+        local firing_position = plan and {x=self.x,y=self.y,direction=plan.direction}
+            or find_shockwave_firing_position(self)
         if not firing_position then
             -- No reachable player in a three-panel ray: DO NOT attack.
             return
@@ -132,10 +134,10 @@ function EnemyTemplates.ai.shockwave_line(self)
         local direction = firing_position.direction
         local travel = SHOCKWAVE_DIRECTION[direction]
         if firing_position.x ~= self.x or firing_position.y ~= self.y then
-            Async.await(EnemyHelpers.move_smooth(self.instance, self,
+            Async.await(EnemyHelpers.reposition(self.instance, self,
                 firing_position.x, firing_position.y, self.z, direction))
         end
-        Net.set_bot_direction(self.id, direction)
+        Actor.face(self, direction)
         self.direction = direction
         self.selection:move(self, direction)
         if #self.selection:detect_player_sessions() == 0 then return end
@@ -201,6 +203,7 @@ end
 -- every Liberation mission, including maps with no Mettaurs.
 
 EnemyTemplates.register("Mettaur", {
+    movement_style = "smooth",
     battle_name = "Mettaur",
     default_ow_bot_encounter_name = "Mettaur",
     is_special_encounter = true,

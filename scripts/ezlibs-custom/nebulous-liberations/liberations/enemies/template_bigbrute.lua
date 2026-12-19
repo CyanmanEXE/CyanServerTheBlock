@@ -17,6 +17,7 @@ EnemyTemplates.register("BigBrute", {
     attack_texture = "/server/assets/ezlibs-custom/nebulous-liberations/bots/attacks/beast breath.png",
     attack_animation_path = "/server/assets/ezlibs-custom/nebulous-liberations/bots/attacks/beast breath.animation",
     ai_type = "simple_charge",
+    movement_style = "warp",
     is_special_encounter = true,
     preload_assets = { "/server/assets/ezlibs-custom/nebulous-liberations/bots/npcs/bigbrute.animation","/server/assets/ezlibs-custom/nebulous-liberations/bots/attacks/beast breath.png", "/server/assets/ezlibs-custom/nebulous-liberations/bots/attacks/beast breath.animation","/server/assets/ezlibs-custom/nebulous-liberations/bots/npcs/bigbrute.png", },
 })

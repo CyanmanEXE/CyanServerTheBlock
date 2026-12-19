@@ -1,3 +1,4 @@
+local Actor = require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemy_actor")
 -- Roll OW combat: ShadeMan-style warp, directional whip, then a heart heal.
 -- Works only with real mission enemy panels; Tiled picks the Roll template.
 local EnemyHelpers = require('scripts/ezlibs-custom/nebulous-liberations/liberations/enemy_helpers')
@@ -56,20 +57,20 @@ local function warp_near(self, dest)
     end
     if not best then return false end
     local dir=Direction.diagonal_from_offset(dest.x-best.x-.5,dest.y-best.y-.5)
-    Async.await(EnemyHelpers.move(self.instance,self,best.x,best.y,best.z,dir))
-    return true
+    Async.await(EnemyHelpers.reposition(self.instance,self,best.x,best.y,best.z,dir,{special=true}))
+    return self.x==best.x and self.y==best.y and self.z==best.z
 end
 local function face(self, position)
     local d=Direction.diagonal_from_offset(position.x-self.x-.5,position.y-self.y-.5)
     if SUFFIX[d] then
-        Net.set_bot_direction(self.id,d)
+        Actor.face(self, d)
         self.direction=d
     end
     return d
 end
 local function play_body(self, state, dir)
     local suffix=SUFFIX[dir]
-    if suffix then Net.animate_bot(self.id,state..'_'..suffix,false) end
+    if suffix then Actor.animate(self, state..'_'..suffix,false) end
 end
 local function spawn_whip(self,target,dir)
     local suffix=SUFFIX[dir]
@@ -89,14 +90,14 @@ local function heart_effect(self, target)
         warp_in=false,x=target.x+.5,y=target.y+.5,z=target.z,
     })
 end
-local function whip_attack(self)
-    local target=EnemyHelpers.find_closest_player_session(self.instance,self)
+local function whip_attack(self, plan)
+    local target=plan and plan.session or EnemyHelpers.find_closest_player_session(self.instance,self)
     if not target or not target.player then return end
     local p=target.player
     if EnemyHelpers.chebyshev_tile_distance(self,p.x,p.y)>10 then return end
     if not warp_near(self,p) then return end
     local dir=face(self,p)
-    self.selection:set_shape({{1}},0,0)
+    self.selection:set_shape({{1}},0,plan and -1 or 0)
     self.selection:move(p,Direction.None)
     Runtime.begin_telegraph(self.selection)
     play_body(self,'ATTACK',dir)
@@ -139,16 +140,25 @@ local function heal_ally(self)
     play_body(self,'IDLE',dir)
 end
 return function(EnemyTemplates)
-    function EnemyTemplates.ai.roll_heart_whip(self)
+    function EnemyTemplates.ai.roll_heart_whip_can_target(self,target)
+        if not target or not target.player or math.floor(target.player.z)~=self.z
+            or EnemyHelpers.chebyshev_tile_distance(self,target.player.x,target.player.y)>10 then return false end
+        local p=target.player
+        for _,d in ipairs(OFFSETS) do
+            if safe_tile(self,math.floor(p.x)+d[1],math.floor(p.y)+d[2],self.z) then return true end
+        end
+        return false
+    end
+    function EnemyTemplates.ai.roll_heart_whip(self, plan)
         return Async.promisify(coroutine.create(function()
             if not self or not self.id or not self.instance then return end
-            local original={x=self.x,y=self.y,z=self.z,direction=Net.get_bot_direction(self.id)}
-            whip_attack(self)
+            local original={x=self.x,y=self.y,z=self.z,direction=Actor.direction(self)}
+            whip_attack(self, plan)
             heal_ally(self)
             if self.x~=original.x or self.y~=original.y or self.z~=original.z then
                 -- Existing ShadeMan teleport sequence preserves OW scale and HP indicators.
-                Async.await(EnemyHelpers.move(self.instance,self,original.x,original.y,
-                    original.z,original.direction))
+                Async.await(EnemyHelpers.reposition(self.instance,self,original.x,original.y,
+                    original.z,original.direction,{special=true}))
             end
             self.selection:remove_indicators()
         end))

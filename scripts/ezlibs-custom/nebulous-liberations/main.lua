@@ -25,8 +25,10 @@ local Player = require("scripts/ezlibs-custom/nebulous-liberations/player")
 local Instance = require("scripts/ezlibs-custom/nebulous-liberations/liberations/instance")
 local EzLobby = require("scripts/activityAPI/lobby")
 local GateParty = require("scripts/ezlibs-custom/nebulous-liberations/liberations/gate_party")
-local LIBERATION_LIMIT = 4
 local Constants = require("scripts/ezlibs-custom/nebulous-liberations/liberations/constants")
+local LIBERATION_LIMIT = Constants.TeamLimits.Liberators
+local VERSUS_LIMIT = Constants.TeamLimits.Total
+local SpawnPlan = require("scripts/ezlibs-custom/nebulous-liberations/liberations/spawn_plan")
 local Validation = require("scripts/ezlibs-custom/nebulous-liberations/liberations/validation")
 local PanelRegistry = require("scripts/ezlibs-custom/nebulous-liberations/liberations/panel_registry")
 
@@ -92,6 +94,16 @@ local function transfer_players_to_new_instance(base_area, roster, return_destin
         return false
     end
 
+    local commander_id = roster.settings and roster.settings.commander_id
+    local commander_player, liberators = nil, {}
+    for _,p in ipairs(instance_players) do
+        if p.id==commander_id then commander_player=p else liberators[#liberators+1]=p end
+    end
+    if (commander_id and not commander_player) or #liberators<1 or #liberators>LIBERATION_LIMIT
+        or (#instance_players>VERSUS_LIMIT) then return false,"Invalid Liberation team sizes." end
+    if roster.settings and roster.settings.mode=="versus" and not commander_player then
+        return false,"Versus requires one boss player."
+    end
     local preferred_instance_id = "liberation_" .. tostring(instance_player_ids[1])
     local shared_instance, create_error = EzMapInstance.create(
         base_area,
@@ -101,7 +113,7 @@ local function transfer_players_to_new_instance(base_area, roster, return_destin
             party_id = roster.party_id,
             lobby_id = roster.id,
             player_ids = instance_player_ids,
-            metadata = { game = "nebulous-liberations" },
+            metadata = { game = "nebulous-liberations", mode=commander_id and "versus" or "cooperative", commander_id=commander_id },
         }
     )
     if not shared_instance then
@@ -127,9 +139,10 @@ local function transfer_players_to_new_instance(base_area, roster, return_destin
         Instance,
         base_area,
         instance_id,
-        instance_players,
+        liberators,
         MAX_ORDER_POINTS,
-        shared_instance
+        shared_instance,
+        commander_player, roster.settings
     )
     if not constructor_ok then
         log:error_data("Cannot initialize Liberation mission", {
@@ -157,18 +170,18 @@ local function transfer_players_to_new_instance(base_area, roster, return_destin
             z = tonumber(return_destination.z),
         }
     end
-    local spawns,seen={},{}
-    local spawn=instance:get_spawn_position()
-    for i=1,#instance_players do
-        if not spawn or seen[spawn.id] or not tonumber(spawn.x) or not tonumber(spawn.y) or not tonumber(spawn.z) then
-            log:error_data("Cannot start mission: insufficient distinct spawn points",{
-                base_area=base_area,instance_area_id=instance_id,requested_players=#instance_players,
-            })
-            remove_instance(instance_id)
-            return false
-        end
-        spawns[i]=spawn; seen[spawn.id]=true
-        if i<#instance_players then spawn=instance:get_next_spawn_from_object(spawn.id) end
+    if commander_id and (#(instance.boss_definitions or {})~=1 or not instance.boss or not instance.boss.player_id) then
+        log:warn_data("Versus mission requires an authored boss",{base_area=base_area})
+        remove_instance(instance_id)
+        return false
+    end
+    local spawns,spawn_error=SpawnPlan.plan(instance,instance_players,commander_id)
+    if not spawns then
+        log:error_data("Cannot start mission: insufficient or invalid spawn points",{
+            base_area=base_area,instance_area_id=instance_id,requested_players=#instance_players,error=spawn_error,
+        })
+        remove_instance(instance_id)
+        return false,spawn_error
     end
 
     instance.lobby_id = roster.id
@@ -180,6 +193,12 @@ local function transfer_players_to_new_instance(base_area, roster, return_destin
 
     -- Preserve Liberation's transfer barrier: register the entire pending set
     -- and player activity before requesting any transfer event can arrive.
+    if commander_id then
+        local versus=require("scripts/ezlibs-custom/nebulous-liberations/liberations/versus_battle")
+        for _,player in ipairs(instance_players) do
+            if not versus.snapshot(instance,player) then remove_instance(instance_id);return false end
+        end
+    end
     for _, player in ipairs(instance_players) do
         instance.pending_transfer_players[player.id] = true
         player.activity = instance
@@ -238,8 +257,10 @@ function LibPlugin.spawn_boss(instance_area_id, boss_id)
 end
 
 -- Both the mission selector and legacy gates call the same real API.
--- The leader's selection is their consent; other members explicitly confirm.
-function LibPlugin.start_game_for_player(player_id, liberation_id, return_destination)
+-- Cooperative: leader consents and recruits confirm. Versus: the normal
+-- UI opens a team-selection lobby where everyone, including the host, readies.
+-- Authored script callers can supply an explicit commander with individual consent.
+function LibPlugin.start_game_for_player(player_id, liberation_id, return_destination, options)
     local player = players[player_id]
     if not player or player.disconnected then return false,"Player unavailable." end
     local function fail(reason) player:say(tostring(reason)); return false,reason end
@@ -255,7 +276,34 @@ function LibPlugin.start_game_for_player(player_id, liberation_id, return_destin
             ids[#ids+1] = m.player_id
         end
     end
-    if #ids > LIBERATION_LIMIT then return fail("This mission supports up to "..LIBERATION_LIMIT.." Navis.") end
+    options=options or {}
+    local commander_id=options.commander_id
+    if options.mode~=nil and options.mode~="cooperative" and options.mode~="versus" then return fail("Invalid Liberation mode.") end
+    if options.mode=="cooperative" and commander_id then return fail("Cooperative missions cannot have a player boss.") end
+    local versus=options.mode=="versus" or commander_id~=nil
+    local choosing_teams=versus and commander_id==nil
+    local max_players=versus and VERSUS_LIMIT or LIBERATION_LIMIT
+    if versus then
+        local found=commander_id==nil
+        for _,id in ipairs(ids) do if id==commander_id then found=true end end
+        if not party or not found or #ids<2 then return fail("Versus needs at least two party members: one boss and one liberator.") end
+        if liberation_id=="DEBUGLIB" then return fail("Versus is unavailable on the streamed debug map.") end
+        local bosses=0
+        for _,id in ipairs(Net.list_objects(liberation_id) or {}) do
+            local obj=Net.get_object_by_id(liberation_id,id)
+            local props=obj and obj.custom_properties or {}
+            if obj and (obj.type=="Boss Dark Panel" or (props.Boss and props.Boss~="")) then bosses=bosses+1 end
+        end
+        if bosses~=1 then return fail("Versus needs a map with exactly one authored boss.") end
+        local V=require("scripts/ezlibs-custom/nebulous-liberations/liberations/versus_battle")
+        if (options.boss_hp~=nil and not V.valid_hp(options.boss_hp)) or (options.liberator_hp~=nil and not V.valid_hp(options.liberator_hp)) then
+            return fail("Versus HP must be a whole number from 1 to 9999.")
+        end
+    end
+    if #ids > max_players then
+        return fail(versus and "Versus supports eight liberators and one boss (nine total)."
+            or "Cooperative missions support up to eight players.")
+    end
     for _,pid in ipairs(ids) do
         local p = players[pid]
         -- This is a required Liberation player wrapper, not an activity index.
@@ -265,20 +313,28 @@ function LibPlugin.start_game_for_player(player_id, liberation_id, return_destin
     for i,pid in ipairs(ids) do if pid==player_id then table.remove(ids,i); table.insert(ids,1,pid); break end end
     local lobby,err = EzLobby.open("nebulous-liberations",ids,{
         party_id=party and party.id,party_revision=party and party.revision,
-        area_id=area,max_players=LIBERATION_LIMIT,min_players=#ids,timeout_seconds=30,cancel_on_leave=true,
-        settings={mission=liberation_id,return_destination=return_destination},
+        area_id=area,max_players=max_players,min_players=#ids,timeout_seconds=choosing_teams and 120 or 30,cancel_on_leave=true,
+        settings={mission=liberation_id,return_destination=return_destination,mode=versus and "versus" or "cooperative",commander_id=commander_id,boss_hp=options.boss_hp,liberator_hp=options.liberator_hp},
     },{switch_activity=#ids==1,check_widget=true,widget_exempt_player=player_id})
     if not lobby then return fail(err) end
-    EzLobby.set_ready(lobby.id,player_id,true)
     local function launch_if_ready()
         local current=EzLobby.get(lobby.id)
         if current and current.state=="active" then return true end
         if not current or current.state~="open" then return false end
         if #current.player_ids~=#ids then EzLobby.finish(lobby.id,"roster_changed"); return fail("Party roster changed. Select the mission again.") end
         for _,pid in ipairs(ids) do if not current.ready[pid] then return true end end
+        if current.settings and current.settings.mode=="versus" then
+            local selected=current.settings.commander_id
+            local found=false
+            for _,id in ipairs(current.player_ids) do if id==selected then found=true end end
+            if not found or #current.player_ids<2 or #current.player_ids>VERSUS_LIMIT then
+                EzLobby.finish(lobby.id,"start_rejected")
+                return fail("Versus requires exactly one selected boss and up to eight liberators.")
+            end
+        end
         local roster,launch_error=EzLobby.begin(lobby.id,player_id)
         if not roster then EzLobby.finish(lobby.id,"start_rejected"); return fail(launch_error) end
-        local ok,result=pcall(transfer_players_to_new_instance,liberation_id,roster,return_destination)
+        local ok,result,reason=pcall(transfer_players_to_new_instance,liberation_id,roster,return_destination)
         if not ok or not result then
             local active=EzLobby.get(lobby.id)
             local instance_id=active and active.instance_id
@@ -286,15 +342,32 @@ function LibPlugin.start_game_for_player(player_id, liberation_id, return_destin
                 for id,mission in pairs(instances) do if mission.lobby_id==lobby.id then instance_id=id; break end end
             end
             if instance_id then remove_instance(instance_id) else EzLobby.finish(lobby.id,"launch_failed") end
-            return fail("Unable to start the mission. Please try again.")
+            return fail(reason or "Unable to start the mission. Please try again.")
         end
         return true
     end
+    if choosing_teams then
+        local Teams=require("scripts/ezlibs-custom/nebulous-liberations/liberations/team_selection")
+        local ok,opened,open_error=pcall(Teams.open,lobby,launch_if_ready)
+        if not ok or not opened then
+            log:error_data("Team selection setup failed",{
+                lobby_id=lobby.id,host_id=player_id,mission=liberation_id,
+                error=tostring((not ok and opened) or open_error or "Unknown menu error"),
+            })
+            EzLobby.finish(lobby.id,"team_selection_failed")
+            -- The opening path owns the single host-facing message. The
+            -- lobby closed observer handles later cancellations instead.
+            return fail("Unable to open team selection. Please try again.")
+        end
+        return true
+    end
+    EzLobby.set_ready(lobby.id,player_id,true)
     for _,pid in ipairs(ids) do
         if pid~=player_id then
             local recruit=players[pid]
             local target=pid
-            recruit:question_with_mug("Ready for "..tostring(liberation_id).."?").and_then(function(response)
+            local role=commander_id and (target==commander_id and " as Dark Commander" or " as a liberator") or ""
+            recruit:question_with_mug("Ready for "..tostring(liberation_id)..role.."?").and_then(function(response)
                 local current=EzLobby.get(lobby.id)
                 if not current or current.state~="open" or players[target]~=recruit then return end
                 if response~=1 then
@@ -310,10 +383,57 @@ function LibPlugin.start_game_for_player(player_id, liberation_id, return_destin
     return launch_if_ready()
 end
 
+-- The party-aware launch menu is offered only when there is a possible
+-- opposing player. Solo and callers of the existing start API are unchanged.
+function LibPlugin.choose_mode_for_player(player_id, liberation_id, return_destination)
+    local party=EzLobby.get_compatible_party(player_id,"nebulous-liberations")
+    if liberation_id=="DEBUGLIB" or not party or #party.members<2 or party.leader_id~=player_id then
+        return LibPlugin.start_game_for_player(player_id,liberation_id,return_destination)
+    end
+    local area=Net.get_player_area(player_id)
+    local function valid()
+        local current=EzLobby.get_compatible_party(player_id,"nebulous-liberations")
+        return Net.is_player(player_id) and Net.get_player_area(player_id)==area
+            and current and current.id==party.id and current.revision==party.revision
+    end
+    local Menu=require("scripts/net-games/menuAPI/main")
+    Menu.select(player_id,{type="option_menu",title="Liberation Mode",rows={
+        {id="normal",text="Players vs NPCs",enabled=#party.members<=LIBERATION_LIMIT},
+        {id="versus",text="Players vs Player",enabled=liberation_id~="DEBUGLIB" and #party.members<=VERSUS_LIMIT},
+    }}).and_then(function(mode)
+        if not mode or not valid() then return end
+        if mode=="normal" then LibPlugin.start_game_for_player(player_id,liberation_id,return_destination);return end
+        if mode~="versus" then return end
+        local settings={mode="versus"}
+        local function pick_hp(title,done)
+            local choices={{id="default",text="Map / default HP"}}
+            for hp=100,3000,100 do choices[#choices+1]={id=tostring(hp),text=tostring(hp).." HP"} end
+            Menu.select(player_id,{type="option_menu",title=title,visible_rows=4,rows=choices}).and_then(function(value)
+                if value and valid() then done(tonumber(value)) end
+            end)
+        end
+        pick_hp("Boss HP",function(hp)
+            settings.boss_hp=hp
+            pick_hp("Liberator HP",function(hp2)
+                settings.liberator_hp=hp2
+                if valid() then LibPlugin.start_game_for_player(player_id,liberation_id,return_destination,settings) end
+            end)
+        end)
+    end)
+    return true
+end
+
 EzLobby.events:on("closed",function(_,lobby,reason)
-    if lobby.activity=="nebulous-liberations" and (reason=="timeout" or reason=="roster_changed") then
+    if lobby.activity=="nebulous-liberations" and (reason=="timeout" or reason=="roster_changed" or reason=="team_selection_cancelled"
+        or reason=="team_selection_render_failed") then
         local host=players[lobby.host_id]
-        if host and not host.disconnected then host:say("Mission readiness cancelled. Select the mission again.") end
+        if host and not host.disconnected then
+            if reason=="team_selection_render_failed" then
+                host:say("Team menu failed. Select the mission again.")
+            else
+                host:say("Mission setup cancelled. Select the mission again.")
+            end
+        end
     end
 end)
 
@@ -333,7 +453,7 @@ local function detect_door_interaction(area_id, player_id, object_id, button)
         player:question_with_mug("Start mission?").and_then(function(response)
             if response == 1 and players[player_id] == player and not player.disconnected
                 and Net.get_player_area(player_id) == area_id then
-                LibPlugin.start_game_for_player(player_id, mission_area)
+                LibPlugin.choose_mode_for_player(player_id, mission_area)
             end
         end)
     end
@@ -369,6 +489,7 @@ remove_instance = function(area_id)
     if not instance or instance.party_cleanup_requested and not instance.party_cleanup_retry then return end
     instance.party_cleanup_requested=true
     instance.party_cleanup_retry=false
+    if instance.commander_id then instance:prepare_versus_cleanup() end
 
     local area_name = Net.get_area_name(area_id)
     local configured_area = respawn_table[area_name]
@@ -473,6 +594,48 @@ remove_instance = function(area_id)
     end)
 end
 
+-- Versus outcomes are match results, not permanent PvE gate unlocks.
+-- Readiness/battle sessions are detached only after their active battle ends.
+local function versus_result_ready(instance,elapsed)
+    local V=require("scripts/ezlibs-custom/nebulous-liberations/liberations/versus_battle")
+    V.tick(instance,elapsed)
+    if instance.versus_duel then return false end
+    for _,p in ipairs(instance:get_players()) do
+        if Net.is_player(p.id) and Net.is_player_battling(p.id) then return false end
+    end
+    -- Do not wait forever on a stale textbox/command coroutine after an abort.
+    instance.versus_finish_wait=(instance.versus_finish_wait or 0)+elapsed
+    if instance.updating or (instance.versus_actions or 0)>0 then
+        if instance.versus_finish_wait<15 then return false end
+        instance.updating=false
+    end
+    for _,p in ipairs(instance:get_players()) do
+        if not p.disconnected and p:is_battling() then return false end
+    end
+    if not instance.versus_notice then
+        local notice={pending={},time=0}
+        instance.versus_notice=notice
+        local control=require("scripts/player-interface/main")
+        local menu=require("scripts/net-games/menuAPI/main")
+        for _,p in ipairs(instance:get_players()) do
+            local id=p.id
+            if Net.is_player(id) and Net.get_player_area(id)==instance.area_id then
+                notice.pending[id]=true
+                control.acquire_capture(id,"liberation:versus-end")
+                menu.close_all(id,{reason="versus_finished"})
+                local result=instance.versus_result
+                local text=result=="aborted" and "Versus mission cancelled."
+                    or result=="liberators" and "Liberators win!"
+                    or "Dark Commander wins!"
+                p:message(text).and_then(function() notice.pending[id]=nil end)
+            end
+        end
+    end
+    local notice=instance.versus_notice
+    notice.time=notice.time+elapsed
+    return not next(notice.pending) or notice.time>=15
+end
+
 function LibPlugin.on_tick(delta_time)
     local elapsed = tonumber(delta_time) or 0
     local dead_instances = {}
@@ -485,6 +648,8 @@ function LibPlugin.on_tick(delta_time)
                 instance.party_cleanup_retry_time=(instance.party_cleanup_retry_time or 0)-elapsed
                 if instance.party_cleanup_retry_time<=0 then dead_instances[#dead_instances+1]=area_id end
             end
+        elseif instance.versus_result then
+            if versus_result_ready(instance,elapsed) then dead_instances[#dead_instances+1]=area_id end
         elseif next(instance.pending_transfer_players or {}) then
             instance.transfer_wait=(instance.transfer_wait or 0)+elapsed
             if instance.transfer_wait>=60 then
@@ -493,7 +658,7 @@ function LibPlugin.on_tick(delta_time)
         elseif #instance:get_players()>0 then
             instance:on_tick(elapsed)
         end
-        if not instance.party_cleanup_requested and #instance:get_players() == 0 and not instance:cleaning_up() then
+        if not instance.versus_result and not instance.party_cleanup_requested and #instance:get_players() == 0 and not instance:cleaning_up() then
             -- Normal returns may still be in flight even though the player
             -- session is already detached. Do not remove the instance's area
             -- until the engine reports its outgoing players outside it.
@@ -560,6 +725,13 @@ function LibPlugin.handle_object_interaction(player_id, object_id, button)
         detect_door_interaction(area_id, player_id, object_id, button)
     elseif instances[area_id] ~= nil then
         instances[area_id]:handle_object_interaction(player_id, object_id, button)
+    end
+end
+
+function LibPlugin.handle_actor_interaction(player_id,actor_id,button)
+    local instance=instances[Net.get_player_area(player_id)]
+    if instance and instance.commander_id then
+        instance:handle_actor_interaction(player_id,actor_id,button)
     end
 end
 

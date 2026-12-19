@@ -185,6 +185,12 @@ Auto-generated from `generate-ezlibs-tiled.lua`. Do not edit by hand.
 - `approach`
 - `reposition`
 
+### LiberationMovementStyle
+
+- `Auto`
+- `Warp`
+- `Smooth`
+
 ### MysteryType
 
 - `keyitem`
@@ -533,7 +539,7 @@ NPC with a moving collision zone that pushes the player.
 | `Next Waypoint 1` | object |  | `""` | gameplay |  |
 | `Player Exclusive` | bool |  | false | gameplay |  |
 | `Push Cooldown` | number |  | 0.75 | gameplay | Seconds before the same player can be pushed again. |
-| `Push Distance` | number |  | 1 | gameplay | Distance the player is pushed beyond the rectangle edge. |
+| `Push Distance` | number |  | 1.0 | gameplay | Distance the player is pushed beyond the rectangle edge. |
 | `Push Duration` | number |  | 0.28 | gameplay | Seconds the push animation lasts. |
 | `Quest Exclusive` | string |  | `""` | gameplay |  |
 | `Quest NPC` | bool |  | false | gameplay |  |
@@ -555,7 +561,7 @@ NPC with a moving collision zone that pushes the player.
 | `Collision Width` | number |  | 1.5 | gameplay | Pushback behavior collision rectangle width in tiles. |
 | `Enabled` | bool |  | true | gameplay | Allows this behavior to be disabled without deleting the behavior object. |
 | `Push Cooldown` | number |  | 0.75 | gameplay | Seconds before this NPC can push the same player again. |
-| `Push Distance` | number |  | 1 | gameplay | Distance to push a player beyond the collision rectangle. |
+| `Push Distance` | number |  | 1.0 | gameplay | Distance to push a player beyond the collision rectangle. |
 | `Push Duration` | number |  | 0.28 | gameplay | Duration of the push movement in seconds. |
 
 **Conditional properties**
@@ -804,7 +810,7 @@ A pressable button. Unlocks checkpoints through a referenced Unlock Behavior. Op
 | `Button Activated Behavior` | object |  | `""` | gameplay | Optional reference to an Unlock Behavior object that defines which checkpoint this button unlocks. |
 | `Button Behavior` | string (ButtonBehavior) |  | `One-Time` | gameplay | How the button reacts to player presence:<br>• Pressure Plate — active while anyone stands on it.<br>• One-Time — activates once and stays active.<br>• Toggle — flips active/inactive each press.<br>• Custom — runs a map-specific Lua script.<br>• Timed — activates, then auto-deactivates after Activated Time. |
 | `Button Deactivated Behavior` | object |  | `""` | gameplay | Optional reference to a Relock Behavior object that defines which checkpoint this button re-locks when it deactivates. |
-| `Cinematic Duration` | number |  | 1 | gameplay | Seconds the camera holds on the checkpoint after the unlock animation completes, before snapping back to the player. Values below 0.3 are clamped to 0.3. |
+| `Cinematic Duration` | number |  | 1.0 | gameplay | Seconds the camera holds on the checkpoint after the unlock animation completes, before snapping back to the player. Values below 0.3 are clamped to 0.3. |
 | `Cinematic Unlock` | bool |  | false | gameplay | If true, player-triggered unlocks lock input, smoothly pan the player's camera to the checkpoint, hold for the unlock animation, then snap the camera back to the player and release input. Requires Button Activated Behavior to reference a valid Unlock Behavior. Bot-triggered activations skip the cinematic unless `Cinematic on Bot Trigger` is also true. |
 | `Cinematic on Bot Trigger` | bool |  | false | gameplay | If true, bot (NPC) activations also play the cinematic — the camera pans for every live player in the area. Default false suppresses the cinematic on bot activations while still performing the unlock normally. Note: only meaningful when the referenced Unlock Behavior has `Area Wide = true`; a bot triggering a non-area-wide button cannot target a specific player's checkpoint state, so there is nothing for the cinematic to reveal. |
 | `Next 1` | object |  | `""` | gameplay |  |
@@ -888,7 +894,7 @@ Group of OW Button Group Members that share a satisfaction rule; owns its own ch
 | Property | Type | Required | Default | Category | Description |
 |---|---|---|---|---|---|
 | `Button 1` | object | yes | `""` | gameplay | Reference to a required OW Button Group Member. Add Button 2..N as needed in Tiled. |
-| `Cinematic Duration` | number |  | 1 | gameplay | Seconds the camera holds on the checkpoint after the unlock animation completes, before snapping back to the player. Values below 0.3 are clamped to 0.3. |
+| `Cinematic Duration` | number |  | 1.0 | gameplay | Seconds the camera holds on the checkpoint after the unlock animation completes, before snapping back to the player. Values below 0.3 are clamped to 0.3. |
 | `Cinematic Unlock` | bool |  | false | gameplay | If true, player-triggered unlocks lock input, smoothly pan the player's camera to the first Unlock Checkpoint, hold for the unlock animation, then snap the camera back to the player and release input. Requires at least one Unlock Checkpoint. Bot-triggered transitions skip the cinematic unless `Cinematic on Bot Trigger` is also true. |
 | `Cinematic on Bot Trigger` | bool |  | false | gameplay | If true, bot (NPC) transitions to the satisfied state also play the cinematic — the camera pans for every live player in the area. Default false suppresses the cinematic on bot triggers while still performing the unlock normally (via the group's `Unlock Area Wide` setting, or via area-wide fallback when no live contributor is present). |
 | `Forbidden Button 1` | object |  | `""` | gameplay | Reference to a member that must be inactive for the group to satisfy. |
@@ -937,7 +943,7 @@ A set of Button Combos; satisfying any one fires that combo's actions. Optionall
 | Property | Type | Required | Default | Category | Description |
 |---|---|---|---|---|---|
 | `Button Combo 1` | object | yes | `""` | gameplay | Reference to a Button Combo. Add Button Combo 2..N as needed — satisfying ANY one fires its actions. |
-| `Cinematic Duration` | number |  | 1 | gameplay | Seconds the camera holds on the checkpoint after the unlock animation completes, before snapping back to the player. Values below 0.3 are clamped to 0.3. |
+| `Cinematic Duration` | number |  | 1.0 | gameplay | Seconds the camera holds on the checkpoint after the unlock animation completes, before snapping back to the player. Values below 0.3 are clamped to 0.3. |
 | `Cinematic Unlock` | bool |  | false | gameplay | If true, player-triggered unlocks across any of this group's combos lock input, smoothly pan the player's camera to the first checkpoint in the matching combo, hold for the unlock animation, then snap the camera back and release input. Applies to every combo the group manages. Bot-triggered transitions skip the cinematic unless `Cinematic on Bot Trigger` is also true. |
 | `Cinematic on Bot Trigger` | bool |  | false | gameplay | If true, bot (NPC) transitions to the satisfied state also play the cinematic — the camera pans for every live player in the area. Default false suppresses the cinematic on bot triggers while still performing the unlock normally. |
 | `Combo Mode` | string (ButtonComboMode) |  | `Inclusive` | gameplay | How each referenced combo's button matches are evaluated:<br>• Inclusive — required buttons active and forbidden inactive; other group-members may be active too.<br>• Exclusive — same, but no other group-member button may be active. |
@@ -1199,6 +1205,7 @@ Reusable OW bot template, native/persistent HP and scale, AI, damage and per-tur
 | `OW Damage Multiplier` | float |  | 0 | gameplay |  |
 | `OW Defense Multiplier` | float |  | 0 | gameplay |  |
 | `OW Movement Mode` | string (LiberationMovementMode) |  | `Auto` | gameplay |  |
+| `OW Movement Style` | string (LiberationMovementStyle) |  | `Auto` | gameplay |  |
 | `OW Movement Tiles` | int |  | -1 | gameplay |  |
 | `OW Step Seconds` | float |  | 0 | gameplay |  |
 | `OW Telegraph Seconds` | float |  | 0 | gameplay |  |
@@ -1237,6 +1244,7 @@ Reusable battle selection. Fixed name, category, or optional numbered Name 1..9 
 | `OW Damage Multiplier` | float |  | 0 |  |  |
 | `OW Defense Multiplier` | float |  | 0 |  |  |
 | `OW Movement Mode` | string (LiberationMovementMode) |  | `Auto` |  |  |
+| `OW Movement Style` | string (LiberationMovementStyle) |  | `Auto` |  |  |
 | `OW Movement Tiles` | int |  | -1 |  |  |
 | `OW Scale` | float |  | 0 |  |  |
 | `OW Step Seconds` | float |  | 0 |  |  |
@@ -1287,3 +1295,4 @@ Gate- or NPC-linked rectangle for regional player recruitment (standard Liberati
 | Property | Type | Required | Default | Category | Description |
 |---|---|---|---|---|---|
 | `Party Tile Prompt` | bool |  | true | gameplay | Allow A on the ground within the rectangle to join/create/manage a social party. Default true; false permits only player-to-player recruitment. |
+

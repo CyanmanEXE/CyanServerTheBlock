@@ -1,3 +1,4 @@
+local Actor = require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemy_actor")
 -- enemy_templates.lua
 --
 -- Enemy behaviour, health, and assets live here. Encounters do NOT live
@@ -41,6 +42,7 @@ function EnemyTemplates.create(instance, position, direction, template_name, spa
     local enemy = {
         instance = instance,
         id = nil,
+        player_id = spawn_options and spawn_options.player_id,
         -- Preserve the ezencounters enemy_packages alias (the key used in
         -- data.enemies[index].name). Display names are not guaranteed to be
         -- identical to that alias, so battle HP must match against this key.
@@ -67,6 +69,7 @@ function EnemyTemplates.create(instance, position, direction, template_name, spa
         is_boss = (spawn_options and spawn_options.is_boss == true) or template.is_boss or false,
         is_special_encounter = template.is_special_encounter or false,
         ai_type = template.ai_type or "simple_charge",
+        movement_style = template.movement_style == "warp" and "warp" or "smooth",
         ai_params = template.ai_params or {},
         attack_profile = template.attack_profile,
         attack_effect_animation = template.attack_effect_animation,
@@ -126,6 +129,12 @@ EnemyTemplates.metatable = {
         end
 
         self.direction = direction
+        if self.player_id then
+            -- The roster transfer places this real player on the authored
+            -- boss tile. Never create a duplicate bot or change their avatar.
+            self.id=self.player_id
+            return
+        end
         self.id = Net.create_bot({
             texture_path = self.texture_path,
             animation_path = self.animation_path,
@@ -223,8 +232,9 @@ end
 EnemyTemplates.ai = {}
 EnemyTemplates.ai.patterned_attack = require("scripts/ezlibs-custom/nebulous-liberations/liberations/ai/patterned_attack").take_turn
 
-function EnemyTemplates.ai.simple_charge(self)
+function EnemyTemplates.ai.simple_charge(self, plan)
     local co = coroutine.create(function()
+        if not plan then
         local closest_session = EnemyHelpers.find_closest_player_session(self.instance, self)
         if not closest_session then return end
         local player = closest_session.player
@@ -253,8 +263,8 @@ function EnemyTemplates.ai.simple_charge(self)
                 local targety = self.y + ystep * offset
                 EnemyHelpers.face_position(self, targetx + .5, targety + .5)
                 local target_direction = Direction.diagonal_from_offset(player.x - (targetx + .5), player.y - (targety + .5))
-                EnemyHelpers.move_smooth(self.instance, self, targetx, targety, self.z, target_direction).and_then(function()
-                    resolve(true)
+                EnemyHelpers.reposition(self.instance, self, targetx, targety, self.z, target_direction).and_then(function()
+                    resolve(self.x==targetx and self.y==targety)
                 end)
             end)
         end
@@ -269,11 +279,18 @@ function EnemyTemplates.ai.simple_charge(self)
             end
         end
 
-        self.selection:move(self, Net.get_bot_direction(self.id))
+        else
+            self.direction = plan.direction
+            Actor.face(self, plan.direction)
+        end
+
+        self.selection:move(self, Actor.direction(self))
         local caught_sessions = self.selection:detect_player_sessions()
         if #caught_sessions > 0 then
-            local closest = EnemyHelpers.find_closest_player_session(self.instance, self)
-            EnemyHelpers.face_position(self, closest.player.x, closest.player.y)
+            if not plan then
+                local closest = EnemyHelpers.find_closest_player_session(self.instance, self)
+                if closest then EnemyHelpers.face_position(self, closest.player.x, closest.player.y) end
+            end
             AttackRuntime.begin_telegraph(self.selection)
             Async.await(Async.sleep(1))
             local attack_records = AttackRuntime.prepare(self, caught_sessions, 0.5)
@@ -316,6 +333,29 @@ function EnemyTemplates.ai.simple_charge(self)
         end
     end)
     return Async.promisify(co)
+end
+
+-- Manual orders use the same animations, HP and GuardInterception pipeline,
+-- but never invoke autonomous movement/target selection for controlled units.
+function EnemyTemplates.command_attack(enemy, plan)
+    local kind = EnemyTemplates.command_attack_kind(enemy)
+    local handler = EnemyTemplates.ai[kind]
+    if not handler then return Async.create_promise(function(resolve) resolve(false) end) end
+    return handler(enemy, plan)
+end
+
+function EnemyTemplates.command_attack_kind(enemy)
+    local kind = enemy.ai_type
+    if kind == "ranged" then
+        if enemy.template_name == "ShadeMan" then return "shademan_ambush" end
+        if enemy.template_name == "Bladia" then return "bladia_strike" end
+        if type(enemy.attack_profile) == "table" then return "patterned_attack" end
+        return nil
+    end
+    if kind == "simple_charge" or kind == "patterned_attack" or kind == "shockwave_line"
+        or kind == "shademan_ambush" or kind == "bladia_strike" or kind == "roll_heart_whip" then
+        return kind
+    end
 end
 
 function EnemyTemplates.ai.ranged(self)

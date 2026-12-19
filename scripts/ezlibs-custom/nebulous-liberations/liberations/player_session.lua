@@ -57,7 +57,7 @@ end
 -- A session remains valid only while it is attached to this exact mission,
 -- the connection exists, and the player is still in its cloned area.
 function PlayerSession:is_active()
-    if self.disconnected or self.player.disconnected or self.instance.disposed then return false end
+    if self.disconnected or self.player.disconnected or self.instance.disposed or self.instance.versus_result then return false end
     local id = self.player.id
     if self.instance.player_sessions[id] ~= self then return false end
     if type(Net.is_player) == "function" and not Net.is_player(id) then return false end
@@ -72,7 +72,7 @@ end
 
 local function sync_hp(session)
     if not session:is_active() then return false end
-    if not ezmemory.set_player_health_state(session.player.id, session.max_health, session.health) then
+    if not ezmemory.set_player_health_state(session.player.id, session.max_health, session.health, not session.instance.commander_id) then
         return false
     end
     HPIndicators.update_player_hp(session.instance, session.player.id, session.health)

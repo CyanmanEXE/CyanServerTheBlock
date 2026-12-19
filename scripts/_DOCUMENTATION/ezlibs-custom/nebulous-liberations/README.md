@@ -1,5 +1,7 @@
 # 🌌 Nebulous Liberations — Complete Documentation
 
+**Versus missions:** See [Player Boss / Versus Liberations](VERSUS_LIBERATIONS.md) for recruitment, piece controls, PvP, health settings, map requirements and the extended launch API. The party leader selects Players vs NPCs (up to eight) or Players vs Player (two to nine: one human boss and up to eight liberators). Versus participants choose their own team and ready up using a live shared lobby. Cooperative missions continue to use the standard PvE flow.
+
 > 📡 **Verified source update — 2026-11-19:** 🔍 November 19 Liberation input-lock investigation · [⚔️ Current Tiled setup](../../areas/LIBERATION_TILED_SETUP.md) · [📄 Current module APIs](index.md). The referenced source-generated indexes reflect the newly uploaded code; parts of this earlier authored narrative may describe prior versions and should be read alongside the current references.
 
 > 📡 **Current-source update · 2026-11-11:** This authored guide is retained from the uploaded `internal_test_server(2).zip`. Its existing narrative/examples have **not** been exhaustively rewritten. For refreshed function signatures, parameters, dependencies, table initializers, and source line numbers, see the [regenerated module index](index.md) and current systems guide. If older instructions here conflict with the current Lua implementation, follow the linked source references.
@@ -794,7 +796,10 @@ Enemy instances are associated with their mission and coordinates. Mission code 
 | `heal(enemy, amount)` | enemy, health amount | Heals an enemy. |
 | `face_position(enemy, x, y)` | enemy, target coordinates | Faces an enemy toward a target position. |
 | `can_move_to(instance, x, y, z)` | mission, coordinates | Checks whether the destination is traversable. |
-| `move(instance, enemy, x, y, z, direction?)` | mission, enemy, destination, optional direction | Moves an enemy with animation/timing. |
+| `movement_style(enemy)` | enemy | Returns `warp` or `smooth` (template/config derived). |
+| `reposition(instance, enemy, x, y, z, direction?, options?)` | mission, enemy, destination, optional direction and options | Validates free destination and dispatches the configured movement style; resolves success. Set `options.special=true` only for authored attack/retreat repositioning on other solid tiles. |
+| `move(instance, enemy, x, y, z, direction?)` | mission, enemy, destination, optional direction | Explicit warp primitive (also used by Dark Hole respawn). Prefer `reposition` for normal movement. |
+| `move_smooth(instance, enemy, x, y, z, direction?, seconds_per_tile?, special?)` | mission, enemy, destination, optional timing | Interpolates without off-map transfer or scale changes. |
 | `offset_position_with_direction(position, direction)` | position, direction | Computes a directional position offset. |
 | `chebyshev_tile_distance(enemy, x, y)` | enemy, coordinates | Computes grid distance using the maximum axis delta. |
 | `find_closest_player_session(instance, enemy)` | mission, enemy | Selects the nearest tracked player session. |
@@ -980,7 +985,7 @@ The shared `ezlibs-scripts/generate-ezlibs-tiled.lua` script generates the Tiled
 1. Confirm that the destination liberation area exists and the gate's `Liberation Map File Name` exactly matches the name expected by the server.
 2. Set `Liberation Tileset` on the liberation area to the correct tileset path.
 3. Confirm that the tileset is present and its tile GIDs match the map.
-4. Add a `Spawn Point`; use `Next Spawn` when more than one spawn position needs a defined order.
+4. Add a `Spawn Point` named `Spawn`, plus distinct authored points for each supported liberator (up to eight). Use `Next Spawn` for a defined order; otherwise remaining points are used in object ID order.
 5. Add the appropriate panel objects/GIDs and ensure explicit special panel types are registered before relying on the Dark Panel fallback.
 6. Give every Dark Hole its `Spawns` and `Direction` properties.
 7. Give each Panel Gate its `Gate Key`.

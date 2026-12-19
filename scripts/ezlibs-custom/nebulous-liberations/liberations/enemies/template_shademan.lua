@@ -11,6 +11,7 @@ EnemyTemplates.register("ShadeMan", {
     shape_offset_y = -1,
     attack_damage = 60,
     ai_type = "shademan_ambush", -- Uses the existing ShadeMan teleport/strike behavior
+    movement_style = "warp",
     is_boss = true,
     mug = {
         texture_path = "/server/assets/ezlibs-custom/nebulous-liberations/mugs/shademan.png",

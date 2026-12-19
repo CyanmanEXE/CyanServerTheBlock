@@ -109,13 +109,23 @@ package.preload["scripts/ezlibs-custom/nebulous-liberations/player"] = function(
 end
 local latest_instance
 package.preload["scripts/ezlibs-custom/nebulous-liberations/liberations/instance"] = function()
-    return {new = function(_, base, area, players)
+    return {new = function(_, base, area, players, _, _, commander, settings)
         latest_instance = {
             area_id = area, base_area_id = base, players=players,
             pending_transfer_players = {},
             get_spawn_position = function() return {id=20,x=5.5,y=6.5,z=0} end,
-            get_next_spawn_from_object = function() return {id=21,x=6.5,y=6.5,z=0} end,
-            get_players = function(self) return self.players end,
+            get_next_spawn_from_object = function(_,id) if id>=27 then return {id=20,x=5.5,y=6.5,z=0} end;return {id=id+1,x=5.5+(id-19),y=6.5,z=0} end,
+            get_players = function(self)
+                local roster={}
+                for _,p in ipairs(self.players) do roster[#roster+1]=p end
+                if self.commander_player then roster[#roster+1]=self.commander_player end
+                return roster
+            end,
+            commander_player=commander,commander_id=commander and commander.id,
+            boss_definitions=commander and {{}} or {},
+            boss=commander and {id=commander.id,player_id=commander.id,x=8,y=9,z=0,direction="Down Left"},
+            versus_settings=settings,
+            prepare_versus_cleanup=function() end,
             clean_up = function() return {
                 and_then = function(callback) callback() end
             } end,
@@ -267,3 +277,188 @@ assert(EzParty.get(previous.id).leader_id=="Q")
 assert(#EzLobby.get(board.id).player_ids==0)
 remove_instance("liberation_P");EzLobby.finish(board.id)
 print("Cross-activity solo Liberation admission passed")
+
+-- Versus uses actual ActivityAPI admission, moves the selected player to the
+-- boss, and retains the usual Spawn chain for the remaining liberators.
+package.loaded["scripts/ezlibs-custom/nebulous-liberations/liberations/versus_battle"]={
+    valid_hp=function(v) return type(v)=="number" and v>0 and v<=9999 end,
+    snapshot=function() return true end,
+}
+player_areas.P="default";player_areas.Q="default"
+Net.get_player_name=function(id) return id end
+auto_ready=false
+local versus_party=assert(EzParty.create("P",{activity="nebulous-liberations",max_members=9,visibility="public"}))
+assert(EzParty.join("Q",versus_party.id))
+count=#transfer_events
+assert(Plugin.start_game_for_player("P","LiberationEasyMode",nil,{commander_id="Q",boss_hp=1600,liberator_hp=600}))
+assert(#transfer_events==count)
+pending_ready.Q(1)
+assert(#transfer_events==count+2)
+same(#latest_instance.players,1,"one liberator")
+same(latest_instance.commander_id,"Q","human boss")
+same(latest_instance.versus_settings.boss_hp,1600,"boss HP passed to instance")
+same(transfer_events[count+1].x,5.5,"liberator uses Spawn")
+same(transfer_events[count+2].x,8.5,"boss uses authored boss tile")
+same(transfer_events[count+2].y,9.5,"boss uses authored boss tile Y")
+assert(EzLobby.owns("Q",latest_instance.lobby_id,"nebulous-liberations","player","active"))
+remove_instance("liberation_P")
+assert(not EzLobby.get_for_player("P") and not EzLobby.get_for_player("Q"))
+print("Versus launch regression passed: real ActivityAPI, separate roles, boss spawn and HP settings")
+
+-- Host mode selection and self-assigned teams: use real ActivityAPI with
+-- an in-memory MenuAPI fixture (no client assets needed).
+local Menu=require("scripts/net-games/menuAPI/main")
+local menus,host_choices,mode_specs={},{},{}
+local function resolved(v) return {and_then=function(cb) cb(v) end} end
+Menu.select=function(id,spec)
+    mode_specs[#mode_specs+1]=spec
+    return resolved(table.remove(host_choices,1))
+end
+Menu.get_state=function(id) return menus[id] end
+Menu.open=function(id,spec)
+    assert(not menus[id],"another menu was open")
+    local st={spec=spec,rows=spec.rows}
+    menus[id]=st
+    return st
+end
+Menu.set_rows=function(id,rows) assert(menus[id]);menus[id].rows=rows;return true end
+Menu.close=function(id)
+    local st=menus[id];if not st then return false end
+    menus[id]=nil;st.spec.on_close("closed",st);return true
+end
+local function row(id,choice)
+    for _,r in ipairs(assert(menus[id]).rows) do if r.id==choice then return r end end
+    error("missing row "..choice)
+end
+local function select_row(id,choice,stale)
+    local st=assert(menus[id])
+    local r=row(id,choice)
+    assert(stale or r.enabled~=false,"disabled row")
+    st.spec.on_select(r)
+end
+local function create_players(prefix,count)
+    local ids={}
+    for i=1,count do
+        local id=prefix..i
+        ids[i]=id;player_areas[id]="default";Plugin.handle_player_request(id)
+    end
+    local party=assert(EzParty.create(ids[1],{activity="nebulous-liberations",max_members=9,visibility="public"}))
+    for i=2,count do assert(EzParty.join(ids[i],party.id)) end
+    return ids,party
+end
+local ids,party=create_players("N",9)
+local host=ids[1]
+count=#transfer_events
+assert(not Plugin.start_game_for_player(host,"LiberationEasyMode"),"9-player cooperative blocked")
+assert(#transfer_events==count and not EzLobby.get_for_player(host))
+host_choices={"versus","1800","600"}
+assert(Plugin.choose_mode_for_player(host,"LiberationEasyMode"))
+assert(#mode_specs==3 and mode_specs[1].title=="Liberation Mode")
+same(mode_specs[1].rows[1].text,"Players vs NPCs","host cooperative mode")
+assert(mode_specs[1].rows[1].enabled==false)
+same(mode_specs[1].rows[2].text,"Players vs Player","host versus mode")
+assert(mode_specs[2].title=="Boss HP" and mode_specs[3].title=="Liberator HP")
+for _,id in ipairs(ids) do assert(menus[id] and menus[id].spec.title=="Choose Your Team") end
+local l=EzLobby.get_for_player(host)
+same(l.max_players,9,"versus lobby capacity")
+assert(not l.ready[host] and not l.settings.commander_id,"no automatic host role or ready")
+assert(#transfer_events==count)
+-- A second player confirms an already occupied boss row from a stale view.
+select_row(ids[2],"boss")
+assert(row(ids[3],"boss").enabled==false)
+select_row(ids[3],"boss",true)
+same(row(ids[3],"your_team").text,"Your team: None","no second boss")
+-- The current boss can change sides, freeing that seat for the host.
+select_row(ids[2],"liberator")
+select_row(host,"boss")
+for i=3,9 do select_row(ids[i],"liberator") end
+same(row(host,"liberator").right,"8/8","full liberation team")
+assert(row(host,"liberator").enabled==false)
+for i=2,9 do select_row(ids[i],"ready") end
+assert(#transfer_events==count,"must wait on host ready")
+-- A ready player can unready and has to confirm again.
+select_row(ids[2],"ready")
+select_row(host,"ready")
+assert(#transfer_events==count)
+select_row(ids[2],"ready")
+assert(#transfer_events==count+9)
+same(latest_instance.commander_id,host,"host chose boss")
+same(#latest_instance.players,8,"8 liberators")
+same(latest_instance.versus_settings.boss_hp,1800,"host boss HP")
+same(latest_instance.versus_settings.liberator_hp,600,"host liberator HP")
+same(transfer_events[count+1].x,8.5,"host boss spawn")
+same(transfer_events[count+2].x,5.5,"first liberator spawn")
+same(transfer_events[count+9].x,12.5,"eighth liberator spawn")
+for _,id in ipairs(ids) do assert(not menus[id]);assert(EzLobby.owns(id,latest_instance.lobby_id,"nebulous-liberations","player","active")) end
+remove_instance("liberation_"..host)
+for _,id in ipairs(ids) do assert(not EzLobby.get_for_player(id));player_areas[id]="default" end
+
+-- Once the ninth member leaves, the exact same party can launch co-op
+-- with all eight members, no player boss and all eight spawn points.
+assert(EzParty.leave(ids[9]))
+auto_ready=true;count=#transfer_events
+host_choices={"normal"}
+assert(Plugin.choose_mode_for_player(host,"LiberationEasyMode"))
+same(#latest_instance.players,8,"8-player co-op")
+assert(latest_instance.commander_id==nil and #transfer_events==count+8)
+same(transfer_events[count+8].x,12.5,"eighth co-op spawn")
+remove_instance("liberation_"..host)
+print("PASS: host mode menu, 9-player Versus, unique boss role, ready toggling, eight-player Cooperative")
+
+-- Two players can join either team. All-ready without a boss never starts;
+-- changing a team resets that player's own readiness.
+local duo=create_players("D",2)
+local h,q=duo[1],duo[2]
+count=#transfer_events
+assert(Plugin.start_game_for_player(h,"LiberationEasyMode",nil,{mode="versus"}))
+select_row(h,"liberator");select_row(q,"liberator")
+select_row(h,"ready");select_row(q,"ready")
+assert(#transfer_events==count)
+select_row(q,"boss")
+assert(EzLobby.get_for_player(h).ready[h] and not EzLobby.get_for_player(q).ready[q])
+select_row(q,"ready")
+assert(#transfer_events==count+2 and latest_instance.commander_id==q)
+remove_instance("liberation_"..h)
+player_areas[h]="default";player_areas[q]="default"
+count=#transfer_events
+assert(Plugin.start_game_for_player(h,"LiberationEasyMode",nil,{mode="versus"}))
+local old_menu=menus[q]
+select_row(h,"boss");select_row(q,"cancel")
+assert(not menus[h] and not menus[q] and not EzLobby.get_for_player(h))
+old_menu.spec.on_select({id="boss"})
+assert(#transfer_events==count)
+assert(Plugin.start_game_for_player(h,"LiberationEasyMode",nil,{mode="versus"}))
+EzLobby.on_tick(121)
+assert(not menus[h] and not menus[q] and not EzLobby.get_for_player(h) and #transfer_events==count)
+assert(Plugin.start_game_for_player(h,"LiberationEasyMode",nil,{mode="versus"}))
+EzLobby.handle_disconnect(q)
+assert(not menus[h] and not menus[q] and not EzLobby.get_for_player(h))
+print("PASS: two-player teams, empty boss blocked, role switch resets ready, cancel/timeout/disconnect cleanup")
+
+
+-- MenuAPI may synchronously call on_close("draw_error") while opening.
+-- The initiating host gets one failure message, not a cancellation plus
+-- a second opening-error textbox. No recruit menu or reservation survives.
+local retry_duo=create_players("R",2)
+local rh,rq=retry_duo[1],retry_duo[2]
+local normal_open=Menu.open
+Menu.open=function(id,spec)
+    if id==rq then
+        spec.on_close("draw_error")
+        return nil,"injected menu renderer error"
+    end
+    return normal_open(id,spec)
+end
+local before_messages=#messages
+count=#transfer_events
+assert(not Plugin.start_game_for_player(rh,"LiberationEasyMode",nil,{mode="versus"}))
+assert(#messages==before_messages+1,"opening failure must report exactly one textbox")
+same(messages[#messages],"Unable to open team selection. Please try again.","opening failure message")
+assert(not menus[rh] and not menus[rq] and not EzLobby.get_for_player(rh) and not EzLobby.get_for_player(rq))
+assert(#transfer_events==count)
+Menu.open=normal_open
+assert(Plugin.start_game_for_player(rh,"LiberationEasyMode",nil,{mode="versus"}))
+assert(menus[rh] and menus[rq])
+select_row(rq,"cancel")
+assert(not menus[rh] and not menus[rq] and not EzLobby.get_for_player(rh))
+print("PASS: opening failure emits one host message, releases all reservations and can be retried")

@@ -2,6 +2,7 @@
 local Recruit = require("scripts/ezlibs-scripts/ezparty-interactions")
 local Cache = require("scripts/ezlibs-scripts/ezcache")
 local G = {}
+local Limits = require("scripts/ezlibs-custom/nebulous-liberations/liberations/constants").TeamLimits
 
 local function truthy(v)
     return v == true or v == 1 or v == "1" or (type(v) == "string" and v:lower() == "true")
@@ -11,7 +12,7 @@ end
 -- A nonzero reference takes precedence; invalid references fail closed rather
 -- than accidentally enabling actor recruitment throughout a map.
 function G.configure(area, gate, mission_area_id)
-    local opts={activity="nebulous-liberations",mission_area_id=mission_area_id,selector=mission_area_id==nil}
+    local opts={activity="nebulous-liberations",mission_area_id=mission_area_id,selector=mission_area_id==nil,max_members=Limits.Total}
     local p = gate.custom_properties or {}
     local ref = p["Party Area Trigger"]
     if ref ~= nil and ref ~= "" and tostring(ref) ~= "0" then

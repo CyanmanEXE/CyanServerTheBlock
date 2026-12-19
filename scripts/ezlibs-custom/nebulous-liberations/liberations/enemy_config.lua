@@ -142,6 +142,16 @@ function Config.resolve(area_id, source, legacy_health_property, category)
     local pool = enc("Encounter Pool") or enc("OW Encounter Pool")
     -- An Encounter Config can itself be the numbered weighted pool.
     if not pool and encounter_ref and mode == "Pool" then pool = encounter_ref.id end
+    local move_style = bot_text("OW Movement Style")
+    if move_style then
+        move_style = move_style:lower()
+        if move_style ~= "warp" and move_style ~= "smooth" then
+            if move_style ~= "auto" then
+                problems:warn_data("Invalid OW Movement Style",{area_id=area_id,value=move_style,action="inherit template"})
+            end
+            move_style=nil
+        end
+    end
     local resolved = {
         template_name = template_name,
         max_hp = max_hp, starting_hp = starting_hp,
@@ -159,6 +169,7 @@ function Config.resolve(area_id, source, legacy_health_property, category)
         ow_attack_shape = bot_text("OW Attack Shape"),
         ow_attack_range = positive("OW Attack Range"),
         ow_move_mode = bot_text("OW Movement Mode"),
+        ow_move_style = move_style,
         ow_move_tiles = numeric(first(bot_layers, "OW Movement Tiles", true), true),
         ow_telegraph_seconds = positive("OW Telegraph Seconds"),
         ow_windup_seconds = positive("OW Windup Seconds"),
@@ -173,6 +184,7 @@ function Config.resolve(area_id, source, legacy_health_property, category)
         template_name = template_name, max_hp = max_hp, starting_hp = starting_hp,
         ow_scale = ow_scale, battle_scale = battle_scale,
         battle_scale_scope = scope, encounter_mode = mode,
+        ow_move_style = move_style,
         heal_percent_per_turn = healing, heal_flat_per_turn = flat_healing,
     })
     return resolved
@@ -196,6 +208,7 @@ function Config.apply(enemy, cfg)
     if cfg.battle_attack_multiplier then enemy.battle_attack_multiplier = cfg.battle_attack_multiplier end
     if cfg.battle_defense_multiplier then enemy.battle_defense_multiplier = cfg.battle_defense_multiplier end
     if cfg.ai_type then enemy.ai_type = cfg.ai_type end
+    if cfg.ow_move_style then enemy.movement_style=cfg.ow_move_style end
     if type(enemy.attack_profile) == "table" then
         local overrides = cfg.ow_attack_shape or cfg.ow_attack_range
             or cfg.ow_move_mode or cfg.ow_move_tiles ~= nil

@@ -295,3 +295,301 @@ st.cursor=#st.rows; st.top_index=#st.rows-g.layout.visible_rows+1
 Menu.refresh(p); tick(); check_npc_mugs()
 close(); assert(npcpromise.state=='fulfilled')
 print('PASS: NPC mugshot scale/alignment, sprite replacement, live toggle, retained scroll, action rows and cleanup')
+
+-- Liberation team selection must exercise the real MenuAPI renderer: a
+-- mocked Menu.open cannot detect malformed dynamic layout configurations.
+do
+    local Lobby=require('scripts/activityAPI/lobby')
+    local Party=require('scripts/activityAPI/party')
+    local Teams=require('scripts/ezlibs-custom/nebulous-liberations/liberations/team_selection')
+    local q='versus-recruit'
+    emit('player_join',{player_id=q})
+    Net.get_player_name=function(id) return id==q and 'Second Player' or 'Host' end
+    local party=assert(Party.create(p,{activity='nebulous-liberations',max_members=9,visibility='public'}))
+    assert(Party.join(q,party.id))
+    local function reserve()
+        local state=assert(Party.get(party.id))
+        return assert(Lobby.open('nebulous-liberations',{p,q},{
+            party_id=state.id,party_revision=state.revision,area_id='default',
+            max_players=9,min_players=2,cancel_on_leave=true,timeout_seconds=120,
+            settings={mode='versus'},
+        },{check_widget=true,widget_exempt_player=p}))
+    end
+    local function raw(id,name,state)
+        emit('virtual_input',{player_id=id,events={{name=name,state=state}}})
+    end
+    local function press(id,name)
+        raw(id,name,1);tick();raw(id,name,3);tick()
+    end
+    local function row(id,choice)
+        for i,r in ipairs(assert(Menu.get_state(id)).rows) do
+            if r.id==choice then return r,i end
+        end
+        error('missing row: '..choice)
+    end
+    local function assert_empty()
+        assert(not Menu.get_state(p) and not Menu.get_state(q))
+        assert(next(live)==nil,'orphaned team panels')
+        assert(next(glyphs)==nil,'orphaned team labels')
+        assert(next(sprites)==nil,'orphaned team sprites')
+    end
+
+    -- Simulate confirming the final host HP menu: the promise resolves
+    -- during MenuAPI's actual close/handoff, then opens all team menus.
+    local lobby,launched,opened,open_err
+    Menu.select(p,{type='option_menu',title='Liberator HP',rows={{id='default',text='Map / default HP'}}}):and_then(function(value)
+        assert(value=='default')
+        lobby=reserve()
+        opened,open_err=Teams.open(lobby,function()
+            launched=assert(Lobby.begin(lobby.id,p))
+            return true
+        end)
+    end)
+    tick();tick();tick()
+    raw(p,'Confirm',1);tick()
+    assert(opened,tostring(open_err or 'team menu could not open'))
+    local host_menu,guest_menu=assert(Menu.get_state(p)),assert(Menu.get_state(q))
+    for _,state in ipairs({host_menu,guest_menu}) do
+        local geo=assert(state.scroll_geometry,'team menu failed real layout')
+        assert(state.title=='Choose Your Team' and #state.rows==6)
+        assert(geo.x>=0 and geo.y>=0 and geo.x+geo.w<=240 and geo.y+geo.hh+geo.bh<=160)
+        assert(state.control_session:is_current())
+    end
+    local width=host_menu.scroll_geometry.w
+    -- A still held from the HP selector may not choose a team.
+    raw(p,'Confirm',2);tick()
+    assert(row(p,'your_team').text=='Your team: None')
+    raw(p,'Confirm',3);tick()
+    tick();tick()
+    press(p,'Confirm')
+    assert(row(p,'your_team').text=='Your team: Liberator')
+    assert(row(q,'liberator').right=='1/8')
+    press(q,'UI Down')
+    assert(guest_menu.rows[guest_menu.cursor].id=='boss')
+    press(q,'Confirm')
+    assert(row(p,'boss').right=='1/1' and row(p,'boss').enabled==false)
+    assert(row(p,'boss_name').text=='Boss: Second Player')
+    equal(host_menu.scroll_geometry.w,width)
+    press(p,'UI Down')
+    assert(host_menu.rows[host_menu.cursor].id=='ready')
+    press(p,'Confirm')
+    assert(Lobby.get(lobby.id).ready[p] and not launched)
+    assert(row(q,'ready').right=='1/2')
+    press(q,'UI Down');press(q,'Confirm')
+    assert(launched and launched.settings.commander_id==q and #launched.player_ids==2)
+    assert_empty()
+    assert(Lobby.finish(lobby.id,'test_done'))
+    print('PASS: actual Liberation team menu render, host HP handoff, guarded confirm, live rows, exclusive boss and launch')
+
+    -- Inject a real renderer rejection on the second player. The first
+    -- player's already-drawn menu and both lobby reservations must unwind.
+    local original_draw9=S.draw9
+    local close_reasons={}
+    Lobby.events:on('closed',function(_,_,reason) close_reasons[#close_reasons+1]=reason end)
+    S.draw9=function(id,...)
+        if id==q then return false,'injected team menu panel failure' end
+        return original_draw9(id,...)
+    end
+    lobby=reserve()
+    opened,open_err=Teams.open(lobby,function() error('must not launch') end)
+    S.draw9=original_draw9
+    assert(not opened and tostring(open_err):find('injected team menu panel failure',1,true))
+    assert(#close_reasons==1 and close_reasons[1]=='team_selection_failed')
+    assert(not Lobby.get_for_player(p) and not Lobby.get_for_player(q))
+    assert_empty()
+    assert(not Interface.get_controller(p):get_input_owner())
+    assert(not Interface.get_controller(q):get_input_owner())
+    lobby=reserve()
+    assert(Teams.open(lobby,function() error('must not launch') end),'cannot retry after failed draw')
+    assert(Menu.get_state(p) and Menu.get_state(q))
+    -- An actual refresh failure after both menus are visible follows the
+    -- later-cancellation route, rather than generating an opening failure.
+    S.draw9=function(id,...)
+        if id==q then return false,'injected late refresh failure' end
+        return original_draw9(id,...)
+    end
+    Menu.set_title(q,'Long refresh probe for changing width')
+    tick()
+    S.draw9=original_draw9
+    assert(#close_reasons==2 and close_reasons[2]=='team_selection_render_failed')
+    assert(not Lobby.get_for_player(p) and not Lobby.get_for_player(q))
+    assert_empty()
+    lobby=reserve()
+    assert(Teams.open(lobby,function() error('must not launch') end))
+    tick();tick();tick();press(q,'Cancel')
+    assert(#close_reasons==3 and close_reasons[3]=='team_selection_cancelled')
+    assert_empty()
+    assert(not Lobby.get_for_player(p) and not Lobby.get_for_player(q))
+    print('PASS: real team renderer partial-open failure, original error, refresh failure, retry and cancellation cleanup')
+
+    -- Verify the full-capacity version uses the identical real renderer and
+    -- independent input owners, rather than assuming two seats generalize.
+    local roster={p,q}
+    for i=3,9 do
+        local id='versus-recruit-'..i
+        emit('player_join',{player_id=id})
+        assert(Party.join(id,party.id))
+        roster[#roster+1]=id
+    end
+    local party_state=assert(Party.get(party.id))
+    lobby=assert(Lobby.open('nebulous-liberations',roster,{
+        party_id=party.id,party_revision=party_state.revision,area_id='default',
+        min_players=9,max_players=9,timeout_seconds=120,cancel_on_leave=true,
+        settings={mode='versus'},
+    },{check_widget=true}))
+    launched=nil
+    assert(Teams.open(lobby,function()
+        launched=assert(Lobby.begin(lobby.id,p))
+        return true
+    end))
+    for _,id in ipairs(roster) do
+        local state=assert(Menu.get_state(id))
+        assert(state.scroll_geometry and state.control_session:is_current())
+    end
+    tick();tick();tick()
+    press(q,'UI Down');press(q,'Confirm')
+    for _,id in ipairs(roster) do if id~=q then press(id,'Confirm') end end
+    assert(row(q,'liberator').right=='8/8' and row(q,'liberator').enabled==false)
+    for _,id in ipairs(roster) do
+        press(id,'UI Down')
+        press(id,'Confirm')
+    end
+    assert(launched and #launched.player_ids==9 and launched.settings.commander_id==q)
+    for _,id in ipairs(roster) do
+        assert(not Menu.get_state(id) and not Interface.get_controller(id):get_input_owner())
+    end
+    assert_empty()
+    assert(Lobby.finish(lobby.id,'test_done'))
+    print('PASS: full nine-player team lobby, actual rendered menus, inputs, readiness and teardown')
+end
+
+-- Commander movement is a world selector using the real PlayerControl and
+-- MenuAPI input pipeline. Native map drawing/actors are replaced by fixtures.
+do
+    local prefix='scripts/ezlibs-custom/nebulous-liberations/liberations/'
+    local bots,objects,sequence,warps,slides={},{},0,0,0
+    local viewer='liberator'
+    local commander={id=p,x=2.5,y=2.5,z=0}
+    local viewer_player={id=viewer,x=3.5,y=2.5,z=0}
+    local m={area_id='default',commander_player=commander,players={viewer_player},player_sessions={
+        [viewer]={player=viewer_player,health=100}
+    },boss_definitions={{object_id=1}},enemies={}}
+    local piece={id='piece',x=2,y=2,z=0,health=100,instance=m,is_boss=true,movement_style='warp',display_name='BigBrute'}
+    m.boss=piece;m.enemies={piece};bots.piece=piece
+    local blocked={}
+    function Net.get_tileset(_,path) return {first_gid=path:find('attack indicator',1,true) and 20 or 10} end
+    function Net.get_tile(_,x,y,z) return {gid=(x>=0 and x<=5 and y>=0 and y<=5 and z==0) and 1 or 0} end
+    function Net.is_bot(id) return bots[id]~=nil end
+    function Net.create_object(_,obj) sequence=sequence+1;objects[sequence]=obj;return sequence end
+    function Net.remove_object(_,id) objects[id]=nil end
+    function Net.exclude_object_for_player(id,obj) assert(id==viewer and objects[obj]) end
+    function Net.create_bot(obj) sequence=sequence+1;bots[sequence]=obj;return sequence end
+    function Net.remove_bot(id) bots[id]=nil end
+    function Net.transfer_bot(id,_,_,x,y,z) local b=assert(bots[id]);b.x,b.y,b.z=x,y,z;return true end
+    function Net.animate_bot() end
+    function Net.exclude_actor_for_player(id,bot) assert(id==viewer and bots[bot]) end
+    function Net.slide_player_camera() end
+    function Net.move_player_camera() end
+    mock(prefix..'preloader',{ensure_paths=function() return true end})
+    mock(prefix..'enemy_helpers',{
+        can_move_to=function(_,x,y,z) return not blocked[x..':'..y] end,
+        movement_style=function(e) return e.movement_style end,
+        reposition=function(_,e,x,y,z,d)
+            if e.movement_style=='warp' then warps=warps+1 else slides=slides+1 end
+            e.x,e.y,e.z=x,y,z
+            return Async.create_promise(function(resolve) resolve(true) end)
+        end,
+    })
+    mock(prefix..'enemy_templates',{command_attack_kind=function() return nil end,ai={}})
+    mock(prefix..'ai/patterned_attack',{})
+    local Rules=require(prefix..'commander_rules')
+    local C=require(prefix..'commander')
+    assert(C.prepare(m))
+    local function frame(dt) emit('tick',{delta_time=dt or .10});C.tick(m,dt or .10) end
+    local function raw(name,state) emit('virtual_input',{player_id=p,events={{name=name,state=state}}}) end
+    local function press(name) raw(name,1);frame();raw(name,3);frame() end
+    local function arm() frame();frame();frame() end
+    local function menu(title)
+        local st=assert(Menu.get_state(p),'missing '..title)
+        assert(st.title==title,st.title..' ~= '..title)
+        return st
+    end
+    local function pick_state()
+        assert(not Menu.get_state(p),'world picker must hide the menu')
+        local st=assert(m.commander.selector)
+        local yellow,red=0,0
+        for _,obj in pairs(objects) do
+            if obj.data.gid==10 then
+                yellow=yellow+1
+                assert(Rules.find_move(st.moves,{x=math.floor(obj.x),y=math.floor(obj.y),z=obj.z}))
+            elseif obj.data.gid==20 then
+                red=red+1;assert(math.floor(obj.x)==st.dest.x and math.floor(obj.y)==st.dest.y)
+            else error('wrong movement indicator gid') end
+        end
+        assert(yellow==#st.moves and red==1)
+        local cursor=assert(bots[m.commander.cursor])
+        assert(cursor.animation=='CURSOR_DOWN' and cursor.x==st.dest.x+1.25 and cursor.y==st.dest.y+1.25)
+        return st
+    end
+    local function begin()
+        local phase=Async.promisify(coroutine.create(function() return C.run(m) end))
+        assert(phase.state=='pending')
+        menu('Choose Piece');arm();press('Confirm');menu('BigBrute');arm()
+        -- Keep the A from the piece menu held while the world picker opens.
+        raw('Confirm',1);frame()
+        pick_state()
+        raw('Confirm',2);frame();pick_state()
+        raw('Confirm',3);frame();arm()
+        return phase
+    end
+    local phase=begin()
+    local st=pick_state()
+    local start=st.dest
+    local cursor_id=m.commander.cursor
+    local old_yellow={}
+    for id,obj in pairs(objects) do if obj.data.gid==10 then old_yellow[id]=true end end
+    -- Pick a real two-step destination using D-pad navigation. One press
+    -- must not repeatedly redraw yellow tiles or spawn another arrow.
+    press('UI Right')
+    st=pick_state();assert(st.dest~=start)
+    for id in pairs(old_yellow) do assert(objects[id],'yellow tile recreated on cursor move') end
+    assert(m.commander.cursor==cursor_id,'cursor bot recreated')
+    local selected=st.dest
+    press('Confirm');menu('Move BigBrute')
+    -- Change returns to the same tile, still without executing movement.
+    arm();press('UI Down');press('Confirm')
+    st=pick_state();assert(st.dest.x==selected.x and st.dest.y==selected.y and warps==0)
+    arm();press('Confirm');menu('Move BigBrute')
+    -- Back goes all the way to the enemy roster (not BigBrute action menu).
+    arm();press('UI Down');press('UI Down');press('Confirm')
+    menu('Choose Piece');assert(not m.commander.selector and not m.commander.move_red and warps==0)
+    arm();press('Confirm');menu('BigBrute');arm();press('Confirm');arm()
+    st=pick_state()
+    -- From (1,2), move up/right to (1,1), a two-step path from (2,2).
+    press('UI Up Right')
+    st=pick_state()
+    -- Some clients encode diagonal as simultaneous cardinal inputs; use
+    -- actual physical events for that direction in the fixture.
+    if #st.dest.path~=2 then
+        raw('UI Up',1);raw('UI Right',1);frame();raw('UI Up',3);raw('UI Right',3);frame()
+    end
+    st=pick_state();assert(#st.dest.path==2,'expected a two-tile destination')
+    selected=st.dest
+    press('Confirm');menu('Move BigBrute');arm();press('Confirm')
+    menu('BigBrute');assert(warps==1 and slides==0 and piece.x==selected.x and piece.y==selected.y)
+    assert(menu('BigBrute').rows[1].enabled==false,'movement action not spent')
+    arm();press('Confirm') -- only selectable Back
+    menu('Choose Piece');arm();press('UI Down');press('Confirm')
+    assert(phase.state=='fulfilled' and not next(objects) and not m.commander.cursor)
+
+    -- Next phase: cancel/timeout while on the map, no stale selected tile.
+    phase=begin()
+    press('Cancel');menu('Choose Piece')
+    arm();press('Confirm');menu('BigBrute');arm();press('Confirm')
+    pick_state()
+    C.tick(m,100)
+    assert(phase.state=='fulfilled' and not next(objects) and not m.commander.cursor)
+    C.stop(m)
+    assert(not Menu.get_state(p) and not Interface.get_controller(p):get_input_owner())
+    print('PASS: commander real world selection, private yellow/red/arrow, guarded transitions, Change/Back, warp and timeout')
+end

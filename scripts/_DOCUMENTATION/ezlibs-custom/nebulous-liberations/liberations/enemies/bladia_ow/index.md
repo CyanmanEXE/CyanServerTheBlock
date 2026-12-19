@@ -6,7 +6,8 @@
 
 | Line | Signature |
 |---:|---|
-| 9 | `Templates.ai.bladia_strike(self)` |
+| 9 | `Templates.ai.bladia_strike_can_target(self,target)` |
+| 13 | `Templates.ai.bladia_strike(self, plan)` |
 
 ## 🔗 Dependencies and runtime integration
 
@@ -16,4 +17,4 @@ No literal Net event subscriptions detected.
 
 No direct Net API references detected.
 
-> Static source scan: 36 lines, SHA-256 prefix `215f36e17d313695`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 40 lines, SHA-256 prefix `d485f09680e1472f`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

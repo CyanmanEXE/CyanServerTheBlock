@@ -260,7 +260,7 @@ function HPIndicators.register(instance)
         end
     end
 
-    for _, player in ipairs(instance.players or {}) do
+    for _, player in ipairs(instance.get_players and instance:get_players() or instance.players or {}) do
         state.viewers[player.id] = true
         instances_by_player[player.id] = instance
         for digit = 0, 9 do

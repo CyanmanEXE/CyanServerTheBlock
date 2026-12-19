@@ -1,5 +1,13 @@
 local PlayerControl = require("scripts/player-interface/main")
 local FreeCamera = require("scripts/ezlibs-custom/nebulous-liberations/liberations/free_camera")
+-- Lazy load for ordinary PvE and legacy test harnesses; no additional
+-- startup dependency chain or global listener is needed.
+local function versus_api()
+    return require("scripts/ezlibs-custom/nebulous-liberations/liberations/versus_battle")
+end
+local function commander_api()
+    return require("scripts/ezlibs-custom/nebulous-liberations/liberations/commander")
+end
 -- instance.lua
 local SharedLogger = require("scripts/logger/logger")
 local log = SharedLogger.register("nebulous-liberations"):register_subsystem("instance")
@@ -90,6 +98,7 @@ end
 -- offered when liberating its source panel. Keep the name attached to the
 -- persistent bot so moving and respawning it do not lose that association.
 local function assign_dark_hole_bot_encounter(dark_hole, enemy)
+    if enemy then enemy.source_dark_hole = dark_hole end
     if not dark_hole or not enemy then return end
     local cfg = dark_hole.enemy_config or {}
     local props = dark_hole.custom_properties or {}
@@ -494,6 +503,10 @@ local function boot_player(player, isVictory, mapName)
 end
 
 local function liberate(self)
+    if self.commander_id then
+        self:set_versus_result("liberators")
+        return
+    end
     HPIndicators.destroy(self)
     for _, layer in pairs(self.panels) do
         for _, row in pairs(layer) do
@@ -743,6 +756,24 @@ local function liberate_panel(self, player_session)
             phase = self.phase,
         })
 
+        local boss=self.commander_id and self:get_enemy_at(panel.x,panel.y,panel.z)
+        if boss and boss.player_id then
+            local won,reason=versus_api().challenge(self,player_session,boss)
+            if not player_session:is_active() then return end
+            if won then
+                selection:clear()
+                HPIndicators.remove_enemy(self,boss)
+                self:remove_panel(panel)
+                self:handle_boss_defeated(boss)
+            elseif reason=="resolved" then
+                player_session:complete_turn()
+            else
+                selection:clear()
+                PlayerControl.release_capture(player.id,"liberation:turn")
+                if reason=="busy" then player:say_with_mug("The boss is already being challenged. Try again.") end
+            end
+            return
+        end
         if panel.type == Constants.PanelTypes.BonusPanel then
             if panel.custom_properties[Constants.CustomProperties.Message] then
                 Async.await(player:message_with_mug(panel.custom_properties[Constants.CustomProperties.Message]))
@@ -1214,7 +1245,14 @@ local function liberate_panel(self, player_session)
             end
         end
     end)
-    Async.promisify(co)
+    if self.commander_id then
+        self.versus_actions=(self.versus_actions or 0)+1
+        Async.promisify(co).and_then(function()
+            self.versus_actions=math.max(0,(self.versus_actions or 1)-1)
+        end)
+    else
+        Async.promisify(co)
+    end
 end
 
 local function take_enemy_turn(self)
@@ -1243,6 +1281,11 @@ local function take_enemy_turn(self)
         })
 
         if down_count == #self.players then
+            if self.commander_id then
+                self:set_versus_result("commander")
+                self.updating=false
+                return
+            end
             log:info_data("All players down, retreating", {
                 base_area_id = self.base_area_id,
                 instance_area_id = self.area_id,
@@ -1278,29 +1321,49 @@ local function take_enemy_turn(self)
             return
         end
 
+        local function heal_enemy(enemy)
+            local heal_percent=tonumber(enemy.heal_percent_per_turn)
+            if heal_percent==nil then heal_percent=enemy.is_boss and 10 or 0 end
+            local amount=math.max(0,enemy.max_health*heal_percent/100+(tonumber(enemy.heal_flat_per_turn) or 0))
+            if amount>0 and enemy.health<enemy.max_health then Async.await(EnemyHelpers.heal(enemy,amount)) end
+        end
+        local command
+        if self.commander_id then
+            command=commander_api()
+            -- Controlled enemies receive their authored heal once, before
+            -- their human activation, and never take a second AI turn.
+            for _,enemy in ipairs(self.enemies) do
+                if command.controlled(self,enemy) then heal_enemy(enemy) end
+            end
+            local ok,result=pcall(command.run,self)
+            if not ok then
+                log:error_data("Commander phase failed",{area_id=self.area_id,error=tostring(result)})
+                self:set_versus_result("aborted")
+            elseif not result and not self.versus_result then
+                self:set_versus_result("aborted")
+            end
+            if not self.versus_result then
+                local alive=0
+                for _,session in pairs(self.player_sessions) do if session.health>0 then alive=alive+1 end end
+                if alive==0 then self:set_versus_result("commander") end
+            end
+            if self.versus_result then self.updating=false;return end
+        end
         local active_player_positions = self.base_area_id == "DEBUGLIB"
             and get_active_mission_player_positions(self) or nil
         for _, enemy in ipairs(self.enemies) do
             -- Only streamed DEBUGLIB testing Progs skip faraway turns.
             -- Original mission enemies retain their authored behavior.
-            if #self.players == 0 then break end
-            local should_take_turn = not enemy.debuglib_catalog_test
-                or distance_to_player_positions(active_player_positions, enemy)
-                    <= DEBUGLIB_CATALOG_TURN_RADIUS
+            if #self.players == 0 or self.versus_result then break end
+            local should_take_turn = (not command or not command.controlled(self,enemy)) and
+                (not enemy.debuglib_catalog_test or distance_to_player_positions(active_player_positions, enemy)
+                    <= DEBUGLIB_CATALOG_TURN_RADIUS)
             if should_take_turn then
             for _, player in ipairs(self.players) do
                 Net.slide_player_camera(player.id, enemy.x + .5, enemy.y + .5, enemy.z, slide_time)
             end
             Async.await(Async.sleep(slide_time))
-            -- The old hardcoded 10% boss heal is now a Bot Config default.
-            -- A configured 0% disables healing; flat healing is additive.
-            local heal_percent = tonumber(enemy.heal_percent_per_turn)
-            if heal_percent == nil then heal_percent = enemy.is_boss and 10 or 0 end
-            local heal_flat = tonumber(enemy.heal_flat_per_turn) or 0
-            local amount = math.max(0, enemy.max_health * heal_percent / 100 + heal_flat)
-            if amount > 0 and enemy.health < enemy.max_health then
-                Async.await(EnemyHelpers.heal(enemy, amount))
-            end
+            heal_enemy(enemy)
             log:debug_data("Enemy taking turn", {
                 base_area_id = self.base_area_id,
                 instance_area_id = self.area_id,
@@ -1316,7 +1379,18 @@ local function take_enemy_turn(self)
             end
         end
 
+        if self.commander_id then
+            if self.versus_result then self.updating=false;return end
+            local alive=0
+            for _,session in pairs(self.player_sessions) do if session.health>0 then alive=alive+1 end end
+            if alive==0 then
+                self:set_versus_result("commander")
+                self.updating=false
+                return
+            end
+        end
         for _, dark_hole in ipairs(self.dark_holes) do
+            if self.versus_result then break end
             -- DEBUGLIB catalog viruses are managed by proximity streaming.
             -- Without this guard the ordinary Dark Hole respawn pass would
             -- immediately recreate every deferred test enemy after a turn.
@@ -1376,6 +1450,7 @@ local function take_enemy_turn(self)
             end
         end
 
+        if self.versus_result then self.updating=false;return end
         for _, player in pairs(self.players) do
             Net.slide_player_camera(player.id, player.x, player.y, player.z, slide_time)
             Net.unlock_player_camera(player.id)
@@ -1410,7 +1485,7 @@ end
 
 local Mission = {}
 
-function Mission:new(base_area_id, new_area_id, players, max_order_points, shared_instance)
+function Mission:new(base_area_id, new_area_id, players, max_order_points, shared_instance, commander_player, versus_settings)
     -- Liberation Tileset is configured on the Tiled "Liberation Config"
     -- object, not in the map/area custom properties.
     local liberation_tileset_path
@@ -1522,7 +1597,10 @@ function Mission:new(base_area_id, new_area_id, players, max_order_points, share
         MAX_ORDER_POINTS = MAX_ORDER_POINTS,
         points_gauges = {},
         points_of_interest = {},
-        players = players,
+        players = players, -- liberators only (readiness, combat and gauges)
+        commander_player = commander_player,
+        commander_id = commander_player and commander_player.id,
+        versus_settings = versus_settings or {},
         player_sessions = {},
         -- Mission startup is deferred until every requested player transfer
         -- has completed and the player_transfer events confirm the new area.
@@ -1869,6 +1947,12 @@ function Mission:new(base_area_id, new_area_id, players, max_order_points, share
         dark_hole_count = #mission.dark_holes,
     })
     local spawned_panel_enemy_count = 0
+    if mission.commander_id then
+        assert(#mission.boss_definitions==1,"Versus requires exactly one authored boss")
+        local def=mission.boss_definitions[1]
+        assert(def.spawn_enabled,"Versus requires an enabled boss")
+        assert(mission:spawn_boss(def.boss_id,true),"Versus boss spawn is invalid")
+    end
     for _, pending in ipairs(pending_enemy_spawns) do
         local position = EnemyHelpers.offset_position_with_direction(
             pending.position, pending.direction)
@@ -2129,6 +2213,7 @@ function Mission:spawn_boss(boss_id, force, triggered)
         auto_face_player = definition.auto_face_player,
         scale = definition.scale,
         is_boss = true,
+        player_id = self.commander_id,
     })
     if not enemy then return false end
 
@@ -2157,8 +2242,18 @@ function Mission:spawn_boss(boss_id, force, triggered)
     if definition.display_name ~= "" then
         enemy.display_name = definition.display_name
     end
-    Net.set_bot_name(enemy.id, tostring(enemy.display_name or enemy.battle_name or enemy.name or definition.enemy_name)
-        .. ": " .. tostring(enemy.health or 0))
+    if enemy.player_id then
+        local settings=self.versus_settings
+        local hp=versus_api().valid_hp(settings.boss_hp)
+            or versus_api().valid_hp(Net.get_area_custom_property(self.base_area_id,"Versus Boss HP"))
+            or enemy.max_health
+        enemy.health,enemy.max_health=hp,hp
+        local ok,name=pcall(Net.get_player_name,enemy.player_id)
+        enemy.display_name=ok and name or "Player Boss"
+    else
+        Net.set_bot_name(enemy.id, tostring(enemy.display_name or enemy.battle_name or enemy.name or definition.enemy_name)
+            .. ": " .. tostring(enemy.health or 0))
+    end
 
     definition.spawned = true
     definition.enemy = enemy
@@ -2203,7 +2298,7 @@ function Mission:handle_boss_defeated(enemy)
     HPIndicators.remove_enemy(self, enemy)
     defeated_definition.defeated = true
     defeated_definition.enemy = nil
-    if Enemy.is_alive(enemy) then Net.remove_bot(enemy.id, false) end
+    if not enemy.player_id and Enemy.is_alive(enemy) then Net.remove_bot(enemy.id, false) end
     for index, active_enemy in ipairs(self.enemies) do
         if active_enemy == enemy then
             table.remove(self.enemies, index)
@@ -2269,6 +2364,7 @@ function Mission:clean_up()
         return self.disposal_promise
     end
     self.disposed = true
+    if self.commander_id then commander_api().stop(self) end
     FreeCamera.close_all(self)
     log:info_data("Cleaning up liberation instance", {
         base_area_id = self.base_area_id,
@@ -2333,18 +2429,23 @@ function Mission:begin()
             defer_start(id)
             return
         end
-        local hp = ezmemory.get_effective_player_health(id)
+        local hp = self.commander_id and (versus_api().valid_hp(self.versus_settings.liberator_hp) or versus_api().valid_hp(Net.get_area_custom_property(self.base_area_id,"Versus Liberator HP"))) or nil
+        hp=hp or ezmemory.get_effective_player_health(id)
         if not hp then defer_start(id); return end
         starting_hp[id] = hp
     end
     for _, player in ipairs(self.players) do
         local hp = starting_hp[player.id]
-        if not ezmemory.set_player_health_state(player.id, hp, hp, self.honor_hp_mem) then
+        if not ezmemory.set_player_health_state(player.id, hp, hp, not self.commander_id and self.honor_hp_mem) then
             defer_start(player.id)
             return
         end
     end
     self.begin_retry_pending = false
+    if self.commander_id and (not versus_api().sync_boss(self) or not commander_api().prepare(self)) then
+        self:set_versus_result("aborted")
+        return
+    end
     self.begin_started = true
 
     local spawn = self:get_spawn_position()
@@ -2433,6 +2534,11 @@ end
 
 function Mission:on_tick(elapsed)
     if self.disposed then return end
+    if self.commander_id then
+        versus_api().tick(self,elapsed)
+        commander_api().tick(self,elapsed)
+        if self.versus_result then return end
+    end
     if self.begin_retry_pending and not self.begin_started and #self.players > 0 then
         self.begin_retry_timer = (self.begin_retry_timer or 0) - elapsed
         self.begin_retry_elapsed = (self.begin_retry_elapsed or 0) + elapsed
@@ -2443,6 +2549,7 @@ function Mission:on_tick(elapsed)
                 })
                 self.begin_retry_elapsed = 0
                 self.begin_retry_timer = .5
+                if self.commander_id then self:set_versus_result("aborted");return end
                 local party = {}
                 for _, player in ipairs(self.players) do party[#party + 1] = player end
                 for _, player in ipairs(party) do
@@ -2498,6 +2605,7 @@ function Mission:on_tick(elapsed)
 end
 
 function Mission:handle_tile_interaction(player_id, x, y, z, button)
+    if player_id==self.commander_id or self.versus_result then return end
     local player_session = self.player_sessions[player_id]
     if FreeCamera.handle(self, player_session, player_id, button) then return end
     if button ~= 0 or PlayerControl.is_free_camera_active(player_id) then return end
@@ -2525,6 +2633,7 @@ function Mission:handle_tile_interaction(player_id, x, y, z, button)
 end
 
 function Mission:handle_object_interaction(player_id, object_id, button)
+    if player_id==self.commander_id or self.versus_result then return end
     if button ~= 0 or PlayerControl.is_free_camera_active(player_id) then return end
     local camera = PlayerControl.get_camera_controller(player_id)
     if camera and camera.exit_remaining > 0 then return end
@@ -2638,7 +2747,16 @@ function Mission:handle_object_interaction(player_id, object_id, button)
     end)
 end
 
+function Mission:handle_actor_interaction(player_id,actor_id,button)
+    if actor_id~=self.commander_id or not self.boss then return end
+    local panel=self:get_panel_at(self.boss.x,self.boss.y,self.boss.z)
+    if panel and panel.visual_object_id then
+        self:handle_object_interaction(player_id,panel.visual_object_id,button)
+    end
+end
+
 function Mission:handle_player_avatar_change(player_id)
+    if player_id==self.commander_id then self:set_versus_result("aborted");return end
     local session = self.player_sessions[player_id]
     if not session or not session:is_active() then return end
     local player = session.player
@@ -2689,6 +2807,15 @@ function Mission:handle_player_transfer(player_id)
 end
 
 function Mission:handle_player_disconnect(player_id)
+    if self.commander_id and not self.versus_result then self:set_versus_result("aborted") end
+    if self.commander_id then versus_api().restore(self,player_id,true) end
+    if player_id==self.commander_id then
+        commander_api().stop(self)
+        self.commander_player=nil
+        if self.pending_transfer_players then self.pending_transfer_players[player_id]=nil end
+        pcall(HPIndicators.remove_player,self,player_id)
+        return
+    end
     log:info_data("Player disconnected from liberation", {
         base_area_id = self.base_area_id,
         instance_area_id = self.area_id,
@@ -2735,7 +2862,36 @@ function Mission:handle_player_disconnect(player_id)
 end
 
 function Mission:get_players()
-    return self.players
+    if not self.commander_player then return self.players end
+    local participants={}
+    for _,p in ipairs(self.players) do participants[#participants+1]=p end
+    participants[#participants+1]=self.commander_player
+    return participants
+end
+
+function Mission:set_versus_result(result)
+    if not self.commander_id or self.versus_result then return false end
+    self.versus_result=result
+    commander_api().stop(self)
+    log:info_data("Liberation versus result",{area_id=self.area_id,result=result,phase=self.phase})
+    return true
+end
+
+function Mission:prepare_versus_cleanup()
+    if not self.commander_id then return end
+    commander_api().stop(self)
+    FreeCamera.close_all(self)
+    for _,p in ipairs(self:get_players()) do
+        versus_api().restore(self,p.id,false)
+        local session=self.player_sessions[p.id]
+        if session then pcall(session.handle_disconnect,session) end
+        for _,owner in ipairs({"liberation:turn","liberation:intro","liberation:enemy","liberation:versus-end","liberation:versus-duel"}) do
+            pcall(PlayerControl.release_capture,p.id,owner)
+        end
+        if Net.is_player(p.id) and Net.get_player_area(p.id)==self.area_id then
+            pcall(Net.unlock_player_camera,p.id)
+        end
+    end
 end
 
 function Mission:get_spawn_position()

@@ -43,4 +43,4 @@ No literal Net event subscriptions detected.
 
 Net API references: `get_player_area`, `get_player_money`, `is_player`, `play_sound_for_player`, `set_player_emote`, `set_player_emotion`, `set_player_money`, `slide_player_camera`, `unlock_player_camera`
 
-> Static source scan: 654 lines, SHA-256 prefix `c1717344b38e26e9`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 654 lines, SHA-256 prefix `fa3e93df2a5bcd6d`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

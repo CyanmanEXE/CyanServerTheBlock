@@ -141,6 +141,9 @@ local Enums = {
     LiberationMovementMode = {
         type = "string", values = {"Auto", "stationary", "approach", "reposition"}
     },
+    LiberationMovementStyle = {
+        type = "string", values = {"Auto", "Warp", "Smooth"}
+    },
     -- Matching is safe for composite encounters; All is an explicit opt-in.
     LiberationBattleScaleScope = {
         type = "string",
@@ -189,6 +192,7 @@ local function bot_config_members()
         prop("OW Attack Shape", "string", "Auto", "LiberationAttackShape"),
         prop("OW Attack Range", "int", 0),
         prop("OW Movement Mode", "string", "Auto", "LiberationMovementMode"),
+        prop("OW Movement Style", "string", "Auto", "LiberationMovementStyle"),
         prop("OW Movement Tiles", "int", -1),
         prop("OW Telegraph Seconds", "float", 0),
         prop("OW Windup Seconds", "float", 0),

@@ -1,3 +1,4 @@
+local Actor = require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemy_actor")
 local PlayerControl = require("scripts/player-interface/main")
 -- enemy.lua
 local SharedLogger = require("scripts/logger/logger")
@@ -38,7 +39,7 @@ local function apply_bot_scale_after_spawn(enemy, requested_scale)
             -- stale scale to a bot whose mission has already been disposed.
             if enemy.instance and enemy.instance.disposed then return end
 
-            local exists_ok, exists = pcall(Net.is_bot, enemy.id)
+            local exists_ok, exists = pcall(Actor.live, enemy)
             if exists_ok and exists then
                 local keyframes = {{
                     properties = {
@@ -97,6 +98,8 @@ function Enemy.from(instance, position, direction, name, spawn_options)
     -- `name` is the registered enemy-template key. The template stores its
     -- display name in `battle_name`; it does not necessarily define `enemy.name`.
     local enemy = EnemyTemplates.create(instance, position, direction, name, spawn_options)
+    if not enemy then return nil end
+    if enemy.player_id then return enemy end
     local display_name = enemy.battle_name or enemy.name or name or "Enemy"
     Net.set_bot_name(enemy.id, tostring(display_name) .. ": " .. tostring(enemy.health or 0))
 
@@ -111,7 +114,7 @@ end
 
 function Enemy.is_alive(enemy)
     if not enemy or enemy.id == nil then return false end
-    local ok, result = pcall(Net.is_bot, enemy.id)
+    local ok, result = pcall(Actor.live, enemy)
     if not ok then
         log:warn_data("Net.is_bot raised during is_alive check", {
             enemy_id = tostring(enemy.id),
@@ -136,7 +139,7 @@ function Enemy.destroy(instance, enemy)
             break
         end
     end
-    if not Enemy.is_alive(enemy) then
+    if enemy.player_id or not Enemy.is_alive(enemy) then
         return Async.create_promise(function(resolve) resolve() end)
     end
     local co = coroutine.create(function()

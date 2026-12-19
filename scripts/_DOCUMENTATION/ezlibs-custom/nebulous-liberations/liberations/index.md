@@ -6,6 +6,12 @@
 
 | Component | Reference |
 |---|---|
+| `team_selection` | [Open](team_selection/index.md) |
+| `spawn_plan` | [Open](spawn_plan/index.md) |
+| `commander` | [Open](commander/index.md) |
+| `commander_rules` | [Open](commander_rules/index.md) |
+| `enemy_actor` | [Open](enemy_actor/index.md) |
+| `versus_battle` | [Open](versus_battle/index.md) |
 | `ability` | [Open](ability/index.md) |
 | `ability_ownership` | [Open](ability_ownership/index.md) |
 | `ability_shop` | [Open](ability_shop/index.md) |

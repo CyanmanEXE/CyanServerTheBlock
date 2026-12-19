@@ -6,9 +6,13 @@ local Runtime = require("scripts/ezlibs-custom/nebulous-liberations/liberations/
 local Direction = require("scripts/libs/direction")
 
 return function(Templates)
-    function Templates.ai.bladia_strike(self)
+    function Templates.ai.bladia_strike_can_target(self,target)
+        return target and target.player and math.floor(target.player.z)==self.z
+            and Helpers.chebyshev_tile_distance(self,target.player.x,target.player.y)<=2
+    end
+    function Templates.ai.bladia_strike(self, plan)
         return Async.promisify(coroutine.create(function()
-            local target = Helpers.find_closest_player_session(self.instance, self)
+            local target = plan and plan.session or Helpers.find_closest_player_session(self.instance, self)
             if not target or not target.player or
                 Helpers.chebyshev_tile_distance(self, target.player.x, target.player.y) > 2 then
                 return

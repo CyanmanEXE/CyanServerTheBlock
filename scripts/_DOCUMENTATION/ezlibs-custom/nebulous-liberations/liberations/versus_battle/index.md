@@ -1,0 +1,9 @@
+# 📄 `scripts/ezlibs-custom/nebulous-liberations/liberations/versus_battle.lua`
+
+[🏠 Documentation home](../../../../index.md) · [⬆ Parent folder](../index.md) · [Versus guide](../../VERSUS_LIBERATIONS.md)
+
+Native PvP through shared ActivityAPI and existing Liberation Player results/exit processing.
+
+## API
+
+`valid_hp(value)`, `snapshot(m,p)`, `restore(m,id,allow_outside)`, `sync_boss(m)`, `outcome(a,b)`, `apply(m,s,e,a,b)`, `challenge(m,s,e)`, `tick(m,dt)`. Uses temporary, nonpersistent health and exact lobby reservation. No direct Net listener; no duplicate PvP dispatch.

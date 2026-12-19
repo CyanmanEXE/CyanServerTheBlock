@@ -4,16 +4,14 @@
 
 ## Source-declared functions
 
-| Line | Signature |
-|---:|---|
-| — | No named function declarations detected |
+No named function declarations detected.
 
 ## 🔗 Dependencies and runtime integration
 
-No literal `require` imports detected.
+No literal imports detected.
 
 No literal Net event subscriptions detected.
 
-No direct Net API references detected.
+No literal Net API references detected.
 
-> Static source scan: 3987 lines, SHA-256 prefix `e18922c23cf6e250`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 4000 lines, SHA-256 prefix `c3ef98857f523be6`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

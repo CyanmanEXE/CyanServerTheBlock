@@ -254,7 +254,8 @@ function Selector.register(plugin)
                 end
                 -- Keep the same party-aware launcher used by Liberation Gates.
                 -- Only the Mission Selector passes a source-NPC return point.
-                plugin.start_game_for_player(player_id, mission.id, return_destination)
+                local launch=plugin.choose_mode_for_player or plugin.start_game_for_player
+                launch(player_id, mission.id, return_destination)
             end)
         end,
     })

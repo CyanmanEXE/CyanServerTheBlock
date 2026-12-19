@@ -78,31 +78,19 @@ function Selection:is_within(x, y, z)
     return false
   end
 
-  local offset_x = self.position.x - x
-  local offset_y = self.position.y - y
-
-  -- transform the player position to fit into the shape
-  -- default direction is UP RIGHT
-
+  -- Inverse of cells(): transform the WORLD displacement back into
+  -- the authored (UP_RIGHT) shape. This preserves asymmetric offsets
+  -- as well as the existing symmetric 3x3/ray patterns.
+  local dx, dy = x-self.position.x, y-self.position.y
   if self.direction == Direction.DOWN_LEFT then
-    offset_x = -offset_x -- flipped
-    offset_y = -offset_y -- flipped
+    dx,dy=-dx,-dy
   elseif self.direction == Direction.UP_LEFT then
-    local old_offset_y = offset_y
-    -- Inverse of indicate(): forward movement is negative world X.
-    -- offset_x is position.x - target.x, so it is already positive.
-    offset_y = offset_x
-    offset_x = old_offset_y
+    dx,dy=-dy,dx
   elseif self.direction == Direction.DOWN_RIGHT then
-    local old_offset_y = offset_y
-    -- Inverse of indicate(): forward movement is positive world X.
-    -- offset_x is position.x - target.x, so reverse its sign.
-    offset_y = -offset_x
-    offset_x = -old_offset_y
+    dx,dy=dy,-dx
   end
-
-  offset_x = offset_x - self.shape_offset_x
-  offset_y = offset_y - self.shape_offset_y
+  local offset_x = dx - self.shape_offset_x
+  local offset_y = -dy - self.shape_offset_y
 
   if offset_y < 1 or offset_y > #self.shape then
     return false
@@ -125,8 +113,9 @@ function Selection:is_within(x, y, z)
   return self.filter(x, y, z)
 end
 
-function Selection:indicate()
-  -- generating objects
+function Selection:cells()
+  local cells = {}
+  -- Shared geometry for preview, telegraph and actual attack.
   for m, row in ipairs(self.shape) do
     local center_x = (#row - 1) / 2
 
@@ -162,18 +151,22 @@ function Selection:indicate()
         goto continue
       end
 
-      -- actually generating the object
-      local object = generate_selection_object(self)
-      object.x = object.x + offset_x
-      object.y = object.y + offset_y
-      object.layer = z
-      object.z = z
-
-      object.id = Net.create_object(self.instance.area_id, object)
-      self.objects[#self.objects+1] = object
+      cells[#cells+1] = {x=x, y=y, z=z}
 
       ::continue::
     end
+  end
+  return cells
+end
+
+function Selection:indicate()
+  for _, cell in ipairs(self:cells()) do
+    local object = generate_selection_object(self)
+    object.x = cell.x + self.indicator.offset_x / 32
+    object.y = cell.y + self.indicator.offset_y / 32
+    object.layer, object.z = cell.z, cell.z
+    object.id = Net.create_object(self.instance.area_id, object)
+    if object.id then self.objects[#self.objects+1] = object end
   end
 end
 

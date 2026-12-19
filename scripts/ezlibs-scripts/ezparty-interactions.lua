@@ -25,13 +25,13 @@ local function prop(area) return net("get_area_custom_properties", area) or {} e
 local function config(area)
     local p, fallback = prop(area), enabled_areas[area] or {}
     return { actor=bool(p["Party Area"], fallback.actor),
-        tile=bool(p["Party Tile Prompt"], fallback.tile), activity=fallback.activity, mission_area_id=fallback.mission_area_id, selector=fallback.selector }
+        tile=bool(p["Party Tile Prompt"], fallback.tile), activity=fallback.activity, mission_area_id=fallback.mission_area_id, selector=fallback.selector,max_members=fallback.max_members }
 end
 -- Runtime opt-in (e.g. Liberation Waiting Area). Explicit map flags win.
 function I.enable_area(area, opts)
     if type(area) ~= "string" or area == "" then return false end
     opts = opts or {}
-    enabled_areas[area] = { actor=opts.actor ~= false, tile=opts.tile == true, activity=opts.activity, mission_area_id=opts.mission_area_id, selector=opts.selector }
+    enabled_areas[area] = { actor=opts.actor ~= false, tile=opts.tile == true, activity=opts.activity, mission_area_id=opts.mission_area_id, selector=opts.selector,max_members=opts.max_members }
     return true
 end
 function I.disable_area(area) enabled_areas[area] = nil end
@@ -81,7 +81,7 @@ end
 local function scope(area, region_id, opts)
     local s=region_id and party_regions[area] and party_regions[area][tostring(region_id)] or config(area)
     opts=opts or {}
-    return {activity=opts.activity or s.activity or "social",mission_area_id=opts.mission_area_id or s.mission_area_id,selector=opts.selector or s.selector}
+    return {activity=opts.activity or s.activity or "social",mission_area_id=opts.mission_area_id or s.mission_area_id,selector=opts.selector or s.selector,max_members=opts.max_members or s.max_members}
 end
 local function matches(p,s)
     return p and (p.activity or "social")==s.activity and (not s.mission_area_id or p.mission_area_id==s.mission_area_id)
@@ -274,7 +274,7 @@ local function browse(ctx)
         local own=Party.get_for_player(ctx.pid)
         local item=current(id)
         if choice=='create' and id=='__create' and can_enter(ctx.pid,ctx.area,ctx.scope) then
-            local created,err=Party.create(ctx.pid,{visibility='public',activity=ctx.scope.activity,mission_area_id=ctx.scope.mission_area_id})
+            local created,err=Party.create(ctx.pid,{visibility='public',activity=ctx.scope.activity,mission_area_id=ctx.scope.mission_area_id,max_members=ctx.scope.max_members})
             return created,err
         elseif choice=='leave' and id=='__leave_other' and own then
             for _,m in ipairs(own.members) do if m.online and not available(m.player_id,nil,false) then return false,'A party member is busy.' end end
@@ -357,7 +357,7 @@ function I.handle_actor_interaction(pid, actor, button)
             or (ctx.region_id and not region_contains(ctx.area, ctx.region_id, actor)) then
             message(ctx, "Recruitment details changed."); return
         end
-        local invite, err = Party.invite(pid, actor, {area_id=ctx.area, recruitment_region_id=ctx.region_id,party_options={activity=ctx.scope.activity,mission_area_id=ctx.scope.mission_area_id}})
+        local invite, err = Party.invite(pid, actor, {area_id=ctx.area, recruitment_region_id=ctx.region_id,party_options={activity=ctx.scope.activity,mission_area_id=ctx.scope.mission_area_id,max_members=ctx.scope.max_members}})
         if invite then emote(actor, pid, Emotes.QUESTION); message(ctx, "Invitation sent!")
         else message(ctx, err or "Unable to invite.") end
     end)
@@ -421,7 +421,7 @@ function I.register_party_area(area, object, opts)
     party_regions[area] = party_regions[area] or {}
     local old = party_regions[area][id]
     if old then
-        if old.x == x and old.y == y and old.w == w and old.h == h and old.z == z and old.tile == tile and old.activity==opts.activity and old.mission_area_id==opts.mission_area_id and old.selector==opts.selector then
+        if old.x == x and old.y == y and old.w == w and old.h == h and old.z == z and old.tile == tile and old.activity==opts.activity and old.mission_area_id==opts.mission_area_id and old.selector==opts.selector and old.max_members==opts.max_members then
             return true -- more than one gate may reference the same region
         end
         return false, "Party Area Trigger already has different geometry or settings."
@@ -435,7 +435,7 @@ function I.register_party_area(area, object, opts)
         end)
         if not ok then return false, err end
     end
-    party_regions[area][id] = {x=x,y=y,w=w,h=h,z=z,tile=tile,activity=opts.activity,mission_area_id=opts.mission_area_id,selector=opts.selector}
+    party_regions[area][id] = {x=x,y=y,w=w,h=h,z=z,tile=tile,activity=opts.activity,mission_area_id=opts.mission_area_id,selector=opts.selector,max_members=opts.max_members}
     return true
 end
 

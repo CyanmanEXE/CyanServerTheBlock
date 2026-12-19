@@ -23,7 +23,7 @@ package.preload["scripts/ezlibs-custom/nebulous-liberations/liberations/instance
   return {}
 end
 package.preload["scripts/ezlibs-custom/nebulous-liberations/liberations/constants"] = function()
-  return {CustomProperties={}}
+  return {CustomProperties={},TeamLimits={Liberators=8,Boss=1,Total=9}}
 end
 package.preload["scripts/ezlibs-custom/nebulous-liberations/liberations/validation"] = function() return {} end
 package.preload["scripts/ezlibs-custom/nebulous-liberations/liberations/panel_registry"] = function() return {} end

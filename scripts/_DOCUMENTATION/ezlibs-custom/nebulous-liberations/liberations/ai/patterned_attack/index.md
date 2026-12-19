@@ -6,26 +6,26 @@
 
 | Line | Signature |
 |---:|---|
-| 18 | `positive(value, fallback)` |
-| 25 | `Attack.make_shape(stage)` |
-| 52 | `expanded_stages(profile)` |
-| 72 | `has_terrain(instance,x,y,z)` |
-| 77 | `set_stage(enemy, stage, direction, pos)` |
-| 83 | `hits_target(enemy, target, stage, direction, x,y)` |
-| 90 | `Attack.choose_plan(enemy, profile, stages)` |
-| 131 | `effect_name(enemy,stage)` |
-| 134 | `effect_spawn(enemy,stage,direction,x,y)` |
-| 146 | `stage_cells(enemy)` |
-| 157 | `animate_enemy(enemy, state, direction)` |
-| 164 | `Attack.take_turn(enemy)` |
-| 210 | `track_effect(id)` |
+| 19 | `positive(value, fallback)` |
+| 26 | `Attack.make_shape(stage)` |
+| 53 | `expanded_stages(profile)` |
+| 73 | `has_terrain(instance,x,y,z)` |
+| 78 | `set_stage(enemy, stage, direction, pos)` |
+| 84 | `hits_target(enemy, target, stage, direction, x,y)` |
+| 91 | `Attack.choose_plan(enemy, profile, stages)` |
+| 132 | `effect_name(enemy,stage)` |
+| 135 | `effect_spawn(enemy,stage,direction,x,y)` |
+| 147 | `stage_cells(enemy)` |
+| 158 | `animate_enemy(enemy, state, direction)` |
+| 165 | `Attack.take_turn(enemy, plan)` |
+| 204 | `track_effect(id)` |
 
 ## 🔗 Dependencies and runtime integration
 
-Literal imports: `scripts/ezlibs-custom/nebulous-liberations/liberations/enemy_helpers`, `scripts/ezlibs-custom/nebulous-liberations/liberations/guard_interception`, `scripts/ezlibs-custom/nebulous-liberations/liberations/ai/attack_runtime`, `scripts/libs/direction`
+Literal imports: `scripts/ezlibs-custom/nebulous-liberations/liberations/enemy_actor`, `scripts/ezlibs-custom/nebulous-liberations/liberations/enemy_helpers`, `scripts/ezlibs-custom/nebulous-liberations/liberations/guard_interception`, `scripts/ezlibs-custom/nebulous-liberations/liberations/ai/attack_runtime`, `scripts/libs/direction`
 
 No literal Net event subscriptions detected.
 
-Net API references: `animate_bot`, `get_tile`, `set_bot_direction`
+Net API references: `get_tile`
 
-> Static source scan: 304 lines, SHA-256 prefix `04f83b0a9a06cade`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 298 lines, SHA-256 prefix `122de1c6de6b1f90`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
