@@ -8,7 +8,7 @@
 |---:|---|
 | 35 | `Interface.get_input_controller(player_id)` |
 | 40 | `Interface.get_camera_controller(player_id)` |
-| 51 | `Interface.activate_free_camera(player_id, mode, lock_input)` |
+| 51 | `Interface.activate_free_camera(player_id, mode, lock_input, options)` |
 | 57 | `Interface.deactivate_free_camera(player_id, keep_camera_position)` |
 | 62 | `Interface.is_free_camera_active(player_id)` |
 | 65 | `Interface.move_free_camera(player_id, x, y, z)` |
@@ -28,4 +28,4 @@ No literal Net event subscriptions detected.
 
 Net API references: `is_player`
 
-> Static source scan: 102 lines, SHA-256 prefix `a9b97fc1c526e7bb`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 102 lines, SHA-256 prefix `5d0c41b96ce7a2fa`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

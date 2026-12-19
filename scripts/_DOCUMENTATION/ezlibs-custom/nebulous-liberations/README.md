@@ -521,7 +521,8 @@ A `PlayerSession` tracks one player's state during a mission, including current 
 | `:initiate_encounter(encounter_path, data)` | Starts a battle and returns its result promise. |
 | `:heal(amount)` / `:hurt(amount)` | Changes session/player health. |
 | `:paralyze()` | Applies the paralysis effect. |
-| `:pass_turn()` | Passes the player's current turn when permitted. |
+| `:heal_pass_amount()` | Heals 50% of max HP, rounded up and capped, through the normal live HP synchronization path. |
+| `:pass_turn()` | Recovers the pass amount and completes the turn. |
 | `:complete_turn()` | Marks the player's turn complete and advances mission turn flow. |
 | `:give_turn()` | Gives the player a turn. |
 | `:find_matching_gates()` | Finds gates matching the current gate requirements. |
@@ -532,6 +533,10 @@ A `PlayerSession` tracks one player's state during a mission, including current 
 | `:loot_panels(panels, remove_traps, destroy_items)` | Applies loot/trap processing to panels. |
 | `:liberate_and_loot_panels(panels, results, remove_traps, destroy_items)` | Combines panel liberation and loot processing. |
 | `:handle_disconnect()` | Handles session cleanup for a disconnecting player. |
+
+### Defeat and recovery
+
+A 0-HP liberator remains paralyzed for the existing two-turn counter. When that counter expires, a surviving active teammate allows the downed liberator to recover 50% of their own max HP (rounded up), exactly like Pass. Session HP, live player HP and the private OW HP indicator are synchronized. A trap that paralyzes a living player grants no free healing. A wiped team does not revive, and versus health remains temporary.
 
 ### Battle results
 

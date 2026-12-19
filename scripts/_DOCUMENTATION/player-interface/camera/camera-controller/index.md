@@ -23,24 +23,24 @@
 | 324 | `CameraController:has_input_control()` |
 | 331 | `CameraController:_on_input_event(kind, ev)` |
 | 373 | `CameraController:handle_input()` |
-| 395 | `CameraController:activate(mode, lock_player_input)` |
-| 476 | `CameraController:deactivate(keep_camera_position, user_exit)` |
-| 508 | `CameraController:clear_exit_guard()` |
-| 514 | `CameraController:destroy()` |
-| 524 | `CameraController:returnToPlayer()` |
-| 539 | `CameraController:setMode(new_mode, custom_handlers)` |
-| 553 | `CameraController:setCustomHandlers(handlers)` |
-| 560 | `CameraController:moveTo(x, y, z, duration)` |
-| 580 | `CameraController:relativeMoveTo(dx, dy, dz)` |
-| 587 | `CameraController:pan(dx, dy, dz)` |
-| 589 | `CameraController:setPosition(new_x, new_y, new_z)` |
-| 597 | `CameraController:getPosition()` |
-| 601 | `CameraController:getPendingPosition()` |
-| 608 | `CameraController:hasPendingMove()` |
-| 613 | `CameraController:slideTo(x, y, z, duration)` |
-| 629 | `CameraController:tick(delta_time, event_token)` |
-| 670 | `CameraController:fadePlayerCamera(color, durationInSeconds)` |
-| 675 | `CameraController:shakePlayerCamera(strength, durationInSeconds)` |
+| 395 | `CameraController:activate(mode, lock_player_input, options)` |
+| 485 | `CameraController:deactivate(keep_camera_position, user_exit)` |
+| 517 | `CameraController:clear_exit_guard()` |
+| 523 | `CameraController:destroy()` |
+| 533 | `CameraController:returnToPlayer()` |
+| 548 | `CameraController:setMode(new_mode, custom_handlers)` |
+| 562 | `CameraController:setCustomHandlers(handlers)` |
+| 569 | `CameraController:moveTo(x, y, z, duration)` |
+| 589 | `CameraController:relativeMoveTo(dx, dy, dz)` |
+| 596 | `CameraController:pan(dx, dy, dz)` |
+| 598 | `CameraController:setPosition(new_x, new_y, new_z)` |
+| 606 | `CameraController:getPosition()` |
+| 610 | `CameraController:getPendingPosition()` |
+| 617 | `CameraController:hasPendingMove()` |
+| 622 | `CameraController:slideTo(x, y, z, duration)` |
+| 638 | `CameraController:tick(delta_time, event_token)` |
+| 679 | `CameraController:fadePlayerCamera(color, durationInSeconds)` |
+| 684 | `CameraController:shakePlayerCamera(strength, durationInSeconds)` |
 
 ## 🔗 Dependencies and runtime integration
 
@@ -50,4 +50,4 @@ No literal Net event subscriptions detected.
 
 Net API references: `fade_player_camera`, `get_player_area`, `get_player_position`, `move_player_camera`, `shake_player_camera`, `slide_player_camera`, `track_with_player_camera`, `unlock_player_camera`
 
-> Static source scan: 679 lines, SHA-256 prefix `397c8d2a47487c8b`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 688 lines, SHA-256 prefix `5c075dd9f04fcc20`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

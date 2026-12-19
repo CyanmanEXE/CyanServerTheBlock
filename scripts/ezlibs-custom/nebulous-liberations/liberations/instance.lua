@@ -1256,6 +1256,7 @@ local function liberate_panel(self, player_session)
 end
 
 local function take_enemy_turn(self)
+    if self.commander_id then commander_api().close_free_camera(self) end
     FreeCamera.close_all(self)
     local hold_time = .15
     local slide_time = .5

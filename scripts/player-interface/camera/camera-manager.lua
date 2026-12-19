@@ -49,7 +49,7 @@ function CameraManager:get_controller(player_id)
     return PlayerControllers[player_id]
 end
 
-function CameraManager:activate_camera(player_id, mode, lock_input)
+function CameraManager:activate_camera(player_id, mode, lock_input, options)
     dbg("activate_camera: ENTER player=", tostring(player_id),
         "mode=", tostring(mode),
         "lock_input=", tostring(lock_input))
@@ -67,7 +67,7 @@ function CameraManager:activate_camera(player_id, mode, lock_input)
 
     dbg("activate_camera: found controller, is_active=", tostring(controller.is_active))
 
-    local activated = controller:activate(mode, lock_input)
+    local activated,err = controller:activate(mode, lock_input, options)
     dbg("activate_camera: EXIT player=", tostring(player_id),
         "is_active now=", tostring(controller.is_active))
 
@@ -75,7 +75,7 @@ function CameraManager:activate_camera(player_id, mode, lock_input)
     -- owns the shared input controller. Do not report that as a successful
     -- activation merely because the controller object exists.
     if activated == false or not controller.is_active then
-        return false
+        return false,err
     end
     return true
 end

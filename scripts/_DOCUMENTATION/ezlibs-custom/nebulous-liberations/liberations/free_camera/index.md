@@ -2,6 +2,8 @@
 
 [🏠 Documentation home](../../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../../ezlibs-custom/nebulous-liberations/liberations/free_camera.lua)
 
+The ordinary liberator L-button policy applies to active, uncompleted turns only. The human boss instead uses the [commander root](../commander/index.md) for free camera during both sides' turns.
+
 ## Source-declared functions
 
 | Line | Signature |

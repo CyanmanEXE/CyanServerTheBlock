@@ -48,11 +48,11 @@ function Interface.get_camera_controller(player_id)
     end
     return nil
 end
-function Interface.activate_free_camera(player_id, mode, lock_input)
+function Interface.activate_free_camera(player_id, mode, lock_input, options)
     if not Interface.get_camera_controller(player_id) then
         return false, "camera controller unavailable"
     end
-    return CameraManager:activate_camera(player_id, mode, lock_input)
+    return CameraManager:activate_camera(player_id, mode, lock_input, options)
 end
 function Interface.deactivate_free_camera(player_id, keep_camera_position)
     local camera = CameraManager:get_controller(player_id)

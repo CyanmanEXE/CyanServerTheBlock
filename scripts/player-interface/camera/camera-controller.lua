@@ -392,7 +392,8 @@ end
 -- --------------------------------------------------------------------------
 -- Activation / Deactivation
 -- --------------------------------------------------------------------------
-function CameraController:activate(mode, lock_player_input)
+function CameraController:activate(mode, lock_player_input, options)
+    options=options or {}
     if self._activating or self.is_active or self.exit_remaining > 0 then return false end
     local new_mode=mode or self.mode
     if not CameraMode:isValid(new_mode) then return false, "invalid camera mode" end
@@ -402,7 +403,7 @@ function CameraController:activate(mode, lock_player_input)
     -- rolls back partial capture/HUD/camera failures on session begin.
     local session,err=PlayerControl.begin(self.player_id,{
         owner="free_camera", profile="free_camera", camera="exclusive",
-        capture=capture,
+        capture=capture, parent=options.parent,
         first_repeat_delay=(new_mode==CameraMode.Custom and self.custom_handlers and self.custom_handlers.onInput) and self.camera_first_repeat_delay or nil,
         repeat_delay=(new_mode==CameraMode.Custom and self.custom_handlers and self.custom_handlers.onInput) and self.camera_repeat_delay or nil,
     })
@@ -441,10 +442,18 @@ function CameraController:activate(mode, lock_player_input)
             -- camera position or repeat policy over the new owner.
             if self.is_active then self:deactivate(true) end
         end)
-        local pos=Net.get_player_position(self.player_id)
-        assert(pos and pos.x and pos.y and pos.z,"player position unavailable")
-        assert(type(Net.unlock_player_camera)=="function","camera API unavailable")
-        Net.unlock_player_camera(self.player_id)
+        local pos=options.start_position or Net.get_player_position(self.player_id)
+        assert(pos and type(pos.x)=="number" and type(pos.y)=="number" and type(pos.z)=="number",
+            "camera start position unavailable")
+        if options.start_position then
+            -- A child camera borrows its parent's view. Start from the
+            -- supplied world location without briefly following the actor.
+            local moved=Net.move_player_camera(self.player_id,pos.x,pos.y,pos.z,0)
+            assert(moved~=false,"camera start failed")
+        else
+            assert(type(Net.unlock_player_camera)=="function","camera API unavailable")
+            Net.unlock_player_camera(self.player_id)
+        end
         self.current_position={x=pos.x,y=pos.y,z=pos.z}
         self.pending_position=nil
         self.pending_seconds=0

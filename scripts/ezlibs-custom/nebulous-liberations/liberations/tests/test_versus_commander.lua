@@ -207,3 +207,87 @@ assert(table.concat(menu_calls,"|")=="Choose Piece|Human Boss|Move Human Boss|Hu
 assert(marks>0 and excluded==marks*2 and centers>2)
 Commander.stop(m);assert(not root.alive and not m.commander.active and #m.commander.objects==0)
 print("PASS: managed piece menu flow, movement, back navigation, private indicator cleanup")
+
+-- Main and piece survey menus, idle L, forced closure and the existing
+-- decision timeout use the same child camera without spending unit actions.
+local Control=package.loaded["scripts/player-interface/main"]
+local survey_camera={is_active=false,exit_remaining=0}
+local origins={}
+local root_centers={}
+local l_pressed=false
+function root:poll()
+    if l_pressed then l_pressed=false;return {events={{name="survey",state=1}}} end
+    return {events={}}
+end
+function root:is_current() return self.alive and not survey_camera.is_active end
+function root:guard_input() return true end
+camera.move_to=function(_,x,y,z) root_centers[#root_centers+1]={x=x,y=y,z=z} end
+Control.CameraMode={PlayerControlled=1}
+Control.get_camera_controller=function() return survey_camera end
+Control.activate_free_camera=function(id,mode,lock,options)
+    assert(id=="B" and mode==1 and lock and options.parent==root)
+    origins[#origins+1]=options.start_position
+    survey_camera.input_session={parent=root}
+    survey_camera.is_active=true
+    return true
+end
+Control.deactivate_free_camera=function()
+    survey_camera.is_active=false;survey_camera.input_session=nil
+    return true
+end
+local function user_exit()
+    Control.deactivate_free_camera()
+    survey_camera.exit_remaining=.20
+    Commander.tick(m,.10)
+    assert(m.commander.survey,"menu reopened before exit guard ended")
+    survey_camera.exit_remaining=0
+    Commander.tick(m,.20)
+end
+root.alive=true;m.commander=nil;m.begin_started=true;m.updating=true
+assert(Commander.prepare(m))
+next_choices={"free_camera","2","free_camera","back","end"}
+menu_calls={}
+co=coroutine.create(function() assert(Commander.run(m)) end)
+assert(coroutine.resume(co))
+assert(m.commander.survey.piece==e and survey_camera.is_active)
+assert(origins[1].x==e.x+.5 and origins[1].y==e.y+.5)
+user_exit()
+assert(m.commander.survey.piece==minion and survey_camera.is_active)
+assert(origins[2].x==minion.x+.5 and origins[2].y==minion.y+.5)
+user_exit()
+assert(coroutine.status(co)=="dead" and #next_choices==0)
+assert(table.concat(menu_calls,"|")=="Choose Piece|Choose Piece|Enemy|Enemy|Choose Piece")
+m.updating=false;l_pressed=true
+Commander.tick(m,.1)
+assert(m.commander.survey.piece==e and survey_camera.is_active)
+user_exit()
+assert(not m.commander.survey and root:is_current())
+-- A phase transition closes the survey immediately, before menu ownership.
+l_pressed=true;Commander.tick(m,.1)
+assert(m.commander.survey)
+m.updating=true
+Commander.close_free_camera(m)
+assert(not m.commander.survey and root:is_current())
+-- Existing timeout continues to run while surveying.
+next_choices={"free_camera"}
+co=coroutine.create(function() assert(Commander.run(m)) end)
+assert(coroutine.resume(co))
+assert(m.commander.survey)
+Commander.tick(m,91)
+assert(coroutine.status(co)=="dead" and not m.commander.survey and root:is_current())
+-- Native PvP reserves both wrappers and closes an ongoing survey before
+-- dispatch. ShoulderL is ignored during the duel.
+m.updating=false;l_pressed=true;Commander.tick(m,.1)
+assert(m.commander.survey and survey_camera.is_active)
+s.health=400;e.health=700
+co=coroutine.create(function() won,why=V.challenge(m,s,e) end)
+assert(coroutine.resume(co))
+assert(m.versus_duel and not m.commander.survey and not survey_camera.is_active)
+l_pressed=true;Commander.tick(m,.1)
+assert(not survey_camera.is_active)
+callback=attacker.resolve_battle;attacker.resolve_battle=nil;callback({reason=2,health=0})
+callback=boss.resolve_battle;boss.resolve_battle=nil;callback({reason=1,health=650})
+assert(coroutine.status(co)=="dead" and why=="resolved")
+Commander.stop(m)
+assert(not survey_camera.is_active and not root.alive)
+print("PASS: both survey menus, idle L, origins, guarded return, phase cancellation, timeout and PvP handoff")

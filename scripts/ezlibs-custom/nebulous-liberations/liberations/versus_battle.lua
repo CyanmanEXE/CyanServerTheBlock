@@ -82,6 +82,10 @@ function V.challenge(m,s,e)
     if not Lobby.can_start_battles({attacker.id,boss.id},session) or attacker:is_battling() or boss:is_battling() then return false,"busy" end
     local duel={players={attacker,boss},elapsed=0,results={},done=false}
     m.versus_duel=duel
+    -- Suspend a spectator camera before native PvP takes the screen.
+    if m.commander and m.commander.survey then
+        require("scripts/ezlibs-custom/nebulous-liberations/liberations/commander").close_free_camera(m)
+    end
     -- Keep the boss root capture intact; camera is on the boss and its command
     -- menu is inactive during the liberation phase.
     Control.acquire_capture(boss.id,"liberation:versus-duel")
@@ -122,6 +126,7 @@ function V.challenge(m,s,e)
     local c=m.commander
     if not m.versus_result and c and c.camera and here(m,boss) then
         pcall(c.camera.move_to,c.camera,e.x+.5,e.y+.5,e.z)
+        if c.root and c.root:is_current() then c.root:guard_input(.20) end
     end
     if not reports or m.versus_result then return false,"cancelled" end
     local won=V.apply(m,s,e,reports[attacker.id],reports[boss.id])

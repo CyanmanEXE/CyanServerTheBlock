@@ -64,7 +64,7 @@ returns an object with `:move_to(x,y,z)`, `:slide_to(x,y,z,duration)`, and
 | Method | Arguments | Behavior |
 |---|---|---|
 | `get_camera_controller` | `player_id` | Registered camera controller; lazily creates it for a connected player when the join handler was loaded late |
-| `activate_free_camera` | `player_id,mode,lock_input` | Uses existing camera controller session; true/false |
+| `activate_free_camera` | `player_id,mode,lock_input,options?` | Uses existing controller; optional `parent` (current PlayerControl session) and `start_position={x,y,z}`; true/false. Parent restores its view on child exit. |
 | `deactivate_free_camera` | `player_id,keep_camera_position` | Close free camera; true when already inactive |
 | `is_free_camera_active` | `player_id` | Whether free camera is active |
 | `move_free_camera` | `player_id,x,y,z` | Immediate camera movement through camera controller |

@@ -343,16 +343,23 @@ function PlayerSession:hurt(amount, attacker)
 end
 
 function PlayerSession:paralyze()
-    if not self:is_active() or self.paralyze_effect then return end
+    if not self:is_active() then return end
+    -- A KO is not a paralysis trap, even if the victim was already stunned.
+    if self.health == 0 then self.is_trapped = false end
+    if self.paralyze_effect then return end
     self.paralyze_counter = 2
     self.paralyze_effect = ParalyzeEffect:new(self.player.id)
-    self.is_trapped = true
+    self.is_trapped = self.health > 0
     log:info_data("Player paralyzed", {
         base_area_id = self.instance.base_area_id,
         instance_area_id = self.instance.area_id,
         player_id = self.player.id,
         paralyze_counter = self.paralyze_counter,
     })
+end
+
+function PlayerSession:heal_pass_amount()
+    return self:heal(self.max_health / 2)
 end
 
 function PlayerSession:pass_turn()
@@ -365,7 +372,7 @@ function PlayerSession:pass_turn()
         max_health = self.max_health,
         phase = self.instance.phase,
     })
-    self:heal(self.max_health / 2).and_then(function()
+    self:heal_pass_amount().and_then(function()
         self:complete_turn()
     end)
 end
@@ -397,6 +404,9 @@ function PlayerSession:give_turn()
     -- this new turn; duplicate completion of the previous turn is blocked.
     self.completed_turn = false
     self.invincible = false
+    -- An OW hit can defer its visual paralysis callback. Never hand a
+    -- zero-HP player a playable turn while that callback is pending.
+    if self.health == 0 and self.paralyze_counter == 0 then self:paralyze() end
     if self.paralyze_counter > 0 then
         self.paralyze_counter = self.paralyze_counter - 1
         if self.paralyze_counter > 0 then
@@ -409,13 +419,28 @@ function PlayerSession:give_turn()
             self:complete_turn()
             return
         end
+        if self.health == 0 then
+            local ally_alive = false
+            for _, ally in pairs(self.instance.player_sessions) do
+                if ally ~= self and ally.health > 0 and ally:is_active() then
+                    ally_alive = true
+                    break
+                end
+            end
+            if ally_alive then self:heal_pass_amount() end
+            if self.health == 0 then
+                -- Keep the downed state if the entire side is defeated or HP
+                -- sync failed. Mission-wide defeat rules take precedence.
+                self.paralyze_counter = 1
+                self:complete_turn()
+                return
+            end
+        elseif not self.is_trapped then
+            self:heal_pass_amount()
+        end
         if self.paralyze_effect then self.paralyze_effect:remove() end
         self.paralyze_effect = nil
-        if not self.is_trapped then
-            self:heal(self.max_health / 2)
-        else
-            self.is_trapped = false
-        end
+        self.is_trapped = false
     end
     self.completed_turn = false
     log:info_data("Player turn start", {

@@ -65,6 +65,23 @@ Players.activate_free_camera(player_id, Players.CameraMode.PlayerControlled, tru
 Players.deactivate_free_camera(player_id, false)
 ```
 
+**Borrowed free camera** is available to a feature that already owns the current
+PlayerControl root and camera lease. Close its visual menu before entering:
+
+```lua
+Players.activate_free_camera(player_id, Players.CameraMode.PlayerControlled, true, {
+    parent = current_root,
+    start_position = {x=10.5, y=20.5, z=1},
+})
+```
+
+The child camera begins at the explicit world coordinates without moving the
+actor. Its normal B/L exit returns the parent lease and retains parent input
+capture. The parent feature must restore its own view and guard its resumed
+input before reopening UI. Without options, activation retains the original
+player-position behavior. See [commander](../ezlibs-custom/nebulous-liberations/liberations/commander/index.md)
+for a complete mission integration.
+
 **Server-directed camera** uses an exclusive lease; do not call raw `Net`
 camera restore methods from a different owner during a lease:
 

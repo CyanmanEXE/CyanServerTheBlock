@@ -186,10 +186,74 @@ function C.prepare(m)
     return true
 end
 
+-- Surveying borrows the existing commander root. It never unlocks the
+-- boss actor or replaces the root's capture, even during the liberator phase.
+local function restore_survey(m, survey)
+    local c=m.commander
+    if survey.returned then return end
+    if not c.stopping and live(m) and c.root:is_current() then
+        local piece=survey.piece
+        if not Rules.controlled(m,piece) then piece=m.boss end
+        if piece and c.camera then c.camera:move_to(piece.x+.5,piece.y+.5,piece.z) end
+        c.root:guard_input(.20)
+        survey.returned=true
+    end
+end
+
+local function finish_survey(m)
+    local c=m.commander
+    local survey=c and c.survey
+    if not survey then return end
+    c.survey=nil
+    restore_survey(m,survey)
+    if survey.resolve then survey.resolve(true) end
+end
+
+function C.close_free_camera(m)
+    local c=m.commander
+    if not c or not c.survey then return end
+    -- Only this specific child is ours; do not close another activity's camera.
+    local camera=PlayerControl.get_camera_controller(m.commander_id)
+    if camera and camera.input_session==c.survey.session then
+        PlayerControl.deactivate_free_camera(m.commander_id,true)
+    end
+    finish_survey(m)
+end
+
+local function start_survey(m,piece)
+    local c=m.commander
+    if not live(m) or not m.begin_started or m.versus_duel or not c or c.survey
+        or c.stopping or not c.root:is_current() or not piece
+        or not Rules.controlled(m,piece)
+        or (Net.is_player_battling and Net.is_player_battling(m.commander_id))
+        or m.commander_player:is_battling()
+        or (Net.is_player_in_widget and Net.is_player_in_widget(m.commander_id)) then return nil end
+    clear(m)
+    local ok,err=PlayerControl.activate_free_camera(m.commander_id,PlayerControl.CameraMode.PlayerControlled,true,{
+        parent=c.root,start_position={x=piece.x+.5,y=piece.y+.5,z=piece.z},
+    })
+    if not ok then
+        log:warn_data("Commander free camera unavailable",{area=m.area_id,error=tostring(err)})
+        return nil
+    end
+    local camera=PlayerControl.get_camera_controller(m.commander_id)
+    local survey={piece=piece,session=camera.input_session}
+    c.survey=survey
+    return survey
+end
+
+local function survey_piece(m,piece)
+    local survey=start_survey(m,piece)
+    if not survey then return end
+    local promise=Async.create_promise(function(resolve) survey.resolve=resolve end)
+    Async.await(promise)
+end
+
 function C.stop(m)
     local c=m.commander
     if c then
         c.stopping=true;c.active=false
+        C.close_free_camera(m)
         clear(m)
         if c.root and c.root:is_alive() then pcall(c.root.close,c.root) end
         finish_selector(m,nil)
@@ -243,14 +307,43 @@ end
 -- ended by timeout/transfer/abort. No new Net/input listener is registered.
 function C.tick(m,dt)
     local c=m.commander
-    if not c or not c.active then return end
-    c.remaining=c.remaining-math.max(0,tonumber(dt) or 0)
-    if c.remaining<=0 or not live(m) or not c.root:is_alive() then
-        c.timed_out=true
-        local menu=c.menu
-        if menu and menu:is_alive() then menu:close() end
-        finish_selector(m,nil)
-        clear(m)
+    if not c then return end
+    if c.active then
+        c.remaining=c.remaining-math.max(0,tonumber(dt) or 0)
+        if c.remaining<=0 or not live(m) or not c.root:is_alive() then
+            c.timed_out=true
+            C.close_free_camera(m)
+            local menu=c.menu
+            if menu and menu:is_alive() then menu:close() end
+            finish_selector(m,nil)
+            clear(m)
+            return
+        end
+    end
+    if c.survey then
+        local camera=PlayerControl.get_camera_controller(m.commander_id)
+        if not live(m) or m.versus_duel or (not c.active and m.updating) then
+            C.close_free_camera(m)
+        elseif not camera or not camera.is_active or camera.input_session~=c.survey.session then
+            -- The camera's B/L close already relinquished the child lease.
+            -- Restore the piece view now, but wait out the existing exit
+            -- guard before reopening a command menu or accepting idle L.
+            restore_survey(m,c.survey)
+            if not camera or camera.exit_remaining<=0 then finish_survey(m) end
+        end
+        return
+    end
+    if not c.active then
+        -- The boss is movement-locked, so poll virtual L through the
+        -- commander root rather than relying on a world tile interaction.
+        if live(m) and m.begin_started and not c.stopping and c.root:is_current() then
+            local events=c.root:poll({{"ShoulderL","survey",false}})
+            -- Discard L pressed during a cinematic/duel rather than opening
+            -- a spectator view later from a buffered edge.
+            if not m.updating and not m.versus_duel and events and #events.events>0 then
+                start_survey(m,m.boss)
+            end
+        end
         return
     end
     if c.selector then
@@ -389,6 +482,7 @@ end
 function C.run(m)
     if not live(m) or not m.commander then return false end
     local c=m.commander
+    C.close_free_camera(m)
     c.active=true;c.remaining=90;c.timed_out=false
     local used={}
     while running(m) do
@@ -400,15 +494,20 @@ function C.run(m)
             if Rules.controlled(m,e) then
                 local status=used[e] or {}
                 local id=tostring(#units+1);units[#units+1]=e
-                rows[#rows+1]={id=id,text=(e.is_boss and "Boss: " or "")..display_name(e).." "..math.floor(e.health),enabled=not status.done}
+                rows[#rows+1]={id=id,text=(e.is_boss and "Boss: " or "")..display_name(e).." "..math.floor(e.health)..(status.done and " (Done)" or "")}
             end
         end
         if #units==0 then break end
+        rows[#rows+1]={id="free_camera",text="Free Camera"}
         rows[#rows+1]={id="end",text="End enemy phase"}
-        local id=select(m,"Choose Piece",rows,function(choice) preview(m,units[tonumber(choice) or 0]) end,true)
+        local id=select(m,"Choose Piece",rows,function(choice)
+            preview(m,choice=="free_camera" and m.boss or units[tonumber(choice) or 0])
+        end,true)
         local e=units[tonumber(id) or 0]
         if not id or id=="end" then break end
-        if e and Rules.controlled(m,e) then
+        if id=="free_camera" then
+            survey_piece(m,m.boss)
+        elseif e and Rules.controlled(m,e) then
             local status=used[e] or {};used[e]=status
             -- Stay on the selected piece after moving/aiming. Back alone
             -- returns to the roster. Spent commands stay visible but disabled.
@@ -416,6 +515,7 @@ function C.run(m)
                 local actions={
                     {id="move",text="Move",enabled=not status.moved and not status.attacked and #Rules.moves(m,e)>0},
                     {id="attack",text="Attack",enabled=not status.attacked and #Rules.attacks(m,e)>0},
+                    {id="free_camera",text="Free Camera"},
                     {id="back",text="Back"},
                 }
                 local action=select(m,display_name(e),actions,function() preview(m,e) end)
@@ -426,6 +526,8 @@ function C.run(m)
                 elseif action=="attack" and not status.attacked then
                     status.attacked=attack_choice(m,e) or status.attacked
                     if status.attacked then status.done=true end
+                elseif action=="free_camera" then
+                    survey_piece(m,e)
                 else break end
             end
         end

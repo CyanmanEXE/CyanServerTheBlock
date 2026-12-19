@@ -83,3 +83,31 @@ FreeCamera.close_all(mission)
 assert(not camera.is_active)
 assert(Players.get_debug_state('p1').capture.input_lock.count==0)
 print('Liberation free camera policy tests passed')
+
+-- A minigame may borrow the same camera from a live root and start at a
+-- controlled piece instead of the player's physical position.
+local root=assert(Players.begin("p1",{owner="liberation:commander",profile="minigame",camera="exclusive"}))
+local before_unlock=calls.unlock
+local before_follow=calls.follow
+assert(not Players.activate_free_camera("p1",Players.CameraMode.PlayerControlled,true),
+    "an unrelated camera cannot steal the root")
+assert(Players.activate_free_camera("p1",Players.CameraMode.PlayerControlled,true,{
+    parent=root,start_position={x=8.5,y=4.5,z=1},
+}))
+assert(camera.input_session.parent==root and not root:is_current())
+local position=camera:getPosition()
+assert(position.x==8.5 and position.y==4.5 and position.z==1)
+assert(Players.get_debug_state("p1").capture.input_lock.count==2)
+emit("tick",{delta_time=.3})
+camera:_on_input_event("pressed",{action="Cancel"})
+assert(root:is_current() and not camera.is_active)
+assert(calls.follow==before_follow and calls.unlock==before_unlock)
+emit("tick",{delta_time=.3})
+assert(Players.get_debug_state("p1").capture.input_lock.count==1)
+assert(Players.activate_free_camera("p1",Players.CameraMode.PlayerControlled,true,{
+    parent=root,start_position={x=3.5,y=3.5,z=0},
+}))
+root:close()
+assert(not camera.is_active and Players.get_active("p1")==nil)
+assert(Players.get_debug_state("p1").capture.input_lock.count==0)
+print("PASS: nested free camera uses piece origin, returns root focus and preserves capture")
