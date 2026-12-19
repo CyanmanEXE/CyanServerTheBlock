@@ -4,6 +4,7 @@
 -- This module follows scripts/ezlibs-scripts/main.lua's plugin contract:
 -- it returns a table of handle_* functions and does not register its own Net
 -- event listeners. The ezlibs dispatcher passes event fields to these methods.
+-- test
 
 math.randomseed(os.time())
 
