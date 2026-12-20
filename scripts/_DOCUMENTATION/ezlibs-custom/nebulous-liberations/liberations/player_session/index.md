@@ -6,6 +6,39 @@
 
 `heal_pass_amount()` is the common recovery operation for Pass and returning from defeat. At the end of the existing paralysis counter, a 0-HP player heals 50% of their maximum HP (rounded up) if a different active liberator is alive. Traps alone do not heal; if no ally survives or synchronization fails, the player stays down. This applies in both cooperative and versus, using the existing mode-specific HP persistence and indicator path.
 
+## Team invincibility reward
+
+`grant_invincibility()` activates the existing session-local flag and
+updates the player's GG emote. The overworld `hurt()` method blocks
+damage while the flag is active (including boss/virus attacks and traps);
+Guard's separate range-based logic remains unchanged.
+
+`prepare_invincibility(path, data)` copies the encounter table and its
+effects array, after ScaleRegistry enrichment and immediately before native dispatch, before injecting `PLAYER_INVINCIBLE_FIRST_TURN` into any of
+the eight shared encounter packages. Existing effects, enemies, scaling,
+and health data are preserved. Unsupported/legacy packages or malformed
+data retain the reward instead of claiming protection.
+
+`consume_invincibility(generation, results)` clears only that player's
+current reward after a supported PvE battle returns a non-cancelled,
+non-missing result with a recognized reason and at least one turn.
+The generation protects newly granted loot from stale results. The
+server cannot receive a separate effect-application ACK; it consumes
+the reward based on the actual battle result. The GG emote is replaced by crossed swords while battling independently of reward state. The client clears its own
+protection at turn 2, independently of the OW flag.
+
+If the player passes or never completes a supported battle, `give_turn()`
+expires the unused reward at the start of the next liberator phase.
+Native player-vs-player boss battles do not apply or consume the effect;
+it remains available for a supported PvE fight only until that phase
+boundary. No new persistent player save fields are written. See the
+[shared effects pipeline](../../../../ezlibs-scripts/ezencounters/encounter_pipeline/index.md).
+
+The server console and shared logger now trace GRANT, PREPARE, final
+DISPATCH_PAYLOAD, CONSUMED and EXPIRED. These distinguish a missing
+dispatch, an expired reward, and a received battle result. Use the
+client effect logs to verify actual activation.
+
 ## Source-declared functions
 
 | Line | Signature |
@@ -18,27 +51,30 @@
 | 68 | `cancelled_battle(session)` |
 | 73 | `sync_hp(session)` |
 | 82 | `PlayerSession:new(instance, player)` |
-| 104 | `PlayerSession:emote_state()` |
-| 117 | `PlayerSession:get_ability_permission()` |
-| 155 | `PlayerSession:get_pass_turn_permission()` |
-| 172 | `PlayerSession:initiate_encounter(encounter_path, data)` |
-| 248 | `PlayerSession:heal(amount)` |
-| 271 | `is_guardable_attacker(attacker)` |
-| 276 | `guard_is_covering_target(instance, target_session)` |
-| 301 | `PlayerSession:hurt(amount, attacker)` |
-| 345 | `PlayerSession:paralyze()` |
-| 361 | `PlayerSession:heal_pass_amount()` |
-| 365 | `PlayerSession:pass_turn()` |
-| 380 | `PlayerSession:complete_turn()` |
-| 401 | `PlayerSession:give_turn()` |
-| 457 | `PlayerSession:find_matching_gates()` |
-| 478 | `PlayerSession:find_gate_points(id)` |
-| 492 | `PlayerSession:find_closest_guardian()` |
-| 507 | `PlayerSession:liberate_panels(panels, results)` |
-| 538 | `PlayerSession:get_cash(panel, destroy_items)` |
-| 567 | `PlayerSession:loot_panels(panels, remove_traps, destroy_items)` |
-| 648 | `PlayerSession:liberate_and_loot_panels(panels, results, remove_traps, destroy_items)` |
-| 657 | `PlayerSession:handle_disconnect()` |
+| 105 | `PlayerSession:emote_state()` |
+| 119 | `PlayerSession:grant_invincibility()` |
+| 144 | `PlayerSession:prepare_invincibility(encounter_path, data)` |
+| 176 | `PlayerSession:consume_invincibility(generation, results)` |
+| 193 | `PlayerSession:get_ability_permission()` |
+| 231 | `PlayerSession:get_pass_turn_permission()` |
+| 248 | `PlayerSession:initiate_encounter(encounter_path, data)` |
+| 330 | `PlayerSession:heal(amount)` |
+| 353 | `is_guardable_attacker(attacker)` |
+| 358 | `guard_is_covering_target(instance, target_session)` |
+| 383 | `PlayerSession:hurt(amount, attacker)` |
+| 427 | `PlayerSession:paralyze()` |
+| 443 | `PlayerSession:heal_pass_amount()` |
+| 447 | `PlayerSession:pass_turn()` |
+| 462 | `PlayerSession:complete_turn()` |
+| 483 | `PlayerSession:give_turn()` |
+| 549 | `PlayerSession:find_matching_gates()` |
+| 570 | `PlayerSession:find_gate_points(id)` |
+| 584 | `PlayerSession:find_closest_guardian()` |
+| 599 | `PlayerSession:liberate_panels(panels, results)` |
+| 630 | `PlayerSession:get_cash(panel, destroy_items)` |
+| 659 | `PlayerSession:loot_panels(panels, remove_traps, destroy_items)` |
+| 740 | `PlayerSession:liberate_and_loot_panels(panels, results, remove_traps, destroy_items)` |
+| 749 | `PlayerSession:handle_disconnect()` |
 
 ## 🔗 Dependencies and runtime integration
 
@@ -48,4 +84,4 @@ No literal Net event subscriptions detected.
 
 Net API references: `get_player_area`, `get_player_money`, `is_player`, `play_sound_for_player`, `set_player_emote`, `set_player_emotion`, `set_player_money`, `slide_player_camera`, `unlock_player_camera`
 
-> Static source scan: 679 lines, SHA-256 prefix `a6aed7721e4c14fd`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 771 lines, SHA-256 prefix `52d07bee2d1afed0`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

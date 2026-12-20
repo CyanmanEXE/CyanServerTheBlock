@@ -218,15 +218,19 @@ local VirologistAssistance = {
             local text = dialogue.custom_properties["Text 1"]
             if text and text ~= "" then await(Async.message_player(player_id, text, mug.texture_path, mug.animation_path)) end
             local exists = not Net.has_asset or Net.has_asset(VIROLOGIST_PATH)
-            local ok, provided = false, false
-            if exists then ok, provided = pcall(Net.provide_asset_for_player, player_id, VIROLOGIST_PATH) end
-            if not ok or provided == false then
+            if not exists then
                 await(Async.message_player(player_id, "My research encounter is unavailable right now.", mug.texture_path, mug.animation_path))
                 return
             end
             eznpcs.prepare_battle_exit_wait(player_id)
             local started,promise=EzLobby.initiate_encounter(player_id,VIROLOGIST_PATH,{})
-            if not started then eznpcs.cancel_battle_exit_wait(player_id); return end
+            if not started then
+                eznpcs.cancel_battle_exit_wait(player_id)
+                if EzLobby.can_start_battle(player_id) then
+                    await(Async.message_player(player_id, "My research encounter is unavailable right now.", mug.texture_path, mug.animation_path))
+                end
+                return
+            end
             local stats = await(promise)
             if not stats or stats.missing_battle_results then
                 eznpcs.cancel_battle_exit_wait(player_id)

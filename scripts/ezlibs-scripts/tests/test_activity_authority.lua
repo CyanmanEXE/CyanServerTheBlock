@@ -3,6 +3,7 @@ local live={A=true,B=true,C=true,D=true,E=true,F=true,G=true}
 local busy,areas,calls,cloned={},{},0,{}
 for pid in pairs(live) do areas[pid]="hub" end
 Net={
+    provide_asset_for_player=function(pid,path,hint) assert(type(pid)=="string" and type(path)=="string" and #hint==2 and hint[1]==3 and hint[2]==2) end,
     is_player=function(pid)return live[pid] end,
     get_player_area=function(pid)return areas[pid] end,
     get_player_secret=function(pid)return pid end,

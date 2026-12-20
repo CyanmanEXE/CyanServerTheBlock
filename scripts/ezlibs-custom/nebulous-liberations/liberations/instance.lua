@@ -16,6 +16,7 @@ local Direction = require("scripts/libs/direction")
 local PlayerSession = require("scripts/ezlibs-custom/nebulous-liberations/liberations/player_session")
 local Enemy = require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemy")
 local EnemyHelpers = require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemy_helpers")
+local DarkHoleSpawns = require("scripts/ezlibs-custom/nebulous-liberations/liberations/dark_hole_spawns")
 local PanelEncounters = require("scripts/ezlibs-custom/nebulous-liberations/liberations/panel_encounters")
 local Loot = require("scripts/ezlibs-custom/nebulous-liberations/liberations/loot")
 local Preloader = require("scripts/ezlibs-custom/nebulous-liberations/liberations/preloader")
@@ -240,6 +241,7 @@ local function build_encounter_data(encounter_definition, overrides, persistent_
     -- Liberation missions award loot through panels, never battle result drops.
     -- Do not mutate the cached encounter definition or regular EZEncounters.
     data.no_battle_rewards = true
+    data.parser = data.parser or "liberation"
 
     -- The actual battle teams determine whether players are surrounded.
     -- When there is no authored teams matrix, ezencounters derives it from
@@ -341,6 +343,25 @@ local function build_encounter_data(encounter_definition, overrides, persistent_
     -- Battle scaling is applied after this builder by BattleScale.apply().
     -- HP synchronization and visual scale must remain independent because
     -- Dark Hole liberation-list battles do not inherit the source bot's HP.
+
+    -- Bot Config effects target only the same matched persistent enemy.
+    -- Copy the existing authored array before appending runtime data.
+    if persistent_enemy and health_applied and type(persistent_enemy.battle_effects) == "table"
+        and #persistent_enemy.battle_effects > 0 then
+        for _, entry in ipairs(data.enemies or {}) do
+            if entry.name == matched_enemy_alias then
+                local effects = {}
+                if type(entry.effects) == "table" then
+                    for _, effect in ipairs(entry.effects) do effects[#effects+1] = effect end
+                elseif entry.effects ~= nil then
+                    print("[EZFX][INVALID]", "effects", "target", tostring(entry.name), "expected array")
+                end
+                for _, name in ipairs(persistent_enemy.battle_effects) do effects[#effects+1] = name end
+                entry.effects = effects
+                break
+            end
+        end
+    end
 
     -- Battle modifiers are metadata for compatible encounter/character packages.
     -- These are intentionally not applied as unverified global damage hooks.
@@ -1396,25 +1417,23 @@ local function take_enemy_turn(self)
             -- Without this guard the ordinary Dark Hole respawn pass would
             -- immediately recreate every deferred test enemy after a turn.
             if not dark_hole.catalog_lazy_spawn and not Enemy.is_alive(dark_hole.enemy) then
-                local neighbor_offsets = {
-                    {1, -1}, {1, 0}, {1, 1}, {-1, -1}, {-1, 0}, {-1, 1}, {0, 1}, {0, -1}
-                }
-                local neighbors = {}
-                for _, neighbor_offset in ipairs(neighbor_offsets) do
-                    local panel = self:get_panel_at(dark_hole.x + neighbor_offset[1], dark_hole.y + neighbor_offset[2], dark_hole.z)
-                    if panel and EnemyHelpers.can_spawn_on(self, panel.x, panel.y, panel.z) then
-                        table.insert(neighbors, panel)
-                    end
-                end
+                local direction = DarkHoleSpawns.direction(
+                    (dark_hole.custom_properties or {})[Constants.CustomProperties.Direction])
+                local neighbors = DarkHoleSpawns.candidates(dark_hole, direction,
+                    function(x, y, z) return EnemyHelpers.can_move_to(self, x, y, z) end)
                 if #neighbors > 0 then
                     local destination = neighbors[math.random(#neighbors)]
                     for _, player in ipairs(self.players) do
                         Net.slide_player_camera(player.id, dark_hole.x + .5, dark_hole.y + .5, dark_hole.z, slide_time)
                     end
                     Async.await(Async.sleep(slide_time))
+                    if self.disposed then self.updating = false; return end
+                    if not EnemyHelpers.can_move_to(self, destination.x, destination.y, destination.z) then
+                        destination = DarkHoleSpawns.candidates(dark_hole, direction,
+                            function(x, y, z) return EnemyHelpers.can_move_to(self, x, y, z) end)[1]
+                    end
                     local name = (dark_hole.enemy_config and dark_hole.enemy_config.template_name)
                         or (dark_hole.custom_properties or {})[Constants.CustomProperties.Spawns]
-                    local direction = (dark_hole.custom_properties or {})[Constants.CustomProperties.Direction] or "Down"
                     if not EnemyTemplates.has(name) then
                         spawn_log:warn_data("Dark Hole respawn skipped: missing/unknown OW template", {
                             area_id = self.area_id, source_object_id = dark_hole.visual_object_id,
@@ -1423,7 +1442,7 @@ local function take_enemy_turn(self)
                             x = dark_hole.x, y = dark_hole.y,
                             remediation = "Set Spawns to a registered overworld enemy template; encounters and pools select battles only",
                         })
-                    else
+                    elseif destination then
                         spawn_log:info_data("Dark Hole respawn requested", {
                             area_id = self.area_id, source_object_id = dark_hole.visual_object_id,
                             template_name = name, destination_x = destination.x, destination_y = destination.y,
@@ -1439,12 +1458,47 @@ local function take_enemy_turn(self)
                             apply_dark_hole_minion_health_to_bot(dark_hole, enemy)
                             self.enemies[#self.enemies+1] = enemy
                             Async.await(Async.sleep(.5))
-                            Async.await(EnemyHelpers.move(self, enemy, destination.x, destination.y, destination.z))
-                            Async.await(Async.sleep(.5))
-                            spawn_log:info_data("Dark Hole respawn completed", {
-                                area_id = self.area_id, source_object_id = dark_hole.visual_object_id,
-                                template_name = name, enemy_id = enemy.id,
-                            })
+                            local moved = false
+                            if not self.disposed and EnemyHelpers.can_move_to(self, destination.x, destination.y, destination.z, enemy) then
+                                moved = Async.await(EnemyHelpers.move(self, enemy, destination.x, destination.y, destination.z))
+                            end
+                            if self.disposed then self.updating = false; return end
+                            if moved == false or enemy.x ~= destination.x or enemy.y ~= destination.y
+                                or enemy.z ~= destination.z then
+                                spawn_log:warn_data("Dark Hole respawn transfer failed; clearing failed spawn for retry", {
+                                    area_id = self.area_id, source_object_id = dark_hole.visual_object_id,
+                                    template_name = name, enemy_id = enemy.id,
+                                })
+                                -- This is an aborted spawn, not a battle defeat.
+                                -- Do not play a death cutscene or release player
+                                -- camera/input ownership during the enemy phase.
+                                local removed = not Enemy.is_alive(enemy)
+                                if not removed then
+                                    local ok, result = pcall(Net.remove_bot, enemy.id, false)
+                                    removed = ok and result ~= false
+                                end
+                                if removed then
+                                    HPIndicators.remove_enemy(self, enemy)
+                                    for i = #self.enemies, 1, -1 do
+                                        if self.enemies[i] == enemy then
+                                            table.remove(self.enemies, i)
+                                            break
+                                        end
+                                    end
+                                    dark_hole.enemy = nil
+                                else
+                                    spawn_log:error_data("Failed to remove aborted Dark Hole spawn", {
+                                        area_id = self.area_id, source_object_id = dark_hole.visual_object_id,
+                                        enemy_id = enemy.id,
+                                    })
+                                end
+                            else
+                                Async.await(Async.sleep(.5))
+                                spawn_log:info_data("Dark Hole respawn completed", {
+                                    area_id = self.area_id, source_object_id = dark_hole.visual_object_id,
+                                    template_name = name, enemy_id = enemy.id,
+                                })
+                            end
                         end
                     end
                 end
@@ -1757,9 +1811,14 @@ function Mission:new(base_area_id, new_area_id, players, max_order_points, share
     -- objects appear later in Net.list_objects(), so spawning during this
     -- indexing pass makes the result depend on object iteration order.
     local pending_enemy_spawns = {}
+    local reserved_player_spawns = {}
     local object_ids = Net.list_objects(mission.area_id)
     for _, object_id in ipairs(object_ids) do
         local object = Net.get_object_by_id(mission.area_id, object_id)
+        if (object.type == "Spawn Point" or object.class == "Spawn Point")
+            and type(object.x) == "number" and type(object.y) == "number" and type(object.z) == "number" then
+            reserved_player_spawns[DarkHoleSpawns.tile_key(object.x, object.y, object.z)] = true
+        end
         if object.type == "Point of Interest" then
             mission.points_of_interest[#mission.points_of_interest + 1] = object
             Net.remove_object(mission.area_id, object_id)
@@ -1925,7 +1984,7 @@ function Mission:new(base_area_id, new_area_id, players, max_order_points, share
                         source_object_id = object.id,
                         source_panel = new_panel,
                         name = template_name,
-                        direction = object.custom_properties[Constants.CustomProperties.Direction] or "Down",
+                        direction = DarkHoleSpawns.direction(properties[Constants.CustomProperties.Direction]),
                         position = { x = object.x, y = object.y, z = object.z },
                     }
                     if new_panel.catalog_lazy_spawn then
@@ -1954,10 +2013,50 @@ function Mission:new(base_area_id, new_area_id, players, max_order_points, share
         assert(def.spawn_enabled,"Versus requires an enabled boss")
         assert(mission:spawn_boss(def.boss_id,true),"Versus boss spawn is invalid")
     end
-    for _, pending in ipairs(pending_enemy_spawns) do
-        local position = EnemyHelpers.offset_position_with_direction(
-            pending.position, pending.direction)
-        if EnemyHelpers.can_spawn_on(mission, position.x, position.y, position.z) then
+    -- Spawn modes are resolved only after all panel objects have been indexed,
+    -- so On Dark Hole Cleared can correctly inspect its full group.
+    for _, definition in ipairs(mission.boss_definitions) do
+        if definition.spawn_mode == "Immediate" then
+            mission:spawn_boss(definition.boss_id, false)
+        elseif definition.spawn_mode == "On Dark Hole Cleared" then
+            mission:spawn_boss(definition.boss_id, false)
+        elseif definition.spawn_mode == "After Boss Defeated" then
+            if not definition.trigger_boss_object_id then
+                log:warn_data("Boss uses After Boss Defeated without Trigger Boss reference", {
+                    boss_id = definition.boss_id,
+                    object_id = definition.object_id,
+                })
+            end
+        elseif definition.spawn_mode ~= "Manual" then
+            log:warn_data("Unknown boss Spawn Mode; boss will remain dormant", {
+                boss_id = definition.boss_id,
+                spawn_mode = definition.spawn_mode,
+            })
+        end
+    end
+
+    local reserved_boss_spawns = {}
+    for _, definition in ipairs(mission.bosses) do
+        local enemy = definition.enemy
+        if enemy then reserved_boss_spawns[DarkHoleSpawns.tile_key(enemy.x, enemy.y, enemy.z)] = true end
+    end
+    local function can_place_initial_enemy(x, y, z)
+        local key = DarkHoleSpawns.tile_key(x, y, z)
+        return not reserved_player_spawns[key] and not reserved_boss_spawns[key]
+            and EnemyHelpers.can_spawn_on(mission, x, y, z)
+    end
+    local placements, ordered_spawns = DarkHoleSpawns.plan(pending_enemy_spawns, can_place_initial_enemy)
+    for _, pending in ipairs(ordered_spawns) do
+        local position = placements[pending]
+        if position and can_place_initial_enemy(position.x, position.y, position.z) then
+            if not position.preferred then
+                spawn_log:warn_data("Dark Hole preferred spawn replaced by a free adjacent panel", {
+                    area_id = mission.area_id, source_object_id = pending.source_object_id,
+                    template_name = pending.name, preferred_direction = pending.direction,
+                    selected_direction = position.direction,
+                    x = position.x, y = position.y, z = position.z,
+                })
+            end
             local enemy = Enemy.from(mission, position, pending.direction, pending.name, {
                 scale = pending.source_panel.scale,
                 source_panel_type = pending.source_panel.source_type or pending.source_panel.type,
@@ -1993,11 +2092,12 @@ function Mission:new(base_area_id, new_area_id, players, max_order_points, share
                 })
             end
         else
-            spawn_log:warn_data("Skipping enemy spawn on a non-enemy or occupied panel after panel indexing", {
+            spawn_log:warn_data("No valid unoccupied adjacent panel for initial Dark Hole spawn", {
                 base_area_id = mission.base_area_id,
                 instance_area_id = mission.area_id,
                 enemy_name = pending.name,
-                x = position.x, y = position.y, z = position.z,
+                x = pending.position.x, y = pending.position.y, z = pending.position.z,
+                preferred_direction = pending.direction,
                 source_object_id = pending.source_object_id,
                 source_panel_type = pending.source_panel.source_type or pending.source_panel.type,
                     panel_behavior_type = pending.source_panel.type,
@@ -2006,34 +2106,23 @@ function Mission:new(base_area_id, new_area_id, players, max_order_points, share
         end
     end
 
+    local expected_initial_count = #mission.dark_holes - #mission.catalog_spawn_entries
+    if spawned_panel_enemy_count < expected_initial_count then
+        SubsystemLogger.map_problems:warn_data("Initial Dark Hole spawn count incomplete", {
+            base_area_id = mission.base_area_id, instance_area_id = mission.area_id,
+            expected_count = expected_initial_count, spawned_count = spawned_panel_enemy_count,
+            configured_count = #pending_enemy_spawns,
+            deferred_catalog_count = #mission.catalog_spawn_entries,
+            action = "Check spawning log for source object ID, template or adjacent tile failure",
+        })
+    end
+
     spawn_log:info_data("Completed configured panel enemy spawns", {
         base_area_id = mission.base_area_id,
         instance_area_id = mission.area_id,
         configured_spawn_count = #pending_enemy_spawns,
         spawned_count = spawned_panel_enemy_count,
     })
-
-    -- Spawn modes are resolved only after all panel objects have been indexed,
-    -- so On Dark Hole Cleared can correctly inspect its full group.
-    for _, definition in ipairs(mission.boss_definitions) do
-        if definition.spawn_mode == "Immediate" then
-            mission:spawn_boss(definition.boss_id, false)
-        elseif definition.spawn_mode == "On Dark Hole Cleared" then
-            mission:spawn_boss(definition.boss_id, false)
-        elseif definition.spawn_mode == "After Boss Defeated" then
-            if not definition.trigger_boss_object_id then
-                log:warn_data("Boss uses After Boss Defeated without Trigger Boss reference", {
-                    boss_id = definition.boss_id,
-                    object_id = definition.object_id,
-                })
-            end
-        elseif definition.spawn_mode ~= "Manual" then
-            log:warn_data("Unknown boss Spawn Mode; boss will remain dormant", {
-                boss_id = definition.boss_id,
-                spawn_mode = definition.spawn_mode,
-            })
-        end
-    end
 
     log:info_data("Created liberation instance", {
         base_area_id = base_area_id,
@@ -2118,9 +2207,9 @@ local function refresh_debuglib_catalog_spawns(mission)
                     end
                 elseif not enemy and distance <= DEBUGLIB_CATALOG_WAKE_RADIUS
                     and spawned < DEBUGLIB_CATALOG_SPAWN_BUDGET then
-                    local position = EnemyHelpers.offset_position_with_direction(
-                        entry.position, entry.direction)
-                    if EnemyHelpers.can_spawn_on(mission, position.x, position.y, position.z) then
+                    local position = DarkHoleSpawns.candidates(entry.position, entry.direction,
+                        function(x, y, z) return EnemyHelpers.can_move_to(mission, x, y, z) end)[1]
+                    if position then
                         local ok, result = pcall(Enemy.from, mission, position,
                             entry.direction, entry.name, {
                                 scale = panel.scale,

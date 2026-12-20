@@ -10,6 +10,7 @@ local board={id=1,type="Tournament Board",custom_properties={
 }}
 local board2={id=2,type="Tournament Board",custom_properties={["Board Type"]="scheduled",["Tournament Best Of"]=5}}
 Net={
+    provide_asset_for_player=function(pid,path,hint) assert(type(pid)=="string" and type(path)=="string" and #hint==2 and hint[1]==3 and hint[2]==2) end,
     is_player=function(pid) return live[pid]==true end,
     get_player_area=function(pid) return area[pid] end,
     get_player_name=function(pid) return pid end,

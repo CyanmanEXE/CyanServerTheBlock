@@ -69,9 +69,9 @@ local Loot = {
     animation = "INVINCIBILITY",
     breakable = false,
     activate = function(instance, player_session)
-      return show_reward_message(player_session, "Team becomes invincible for\n 1 phase!!", function()
+      return show_reward_message(player_session, "Team invincible!\nFirst battle turn!", function()
         for _, other_session in pairs(instance.player_sessions) do
-          other_session.invincible = true
+          other_session:grant_invincibility()
         end
       end)
     end

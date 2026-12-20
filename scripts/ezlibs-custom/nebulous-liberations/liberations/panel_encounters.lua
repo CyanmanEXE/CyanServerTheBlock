@@ -201,8 +201,15 @@ function PanelEncounters.validate_encounter_data(definition, package_path)
     if type(enemy) ~= "table" or type(enemy.name) ~= "string" or enemy.name == "" then
       return false, "enemy " .. i .. " has no package alias"
     end
+    -- Authored rank is a one-based lookup; rank_override is a native
+    -- zero-based value. Both are validated against the actual ZIP parser.
+    local override = tonumber(enemy.rank_override)
+    if enemy.rank_override ~= nil and
+        (not override or override % 1 ~= 0 or override < 0 or override > 7) then
+      return false, "enemy " .. i .. " has invalid rank_override " .. tostring(enemy.rank_override)
+    end
     local rank = tonumber(enemy.rank)
-    if rank == nil or rank % 1 ~= 0 or rank < 0 or rank > 7 then
+    if override == nil and (not rank or rank % 1 ~= 0 or rank < 1 or rank > 8) then
       return false, "enemy " .. i .. " has invalid rank " .. tostring(enemy.rank)
     end
   end

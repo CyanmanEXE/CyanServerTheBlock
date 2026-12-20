@@ -2,6 +2,30 @@
 
 [🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../ezlibs-custom/nebulous-liberations/player.lua)
 
+## Battle dispatch
+
+`Player:initiate_encounter(asset_path, data, prepare_data)` returns the
+existing battle-result promise. The optional synchronous Lua callback
+`prepare_data(enriched_data)` can return the final encounter table after
+ScaleRegistry enrichment and before dispatch through ActivityAPI lobby.
+Liberation PlayerSession uses this callback to attach the individual
+reward; the callback itself is not transmitted to the client. If the
+callback throws or returns a non-table non-nil value, dispatch is
+cancelled with a missing result. Callers without a callback are unchanged.
+
+The shared logger and `[EZFX][SERVER][DISPATCH_PAYLOAD]` show the final
+top-level effect names and preparation time (whole wall-clock seconds).
+A dispatch success only indicates the native API accepted the request;
+it is not a client load or effect-application acknowledgement.
+
+## Encounter asset delivery
+
+`Player:initiate_encounter` delegates the selected ZIP provision to
+[EzLobby](../../../ezlibs-scripts/ezlobby/index.md) using the encounter
+hint. It does not issue a duplicate per-player request. On failure the
+battle resolver is cleared and settled as a missing/cancelled result.
+The activity session and final effect payload remain unchanged.
+
 ## Source-declared functions
 
 | Line | Signature |
@@ -23,23 +47,23 @@
 | 153 | `Player:select_mission_option(options, title)` |
 | 158 | `Player:is_battling()` |
 | 165 | `create_default_results(cancelled)` |
-| 176 | `Player:initiate_encounter(asset_path, data)` |
-| 238 | `Player:handle_textbox_response(response)` |
-| 258 | `Player:handle_battle_results(stats)` |
-| 305 | `Player:handle_battle_exit(stats)` |
-| 337 | `Player:handle_disconnect()` |
-| 374 | `resolve_loaded_return_area(reference)` |
-| 388 | `valid_return_coordinate(value)` |
-| 393 | `resolve_liberation_return(player_id, activity, current_area)` |
-| 447 | `Player:boot_to_lobby(isVictory, mapName)` |
-| 544 | `Player:heal_after_return()` |
+| 176 | `Player:initiate_encounter(asset_path, data, prepare_data)` |
+| 253 | `Player:handle_textbox_response(response)` |
+| 273 | `Player:handle_battle_results(stats)` |
+| 320 | `Player:handle_battle_exit(stats)` |
+| 352 | `Player:handle_disconnect()` |
+| 389 | `resolve_loaded_return_area(reference)` |
+| 403 | `valid_return_coordinate(value)` |
+| 408 | `resolve_liberation_return(player_id, activity, current_area)` |
+| 462 | `Player:boot_to_lobby(isVictory, mapName)` |
+| 559 | `Player:heal_after_return()` |
 
 ## 🔗 Dependencies and runtime integration
 
-Literal imports: `scripts/ezlibs-scripts/ezmemory`, `scripts/ezlibs-scripts/helpers`, `scripts/logger/logger`, `scripts/net-games/menuAPI/option_menu`, `scripts/ezlibs-scripts/ezencounters/scale_registry`
+Literal imports: `scripts/activityAPI/lobby`, `scripts/ezlibs-scripts/ezmemory`, `scripts/ezlibs-scripts/helpers`, `scripts/logger/logger`, `scripts/net-games/menuAPI/option_menu`, `scripts/ezlibs-scripts/ezencounters/scale_registry`
 
 No literal Net event subscriptions detected.
 
-Net API references: `get_area_custom_property`, `get_area_name`, `get_object_by_id`, `get_object_by_name`, `get_player_area`, `get_player_mugshot`, `get_player_position`, `get_spawn_position`, `initiate_encounter`, `is_player`, `list_areas`, `list_objects`, `message_player`, `provide_asset_for_player`, `question_player`, `quiz_player`, `transfer_player`
+Net API references: `get_area_custom_property`, `get_area_name`, `get_object_by_id`, `get_object_by_name`, `get_player_area`, `get_player_mugshot`, `get_player_position`, `get_spawn_position`, `is_player`, `list_areas`, `list_objects`, `message_player`, `question_player`, `quiz_player`, `transfer_player`
 
-> Static source scan: 548 lines, SHA-256 prefix `8a3c0377af83d500`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 566 lines, SHA-256 prefix `d95f0af2b01c9d9f`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

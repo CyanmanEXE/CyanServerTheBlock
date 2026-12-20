@@ -2,6 +2,14 @@
 
 [🏠 Documentation home](../../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../../ezlibs-custom/nebulous-liberations/liberations/enemy_templates.lua)
 
+## Bot creation
+
+`EnemyTemplates.create` returns the configured enemy when creation succeeds,
+or nil for an unavailable template or a failed Net.create_bot call.
+Engine creation errors and missing IDs are recorded in the spawning logger
+with the tile location and template name. Callers must not configure or
+register an enemy whose creation returned nil.
+
 ## Source-declared functions
 
 | Line | Signature |
@@ -9,12 +17,12 @@
 | 23 | `EnemyTemplates.has(name)` |
 | 27 | `EnemyTemplates.register(name, template)` |
 | 32 | `EnemyTemplates.create(instance, position, direction, template_name, spawn_options)` |
-| 224 | `sign(a)` |
-| 235 | `EnemyTemplates.ai.simple_charge(self, plan)` |
-| 247 | `attempt_axis(xstep, ystep, diff)` |
-| 340 | `EnemyTemplates.command_attack(enemy, plan)` |
-| 347 | `EnemyTemplates.command_attack_kind(enemy)` |
-| 361 | `EnemyTemplates.ai.ranged(self)` |
+| 234 | `sign(a)` |
+| 245 | `EnemyTemplates.ai.simple_charge(self, plan)` |
+| 257 | `attempt_axis(xstep, ystep, diff)` |
+| 350 | `EnemyTemplates.command_attack(enemy, plan)` |
+| 357 | `EnemyTemplates.command_attack_kind(enemy)` |
+| 371 | `EnemyTemplates.ai.ranged(self)` |
 
 ## 🔗 Dependencies and runtime integration
 

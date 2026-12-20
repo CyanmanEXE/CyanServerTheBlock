@@ -16,6 +16,13 @@
 
 **New selector (November 11, 2026):** [🟡 Golden Prog mission selector — permanent Home Warp NPC, centered mugshot, 5-row scrolling menu](GOLDEN_PROG_MISSIONS.md). The selector offers only loaded maps that contain a valid `Liberation Config`/`Liberation Tileset` and a named `Spawn`, and uses the existing party-aware mission launcher.
 
+**Team invincibility:** the bonus loot grants each active liberator overworld
+damage protection for the current phase and protection during their next
+supported PvE battle's first turn, with a slow green pulse. See
+[Player Session](liberations/player_session/index.md#team-invincibility-reward)
+and [Encounter Effects](../../ezlibs-scripts/ezencounters/encounter_pipeline/index.md#first-turn-invincibility)
+for exact expiry, native PvP and damage-hook limitations.
+
 ## 🗂️ Table of Contents
 
 - [🔗 Shared Systems & Cross-Module Dependencies](#shared-systems--cross-module-dependencies)
@@ -402,6 +409,35 @@ The `Dark Hole` and `Dark Hole Buffed Virus` Tiled classes support two independe
 2. Create a Tiled object of class **`Dark Hole Encounter List`** in the base area. Fill any number of `Name 1`, `Name 2`, `Name 3`, etc. fields with exact encounter names from the same area's **`special_encounters`** section. Leave unused fields blank. Set the Dark Hole's **`Liberation Encounters`** object property to reference this object.
 
 When the player liberates the Dark Hole, the runtime gathers the nonblank, resolvable names, selects one **uniformly at random**, and uses its entire encounter definition (battle package, enemies, battlefield configuration, Freedom Mission, etc.). Invalid names are logged and skipped. If the reference is missing, the object contains no valid names, or no reference was assigned, the Dark Hole uses the bot's `Boss Encounter` (or the old category-based fallback when `Boss Encounter` is blank).
+
+### Dark Hole overworld spawning
+
+A Dark Hole or Dark Hole Buffed Virus creates its configured overworld virus
+during mission construction, **before the first player turn**. Its referenced
+Bot Config supplies the template, persistent HP, scale, movement profile,
+rank and effects; its encounter references supply battle content.
+
+`Direction` is the preferred adjacent spawn direction and initial facing.
+All eight isometric compass directions are supported; a missing or invalid
+direction uses Down. If the preferred tile is unavailable, the mission tries
+the remaining seven neighbors on the same floor. Only Dark Panels, Item
+Panels and Trap Panels can receive the virus. The source Dark Hole, Panel
+Gates, liberated tiles, and occupied or reserved player/boss tiles are not
+valid destinations. The placement planner reserves distinct tiles for all
+eligible holes, reassigning a flexible hole when necessary to give another
+hole its only legal destination. A hole with no free adjacent enemy panel
+cannot spawn until a legal destination is available.
+
+Later enemy-turn respawns retain random selection among legal neighbors and
+the existing warp presentation; blocked destinations are checked again
+before the warp. A failed warp is cleaned up so it cannot strand a live virus
+on the source hole. The `spawning` logger includes the source Tiled object ID,
+template, requested direction and fallback/skip reason. An incomplete
+initial count also appears in the map-problems log. DEBUGLIB markers
+explicitly named `TEST - ...` retain proximity streaming; `EAGER - ...`
+markers and ordinary mission holes spawn at construction.
+
+See [Dark Hole placement planner](liberations/dark_hole_spawns/index.md).
 
 The named special liberation encounter is a **separate battle** from the bot. Its authored enemy HP is preserved; the Dark Hole's `Minion Health Override` and the persistent bot's current HP are applied only when fighting the bot or using the bot encounter as the fallback. Respawned bots retain their source Dark Hole's `Boss Encounter` setting.
 

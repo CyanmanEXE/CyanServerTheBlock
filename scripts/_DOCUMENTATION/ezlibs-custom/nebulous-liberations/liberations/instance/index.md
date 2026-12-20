@@ -2,6 +2,18 @@
 
 [🏠 Documentation home](../../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../../ezlibs-custom/nebulous-liberations/liberations/instance.lua)
 
+## Initial enemy placement
+
+Mission construction indexes every authored panel, spawns eligible bosses,
+reserves player Spawn Points and live boss positions, and invokes
+[`dark_hole_spawns.plan`](../dark_hole_spawns/index.md) for all eager Dark
+Holes and buffed viruses. It creates each resulting bot once and retains its
+source panel's Bot Config and encounter associations. A blocked or occupied
+preferred tile can be replaced by another valid adjacent tile. A source
+without a legal destination is logged with its object ID. Explicitly streamed
+DEBUGLIB TEST markers use the same candidate rules when they wake.
+
+
 ## Versus runtime
 
 `Mission:new` accepts optional `commander_player` and `versus_settings` after the shared instance argument. The normal `players` and `player_sessions` represent liberators only; `get_players()` includes both teams for transfer and cleanup. Human boss challenges use native PvP. Enemy-phase entry closes any boss spectator camera; the commander tick also manages guarded menu/spectator handoffs during both phases. See [Versus guide](../../VERSUS_LIBERATIONS.md).
@@ -12,59 +24,59 @@
 |---:|---|
 | 5 | `versus_api()` |
 | 8 | `commander_api()` |
-| 38 | `includes(table, value)` |
-| 51 | `normalize_enemy_name(value)` |
-| 62 | `apply_panel_enemy_config(panel, enemy)` |
-| 72 | `apply_dark_hole_minion_health_to_bot(dark_hole, enemy)` |
-| 100 | `assign_dark_hole_bot_encounter(dark_hole, enemy)` |
-| 111 | `apply_dark_hole_minion_health_override(encounter_data, dark_hole, enemy)` |
-| 155 | `copy_music_definition(music)` |
-| 168 | `is_surrounded_battle_formation(teams, terrain)` |
-| 196 | `build_encounter_data(encounter_definition, overrides, persistent_enemy)` |
-| 386 | `apply_battle_visuals(data, source, mission, panel, encounter_definition, encounter_source)` |
-| 401 | `resolve_panel_type(object)` |
-| 431 | `is_panel(self, object)` |
-| 449 | `get_active_mission_player_positions(mission)` |
-| 469 | `distance_to_player_positions(positions, position)` |
-| 483 | `is_debuglib_catalog_test(mission, object, object_type)` |
-| 490 | `is_adjacent(position_a, position_b)` |
-| 499 | `boot_player(player, isVictory, mapName)` |
-| 505 | `liberate(self)` |
-| 551 | `normalized_reference(value)` |
-| 556 | `boss_group_ids_from_properties(properties)` |
-| 571 | `object_is_associated_with_boss(properties, boss_group_id)` |
-| 580 | `count_dark_holes_for_boss(self, boss_definition)` |
-| 590 | `convert_indestructible_panels(self)` |
-| 598 | `add_camera_focus(definition)` |
-| 739 | `liberate_panel(self, player_session)` |
-| 1258 | `take_enemy_turn(self)` |
-| 1325 | `heal_enemy(enemy)` |
-| 1489 | `Mission:new(base_area_id, new_area_id, players, max_order_points, shared_instance, commander_player, versus_settings)` |
-| 2064 | `refresh_debuglib_catalog_spawns(mission)` |
-| 2170 | `Mission:spawn_boss(boss_id, force, triggered)` |
-| 2281 | `Mission:spawn_bosses_for_cleared_dark_holes()` |
-| 2291 | `Mission:handle_boss_defeated(enemy)` |
-| 2348 | `Mission:set_order_points(value)` |
-| 2356 | `Mission:clean_up()` |
-| 2402 | `Mission:cleaning_up()` |
-| 2406 | `Mission:begin()` |
-| 2418 | `defer_start(id)` |
-| 2489 | `finish_intro()` |
-| 2536 | `Mission:on_tick(elapsed)` |
-| 2608 | `Mission:handle_tile_interaction(player_id, x, y, z, button)` |
-| 2636 | `Mission:handle_object_interaction(player_id, object_id, button)` |
-| 2751 | `Mission:handle_actor_interaction(player_id,actor_id,button)` |
-| 2759 | `Mission:handle_player_avatar_change(player_id)` |
-| 2772 | `Mission:handle_player_transfer(player_id)` |
-| 2810 | `Mission:handle_player_disconnect(player_id)` |
-| 2865 | `Mission:get_players()` |
-| 2873 | `Mission:set_versus_result(result)` |
-| 2881 | `Mission:prepare_versus_cleanup()` |
-| 2898 | `Mission:get_spawn_position()` |
-| 2902 | `Mission:get_next_spawn_from_object(object_id)` |
-| 2914 | `Mission:get_panel_at(x, y, z)` |
-| 2929 | `Mission:remove_panel(panel)` |
-| 2958 | `Mission:get_enemy_at(x, y, z)` |
+| 39 | `includes(table, value)` |
+| 52 | `normalize_enemy_name(value)` |
+| 63 | `apply_panel_enemy_config(panel, enemy)` |
+| 73 | `apply_dark_hole_minion_health_to_bot(dark_hole, enemy)` |
+| 101 | `assign_dark_hole_bot_encounter(dark_hole, enemy)` |
+| 112 | `apply_dark_hole_minion_health_override(encounter_data, dark_hole, enemy)` |
+| 156 | `copy_music_definition(music)` |
+| 169 | `is_surrounded_battle_formation(teams, terrain)` |
+| 197 | `build_encounter_data(encounter_definition, overrides, persistent_enemy)` |
+| 407 | `apply_battle_visuals(data, source, mission, panel, encounter_definition, encounter_source)` |
+| 422 | `resolve_panel_type(object)` |
+| 452 | `is_panel(self, object)` |
+| 470 | `get_active_mission_player_positions(mission)` |
+| 490 | `distance_to_player_positions(positions, position)` |
+| 504 | `is_debuglib_catalog_test(mission, object, object_type)` |
+| 511 | `is_adjacent(position_a, position_b)` |
+| 520 | `boot_player(player, isVictory, mapName)` |
+| 526 | `liberate(self)` |
+| 572 | `normalized_reference(value)` |
+| 577 | `boss_group_ids_from_properties(properties)` |
+| 592 | `object_is_associated_with_boss(properties, boss_group_id)` |
+| 601 | `count_dark_holes_for_boss(self, boss_definition)` |
+| 611 | `convert_indestructible_panels(self)` |
+| 619 | `add_camera_focus(definition)` |
+| 760 | `liberate_panel(self, player_session)` |
+| 1279 | `take_enemy_turn(self)` |
+| 1346 | `heal_enemy(enemy)` |
+| 1543 | `Mission:new(base_area_id, new_area_id, players, max_order_points, shared_instance, commander_player, versus_settings)` |
+| 2153 | `refresh_debuglib_catalog_spawns(mission)` |
+| 2259 | `Mission:spawn_boss(boss_id, force, triggered)` |
+| 2370 | `Mission:spawn_bosses_for_cleared_dark_holes()` |
+| 2380 | `Mission:handle_boss_defeated(enemy)` |
+| 2437 | `Mission:set_order_points(value)` |
+| 2445 | `Mission:clean_up()` |
+| 2491 | `Mission:cleaning_up()` |
+| 2495 | `Mission:begin()` |
+| 2507 | `defer_start(id)` |
+| 2578 | `finish_intro()` |
+| 2625 | `Mission:on_tick(elapsed)` |
+| 2697 | `Mission:handle_tile_interaction(player_id, x, y, z, button)` |
+| 2725 | `Mission:handle_object_interaction(player_id, object_id, button)` |
+| 2840 | `Mission:handle_actor_interaction(player_id,actor_id,button)` |
+| 2848 | `Mission:handle_player_avatar_change(player_id)` |
+| 2861 | `Mission:handle_player_transfer(player_id)` |
+| 2899 | `Mission:handle_player_disconnect(player_id)` |
+| 2954 | `Mission:get_players()` |
+| 2962 | `Mission:set_versus_result(result)` |
+| 2970 | `Mission:prepare_versus_cleanup()` |
+| 2987 | `Mission:get_spawn_position()` |
+| 2991 | `Mission:get_next_spawn_from_object(object_id)` |
+| 3003 | `Mission:get_panel_at(x, y, z)` |
+| 3018 | `Mission:remove_panel(panel)` |
+| 3047 | `Mission:get_enemy_at(x, y, z)` |
 
 ## 🔗 Dependencies and runtime integration
 

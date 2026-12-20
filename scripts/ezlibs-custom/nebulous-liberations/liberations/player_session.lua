@@ -89,6 +89,7 @@ function PlayerSession:new(instance, player)
         paralyze_effect = nil,
         paralyze_counter = 0,
         invincible = false,
+        invincibility_generation = 0,
         completed_turn = false,
         selection = PlayerSelection:new(instance, player.id),
         ability = Ability.resolve_for_player(player),
@@ -112,6 +113,81 @@ function PlayerSession:emote_state()
     else
         Net.set_player_emote(self.player.id, Emotes.BLANK)
     end
+end
+
+-- A fresh reward cannot be consumed by a result from an older battle.
+function PlayerSession:grant_invincibility()
+    if not self:is_active() then return end
+    self.invincibility_generation = (self.invincibility_generation or 0) + 1
+    self.invincible = true
+    self:emote_state()
+    log:info_data("First-turn invincibility granted", {
+        player_id=self.player.id, phase=self.instance.phase, generation=self.invincibility_generation,
+    })
+    print("[EZFX][SERVER][GRANT]", tostring(self.player.id), "generation="..tostring(self.invincibility_generation))
+end
+
+-- Only the shared encounter packages implement the universal effects pipeline.
+-- Native boss PvP and legacy/custom ZIPs never consume the pending reward.
+local INVINCIBLE_EFFECT = "PLAYER_INVINCIBLE_FIRST_TURN"
+local INVINCIBLE_PACKAGES = {
+    ["ezencounters.zip"] = true,
+    ["ezencounters-runner.zip"] = true,
+    ["ezencounters-liberation-debuglib.zip"] = true,
+    ["ezencounters-liberation-liberationeasymode.zip"] = true,
+    ["ezencounters-liberation-liberationnormalmode.zip"] = true,
+    ["ezencounters-liberation-liberationhardmode.zip"] = true,
+    ["ezencounters-liberation-newliberation1.zip"] = true,
+    ["ezencounters-liberation-standard.zip"] = true,
+}
+
+function PlayerSession:prepare_invincibility(encounter_path, data)
+    if not self.invincible then return data end
+    local filename = type(encounter_path) == "string" and encounter_path:match("[^/\\]+$")
+    if not filename or not INVINCIBLE_PACKAGES[filename:lower()] then
+        log:debug_data("Invincibility retained: unsupported encounter package", {
+            player_id=self.player.id, package_path=tostring(encounter_path),
+        })
+        return data
+    end
+    -- Do not modify persistent/shared encounter definitions or authored effects.
+    if type(data) ~= "table" then
+        log:warn_data("Invincibility retained: missing encounter data", {player_id=self.player.id})
+        return data
+    end
+    if data.effects ~= nil and type(data.effects) ~= "table" then
+        log:warn_data("Invincibility retained: invalid effects list", {player_id=self.player.id})
+        return data
+    end
+    local battle_data, effects = {}, {}
+    for key, value in pairs(data) do battle_data[key] = value end
+    for _, effect in ipairs(data.effects or {}) do effects[#effects + 1] = effect end
+    -- Put the valid reward first, independently of any malformed authored spec.
+    table.insert(effects, 1, INVINCIBLE_EFFECT)
+    battle_data.effects = effects
+    log:info_data("First-turn invincibility requested", {
+        player_id=self.player.id, phase=self.instance.phase, package_path=encounter_path,
+    })
+    print("[EZFX][SERVER][PREPARE]", tostring(self.player.id), tostring(encounter_path),
+        "generation="..tostring(self.invincibility_generation), INVINCIBLE_EFFECT)
+    return battle_data, self.invincibility_generation or 0
+end
+
+function PlayerSession:consume_invincibility(generation, results)
+    if generation == nil or not self.invincible
+        or generation ~= (self.invincibility_generation or 0)
+        or results.missing_battle_results or results.cancelled then return end
+    local turns = tonumber(results.turns)
+    local reason = tonumber(results.reason)
+    if not turns or turns ~= turns or turns < 1 or turns == math.huge
+        or not reason or reason < BattleReason.DRAW or reason > BattleReason.USER_PANIC then return end
+    self.invincible = false
+    self:emote_state()
+    -- Battle results are evidence of a played turn, not a client effect ACK.
+    log:info_data("First-turn invincibility reward consumed", {
+        player_id=self.player.id, phase=self.instance.phase, turns=turns, generation=generation,
+    })
+    print("[EZFX][SERVER][CONSUMED]", tostring(self.player.id), "generation="..tostring(generation), "turns="..tostring(turns))
 end
 
 function PlayerSession:get_ability_permission()
@@ -171,8 +247,13 @@ end
 
 function PlayerSession:initiate_encounter(encounter_path, data)
     if not self:is_active() then return settled(cancelled_battle(self)) end
+    local reward_generation
     return Async.create_promise(function(resolve)
-        self.player:initiate_encounter(encounter_path, data).and_then(function(results)
+        self.player:initiate_encounter(encounter_path, data, function(enriched_data)
+            local prepared
+            prepared, reward_generation = self:prepare_invincibility(encounter_path, enriched_data)
+            return prepared
+        end).and_then(function(results)
             if not self:is_active() or (type(results) == "table" and results.cancelled) then
                 resolve(cancelled_battle(self))
                 return
@@ -198,6 +279,7 @@ function PlayerSession:initiate_encounter(encounter_path, data)
                 Net.set_player_emotion(self.player.id, results.emotion)
             end
 
+            self:consume_invincibility(reward_generation, results)
             local reason = tonumber(results.reason)
             if stats_indicate_panic(results) then
                 local health_before_penalty = self.health
@@ -403,7 +485,17 @@ function PlayerSession:give_turn()
     -- Reset readiness before a paralyzed player automatically completes
     -- this new turn; duplicate completion of the previous turn is blocked.
     self.completed_turn = false
+    local was_invincible = self.invincible
     self.invincible = false
+    -- Update the overworld emote when the unused phase-limited reward expires.
+    if was_invincible then
+        self:emote_state()
+        log:info_data("Unused invincibility expired at next phase", {
+            player_id=self.player.id, phase=self.instance.phase,
+            generation=self.invincibility_generation,
+        })
+        print("[EZFX][SERVER][EXPIRED]", tostring(self.player.id), "generation="..tostring(self.invincibility_generation))
+    end
     -- An OW hit can defer its visual paralysis callback. Never hand a
     -- zero-HP player a playable turn while that callback is pending.
     if self.health == 0 and self.paralyze_counter == 0 then self:paralyze() end

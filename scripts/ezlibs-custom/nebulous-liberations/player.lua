@@ -173,7 +173,7 @@ local function create_default_results(cancelled)
   }
 end
 
-function Player:initiate_encounter(asset_path, data)
+function Player:initiate_encounter(asset_path, data, prepare_data)
   if not player_is_live(self) then
     return Async.create_promise(function(resolve)
       resolve(create_default_results(true))
@@ -190,28 +190,42 @@ function Player:initiate_encounter(asset_path, data)
     return Async.create_promise(function(resolve) resolve(create_default_results()) end)
   end
 
-  -- Provision on the player connection immediately before dispatch, in
-  -- addition to the mission-area preflight. This closes the gap for cloned
-  -- Liberation areas and clients that entered after the area was provisioned.
+  -- The activity authority provides the selected package with its encounter
+  -- hint after validating the player's reservation, before native dispatch.
   -- A successful API call requests delivery; it is not a client ACK.
-  print("[EZDBG][SERVER][BATTLE_ASSET_PLAYER_BEGIN]", tostring(self.id), tostring(asset_path))
-  local provided, provision_result = pcall(Net.provide_asset_for_player, self.id, asset_path)
-  if not provided or provision_result == false then
-    log:error_data("Battle ZIP player provisioning failed; encounter not dispatched", {
-      player_id = self.id, package_path = asset_path,
-      error = tostring(provision_result),
-    })
-    print("[EZDBG][SERVER][BATTLE_ASSET_PLAYER_FAIL]", tostring(self.id), tostring(asset_path), tostring(provision_result))
-    return Async.create_promise(function(resolve)
-      resolve(create_default_results())
-    end)
-  end
-  print("[EZDBG][SERVER][BATTLE_ASSET_PLAYER_REQUESTED]", tostring(self.id), tostring(asset_path))
+  local request_started = os.time()
 
   -- Liberation owns its own result/exit processing. The shared dispatch
   -- API uses the native engine path without routing through EzEncounters.
   -- `enrich` clones the enemy tables, preserving persistent overworld HP.
   local battle_data = ScaleRegistry.enrich(data, asset_path)
+  -- Session-owned, per-player effects are applied to the final outgoing
+  -- snapshot, after all ordinary encounter enrichment.
+  if prepare_data then
+    local ok, prepared = pcall(prepare_data, battle_data)
+    if not ok or (prepared ~= nil and type(prepared) ~= "table") then
+      log:error_data("Battle payload preparation failed; encounter not dispatched", {
+        player_id=self.id, package_path=asset_path, error=tostring(prepared),
+      })
+      print("[EZFX][SERVER][PREPARE_FAILED]", tostring(self.id), tostring(prepared))
+      return Async.create_promise(function(resolve) resolve(create_default_results()) end)
+    end
+    battle_data = prepared
+  end
+  local effect_names = {}
+  if type(battle_data) == "table" and type(battle_data.effects) == "table" then
+    for _, effect in ipairs(battle_data.effects) do
+      effect_names[#effect_names+1] = tostring(type(effect)=="table" and effect.name or effect)
+    end
+  end
+  local effects_text = #effect_names > 0 and table.concat(effect_names, ",") or "(none)"
+  log:info_data("Final encounter payload", {
+    player_id=self.id, package_path=asset_path, effects=effects_text,
+    preparation_seconds=os.time()-request_started,
+  })
+  print("[EZFX][SERVER][DISPATCH_PAYLOAD]", tostring(self.id), tostring(asset_path),
+    effects_text, "preparation_seconds="..tostring(os.time()-request_started))
+
   -- Install the resolver before dispatch, so even a synchronous battle event
   -- or disconnect can settle the correct promise. Clear it on launch failure.
   local battle_promise = Async.create_promise(function(resolve)
@@ -232,6 +246,7 @@ function Player:initiate_encounter(asset_path, data)
     return battle_promise
   end
   print("[EZDBG][SERVER][BATTLE_DISPATCH_SENT]", tostring(self.id), tostring(asset_path))
+  log:info_data("Native encounter request sent (not client acknowledgement)", {player_id=self.id, package_path=asset_path, elapsed_seconds=os.time()-request_started})
   return battle_promise
 end
 

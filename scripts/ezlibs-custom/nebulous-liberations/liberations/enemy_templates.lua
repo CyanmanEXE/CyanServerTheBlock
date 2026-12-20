@@ -113,6 +113,7 @@ function EnemyTemplates.create(instance, position, direction, template_name, spa
     Preloader.provide_template(instance.area_id, template, template_name)
 
     enemy:spawn(direction)
+    if not enemy.id then return nil end
     return enemy
 end
 
@@ -135,7 +136,7 @@ EnemyTemplates.metatable = {
             self.id=self.player_id
             return
         end
-        self.id = Net.create_bot({
+        local ok, bot_id = pcall(Net.create_bot, {
             texture_path = self.texture_path,
             animation_path = self.animation_path,
             area_id = self.instance.area_id,
@@ -145,6 +146,15 @@ EnemyTemplates.metatable = {
             y = self.y + .5,
             z = self.z
         })
+        if not ok or not bot_id then
+            spawn_log:warn_data("Overworld enemy bot creation failed", {
+                area_id = self.instance.area_id, template_name = self.template_name,
+                x = self.x, y = self.y, z = self.z,
+                error = ok and "Net.create_bot returned no ID" or tostring(bot_id),
+            })
+            return
+        end
+        self.id = bot_id
         local color = self.is_boss and EnemyHelpers.boss_minimap_color or EnemyHelpers.guardian_minimap_marker
         Net.set_bot_minimap_color(self.id, color)
     end,

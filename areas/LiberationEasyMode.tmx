@@ -215,13 +215,13 @@
   <object id="80" type="Dark Hole" gid="6" x="416" y="352" width="50" height="30">
    <properties>
     <property name="Boss ID 1" value="ShadeMan_01"/>
-    <property name="Direction" propertytype="Direction" value="Down Right"/>
+    <property name="Direction" propertytype="Direction" value="Up Left"/>
     <property name="Bot Config" type="object" value="160"/><property name="OW Encounter Config" type="object" value="161"/></properties>
   </object>
   <object id="81" type="Dark Hole" gid="6" x="416" y="64" width="50" height="30">
    <properties>
     <property name="Boss ID 1" value="ShadeMan_01"/>
-    <property name="Direction" propertytype="Direction" value="Down Right"/>
+    <property name="Direction" propertytype="Direction" value="Up Left"/>
     <property name="Bot Config" type="object" value="160"/><property name="OW Encounter Config" type="object" value="161"/></properties>
   </object>
   <object id="82" type="Dark Hole" gid="6" x="352" y="0" width="50" height="30">

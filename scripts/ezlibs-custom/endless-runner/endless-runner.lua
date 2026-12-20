@@ -1860,6 +1860,7 @@ local default_encounter_starter = function(player_id, encounter_name, trigger_ob
     -- regular encounters or by Nebulous Liberations.
     local battle_definition = {}
     for key, value in pairs(encounter_info) do battle_definition[key] = value end
+    battle_definition.parser = battle_definition.parser or "endless_runner"
     if runner_uses_minimal_package(encounter_info) then
         battle_definition.path = RUNNER_BATTLE_PACKAGE
     end

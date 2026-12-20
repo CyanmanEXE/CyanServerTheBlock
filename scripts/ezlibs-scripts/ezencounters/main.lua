@@ -315,28 +315,24 @@ ezencounters.begin_encounter = function (player_id,encounter_info,trigger_object
             end
         end
 
-        -- Re-provide the selected battle ZIP specifically to the player just
-        -- before dispatch, matching the Liberation safety check.
-        local provided, provision_result = pcall(Net.provide_asset_for_player,
-            player_id, encounter_info.path)
-        if not provided or provision_result == false then
-            print("[EZDBG][SERVER][EZENCOUNTERS_PLAYER_PROVISION_FAIL]",
-                tostring(player_id), tostring(encounter_info.path), tostring(provision_result))
-            players_in_encounters[player_id] = nil
-            return { reason = 0, ran = false, enemies = {}, missing_battle_results = true }
-        end
-        print("[EZDBG][SERVER][EZENCOUNTERS_PLAYER_ASSET_REQUESTED]",
-            tostring(player_id), tostring(encounter_info.path))
-        ezbus:emit("encounter_started", {
-            player_id = player_id,
-            encounter_info = encounter_info,
-            encounter_data = encounter_data,
-            trigger_object = trigger_object
+        local started,promise=EzLobby.initiate_encounter(player_id,encounter_info.path,battle_data,{
+            session=activity_session,
+            prepare=function()
+                -- Emit only after the selected ZIP was provided successfully.
+                ezbus:emit("encounter_started", {
+                    player_id = player_id,
+                    encounter_info = encounter_info,
+                    encounter_data = encounter_data,
+                    trigger_object = trigger_object
+                })
+                -- Preserve event-before-enrichment order. Keep the original
+                -- payload table passed to the authority; enrich clones enemies.
+                local enriched = ScaleRegistry.enrich(battle_data, encounter_info.path)
+                if enriched ~= battle_data then
+                    for key, value in pairs(enriched) do battle_data[key] = value end
+                end
+            end,
         })
-        -- The client receives native battle-frame metadata only for the
-        -- enemies participating in this one encounter. No global asset rewrite.
-        battle_data = ScaleRegistry.enrich(battle_data, encounter_info.path)
-        local started,promise=EzLobby.initiate_encounter(player_id,encounter_info.path,battle_data,{session=activity_session})
         if not started then
             players_in_encounters[player_id]=nil
             return {cancelled=true,missing_battle_results=true,ran=false,enemies={}}

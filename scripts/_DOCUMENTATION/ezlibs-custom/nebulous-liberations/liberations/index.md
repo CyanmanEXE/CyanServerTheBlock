@@ -8,6 +8,7 @@
 |---|---|
 | `team_selection` | [Open](team_selection/index.md) |
 | `spawn_plan` | [Open](spawn_plan/index.md) |
+| `dark_hole_spawns` | [Open](dark_hole_spawns/index.md) |
 | `commander` | [Open](commander/index.md) |
 | `commander_rules` | [Open](commander_rules/index.md) |
 | `enemy_actor` | [Open](enemy_actor/index.md) |

@@ -124,6 +124,27 @@ function Config.resolve(area_id, source, legacy_health_property, category)
     local legacy_hp = numeric(own[legacy_health_property], false)
     local max_hp = numeric(own["Max HP"], false) or legacy_hp or positive("Max HP")
     local starting_hp = positive("Starting HP")
+    -- Tiled and authored encounter ranks use 1-8; zero/unset inherits.
+    -- The persistent snapshot stores the native zero-based override.
+    local authored_rank = positive("Battle Rank")
+    local battle_rank = authored_rank and authored_rank % 1 == 0
+        and authored_rank <= 8 and (authored_rank - 1) or nil
+    local battle_effects = {}
+    local effects_text = bot_text("Battle Effects")
+    if effects_text then
+        -- Names are validated again in the client registry; no engine API
+        -- is invoked here. A bot-local list can only target its own enemy.
+        for name in effects_text:gmatch("[^,;\r\n]+") do
+            name = trim(name)
+            if name ~= "" then
+                if name:match("^ENEMY_") or name:match("^ALL_") then
+                    battle_effects[#battle_effects+1] = name
+                else
+                    print("[EZFX][INVALID]", name, "target", "bot", "expected ENEMY_ or ALL_")
+                end
+            end
+        end
+    end
     local legacy_scale = numeric(own.scale, false)
     local ow_scale = numeric(own["OW Scale"], false)
         or (legacy_scale ~= 1 and legacy_scale or nil)
@@ -155,6 +176,7 @@ function Config.resolve(area_id, source, legacy_health_property, category)
     local resolved = {
         template_name = template_name,
         max_hp = max_hp, starting_hp = starting_hp,
+        battle_rank = battle_rank, battle_effects = battle_effects,
         ow_scale = ow_scale, battle_scale = battle_scale,
         battle_scale_explicit = explicit_battle_scale ~= nil,
         battle_scale_scope = scope,
@@ -198,6 +220,11 @@ function Config.apply(enemy, cfg)
     end
     if cfg.starting_hp then
         enemy.health = math.min(cfg.starting_hp, enemy.max_health or cfg.starting_hp)
+    end
+    if cfg.battle_rank ~= nil then enemy.battle_rank = cfg.battle_rank end
+    if type(cfg.battle_effects) == "table" and #cfg.battle_effects > 0 then
+        enemy.battle_effects = {}
+        for i, name in ipairs(cfg.battle_effects) do enemy.battle_effects[i] = name end
     end
     enemy.battle_scale = cfg.battle_scale or enemy.battle_scale or enemy.scale
     enemy.battle_scale_explicit = cfg.battle_scale_explicit == true

@@ -2,6 +2,7 @@ return function(services)
 -- Activity-specific membership, readiness, and session reservations.
 -- No UI or gameplay logic. One reservation per connection, across activities.
 local Emitter=require("scripts/activityAPI/internal/emitter")
+local Enums=require("scripts/libs/enums")
 local Party=services.party
 local L={}
 L.events=Emitter.new():set_error_handler(function(err) print("[ezlobby] listener failed: "..tostring(err)) end)
@@ -336,12 +337,33 @@ end
 -- opts.native=true uses Net; otherwise use Async and return its promise.
 -- opts.session={lobby_id=...,activity=...}; omit for overworld battle.
 -- opts.prepare is optional synchronously executed game setup.
+-- Every individual PvE package request uses the encounter asset hint.
+-- Do not provision the same ZIP again at the caller.
 function L.initiate_encounter(pid,path,data,opts)
     opts=opts or {}
     if type(pid)~="string" or pid=="" then return false,"Invalid player." end
+    if type(path)~="string" or path=="" then return false,"Invalid encounter package path." end
     local engine=Async
     if opts.native then engine=Net end
-    return dispatch({pid},opts.session,opts.prepare,engine and engine.initiate_encounter,pid,path,data)
+    local function prepare()
+        -- dispatch checks activity ownership before this callback and again
+        -- before entering the engine. Only the selected encounter is sent.
+        local hint={Enums.AssetType.DATA,Enums.PackageType.ENCOUNTER}
+        print("[EZDBG][SERVER][BATTLE_ASSET_PLAYER_BEGIN]",pid,path)
+        local ok,result=pcall(Net.provide_asset_for_player,pid,path,hint)
+        if not ok or result==false then
+            print("[EZDBG][SERVER][BATTLE_ASSET_PLAYER_FAIL]",pid,path,tostring(result))
+            return false,ok and "Encounter asset provisioning rejected." or result
+        end
+        print("[EZDBG][SERVER][BATTLE_ASSET_PLAYER_REQUESTED]",pid,path,"hint=DATA,ENCOUNTER")
+        -- No game-specific setup (e.g. temporary tournament HP) on a
+        -- failed request or on a reservation that changed while preparing.
+        local allowed,why=L.can_start_battles({pid},opts.session)
+        if not allowed then return false,why end
+        if opts.prepare then return opts.prepare() end
+        return true
+    end
+    return dispatch({pid},opts.session,prepare,engine and engine.initiate_encounter,pid,path,data)
 end
 function L.initiate_pvp(a,b,opts)
     opts=opts or {}

@@ -7,7 +7,7 @@ return {
     bosses = {
         {
             name = "testlib_Encounter6",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-testlib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-standard.zip",
             weight = 10,
             enemies = {
                 {
@@ -158,7 +158,7 @@ return {
     encounters = {
         {
             name = "testlib_Encounter1",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-testlib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-standard.zip",
             weight = 10,
             enemies = {
                 {
@@ -314,7 +314,7 @@ return {
         },
         {
             name = "testlib_Encounter2",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-testlib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-standard.zip",
             weight = 10,
             enemies = {
                 {
@@ -466,7 +466,7 @@ return {
         },
         {
             name = "testlib_Encounter3",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-testlib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-standard.zip",
             weight = 10,
             enemies = {
                 {
@@ -618,7 +618,7 @@ return {
         },
         {
             name = "testlib_Encounter4",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-testlib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-standard.zip",
             weight = 10,
             enemies = {
                 {
@@ -773,7 +773,7 @@ return {
     special_encounters = {
         {
             name = "testlib_Encounter5",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-testlib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-standard.zip",
             weight = 10,
             enemies = {
                 {
