@@ -13,6 +13,8 @@ local Constants = require("scripts/ezlibs-custom/nebulous-liberations/liberation
 local ezmemory = require("scripts/ezlibs-scripts/ezmemory")
 local Emotes = require("scripts/libs/emotes")
 local HPIndicators = require("scripts/ezlibs-custom/nebulous-liberations/liberations/hp_indicators")
+local GuardInterception = require("scripts/ezlibs-custom/nebulous-liberations/liberations/guard_interception")
+local GuardEffect = require("scripts/ezlibs-custom/nebulous-liberations/liberations/guard_effect")
 
 -- Battle end reasons supplied by the battle engine.
 local BattleReason = {
@@ -37,10 +39,6 @@ local function normalize_identifier(value)
     if value == nil then return nil end
     return tostring(value):lower()
 end
-
--- Guard protects players within this many tiles (Chebyshev distance) of a
--- player whose currently equipped ability is Guard.
-local GUARD_RANGE_TILES = 2
 
 local function stats_indicate_panic(results)
     if not results then return false end
@@ -350,46 +348,25 @@ function PlayerSession:heal(amount)
     end
 end
 
-local function is_guardable_attacker(attacker)
-    return type(attacker) == "table"
-        and (attacker.is_boss == true or attacker.is_special_encounter == true)
-end
-
-local function guard_is_covering_target(instance, target_session)
-    local target = target_session and target_session.player
-    if not target then return false end
-
-    local target_x = math.floor(target.x)
-    local target_y = math.floor(target.y)
-
-    for _, guard_session in pairs(instance.player_sessions or {}) do
-        if guard_session.health > 0
-            and guard_session.ability
-            and guard_session.ability.name == "Guard" then
-            local guard_player = guard_session.player
-            if guard_player and guard_player.z == target.z then
-                local distance_x = math.abs(math.floor(guard_player.x) - target_x)
-                local distance_y = math.abs(math.floor(guard_player.y) - target_y)
-                if math.max(distance_x, distance_y) <= GUARD_RANGE_TILES then
-                    return true, guard_session
-                end
-            end
-        end
+function PlayerSession:hurt(amount, attacker, impact_position)
+    if not self:is_active() then return end
+    amount=tonumber(amount)
+    if not amount or amount~=amount or amount==math.huge or amount<=0 or self.health==0 then return end
+    local function show_damage(value)
+        HPIndicators.show_damage(self.instance,"player",self.player.id,value,impact_position
+            or GuardEffect.player_position(self.player))
+    end
+    if self.invincible then
+        show_damage(0)
+        return 0
     end
 
-    return false
-end
-
-function PlayerSession:hurt(amount, attacker)
-    if not self:is_active() then return end
-    if self.invincible or self.health == 0 or amount <= 0 then return end
-
-    -- Guard only negates damage caused by boss and special-encounter enemies.
-    -- Check at the point damage is applied so every supported attack path gets
-    -- the same protection, including attacks aimed at the Guard user.
-    if is_guardable_attacker(attacker) then
-        local guarded, guard_session = guard_is_covering_target(self.instance, self)
-        if guarded then
+    -- Same range and Guard selection as attack preparation. Protection is
+    -- unconditional on visual success, including legacy direct hurt calls.
+    if GuardInterception.is_eligible_attacker(attacker) then
+        local guard_session = GuardInterception.find_guard(self.instance,self)
+        if guard_session then
+            GuardEffect.ensure(self.instance,guard_session.player,.24)
             log:debug_data("Guard blocked enemy damage", {
                 base_area_id = self.instance.base_area_id,
                 instance_area_id = self.instance.area_id,
@@ -398,10 +375,11 @@ function PlayerSession:hurt(amount, attacker)
                 attacker = tostring(attacker.battle_name or attacker.name or "Enemy"),
                 attacker_is_boss = attacker.is_boss == true,
                 attacker_is_special_encounter = attacker.is_special_encounter == true,
-                range_tiles = GUARD_RANGE_TILES,
+                range_tiles = 2,
                 amount_blocked = amount,
             })
-            return
+            show_damage(0)
+            return 0
         end
     end
 
@@ -409,6 +387,8 @@ function PlayerSession:hurt(amount, attacker)
     local previous_health = self.health
     self.health = math.max(math.ceil(self.health - amount), 0)
     if not sync_hp(self) then self.health = previous_health; return end
+    local actual_damage=math.max(0,previous_health-self.health)
+    show_damage(actual_damage)
     log:debug_data("Player hurt", {
         base_area_id = self.instance.base_area_id,
         instance_area_id = self.instance.area_id,
@@ -422,6 +402,7 @@ function PlayerSession:hurt(amount, attacker)
             if self.health == 0 then self:paralyze() end
         end)
     end
+    return actual_damage
 end
 
 function PlayerSession:paralyze()

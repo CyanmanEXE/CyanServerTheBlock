@@ -132,6 +132,47 @@ local normalize_rows, row_selectable, first_selectable, next_selectable, ensure_
 
 local Renderer = require("scripts/net-games/menuAPI/renderer")(cfg)
 local full_draw, cleanup = Renderer.draw, Renderer.cleanup
+-- Centered modal screens can cover a nested popup's retained ancestors.
+-- Retire every underlying render layer, without closing its input session or
+-- changing its cursor, rows, or scroll state.
+local function hide_ancestor_layers(stack)
+    for i=1,#stack-1 do
+        local parent=stack[i]
+        cleanup(parent)
+        parent.dirty=true
+        parent.hidden_by_modal=true
+    end
+end
+
+-- Restore only retained ancestor layers that are meant to be visible
+-- behind the current child. The active screen follows the ordinary draw
+-- path below; hidden/suspended ancestors never receive input.
+local function restore_ancestor_layers(player_id, top)
+    local stack=stack_for(player_id,false)
+    if not stack or stack[#stack]~=top or closing_all[player_id] then return true end
+    local blocked=top.hide_ancestors
+    local restore={}
+    top.hidden_by_modal=nil
+    for i=#stack-1,1,-1 do
+        local parent=stack[i]
+        if not blocked and parent.hidden_by_modal and not parent.hide_on_suspend and not parent._disposed then
+            restore[#restore+1]=parent
+        end
+        blocked=blocked or parent.hide_ancestors
+    end
+    -- Draw the formerly hidden backgrounds bottom-to-top before drawing
+    -- and polling the resumed screen. This is a one-time restoration.
+    for i=#restore,1,-1 do
+        local parent=restore[i]
+        local ok,err=pcall(full_draw,parent)
+        if not ok then
+            print("[MenuAPI] Ancestor redraw failed: "..tostring(err))
+            return false
+        end
+        if not parent.dirty then parent.hidden_by_modal=nil end
+    end
+    return true
+end
 local Dynamic = require("scripts/net-games/menuAPI/layouts/dynamic")
 local PanelFit = require('scripts/net-games/menuAPI/layouts/slice_fit')
 local function invoke(fn, ...)
@@ -262,6 +303,7 @@ function MenuAPI.open(player_id, spec)
         vertical_navigation_priority = spec.vertical_navigation_priority == true or spec.input_policy == "settings",
         on_confirm = spec.on_confirm,
         hide_on_suspend = spec.hide_on_suspend ~= false,
+        hide_ancestors = spec.hide_ancestors == true,
         silent = spec.silent == true,
         await_selection = spec.await_selection == true,
         auto_cancel = spec.auto_cancel == true,
@@ -395,7 +437,11 @@ function MenuAPI.open(player_id, spec)
     end)
     stack[#stack+1]=st
     if previous then
-        if previous.hide_on_suspend then cleanup(previous); previous.dirty = true end
+        if st.hide_ancestors then
+            hide_ancestor_layers(stack)
+        elseif previous.hide_on_suspend then
+            cleanup(previous); previous.dirty = true
+        end
         previous.focus_lost = true
     end
     session:on_suspend(function()
@@ -575,6 +621,8 @@ Net:on("tick", function(event)
                 if not ctrl then
                     if not st.focus_lost and st.hide_on_suspend then cleanup(st); st.dirty=true end
                     st.focus_lost = true
+                elseif not restore_ancestor_layers(player_id,st) then
+                    MenuAPI.close_all(player_id,{reason="draw_error"})
                 else
                     if st.focus_lost then st.focus_lost = false; guard_input(st) end
                     local cancel, accept, direction, pressed, repeated =

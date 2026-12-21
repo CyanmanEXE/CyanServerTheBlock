@@ -2,6 +2,7 @@
 
 [🏠 Documentation home](../../../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../../../ezlibs-custom/nebulous-liberations/liberations/enemies/roll_ow.lua)
 
+
 ## Source-declared functions
 
 | Line | Signature |
@@ -21,10 +22,10 @@
 
 ## 🔗 Dependencies and runtime integration
 
-Literal imports: `scripts/ezlibs-custom/nebulous-liberations/liberations/enemy_actor`, `scripts/ezlibs-custom/nebulous-liberations/liberations/enemy_helpers`, `scripts/ezlibs-custom/nebulous-liberations/liberations/ai/attack_runtime`, `scripts/libs/direction`
+Literal imports: `scripts/ezlibs-custom/nebulous-liberations/liberations/ai/attack_runtime`, `scripts/ezlibs-custom/nebulous-liberations/liberations/enemy_actor`, `scripts/ezlibs-custom/nebulous-liberations/liberations/enemy_helpers`, `scripts/libs/direction`
 
 No literal Net event subscriptions detected.
 
 Net API references: `get_tile`
 
-> Static source scan: 166 lines, SHA-256 prefix `3708e494d7ca2b76`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 166 lines, SHA-256 prefix `f5ba6b22a4bf8e07`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

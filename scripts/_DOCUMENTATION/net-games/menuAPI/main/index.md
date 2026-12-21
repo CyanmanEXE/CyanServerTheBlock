@@ -20,31 +20,33 @@ Menu titles are caller-authored by default. Set `counter=true` in the menu spec,
 | 113 | `release_retained_input(pid)` |
 | 122 | `guard_input(st)` |
 | 124 | `play_sfx(player_id, path)` |
-| 137 | `invoke(fn, ...)` |
-| 147 | `notify_close(st)` |
-| 152 | `flush_close(player_id)` |
-| 160 | `move_selection(st, direction)` |
-| 182 | `navigate_vertical(st,direction)` |
-| 193 | `confirm(st)` |
-| 230 | `MenuAPI.open(player_id, spec)` |
-| 430 | `MenuAPI.close(player_id,opts)` |
-| 449 | `MenuAPI.close_all(player_id,opts)` |
-| 470 | `MenuAPI.is_open(player_id)` |
-| 471 | `MenuAPI.get_state(player_id)` |
-| 472 | `MenuAPI.get_stack(player_id)` |
-| 476 | `MenuAPI.guard_inputs(player_id,expected)` |
-| 482 | `MenuAPI.refresh(player_id)` |
-| 489 | `MenuAPI.set_rows(player_id, rows, preserve_selection)` |
-| 519 | `MenuAPI.scroll_rows(player_id,delta)` |
-| 527 | `MenuAPI.set_profile(player_id, profile)` |
-| 537 | `MenuAPI.scroll_profile(player_id, delta)` |
-| 548 | `MenuAPI.set_title(player_id, title)` |
-| 555 | `MenuAPI.handle_cancel(player_id)` |
-| 646 | `MenuAPI.select(player_id, spec)` |
-| 657 | `finish(value)` |
-| 684 | `MenuAPI.open_number(player_id,spec,on_done)` |
-| 688 | `MenuAPI.select_number(player_id,spec)` |
-| 691 | `done(value)` |
+| 138 | `hide_ancestor_layers(stack)` |
+| 150 | `restore_ancestor_layers(player_id, top)` |
+| 178 | `invoke(fn, ...)` |
+| 188 | `notify_close(st)` |
+| 193 | `flush_close(player_id)` |
+| 201 | `move_selection(st, direction)` |
+| 223 | `navigate_vertical(st,direction)` |
+| 234 | `confirm(st)` |
+| 271 | `MenuAPI.open(player_id, spec)` |
+| 476 | `MenuAPI.close(player_id,opts)` |
+| 495 | `MenuAPI.close_all(player_id,opts)` |
+| 516 | `MenuAPI.is_open(player_id)` |
+| 517 | `MenuAPI.get_state(player_id)` |
+| 518 | `MenuAPI.get_stack(player_id)` |
+| 522 | `MenuAPI.guard_inputs(player_id,expected)` |
+| 528 | `MenuAPI.refresh(player_id)` |
+| 535 | `MenuAPI.set_rows(player_id, rows, preserve_selection)` |
+| 565 | `MenuAPI.scroll_rows(player_id,delta)` |
+| 573 | `MenuAPI.set_profile(player_id, profile)` |
+| 583 | `MenuAPI.scroll_profile(player_id, delta)` |
+| 594 | `MenuAPI.set_title(player_id, title)` |
+| 601 | `MenuAPI.handle_cancel(player_id)` |
+| 694 | `MenuAPI.select(player_id, spec)` |
+| 705 | `finish(value)` |
+| 732 | `MenuAPI.open_number(player_id,spec,on_done)` |
+| 736 | `MenuAPI.select_number(player_id,spec)` |
+| 739 | `done(value)` |
 
 ## 🔗 Dependencies and runtime integration
 
@@ -54,7 +56,11 @@ Net event subscriptions: `tick`, `player_area_transfer`, `player_disconnect`
 
 Net API references: `is_player`, `on`, `play_sound_for_player`
 
-> Static source scan: 699 lines, SHA-256 prefix `fef8e97d9d8bd760`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 747 lines, SHA-256 prefix `a522e6aa9a050286`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+
+## Modal layers
+
+`hide_ancestors=true` hides all ancestor render layers until the modal is dismissed; retained backgrounds are restored behind the resumed parent. It does not alter PlayerControl ownership or input guards. See [MenuAPI](../README.md).
 
 ## Input handoff
 

@@ -20,19 +20,19 @@ See [mission admission](../../main/index.md) and [Versus guide](../../VERSUS_LIB
 | 33 | `close(d)` |
 | 48 | `cancel(d,reason)` |
 | 53 | `rows(d,pid,current)` |
-| 77 | `refresh(d,current,guard)` |
-| 89 | `edit_rules(d,pid,current)` |
-| 98 | `is_current()` |
-| 102 | `done(result,reason)` |
-| 134 | `apply(d,pid,choice)` |
-| 178 | `T.open(lobby,on_ready)` |
+| 80 | `refresh(d,current,guard)` |
+| 92 | `edit_rules(d,pid,current)` |
+| 101 | `is_current()` |
+| 105 | `done(result,reason)` |
+| 137 | `apply(d,pid,choice)` |
+| 204 | `T.open(lobby,on_ready)` |
 
 ## 🔗 Dependencies and runtime integration
 
-Literal imports: `scripts/activityAPI/lobby`, `scripts/ezlibs-custom/nebulous-liberations/liberations/constants`, `scripts/logger/logger`, `scripts/ezlibs-custom/nebulous-liberations/liberations/host_settings`, `scripts/net-games/menuAPI/main`
+Literal imports: `scripts/activityAPI/lobby`, `scripts/ezlibs-custom/nebulous-liberations/liberations/constants`, `scripts/ezlibs-custom/nebulous-liberations/liberations/host_settings`, `scripts/ezlibs-scripts/ezparty-menu`, `scripts/logger/logger`, `scripts/net-games/menuAPI/main`
 
 No literal Net event subscriptions detected.
 
 Net API references: `get_player_name`
 
-> Static source scan: 255 lines, SHA-256 prefix `dd296b2a848e69ed`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 281 lines, SHA-256 prefix `8cd764408b3edce0`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

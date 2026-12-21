@@ -555,7 +555,7 @@ A `PlayerSession` tracks one player's state during a mission, including current 
 | `:get_ability_permission()` | Checks whether the player can use the current ability action. |
 | `:get_pass_turn_permission()` | Checks whether the player can pass the current turn. |
 | `:initiate_encounter(encounter_path, data)` | Starts a battle and returns its result promise. |
-| `:heal(amount)` / `:hurt(amount)` | Changes session/player health. |
+| `:heal(amount)` / `:hurt(amount, attacker, impact_position)` | Changes session/player health; OW hits show actual HP lost, or 0 when fully blocked. |
 | `:paralyze()` | Applies the paralysis effect. |
 | `:heal_pass_amount()` | Heals 50% of max HP, rounded up and capped, through the normal live HP synchronization path. |
 | `:pass_turn()` | Recovers the pass amount and completes the turn. |
@@ -569,6 +569,12 @@ A `PlayerSession` tracks one player's state during a mission, including current 
 | `:loot_panels(panels, remove_traps, destroy_items)` | Applies loot/trap processing to panels. |
 | `:liberate_and_loot_panels(panels, results, remove_traps, destroy_items)` | Combines panel liberation and loot processing. |
 | `:handle_disconnect()` | Handles session cleanup for a disconnecting player. |
+
+### Guard and overworld damage feedback
+
+Guard deploys its shared barrier bot before a boss or special-encounter hit. It appears at the guarding user's origin and follows their approach, hold, recoil and return when intercepting an ally; a self-guard does not move. Guard still protects conscious users and eligible teammates within two tiles on the same floor. See [Guard interception](liberations/guard_interception/index.md) and [Guard effect](liberations/guard_effect/index.md).
+
+Overworld hits show temporary damage numbers using the existing HP digits: 12 projected pixels above the current-HP line, one Z layer higher, centered over impact and visible to the entire mission area. Numbers last 0.8 seconds (new hits replace the old number), show actual synchronized damage, and display 0 for Guard or invincibility. See [HP indicators](liberations/hp_indicators/index.md). These effects apply to the shared OW attack pipeline in PvE and player-controlled enemy phases.
 
 ### Defeat and recovery
 
@@ -837,9 +843,10 @@ Enemy instances are associated with their mission and coordinates. Mission code 
 | `heal(enemy, amount)` | enemy, health amount | Heals an enemy. |
 | `face_position(enemy, x, y)` | enemy, target coordinates | Faces an enemy toward a target position. |
 | `can_move_to(instance, x, y, z)` | mission, coordinates | Checks whether the destination is traversable. |
-| `movement_style(enemy)` | enemy | Returns `warp` for every live enemy template. |
-| `reposition(instance, enemy, x, y, z, direction?, options?)` | mission, enemy, destination, optional direction and options | Validates free destination and performs a warp; resolves success. Set `options.special=true` only for authored attack/retreat repositioning on other solid tiles. |
+| `movement_style(enemy)` | enemy | Returns `warp` or `smooth` (template/config derived). |
+| `reposition(instance, enemy, x, y, z, direction?, options?)` | mission, enemy, destination, optional direction and options | Validates free destination and dispatches the configured movement style; resolves success. Set `options.special=true` only for authored attack/retreat repositioning on other solid tiles. |
 | `move(instance, enemy, x, y, z, direction?)` | mission, enemy, destination, optional direction | Explicit warp primitive (also used by Dark Hole respawn). Prefer `reposition` for normal movement. |
+| `move_smooth(instance, enemy, x, y, z, direction?, seconds_per_tile?, special?)` | mission, enemy, destination, optional timing | Interpolates without off-map transfer or scale changes. |
 | `offset_position_with_direction(position, direction)` | position, direction | Computes a directional position offset. |
 | `chebyshev_tile_distance(enemy, x, y)` | enemy, coordinates | Computes grid distance using the maximum axis delta. |
 | `find_closest_player_session(instance, enemy)` | mission, enemy | Selects the nearest tracked player session. |

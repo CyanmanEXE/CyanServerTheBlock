@@ -25,7 +25,7 @@ return function(Templates)
             if #caught == 0 then return end
             print('[Liberation][Bladia][OW] STRIKE_BEGIN', tostring(self.id), 'targets', #caught)
             Runtime.begin_telegraph(self.selection)
-            local records = Runtime.prepare(self, caught, 0.35)
+            local records = Runtime.prepare(self, caught, 0.434)
             Helpers.play_attack_animation(self) -- ATTACK_DL/DR/UL/UR exist
             -- Four sprite frames: 0.167 + 0.05 + 0.05 + 0.167 seconds.
             Async.await(Async.sleep(0.434))

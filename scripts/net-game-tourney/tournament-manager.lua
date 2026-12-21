@@ -697,6 +697,11 @@ function TournamentManager.handle_board_interaction(player_id, board_object, are
         prune_busy_queue_participants(queue)
 
         local BoardMenu=require("scripts/net-game-tourney/board-menu")
+        local PartyMenu=require("scripts/ezlibs-scripts/ezparty-menu")
+        local function can_kick_members()
+            return still_current() and can_edit_settings(queue,player_id)
+                and PartyMenu.can_kick(player_id,{kind="lobby",id=expected_lobby})
+        end
         local notice
         local function append_notice(out, message)
             if not message then return end
@@ -714,24 +719,7 @@ function TournamentManager.handle_board_interaction(player_id, board_object, are
             local members=lobby and lobby.player_ids or {}
             local out={title="Tournament lobby ("..#members.."/8)",
                 scroll_navigation="browse",scrollbar_rows="selectable",scrollbar_position="viewport",scrollbar_thumb="fixed"}
-            local roster={}
-            for _,pid in ipairs(members) do
-                local name=Net.is_player(pid) and Net.get_player_name(pid) or tostring(pid)
-                local row={id="member:"..tostring(pid),text=tostring(name)..(lobby.host_id==pid and " *" or ""),selectable=false, roster=true, text_x=25, icon_x=13}
-                if Net.is_player(pid) and Net.get_player_mugshot then
-                    local ok,mug=pcall(Net.get_player_mugshot,pid)
-                    if ok and type(mug)=="table" and mug.texture_path then
-                        row.icon_texture=mug.texture_path; row.icon_anim=mug.animation_path; row.icon_state="IDLE"
-                        row.icon_scale=0.5; row.icon_width=40; row.icon_height=40; row.icon_y_offset=-2
-                    end
-                end
-                roster[#roster+1]=row
-            end
-            local columns=#roster>4 and 2 or 1
-            for i=1,#roster,columns do
-                local row=roster[i]
-                row.roster_columns=columns
-                if columns==2 then row.second_cell=roster[i+1] end
+            for _,row in ipairs(PartyMenu.lobby_roster_rows(lobby,player_id)) do
                 out[#out+1]=row
             end
             append_notice(out,notice)
@@ -740,7 +728,10 @@ function TournamentManager.handle_board_interaction(player_id, board_object, are
             local watching=waiting_registration(player_id,"spectator")
             if queue.status=="running" then action("spectate","Spectate")
             elseif registered and registered.id==queue.lobby_id then
-                if registered.host_id==player_id and queue.board_type=="hosted" then action("start","Start") end
+                if registered.host_id==player_id and queue.board_type=="hosted" then
+                    action("start","Start")
+                    if can_kick_members() then action("kick_member","Kick member") end
+                end
                 action("withdraw","Withdraw")
             elseif watching and watching.id==queue.lobby_id then
                 action("stay","Keep Spectating"); action("stop","Stop Spectating")
@@ -844,6 +835,9 @@ function TournamentManager.handle_board_interaction(player_id, board_object, are
                     ok,err=spectate_active_tournament(queue,player_id)
                     if ok then break end
                 elseif choice=="settings" then ok,err=open_settings()
+                elseif choice=="kick_member" then
+                    await(PartyMenu.kick_menu(player_id,{kind="lobby",id=expected_lobby,valid=can_kick_members}))
+                    ok=true -- cancellation or a stale selection is not an error
                 elseif choice=="start" then
                     if can_edit_settings(queue,player_id) then
                         local started,reason=start_queue_tournament(queue,false)

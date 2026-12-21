@@ -70,7 +70,10 @@ local function rows(d,pid,current)
         {id="boss_name",text="Boss: "..boss_name,selectable=false},
         {id="ready",text=d.editing and "Host Editing" or (current.ready[pid] and "Not Ready" or "Ready"),right=r.."/"..#d.ids,enabled=team~=nil and not d.editing},
     }
-    if pid==d.host then list[#list+1]={id="edit_rules",text="Edit Rules"} end
+    if pid==d.host then
+        list[#list+1]={id="edit_rules",text="Edit Rules"}
+        list[#list+1]={id="kick_member",text="Kick member",enabled=not d.editing and #current.player_ids>1}
+    end
     list[#list+1]={id="cancel",text="Cancel"}
     return list
 end
@@ -138,6 +141,29 @@ local function apply(d,pid,choice)
     if get_menu().get_state(pid)~=d.menus[pid] then return end
     if choice=="cancel" then cancel(d,"team_selection_cancelled");return end
     if choice=="edit_rules" then edit_rules(d,pid,current);return end
+    if choice=="kick_member" then
+        if pid~=d.host or d.editing then return end
+        local PartyMenu=require("scripts/ezlibs-scripts/ezparty-menu")
+        local parent=d.menus[pid]
+        local token={}
+        d.editing=token;refresh(d,current,true)
+        -- A linked ready check has a frozen roster: successful removal closes
+        -- it and releases everyone's reservations, so the host can relaunch
+        -- with the remaining party. Never silently launch a changed roster.
+        PartyMenu.kick_menu(pid,{
+            kind="lobby",id=d.id,parent=parent,remove_linked_party=true,
+            valid=function() return d.editing==token and active(d)~=nil end,
+            on_done=function()
+                if d.editing~=token then return end
+                d.editing=nil
+                if d.closed then return end
+                local now=active(d)
+                if not now then cancel(d,"roster_changed");return end
+                refresh(d,now,true)
+            end,
+        })
+        return
+    end
     local n,b=counts(d,current)
     if choice=="liberator" or choice=="boss" then
         -- Even if two confirmations originate from the same tick, this

@@ -71,7 +71,7 @@ calling its low-level API directly own any additional spatial constraints.
 | `cancel_invite(sender,invite_id)` | bool, error |
 | `join(pid,party_id)` | party, error; public parties only |
 | `leave(pid)` | bool, error; disband when last seat removed |
-| `kick(leader,target)` | bool, error |
+| `kick(leader,target)` | bool, error; leader only, never self; releases the target party slot and emits member_left with reason kicked. |
 | `set_leader(leader,target)` | bool, error; target must be online member |
 | `set_visibility(leader,"public"/"private")` | bool, error |
 | `disband(leader)` | bool, error |
@@ -260,7 +260,7 @@ Never call `finish` merely because a menu closed. A ready check is consent to a 
 | `set_ready(id,pid,bool)` | bool, error; open participant |
 | `set_settings(id,host,table)` | bool, error; host only |
 | `set_host(id,current_host,target)` | bool, error; open/active participant |
-| `kick(id,host,target)` | bool, error; open host only |
+| `kick(id,host,target,opts?)` | bool, error; open host only, never self; opts.member_token rejects a stale reservation. opts.remove_linked_party explicitly removes a player from the linked source party as well. |
 | `leave(id,pid,reason?)` | release an individual reservation after departure/forfeit; does not transfer |
 | `cancel(id,host)` | host-only open cancellation |
 | `begin(id,host,opts?)` | immutable-by-convention copied roster, error; transitions to launching once |
@@ -270,7 +270,7 @@ Never call `finish` merely because a menu closed. A ready check is consent to a 
 
 `begin(..., {system=true})` is trusted scheduler-only authority, used by tournaments. It bypasses host identity check, not validation. Don't use it for ordinary player commands. `check_widget=true` opts into optional widget/control checks; when responding to a native dialogue the engine can still report a widget during its callback, so do preflight before opening the prompt and use final area/battle/ownership check after consent.
 
-Lobby snapshots include id, activity, key, state, host_id, party_id, player_ids (array), spectator_ids (array), ready (pid to bool), settings, revision, min_players, max_players, area_id, instance_id. Settings and arrays are copied; never modify them to register or ready a player.
+Lobby snapshots include id, activity, key, state, host_id, party_id, player_ids (array), spectator_ids (array), member_tokens (pid to opaque reservation token), ready (pid to bool), settings, revision, min_players, max_players, area_id, instance_id. Settings, member tokens and arrays are copied; never modify them to register or ready a player. Reservation tokens change when a participant or spectator leaves and rejoins. A waiting host removal emits the normal departure event with reason `kicked`; an explicitly linked party kick updates both indexes before emitting events. Linked ready checks with cancel_on_leave still close when a player is removed. Active/launching lobby removal via kick is rejected; independent lobby kicks do not mutate party membership.
 
 Lobby event first arguments always (lobby_id, snapshot), then:
 created; members_joined(ids); spectator_joined(pid); member_left(pid,reason); spectator_left(pid,reason); host_changed(new,old); settings_changed; ready_changed(pid,ready); launching; started; rollback(reason); closed(reason). Note the launch snapshot is frozen by convention, not a read-only Lua table. Game roster is independent from the live lobby after begin.

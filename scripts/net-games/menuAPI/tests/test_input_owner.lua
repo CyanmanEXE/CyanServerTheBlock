@@ -1079,7 +1079,7 @@ local live_promise=Browser.select(player_id,live_candidates,{
 })
 local own_root=assert(MenuAPI.get_state(player_id))
 assert(own_root.rows[1].id=='own' and own_root.rows[1].text:find('Your party:',1,true)==1)
-assert(own_root.title=='Your party 9/9 - Host' and own_root.rows[1].tint and own_root.vertical_navigation_priority)
+assert(own_root.title=='Available Parties' and own_root.rows[1].tint and own_root.vertical_navigation_priority)
 arm(); press('Confirm')
 local roster_child=assert(MenuAPI.get_state(player_id))
 assert(roster_child~=own_root and roster_child.title=='Your party')
@@ -1109,7 +1109,7 @@ emit('tick',{delta_time=0.25});tick()
 assert(roster_child.rows[5].id=='leave')
 print('PASS: fixed two-column rosters for 1-9 members, live 4/5 transitions and stable action selection')
 arm();press('Cancel')
-assert(MenuAPI.get_state(player_id)==own_root and own_root.title=='Your party 8/9 - Host' and own_root.rows[1].right=='8/9')
+assert(MenuAPI.get_state(player_id)==own_root and own_root.title=='Available Parties' and own_root.rows[1].right=='8/9')
 arm();press('Cancel');assert(live_promise.state=='fulfilled');empty()
 
 -- Real roster overview. Revalidate role before A; no new controller or

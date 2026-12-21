@@ -219,6 +219,9 @@ function Selector.register(plugin)
                     end
                     out[#out+1]={id="missions",text=(party and not host) and "Host selects mission" or "Select mission",
                         enabled=not party or host}
+                    if host and PartyMenu.can_kick(player_id,{id=party.id,valid=valid}) then
+                        out[#out+1]={id="kick_member",text="Kick member"}
+                    end
                     out[#out+1]={id="parties",text="Browse / manage parties"}
                     return out
                 end
@@ -250,6 +253,8 @@ function Selector.register(plugin)
                     end
                     if action=="parties" then
                         manage_parties()
+                    elseif action=="kick_member" and party then
+                        await(PartyMenu.kick_menu(player_id,{id=party.id,valid=valid}))
                     elseif not party or action=="missions" then
                         -- Re-read just before opening. Never turn a stale
                         -- host selection into a launch for another roster.

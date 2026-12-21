@@ -168,6 +168,8 @@ Constants.PreloadAssets = {
     "/server/assets/ezlibs-custom/nebulous-liberations/bots/effects/paralyze.animation",
     "/server/assets/ezlibs-custom/nebulous-liberations/bots/effects/recover.png",
     "/server/assets/ezlibs-custom/nebulous-liberations/bots/effects/recover.animation",
+    "/server/assets/ezlibs-custom/nebulous-liberations/bots/effects/barrier.png",
+    "/server/assets/ezlibs-custom/nebulous-liberations/bots/effects/barrier.animation",
     "/server/assets/ezlibs-custom/nebulous-liberations/bots/item.png",
     "/server/assets/ezlibs-custom/nebulous-liberations/bots/item.animation",
     "/server/assets/ezlibs-custom/nebulous-liberations/sound effects/hurt.ogg",

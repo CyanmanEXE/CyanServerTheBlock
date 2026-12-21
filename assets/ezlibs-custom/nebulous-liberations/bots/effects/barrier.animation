@@ -1,29 +1,41 @@
 imagePath="barrier.png"
 
 animation state="Active"
-frame duration="0.025" x="0" y="0" w="50" h="49" originx="23" originy="45"
-frame duration="0.025" x="151" y="0" w="50" h="49" originx="15" originy="35"
-frame duration="0.025" x="51" y="0" w="50" h="49" originx="16" originy="40"
-frame duration="0.025" x="151" y="0" w="50" h="49" originx="18" originy="40"
-frame duration="0.025" x="101" y="0" w="50" h="49" originx="21" originy="40"
-frame duration="0.025" x="151" y="0" w="50" h="49" originx="22" originy="42"
+frame duration="0.025" x="0" y="0" w="50" h="49" originx="25" originy="45"
+frame duration="0.025" x="150" y="0" w="50" h="49" originx="25" originy="45"
+frame duration="0.025" x="50" y="0" w="50" h="49" originx="25" originy="45"
+frame duration="0.025" x="150" y="0" w="50" h="49" originx="25" originy="45"
+frame duration="0.025" x="100" y="0" w="50" h="49" originx="25" originy="45"
+frame duration="0.025" x="150" y="0" w="50" h="49" originx="25" originy="45"
 
 animation state="Disappear"
-frame duration="0.025" x="0" y="0" w="50" h="49" originx="23" originy="45"
-frame duration="0.025" x="151" y="0" w="50" h="49" originx="15" originy="35"
-frame duration="0.025" x="51" y="0" w="50" h="49" originx="16" originy="40"
-frame duration="0.025" x="151" y="0" w="50" h="49" originx="18" originy="40"
-frame duration="0.025" x="101" y="0" w="50" h="49" originx="21" originy="40"
-frame duration="0.025" x="151" y="0" w="50" h="49" originx="22" originy="42"
+frame duration="0.025" x="0" y="0" w="50" h="49" originx="25" originy="45"
+frame duration="0.025" x="150" y="0" w="50" h="49" originx="25" originy="45"
+frame duration="0.025" x="50" y="0" w="50" h="49" originx="25" originy="45"
+frame duration="0.025" x="150" y="0" w="50" h="49" originx="25" originy="45"
+frame duration="0.025" x="100" y="0" w="50" h="49" originx="25" originy="45"
+frame duration="0.025" x="150" y="0" w="50" h="49" originx="25" originy="45"
+
+animation state="IDLE_D"
+frame duration="0.1" x="150" y="0" w="50" h="49" originx="25" originy="45"
 
 animation state="IDLE_DL"
-frame duration="0.1" x="0" y="0" w="1" h="1" originx="0" originy="0"
+frame duration="0.1" x="150" y="0" w="50" h="49" originx="25" originy="45"
 
-animation state="IDLE_DR"
-frame duration="0.1" x="0" y="0" w="1" h="1" originx="0" originy="0"
+animation state="IDLE_L"
+frame duration="0.1" x="150" y="0" w="50" h="49" originx="25" originy="45"
 
 animation state="IDLE_UL"
-frame duration="0.1" x="0" y="0" w="1" h="1" originx="0" originy="0"
+frame duration="0.1" x="150" y="0" w="50" h="49" originx="25" originy="45"
+
+animation state="IDLE_U"
+frame duration="0.1" x="150" y="0" w="50" h="49" originx="25" originy="45"
 
 animation state="IDLE_UR"
-frame duration="0.1" x="0" y="0" w="1" h="1" originx="0" originy="0"
+frame duration="0.1" x="150" y="0" w="50" h="49" originx="25" originy="45"
+
+animation state="IDLE_R"
+frame duration="0.1" x="150" y="0" w="50" h="49" originx="25" originy="45"
+
+animation state="IDLE_DR"
+frame duration="0.1" x="150" y="0" w="50" h="49" originx="25" originy="45"

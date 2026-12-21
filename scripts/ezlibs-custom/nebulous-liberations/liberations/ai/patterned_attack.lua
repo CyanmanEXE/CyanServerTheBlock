@@ -226,6 +226,10 @@ function Attack.take_turn(enemy, plan)
                 active_effects[projectile_id]=nil
                 projectile_id,projectile_name=nil,nil
             end
+            -- Prepare Guard (including its barrier) before launching or
+            -- advancing the attack visual. A failed launch still cannot hit.
+            local candidate=enemy.selection:detect_player_sessions()
+            local records=#candidate>0 and Runtime.prepare(enemy,candidate,impact_delay) or nil
             if travelling and limit>0 then
                 local c=cells[1]
                 local name=effect_name(enemy,stage)
@@ -259,9 +263,6 @@ function Attack.take_turn(enemy, plan)
                     track_effect(effect_spawn(enemy,stage,chosen.direction,c.x,c.y))
                 end
             end
-            local candidate=visual_ready and enemy.selection:detect_player_sessions() or {}
-            -- An interception starts as the effect approaches the target.
-            local records=#candidate>0 and Runtime.prepare(enemy,candidate,impact_delay) or nil
             Async.await(Async.sleep(impact_delay))
             -- Re-test after delay to prevent hits on players who dodged away.
             local live=enemy.selection:detect_player_sessions()
@@ -275,7 +276,7 @@ function Attack.take_turn(enemy, plan)
             for _,record in ipairs(records or {}) do
                 local origin=record.original_session
                 local id=origin and origin.player and origin.player.id
-                if id and eligible[id] then
+                if visual_ready and id and eligible[id] then
                     valid_records[#valid_records+1]=record
                     already_hit[id]=true
                 end

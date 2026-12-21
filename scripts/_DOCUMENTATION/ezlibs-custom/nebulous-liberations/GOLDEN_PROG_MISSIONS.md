@@ -16,7 +16,7 @@
 A permanent, ordinary **eznpcs NPC** named `Golden Liberation Prog` stands near the **Home Warp** in `areas/default.tmx`. It is not a destructible Liberation Gate. Interacting with it runs the custom eznpcs dialogue event `Liberation Mission Selector` from `mission_selector.lua`.
 
 - **Solo:** the existing centered profile list of missions and Gold Prog mugshot opens, with a `Browse / manage parties` row.
-- **In a compatible party:** a live overview shows each member's mugshot and nickname, highlights `You:` in green, marks the host with `*`, and shows the count/capacity and your role in the header. All rosters use two even columns, including parties with only one member. An unpaired final member leaves the right cell empty. Member rows are not selectable.
+- **In a compatible party:** a live overview shows each member's mugshot and nickname, displays the host in green and all other members in the default blue highlight color, without self or host prefixes, and shows the count/capacity and your role in the header. All rosters use two even columns, including parties with only one member. An unpaired final member leaves the right cell empty. Member rows remain read-only; the leader can select **Kick member** to open a scrollable member-selection and confirmation menu. The live overview then reflects the new roster.
 - **Host:** choose `Select mission` to open the mission list. A party tied to a mission area is limited to that mission.
 - **Member:** the mission action reads `Host selects mission` and is disabled. Browse/manage parties remains available.
 
@@ -96,7 +96,7 @@ Each `available` entry is `{ id = area_id, label = string, order = number }`. Av
 | `assets/ui/menuAPI/profile-header.png/.animation`, `profile-body.png/.animation` | Shared inline profile panels |
 | `assets/ui/menuAPI/mugshot-backdrop.png/.animation` | Inline mugshot backdrop |
 
-Gold Prog and the menu are provisioned through existing eznpcs/Net/Displayer APIs. MenuAPI supplies its own assets as needed; the obsolete mission-specific options backdrop files are not required. Keep the Move/Attack icon assets in `assets/ezlibs-custom/nebulous-liberations/ui/` for the versus commander roster. Menu asset paths follow the canonical `/server/assets/...` convention.
+Gold Prog and the menu are provisioned through existing eznpcs/Net/Displayer APIs. MenuAPI supplies its own assets as needed; the old mission-specific options UI directory is not required. Menu asset paths follow the canonical `/server/assets/...` convention.
 
 ## Flow and testing
 

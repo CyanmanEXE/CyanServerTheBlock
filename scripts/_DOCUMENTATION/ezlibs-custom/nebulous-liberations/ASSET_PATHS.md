@@ -8,12 +8,17 @@ Install its contents under `assets/ezlibs-custom/nebulous-liberations/`.
 | `backgrounds/` | Liberation background images and animations |
 | `bots/npcs/` | Overworld enemy sprites and animations (including `mettaur_ow`) |
 | `bots/attacks/` | Snowball, Beast Breath, directional Shockwave, hit/attack textures |
-| `bots/effects/` | Blur, explosion, paralyze, recover and hit effects |
+| `bots/effects/` | Blur, explosion, paralyze, recover, hit effects and Guard barrier |
 | `bots/` | Item sprites |
 | `mugs/` | NPC mug textures and animations |
 | `tiles/` | Liberation Collision, attack indicator, selected tile TSX + PNG |
 | `ui/` | Liberation option menu sprites and animations |
 | `sound effects/` | Existing effect sounds |
+
+## Guard and temporary damage assets
+
+- `bots/effects/barrier.png` and `bots/effects/barrier.animation`: the shared active/vanishing Guard effect. The animation uses four 50×49 cells, consistent origins, and the same supplied flicker cadence. Include both in the mission preload.
+- `assets/net-games/fonts/separated/hp-digits/fonts_thick_digit_0.png` through `fonts_thick_digit_9.png`, plus matching animations: existing separated 6×10 current-HP glyphs, reused for temporary damage displays.
 
 ## Engine paths and Tiled maps
 

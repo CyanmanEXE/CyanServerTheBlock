@@ -14,6 +14,11 @@ Regular Cooperative missions use their existing boss bots, encounters, rewards/c
 
 **Map constraints:** Versus currently requires exactly one enabled, registered boss definition with a valid dark-panel spawn. It is not offered for DEBUGLIB. In versus the boss is instantiated at the start, including maps whose PvE boss has a delayed spawn. Maps with multiple or disabled bosses remain cooperative-only; the host is not silently assigned an arbitrary boss. Existing Indestructible Panel and linked Dark Hole conversion rules are preserved. The human uses the map's configured enemy template for its overworld attacks, not the battle package of that template.
 
+### Removing a waiting member
+
+The host can use **Kick member** from team selection. While the member-management menu is open, the ready check cannot launch. Cancel restores team selection and readiness controls. A confirmed kick removes the selected player from the linked party and the waiting lobby using ActivityAPI, cancels the existing frozen ready check, and releases all remaining waiting reservations. The host selects the mission again with the remaining party; no active mission participant can be ejected using this action.
+
+
 ## Commanding pieces
 
 The boss can watch the liberators' turns; normal movement is captured by PlayerControl. During the enemy phase, a MenuAPI roster lists the player boss, associated Dark Hole monsters and Dark Hole Buffed Viruses, with current HP. Explicit `Boss ID 1` … `Boss ID 9` links identify associated dark holes; unlinked holes on a single-boss map belong to that boss. Other enemies keep their normal AI. A newly respawned linked monster appears on the next enemy-phase roster.

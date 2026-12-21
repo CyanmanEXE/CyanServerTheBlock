@@ -10,7 +10,15 @@ local function signature(rows)
             local v=tostring(r[k]); out[#out+1]=#v..':'..v
         end
         out[#out+1]=tostring(r.adjust and r.adjust.kind)
+        local function color(cell)
+            for _,field in ipairs({'tint','highlight_tint','right_tint'}) do
+                local c=cell[field] or {}
+                for _,k in ipairs({'r','g','b','opacity','color_mode'}) do out[#out+1]=tostring(c[k]) end
+            end
+        end
+        color(r)
         if r.second_cell then
+            color(r.second_cell)
             for _,k in ipairs({'id','text','icon_texture','icon_anim'}) do
                 local v=tostring(r.second_cell[k]); out[#out+1]=#v..':'..v
             end

@@ -2,7 +2,11 @@
 
 [🏠 Documentation home](../index.md) · [Tournament guide](readme.md)
 
-The board menu is a live MenuAPI view of tournament registration, not a social party browser. Registration and launch are owned by `tournament-manager.lua` and EzLobby. The nonselectable roster appears above actions with mugshots, one column for up to four members and two columns for five to eight members. Host names carry ` *`.
+The board menu is a live MenuAPI view of tournament registration, not a social party browser. Registration and launch are owned by `tournament-manager.lua` and EzLobby. The nonselectable roster appears above actions with mugshots, two fixed columns at every roster size. Host names are green; other members use the normal blue highlight color. No host asterisk is necessary.
+
+## Waiting member management
+
+On a hosted board, the current waiting host can choose **Kick member**, select a registered player or waiting spectator, and confirm removal. The shared MenuAPI child uses exact reservation tokens and rechecks the host and open lobby before mutating membership. Selecting Back or pressing B cancels. The board refreshes the counts and NPC shortage against the remaining roster. Scheduled/public automatic boards retain their existing admission policies; registration order alone does not grant ejection powers. Launching and active tournaments cannot be kicked through this menu.
 
 ## UI-only feedback and activity switching
 

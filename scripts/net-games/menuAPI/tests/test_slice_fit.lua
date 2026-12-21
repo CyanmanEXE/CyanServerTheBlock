@@ -475,7 +475,7 @@ do
     local host_menu,guest_menu=assert(Menu.get_state(p)),assert(Menu.get_state(q))
     for _,state in ipairs({host_menu,guest_menu}) do
         local geo=assert(state.scroll_geometry,'team menu failed real layout')
-        assert(state.title=='Choose Your Team' and #state.rows==(state.player_id==p and 9 or 8))
+        assert(state.title=='Choose Your Team' and #state.rows==(state.player_id==p and 10 or 8))
         assert(state.scroll_render_layout.title_text=='Choose Your Team')
         assert(state.scrollbar_thumb=='fixed' and state.scroll_render_layout.scroll_sy==nil,
             'team viewport must retain the native thumb proportions')
@@ -604,6 +604,156 @@ do
     assert_empty()
     assert(Lobby.finish(lobby.id,'test_done'))
     print('PASS: full nine-player team lobby, actual rendered menus, inputs, readiness and teardown')
+
+    -- The real shared party browser keeps its passive two-column overview.
+    -- A third MenuAPI screen selects an exact member, then confirms safely.
+    local Browser=require('scripts/ezlibs-scripts/ezparty-menu')
+    local function party_rows()
+        return {{party=assert(Party.get(party.id)),is_own=true}}
+    end
+    local names=Browser.roster_rows(Party.get(party.id),q)
+    assert(names[1].text=='Host' and names[1].tint.g==112)
+    assert(names[1].second_cell.text=='Second Player' and names[1].second_cell.tint.b==180)
+    assert(not Browser.can_kick(q,{id=party.id}))
+    local valid=true
+    local function open_browser()
+        return Browser.select(p,party_rows(),{candidates=party_rows,
+            valid=function() return valid end,
+            options_for=function() return {{id='leave',text='Leave party'}} end})
+    end
+    local browser=open_browser()
+    tick();tick();tick()
+    local browser_root=assert(Menu.get_state(p))
+    local function visible_menu_layers(...)
+        local expected={...}
+        local seen={}
+        for _,registry in ipairs({glyphs,live,sprites}) do
+            for key in pairs(registry) do
+                local matched
+                for _,menu in ipairs(expected) do
+                    if tostring(key):find(menu.prefix..'_',1,true) then
+                        matched=menu;seen[menu]=true;break
+                    end
+                end
+                assert(matched,'Unexpected visible menu layer: '..tostring(key))
+            end
+        end
+        for _,menu in ipairs(expected) do assert(seen[menu],'Missing restored menu layer: '..menu.prefix) end
+    end
+    press(p,'Confirm')
+    local popup=assert(Menu.get_state(p));assert(popup.title=='Your party')
+    visible_menu_layers(browser_root,popup)
+    focus(p,'__kick_member');press(p,'Confirm')
+    tick();tick();tick()
+    local kick=assert(Menu.get_state(p))
+    assert(kick.title=='Kick member' and kick~=popup)
+    visible_menu_layers(kick)
+    assert(#kick.rows==9 and kick.rows[1].text=='Second Player')
+    press(p,'Confirm');assert(kick.title=='Kick this member?')
+    visible_menu_layers(kick)
+    assert(kick.rows[kick.cursor].id=='back','Destructive action must not have default focus')
+    tick();tick();tick();press(p,'Cancel')
+    assert(Menu.get_state(p)==kick and kick.title=='Kick member')
+    visible_menu_layers(kick)
+    tick();tick();tick();press(p,'Cancel')
+    tick();tick();tick()
+    assert(Menu.get_state(p)==popup and popup.rows[popup.cursor].id=='__kick_member')
+    visible_menu_layers(browser_root,popup)
+    assert(#Party.get(party.id).members==9)
+    press(p,'Confirm');tick();tick();tick()
+    kick=assert(Menu.get_state(p));assert(kick.title=='Kick member')
+    visible_menu_layers(kick)
+    press(p,'Confirm');assert(kick.title=='Kick this member?')
+    visible_menu_layers(kick)
+    -- Stale target: rejoining gives the same player a new party slot.
+    assert(Party.leave(q));assert(Party.join(q,party.id))
+    kick.on_confirm({id='confirm_kick'})
+    assert(Party.same_party(p,q) and kick.title=='Kick member')
+    tick();tick();tick();visible_menu_layers(kick)
+    local target='kick:'..q..':'..Party.get(party.id).members[#Party.get(party.id).members].slot
+    focus(p,target);press(p,'Confirm')
+    tick();tick();tick()
+    focus(p,'confirm_kick');press(p,'Confirm')
+    assert(not Party.get_for_player(q) and Menu.get_state(p)==popup)
+    assert(#Party.get(party.id).members==8)
+    tick();tick();tick()
+    visible_menu_layers(browser_root,popup)
+    press(p,'Cancel');tick();tick();tick()
+    assert(Menu.get_state(p)==browser_root and browser_root.rows[1].right=='8/9')
+    visible_menu_layers(browser_root)
+    press(p,'Cancel')
+    assert(browser.state=='fulfilled');assert_empty()
+
+    -- A scope change during the third-level screen must release the entire
+    -- interaction, including the suspended root and its input lock.
+    for _,reason in ipairs({'invalid_scope','area_transfer'}) do
+        valid=true
+        browser=open_browser();tick();tick();tick()
+        press(p,'Confirm');tick();tick();tick()
+        focus(p,'__kick_member');press(p,'Confirm');tick();tick();tick()
+        visible_menu_layers(assert(Menu.get_state(p)))
+        if reason=='invalid_scope' then valid=false;emit('tick',{delta_time=.25})
+        else emit('player_area_transfer',{player_id=p,area_id='other'}) end
+        tick();tick();tick()
+        assert(browser.state=='fulfilled')
+        assert(not Interface.get_controller(p):get_input_owner())
+        assert_empty()
+    end
+    valid=true
+    print('PASS: roster colors, no self/leader prefix, host-only management, default Back, stale slot, actual kick and menu cleanup')
+
+    -- A linked team setup is deliberately cancelled when the host removes a
+    -- member. Party and lobby indexes are already consistent at event time.
+    assert(Party.join(q,party.id))
+    lobby=reserve()
+    assert(Teams.open(lobby,function() error('must not launch a kicked roster') end))
+    tick();tick();tick()
+    focus(p,'kick_member');press(p,'Confirm')
+    tick();tick();tick()
+    assert(Menu.get_state(p).title=='Kick member')
+    press(p,'Cancel');tick();tick();tick()
+    assert(Menu.get_state(p).title=='Choose Your Team')
+    focus(p,'liberator');press(p,'Confirm')
+    assert(row(p,'ready').enabled==true,'canceling member management must restore Ready')
+    focus(p,'kick_member');press(p,'Confirm')
+    tick();tick();tick()
+    assert(Menu.get_state(p).title=='Kick member')
+    press(p,'Confirm');tick();tick();tick()
+    focus(p,'confirm_kick');press(p,'Confirm')
+    assert(not Party.get_for_player(q) and not Lobby.get(lobby.id))
+    assert(not Lobby.get_for_player(p) and not Lobby.get_for_player(q))
+    assert_empty()
+    print('PASS: real team-selection member kick, linked party removal and cancellation cleanup')
+
+    -- Independent lobby: both participants and spectators can be selected.
+    local l=assert(Lobby.open('tournament',{p,q},{area_id='default',
+        max_players=8,allow_spectators=true}))
+    local spectator=roster[3]
+    assert(Lobby.spectate(l.id,spectator))
+    assert(not Browser.can_kick(q,{kind='lobby',id=l.id}))
+    local prompt=Browser.kick_menu(p,{kind='lobby',id=l.id})
+    tick();tick();tick()
+    local current=assert(Lobby.get(l.id))
+    local spec_key='kick:'..spectator..':'..current.member_tokens[spectator]
+    focus(p,spec_key);press(p,'Confirm')
+    local spec_menu=assert(Menu.get_state(p))
+    assert(Lobby.leave(l.id,spectator));assert(Lobby.spectate(l.id,spectator))
+    spec_menu.on_confirm({id='confirm_kick'})
+    assert(Lobby.get_for_player(spectator) and spec_menu.title=='Kick member')
+    tick();tick();tick()
+    current=Lobby.get(l.id)
+    focus(p,'kick:'..spectator..':'..current.member_tokens[spectator]);press(p,'Confirm')
+    tick();tick();tick()
+    focus(p,'confirm_kick');press(p,'Confirm')
+    assert(prompt.state=='fulfilled' and not Lobby.get_for_player(spectator))
+    assert(Lobby.get_for_player(q));assert_empty()
+    prompt=Browser.kick_menu(p,{kind='lobby',id=l.id})
+    tick();tick();tick();press(p,'Confirm')
+    assert(Lobby.set_host(l.id,p,q))
+    emit('tick',{delta_time=.25});tick()
+    assert(prompt.state=='fulfilled' and not Menu.get_state(p) and Lobby.get_for_player(p))
+    assert(Lobby.finish(l.id,'test_done'));assert_empty()
+    print('PASS: real waiting-lobby guest/spectator management, stale reservation and host-transfer cleanup')
 end
 
 -- Commander movement is a world selector using the real PlayerControl and

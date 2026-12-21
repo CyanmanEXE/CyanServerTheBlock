@@ -30,6 +30,7 @@
 | `enemy_templates` | [Open](enemy_templates/index.md) |
 | `free_camera` | [Open](free_camera/index.md) |
 | `gate_party` | [Open](gate_party/index.md) |
+| `guard_effect` | [Open](guard_effect/index.md) |
 | `guard_interception` | [Open](guard_interception/index.md) |
 | `hp_indicators` | [Open](hp_indicators/index.md) |
 | `instance` | [Open](instance/index.md) |

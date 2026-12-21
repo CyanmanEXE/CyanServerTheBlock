@@ -102,10 +102,10 @@ local function whip_attack(self, plan)
     Runtime.begin_telegraph(self.selection)
     play_body(self,'ATTACK',dir)
     Async.await(Async.sleep(0.18))
-    local effect=spawn_whip(self,p,dir)
-    -- Client visual duration plus guard preparation. Recheck tile at impact.
+    -- Prepare the barrier before spawning the whip; recheck tile at impact.
     local caught=self.selection:detect_player_sessions()
     local records=#caught>0 and Runtime.prepare(self,caught,0.28) or nil
+    local effect=spawn_whip(self,p,dir)
     Async.await(Async.sleep(0.28))
     local live=self.selection:detect_player_sessions()
     local eligible={}

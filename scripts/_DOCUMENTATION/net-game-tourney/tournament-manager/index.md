@@ -49,32 +49,31 @@
 | 680 | `current_interaction()` |
 | 683 | `done()` |
 | 694 | `still_current()` |
-| 701 | `append_notice(out, message)` |
-| 712 | `rows()` |
-| 738 | `action(id,text)` |
-| 764 | `open_settings()` |
-| 765 | `waiting()` |
-| 769 | `editable()` |
-| 773 | `valid()` |
-| 777 | `apply(key,value,keep_format)` |
-| 783 | `open_npcs(parent)` |
-| 865 | `TournamentManager.handle_player_disconnect(player_id)` |
-| 871 | `TournamentManager.cleanup_orphaned_tournaments()` |
-| 880 | `TournamentManager.cleanup_expired_queues()` |
-| 887 | `TournamentManager.handle_battle_result(player_id, battle_data)` |
-| 893 | `TournamentManager.configure(values)` |
-| 899 | `TournamentManager.scan_tournament_boards()` |
-| 903 | `TournamentManager.get_queue(area_id, object_id)` |
-| 913 | `TournamentManager.init()` |
+| 701 | `can_kick_members()` |
+| 706 | `append_notice(out, message)` |
+| 717 | `rows()` |
+| 726 | `action(id,text)` |
+| 755 | `open_settings()` |
+| 756 | `waiting()` |
+| 760 | `editable()` |
+| 764 | `valid()` |
+| 768 | `apply(key,value,keep_format)` |
+| 774 | `open_npcs(parent)` |
+| 859 | `TournamentManager.handle_player_disconnect(player_id)` |
+| 865 | `TournamentManager.cleanup_orphaned_tournaments()` |
+| 874 | `TournamentManager.cleanup_expired_queues()` |
+| 881 | `TournamentManager.handle_battle_result(player_id, battle_data)` |
+| 887 | `TournamentManager.configure(values)` |
+| 893 | `TournamentManager.scan_tournament_boards()` |
+| 897 | `TournamentManager.get_queue(area_id, object_id)` |
+| 907 | `TournamentManager.init()` |
 
 ## 🔗 Dependencies and runtime integration
 
-Literal imports: `scripts/net-game-tourney/tournament-core`, `scripts/net-game-tourney/tournament-flow`, `scripts/net-game-tourney/tournament-ui`, `scripts/net-game-tourney/tournament-npcs`, `scripts/net-game-tourney/tournament-state`, `scripts/activityAPI/lobby`, `scripts/net-game-tourney/match-rules`, `scripts/net-game-tourney/host-settings`, `scripts/net-game-tourney/board-menu`
+Literal imports: `scripts/activityAPI/lobby`, `scripts/ezlibs-scripts/ezparty-menu`, `scripts/net-game-tourney/board-menu`, `scripts/net-game-tourney/host-settings`, `scripts/net-game-tourney/match-rules`, `scripts/net-game-tourney/tournament-core`, `scripts/net-game-tourney/tournament-flow`, `scripts/net-game-tourney/tournament-npcs`, `scripts/net-game-tourney/tournament-state`, `scripts/net-game-tourney/tournament-ui`
 
 Net event subscriptions: `tick`
 
 Net API references: `get_object_by_id`, `get_player_area`, `get_player_money`, `get_player_mugshot`, `get_player_name`, `is_player`, `list_areas`, `list_objects`, `on`, `set_player_money`
 
-> Static source scan: 926 lines, SHA-256 prefix `91e5a58cec502f50`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
-
-The lobby uses a fixed-size viewport scrollbar thumb; passive roster rows can be excluded from scrollbar counting without resizing the thumb.
+> Static source scan: 920 lines, SHA-256 prefix `00b2f7dd7e764c0f`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

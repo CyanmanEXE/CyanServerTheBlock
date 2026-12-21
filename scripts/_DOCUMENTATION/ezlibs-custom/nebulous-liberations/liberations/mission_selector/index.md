@@ -20,14 +20,14 @@ The mission selector uses MenuAPI without a generated scroll-position suffix. Th
 | 198 | `current_party()` |
 | 201 | `manage_parties()` |
 | 211 | `party_rows()` |
-| 225 | `select_mission(party,solo)` |
+| 228 | `select_mission(party,solo)` |
 
 ## 🔗 Dependencies and runtime integration
 
-Literal imports: `scripts/ezlibs-scripts/eznpcs/eznpcs`, `scripts/net-games/menuAPI/main`, `scripts/ezlibs-custom/nebulous-liberations/liberations/constants`, `scripts/ezlibs-scripts/direction`, `scripts/logger/logger`
+Literal imports: `scripts/activityAPI/lobby`, `scripts/ezlibs-custom/nebulous-liberations/liberations/constants`, `scripts/ezlibs-scripts/direction`, `scripts/ezlibs-scripts/eznpcs/eznpcs`, `scripts/ezlibs-scripts/ezparty-interactions`, `scripts/ezlibs-scripts/ezparty-menu`, `scripts/logger/logger`, `scripts/net-games/menuAPI/main`
 
 No literal Net event subscriptions detected.
 
 Net API references: `get_area_name`, `get_object_by_id`, `get_player_area`, `is_player`, `list_areas`, `list_objects`
 
-> Static source scan: 312 lines, SHA-256 prefix `0793a77d3260d406`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 317 lines, SHA-256 prefix `f26321d3c3a55b13`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

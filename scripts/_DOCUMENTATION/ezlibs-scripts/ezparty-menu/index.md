@@ -2,50 +2,48 @@
 
 [🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../ezlibs-scripts/ezparty-menu.lua)
 
-## Live party UI
-
-[Party menu guide](../../PARTY_MENU.md) describes the browser, member markers and overview. `M.rows(candidates, opts)` uses `opts.player_id` or a candidate's `is_own` field to mark and pin the viewer's party. `M.roster_rows(party,pid,opts)` produces nonselectable, fixed two-column roster rows and `M.overview(pid,build,valid)` resolves the selected action ID or nil. `M.select` keeps the four-row browser and opens a live roster/options child. No party membership is stored in the UI.
-
 ## Source-declared functions
 
 | Line | Signature |
 |---:|---|
-| 7 | `safe(name,...)` |
-| 11 | `label(pid)` |
-| 14 | `mugshot(row,pid,opts)` |
-| 22 | `M.is_own(item,pid)` |
-| 33 | `M.roster_rows(party,pid,opts)` |
-| 55 | `M.rows(candidates,opts)` |
-| 59 | `add(item)` |
-| 78 | `signature(rows,title)` |
-| 80 | `value(v)` |
-| 83 | `cell(r)` |
-| 108 | `M.overview(pid,build,valid)` |
-| 113 | `finish(v)` |
-| 118 | `abort()` |
-| 122 | `s.refresh()` |
-| 136 | `on_confirm(row)` |
-| 145 | `on_close(reason)` |
-| 150 | `M.select(pid,candidates,opts)` |
-| 157 | `finish(v)` |
-| 163 | `current_items()` |
-| 164 | `rows()` |
-| 179 | `choices(id)` |
-| 193 | `abort()` |
-| 199 | `refresh(reset_cursor)` |
-| 215 | `session.refresh()` |
-| 221 | `on_confirm(row,_,st)` |
-| 235 | `on_confirm(r)` |
-| 258 | `on_select(r)` |
-| 259 | `on_close(reason)` |
-| 269 | `on_close(reason)` |
+| 6 | `safe(name,...)` |
+| 10 | `label(pid)` |
+| 13 | `mugshot(row,pid,opts)` |
+| 21 | `M.is_own(item,pid)` |
+| 30 | `member_row(id,leader,online,opts,fallback)` |
+| 39 | `M.roster_rows(party,pid,opts)` |
+| 54 | `M.lobby_roster_rows(lobby,pid,opts)` |
+| 61 | `M.rows(candidates,opts)` |
+| 65 | `add(item)` |
+| 85 | `signature(rows,title)` |
+| 87 | `value(v)` |
+| 90 | `cell(r)` |
+| 118 | `kick_targets(pid,opts)` |
+| 145 | `M.can_kick(pid,opts)` |
+| 149 | `target_key(t)` |
+| 152 | `M.kick_menu(pid,opts)` |
+| 156 | `settle(value)` |
+| 169 | `finish()` |
+| 179 | `abort()` |
+| 183 | `build()` |
+| 210 | `refresh(reset)` |
+| 281 | `M.overview(pid,build,valid)` |
+| 286 | `finish(v)` |
+| 291 | `abort()` |
+| 323 | `M.select(pid,candidates,opts)` |
+| 330 | `finish(v)` |
+| 336 | `current_items()` |
+| 337 | `rows()` |
+| 344 | `choices(id)` |
+| 361 | `abort()` |
+| 375 | `refresh(reset_cursor)` |
 
 ## 🔗 Dependencies and runtime integration
 
-Literal imports: `scripts/net-games/menuAPI/main`
+Literal imports: `scripts/activityAPI/lobby`, `scripts/activityAPI/party`, `scripts/net-games/menuAPI/main`
 
 Net event subscriptions: `tick`
 
-No direct Net API references detected.
+Net API references: `on`
 
-> Static source scan: 273 lines, SHA-256 prefix `90d5ba499da8803a`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 454 lines, SHA-256 prefix `71d672503c33ab2a`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

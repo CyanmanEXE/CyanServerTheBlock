@@ -9,6 +9,7 @@ L.events=Emitter.new():set_error_handler(function(err) print("[ezlobby] listener
 local lobbies, keys, index, identity_index={}, {}, {}, {}
 local dispatching={}
 local sequence, clock, installed=0,0,false
+local seat_sequence=0
 local detach_lobby_member
 local function copy(v,seen)
     if type(v)~="table" then return v end
@@ -19,7 +20,16 @@ local function copy(v,seen)
 end
 local function snapshot(l)
     if not l then return nil end
-    return {id=l.id,activity=l.activity,key=l.key,state=l.state,host_id=l.host_id,
+    -- Opaque reservation tokens distinguish a fresh rejoin from the seat
+    -- a host originally selected, including spectators.
+    local tokens={}
+    for _,list in ipairs({l.players,l.spectators}) do
+        for _,pid in ipairs(list) do
+            local seat=index[pid]
+            if seat and seat.id==l.id then tokens[pid]=seat.token end
+        end
+    end
+    return {id=l.id,activity=l.activity,key=l.key,state=l.state,host_id=l.host_id,member_tokens=tokens,
         party_id=l.party_id,player_ids=copy(l.players),spectator_ids=copy(l.spectators),
         ready=copy(l.ready),settings=copy(l.settings),revision=l.revision,
         min_players=l.min,max_players=l.max,area_id=l.area_id,instance_id=l.instance_id}
@@ -38,7 +48,8 @@ local function identity(pid)
 end
 local function reserve(pid,id,role)
     local secret=identity(pid)
-    index[pid]={id=id,role=role,secret=secret}
+    seat_sequence=seat_sequence+1
+    index[pid]={id=id,role=role,secret=secret,token=seat_sequence}
     if secret then identity_index[secret]=pid end
 end
 local function release(pid,id)
@@ -441,10 +452,27 @@ function L.set_host(id,host,target)
     if l.state=="open" then changed(l) end
     emit("host_changed",l,target,host); return true
 end
-function L.kick(id,host,target)
+function L.kick(id,host,target,opts)
     local l=lobbies[id]
-    if not l or l.state~="open" or not host or l.host_id~=host or target==host then return false,"Kick is not permitted." end
-    return L.leave(id,target,"kicked")
+    local seat=index[target]
+    if not l or l.state~="open" or not host or l.host_id~=host or target==host
+        or not seat or seat.id~=id then return false,"Kick is not permitted." end
+    opts=opts or {}
+    if opts.member_token and seat.token~=opts.member_token then return false,"Member changed." end
+    local party_notice
+    -- A linked ready check may explicitly dismiss the member from its source
+    -- party as well. Both indexes are updated before events are published.
+    -- Independent lobby kicks never alter social party membership.
+    if opts.remove_linked_party and l.party_id and seat.role=="player" then
+        local err
+        party_notice,err=Party._detach_for_kick(host,target,l.party_id)
+        if not party_notice then return false,err end
+    end
+    local notice,err=detach_lobby_member(id,target,"kicked")
+    if not notice then return false,err end
+    if party_notice then party_notice() end
+    notice()
+    return true
 end
 -- Queue owners may prune unavailable entrants before scheduled starts.
 -- Linked ready checks must be resolved by their own consent/timeout policy.

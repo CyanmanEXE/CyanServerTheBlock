@@ -1,5 +1,6 @@
 local ezbus = require("scripts/ezlibs-scripts/ezbus")
 local Direction = require("scripts/libs/direction")
+local GuardEffect = require("scripts/ezlibs-custom/nebulous-liberations/liberations/guard_effect")
 local SharedLogger = require("scripts/logger/logger")
 local log = SharedLogger.register("nebulous-liberations"):register_subsystem("guard-interception")
 
@@ -18,27 +19,43 @@ local animation_suffix = {
     [Direction.DOWN_RIGHT] = "DR",
 }
 
-local function get_position(player)
-    if not player then return nil end
-    local ok, position = pcall(Net.get_player_position, player.id)
-    if not ok or type(position) ~= "table" then return nil end
-    if tonumber(position.x) == nil or tonumber(position.y) == nil or tonumber(position.z) == nil then
-        return nil
-    end
-    return { x = tonumber(position.x), y = tonumber(position.y), z = tonumber(position.z) }
-end
+local get_position = GuardEffect.player_position
 
 local function is_guard_session(session)
-    return session
-        and session.health > 0
-        and session.ability
-        and session.ability.name == "Guard"
+    return session and session.health > 0
+        and session.ability and session.ability.name == "Guard"
         and session.player
+        and not session.disconnected and not session.player.disconnected
+        and (not session.is_active or session:is_active())
 end
 
-local function is_eligible_attacker(attacker)
+function GuardInterception.is_eligible_attacker(attacker)
     return type(attacker) == "table"
         and (attacker.is_boss == true or attacker.is_special_encounter == true)
+end
+
+-- Prefer a Guard user's own protection, then the nearest unused teammate.
+-- Use the exact same range and eligibility for preparation and hurt().
+function GuardInterception.find_guard(instance,target_session,used_guards)
+    local target = target_session and get_position(target_session.player)
+    if not target then return nil end
+    if is_guard_session(target_session) then return target_session,target,target end
+    local best,best_position,best_distance
+    for _,guard in pairs(instance.player_sessions or {}) do
+        if is_guard_session(guard) and not (used_guards and used_guards[guard.player.id]) then
+            local position=get_position(guard.player)
+            if position and math.floor(position.z)==math.floor(target.z) then
+                local dx=math.abs(math.floor(position.x)-math.floor(target.x))
+                local dy=math.abs(math.floor(position.y)-math.floor(target.y))
+                local distance=math.max(dx,dy)
+                if distance<=GUARD_RANGE_TILES and (not best or distance<best_distance
+                    or (distance==best_distance and tostring(guard.player.id)<tostring(best.player.id))) then
+                    best,best_position,best_distance=guard,position,distance
+                end
+            end
+        end
+    end
+    return best,best_position,target
 end
 
 local function face_attacker(guard_player, guard_position, attacker)
@@ -57,7 +74,7 @@ local function face_attacker(guard_player, guard_position, attacker)
     end
 end
 
-local function animate_interception(instance, guard_session, protected_session, attacker, impact_delay)
+local function animate_interception(instance, guard_session, protected_session, attacker, impact_delay, barrier)
     local guard_player = guard_session.player
     local protected_player = protected_session.player
     local guard_start = get_position(guard_player)
@@ -137,6 +154,9 @@ local function animate_interception(instance, guard_session, protected_session, 
         return false
     end
 
+    -- Spawn occurred before the player's movement was queued. Mirror all
+    -- approach, hold, recoil and return keyframes on the same barrier bot.
+    GuardEffect.follow(barrier,keyframes)
     face_attacker(guard_player, protected_position, attacker)
     return true
 end
@@ -153,32 +173,28 @@ local function build_attack_records(event)
         local damage_session = target_session
         local redirected = false
 
-        if target_position and is_eligible_attacker(attacker) then
-            for _, guard_session in pairs(instance.player_sessions or {}) do
-                if guard_session ~= target_session and is_guard_session(guard_session) then
-                    local guard_position = get_position(guard_session.player)
-                    if guard_position and math.floor(guard_position.z) == math.floor(target_position.z) then
-                        local dist_x = math.abs(math.floor(guard_position.x) - math.floor(target_position.x))
-                        local dist_y = math.abs(math.floor(guard_position.y) - math.floor(target_position.y))
-                        if math.max(dist_x, dist_y) <= GUARD_RANGE_TILES
-                            and not used_guards[guard_session.player.id] then
-                            local moved = animate_interception(
-                                instance, guard_session, target_session, attacker, event.impact_delay
-                            )
-                            if moved then
-                                damage_session = guard_session
-                                redirected = true
-                                used_guards[guard_session.player.id] = true
-                                ezbus:emit("liberation_guard_interception_started", {
-                                    instance_area_id = instance.area_id,
-                                    attacker_id = attacker.id,
-                                    guard_player_id = guard_session.player.id,
-                                    protected_player_id = target_player.id,
-                                    impact_delay = event.impact_delay,
-                                })
-                            end
-                            break
-                        end
+        if target_position and GuardInterception.is_eligible_attacker(attacker) then
+            local guard_session,guard_position = GuardInterception.find_guard(instance,target_session,used_guards)
+            if guard_session and guard_position then
+                local duration=math.max(APPROACH_DURATION,tonumber(event.impact_delay) or .5)
+                    + PUSHBACK_DURATION + RETURN_DURATION
+                -- Even a direct hit on a Guard user creates the barrier at
+                -- that user's origin before the attack lands. No movement
+                -- is queued for self-protection.
+                local barrier=GuardEffect.start(instance,guard_session.player.id,guard_position,duration)
+                if guard_session~=target_session then
+                    local moved=animate_interception(instance,guard_session,target_session,attacker,event.impact_delay,barrier)
+                    if moved then
+                        damage_session=guard_session
+                        redirected=true
+                        used_guards[guard_session.player.id]=true
+                        ezbus:emit("liberation_guard_interception_started", {
+                            instance_area_id=instance.area_id,
+                            attacker_id=attacker.id,
+                            guard_player_id=guard_session.player.id,
+                            protected_player_id=target_player.id,
+                            impact_delay=event.impact_delay,
+                        })
                     end
                 end
             end
@@ -220,7 +236,11 @@ function GuardInterception.prepare_attack(instance, attacker, target_sessions, i
 end
 
 function GuardInterception.apply_damage(records, amount, attacker)
-    local damaged = {}
+    local damaged,preferred = {},{}
+    for _,record in ipairs(records or {}) do
+        local session=record.damage_session
+        if session and record.redirected then preferred[session.player.id]=record end
+    end
     for _, record in ipairs(records or {}) do
         local session = record.damage_session
         if session and not damaged[session.player.id] then
@@ -234,7 +254,8 @@ function GuardInterception.apply_damage(records, amount, attacker)
             local multiplier = attacker and tonumber(attacker.ow_damage_multiplier) or 1
             if multiplier <= 0 or multiplier ~= multiplier or multiplier == math.huge then multiplier = 1 end
             local damage = math.max(0, math.floor((tonumber(amount) or 0) * multiplier + 0.5))
-            session:hurt(damage, attacker)
+            local impact_record=preferred[session.player.id] or record
+            session:hurt(damage, attacker, impact_record.visual_position)
         end
     end
 end

@@ -5,6 +5,7 @@
 -- during tile movement.
 
 local NetGames = require("scripts/net-games/main")
+local GuardEffect = require("scripts/ezlibs-custom/nebulous-liberations/liberations/guard_effect")
 
 local HPIndicators = {}
 
@@ -29,6 +30,11 @@ end
 local DIGIT_WIDTH = 6
 local DIGIT_HEIGHT = 10
 local ACTOR_Z_LIFT = 3
+-- The damage line is 12 screen pixels above the 10px HP digits, with
+-- a further +1 world Z layer (projection compensated).
+local DAMAGE_VERTICAL_OFFSET = DIGIT_HEIGHT + 12
+local DAMAGE_Z_LIFT = ACTOR_Z_LIFT + 1
+local DAMAGE_SECONDS = .8
 local instances_by_area = {}
 local instances_by_enemy = setmetatable({}, { __mode = "k" })
 local instances_by_player = {}
@@ -89,16 +95,17 @@ local function get_digit_layout(hp, index, digit_count)
     return hp_text:sub(index, index), horizontal_offset
 end
 
-local function get_digit_position(target, index, digit_count)
+local function get_digit_position(target, index, digit_count, vertical_offset, z_lift)
     local x, y, z = get_target_position(target)
     local _, horizontal_offset = get_digit_layout(target.hp, index, digit_count)
     -- Snap the common vertical anchor only once for the whole HP value.
     -- Rounding each digit's combined X/Y offset independently changes x+y,
     -- which shifts its projected screen Y and produces uneven baselines.
-    local base_x, base_y = map_offset(0, DIGIT_HEIGHT, ACTOR_Z_LIFT)
+    z_lift = z_lift or ACTOR_Z_LIFT
+    local base_x, base_y = map_offset(0, vertical_offset or DIGIT_HEIGHT, z_lift)
     base_x, base_y = fix_offsets(base_x, base_y)
     local digit_x, digit_y = map_offset(horizontal_offset, 0, 0)
-    return x + base_x + digit_x, y + base_y + digit_y, z + ACTOR_Z_LIFT
+    return x + base_x + digit_x, y + base_y + digit_y, z + z_lift
 end
 
 local function remove_viewer_digits(viewer_id, target)
@@ -242,7 +249,7 @@ function HPIndicators.register(instance)
         HPIndicators.destroy(instance)
     end
 
-    local state = { instance = instance, viewers = {}, targets = {} }
+    local state = { instance = instance, viewers = {}, targets = {}, damage = {} }
     instance.hp_indicator_state = state
     instances_by_area[instance.area_id] = instance
 
@@ -337,6 +344,60 @@ function HPIndicators.update_enemy_hp(instance, enemy)
     render_target(state, target)
 end
 
+local function clear_damage(state,key,expected)
+    local entry=state.damage and state.damage[key]
+    if not entry or (expected and entry~=expected) then return end
+    state.damage[key]=nil
+    for _,id in ipairs(entry.bots) do pcall(Net.remove_bot,id,false) end
+end
+
+-- Shared area-visible, temporary damage value. Unlike private current-HP
+-- digits, the affected player also sees their own damage. Snapshot the
+-- impact location (intercepts may already be returning to their origin).
+function HPIndicators.show_damage(instance,target_type,target_id,amount,position)
+    local state=instance and instance.hp_indicator_state
+    if not state or instance.disposed or instance.versus_result then return false end
+    amount=tonumber(amount)
+    if not amount or amount~=amount or amount==math.huge or amount<0 then return false end
+    local key=target_key(target_type,target_id)
+    local target=state.targets[key]
+    position=position or (target and target.position)
+    if not position then return false end
+    local x,y,z=tonumber(position.x),tonumber(position.y),tonumber(position.z)
+    if not x or not y or not z or x~=x or y~=y or z~=z
+        or math.abs(x)==math.huge or math.abs(y)==math.huge or math.abs(z)==math.huge then return false end
+    -- Keep one active number per target: a new hit replaces an older one.
+    -- The previous timer only removes its own entry, never the new number.
+    state.damage=state.damage or {}
+    clear_damage(state,key)
+    local entry={bots={},hp=math.floor(amount),position={x=x,y=y,z=z}}
+    state.damage[key]=entry
+    local text=tostring(entry.hp)
+    for i=1,#text do
+        local asset=DIGIT_ASSETS[text:sub(i,i)]
+        if not asset then clear_damage(state,key,entry);return false end
+        local dx,dy,dz=get_digit_position(entry,i,#text,DAMAGE_VERTICAL_OFFSET,DAMAGE_Z_LIFT)
+        local ok,id=pcall(Net.create_bot,{
+            area_id=instance.area_id,texture_path=asset.texture,animation_path=asset.animation,
+            animation=asset.state,warp_in=false,solid=false,x=dx,y=dy,z=dz,
+        })
+        if not ok or not id then
+            clear_damage(state,key,entry)
+            return false
+        end
+        entry.bots[#entry.bots+1]=id
+        local animated,result=pcall(Net.animate_bot,id,asset.state,true)
+        if not animated or result==false then
+            clear_damage(state,key,entry)
+            return false
+        end
+    end
+    Async.sleep(DAMAGE_SECONDS).and_then(function()
+        if instance.hp_indicator_state==state then clear_damage(state,key,entry) end
+    end)
+    return true
+end
+
 function HPIndicators.hide_enemy(instance, enemy)
     local state = instance and instance.hp_indicator_state
     local target = state and enemy and state.targets[target_key("enemy", enemy.id)]
@@ -382,6 +443,7 @@ function HPIndicators.remove_enemy(instance, enemy)
     local state = instance and instance.hp_indicator_state
     if not state or not enemy then return end
     local key = target_key("enemy", enemy.id)
+    clear_damage(state,key)
     local target = state.targets[key]
     if not target then return end
     for viewer_id in pairs(state.viewers) do
@@ -392,9 +454,11 @@ function HPIndicators.remove_enemy(instance, enemy)
 end
 
 function HPIndicators.remove_player(instance, player_id)
+    if instance then GuardEffect.remove_player(instance,player_id) end
     local state = instance and instance.hp_indicator_state
     if not state then return end
     local key = target_key("player", player_id)
+    clear_damage(state,key)
     local target = state.targets[key]
     if target then
         for viewer_id in pairs(state.viewers) do
@@ -415,8 +479,10 @@ function HPIndicators.remove_player(instance, player_id)
 end
 
 function HPIndicators.destroy(instance)
+    GuardEffect.destroy(instance)
     local state = instance and instance.hp_indicator_state
     if not state then return end
+    for key in pairs(state.damage or {}) do clear_damage(state,key) end
     for _, target in pairs(state.targets) do
         if target.type == "player" then
             for viewer_id in pairs(state.viewers) do
@@ -465,6 +531,11 @@ end)
 Net:on("player_area_transfer", function(event)
     local instance = instances_by_player[event.player_id]
     local state = instance and instance.hp_indicator_state
+    if state and Net.get_player_area(event.player_id)~=instance.area_id then
+        clear_damage(state,target_key("player",event.player_id))
+        GuardEffect.remove_player(instance,event.player_id)
+        return
+    end
     local target = state and state.targets[target_key("player", event.player_id)]
     if not target then return end
 

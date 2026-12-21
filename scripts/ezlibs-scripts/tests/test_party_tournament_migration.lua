@@ -80,6 +80,37 @@ interact("A","register"); assert(not P.get(previous.id) and not P.get_for_player
 local lib=assert(P.create("C",{activity="nebulous-liberations",mission_area_id="mission_a"}))
 interact("B","register"); interact("C","next"); assert(not P.get(lib.id))
 assert(lobby().host_id=="A" and #lobby().player_ids==2 and #lobby().spectator_ids==1)
+-- Board action routes to the same shared UI and exact waiting reservation.
+-- Only that UI is mocked here; real rendering/confirmation is covered by
+-- test_slice_fit.lua. The board must not open native textboxes.
+local PartyMenu=require("scripts/ezlibs-scripts/ezparty-menu")
+local original_kick_menu=PartyMenu.kick_menu
+local kick_target="B"
+PartyMenu.kick_menu=function(pid,opts)
+    assert(pid=="A" and opts.kind=="lobby" and opts.id==lobby().id and opts.valid())
+    assert(L.kick(opts.id,pid,kick_target,{member_token=lobby().member_tokens[kick_target]}))
+    return {player_id=kick_target}
+end
+check_rows=function(pid,rows)
+    if rows.title:match("Tournament lobby") then
+        local first=assert(find(rows,"member:A"))
+        assert(first.text=="A" and first.tint.g==112 and first.roster_columns==2)
+        if pid=="A" then assert(find(rows,"kick_member"))
+        else assert(not find(rows,"kick_member")) end
+    end
+end
+interact("B","cancel")
+interact("C","cancel")
+interact("A","kick_member","cancel")
+assert(not L.get_for_player("B") and #lobby().player_ids==1)
+interact("B","register","cancel")
+kick_target="C"
+interact("A","kick_member","cancel")
+assert(not L.get_for_player("C") and #lobby().spectator_ids==0)
+interact("C","next","cancel")
+PartyMenu.kick_menu=original_kick_menu
+check_rows=nil
+print("PASS: hosted tournament kick action, role colors, participant and spectator release")
 assert(not set("B","best_of",5)); assert(not set("C","best_of",5))
 assert(not set("A","best_of",4)); assert(not set("A","best_of",0)); assert(not set("A","best_of",2.5))
 assert(not set("A","winner_money_reward",1000000))

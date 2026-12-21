@@ -280,10 +280,19 @@ function P.leave(pid)
     if not p then return false,"Not in a party." end
     return remove_member(p,pid,"left")
 end
-function P.kick(leader,target)
+-- Internal transactional removal for an explicitly linked waiting lobby.
+-- The caller publishes the notification only after both indexes are updated.
+function P._detach_for_kick(leader,target,expected_party_id)
     local p=parties[by_player[leader]]
-    if not p or p.leader_id~=leader or leader==target then return false,"Invalid kick." end
-    return remove_member(p,target,"kicked")
+    if not p or p.leader_id~=leader or leader==target
+        or (expected_party_id and p.id~=expected_party_id) then return nil,"Invalid kick." end
+    return detach_member(p,target,"kicked")
+end
+function P.kick(leader,target)
+    local notify,err=P._detach_for_kick(leader,target)
+    if not notify then return false,err end
+    notify()
+    return true
 end
 function P.set_leader(leader,target)
     local p=parties[by_player[leader]]

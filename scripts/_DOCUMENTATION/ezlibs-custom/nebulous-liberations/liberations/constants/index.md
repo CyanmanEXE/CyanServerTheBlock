@@ -10,6 +10,7 @@
 
 `PreloadAssets` contains mission-specific effect, tile, order-point meter and HP digit resources. Shared MenuAPI header/body, track, thumb and profile sprites are supplied by MenuAPI/Displayer when a menu is rendered. The former Liberation-specific options UI is not a mission preload dependency.
 
+
 ## Source-declared functions
 
 | Line | Signature |
@@ -24,4 +25,4 @@ No literal Net event subscriptions detected.
 
 No direct Net API references detected.
 
-> Static source scan: 195 lines, SHA-256 prefix `e9ca3acceeab18ac`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 197 lines, SHA-256 prefix `c6014813b519b3eb`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

@@ -13,8 +13,9 @@ To open the NPC picker, call `select` from the settings action with `opts.parent
 | Line | Signature |
 |---:|---|
 | 6 | `signature(rows)` |
-| 32 | `M.select(pid,build,valid,on_action,opts)` |
-| 40 | `finish(v)` |
+| 13 | `color(cell)` |
+| 40 | `M.select(pid,build,valid,on_action,opts)` |
+| 48 | `finish(v)` |
 
 ## 🔗 Dependencies and runtime integration
 
@@ -24,4 +25,4 @@ Net event subscriptions: `tick`
 
 Net API references: `on`
 
-> Static source scan: 99 lines, SHA-256 prefix `1090c6d2b0d48719`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 107 lines, SHA-256 prefix `dd9f43d62cfb3273`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
