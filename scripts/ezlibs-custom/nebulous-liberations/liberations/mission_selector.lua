@@ -11,6 +11,9 @@ local Direction = require("scripts/ezlibs-scripts/direction")
 local SharedLogger = require("scripts/logger/logger")
 local log = SharedLogger.register("nebulous-liberations"):register_subsystem("mission-selector")
 
+local PartyMenu = require("scripts/ezlibs-scripts/ezparty-menu")
+local Lobby = require("scripts/activityAPI/lobby")
+local ACTIVITY = "nebulous-liberations"
 local Selector = {}
 local EVENT_NAME = "Liberation Mission Selector"
 local MENU_TITLE = "Liberations"
@@ -20,6 +23,7 @@ local MUG_ROOT = "/server/assets/ezlibs-assets/eznpcs/mug/"
 local MENU_LAYOUT = {
     slice_scale = 1.5,
     row_scale = 1.5,
+    fixed_width = 180,
 }
 
 local function mission_profile()
@@ -187,44 +191,88 @@ function Selector.register(plugin)
         action = function(npc, player_id, dialogue, relay_object)
             return async(function()
                 local area_id = Net.get_player_area(player_id)
-                local missions = Selector.available_missions()
-                local rows, by_id = {}, {}
-                for _, mission in ipairs(missions) do
-                    local row_id = "mission:" .. mission.id
-                    rows[#rows + 1] = {id = row_id, text = mission.label}
-                    by_id[row_id] = mission
+                local function valid()
+                    return Net.is_player(player_id) and Net.get_player_area(player_id)==area_id
+                        and Lobby.is_available(player_id,{area_id=area_id,switch_activity=ACTIVITY})
                 end
-                if #missions == 0 then
-                    rows[1] = {id = "empty", text = "No missions available", enabled = false}
+                local function current_party()
+                    return Lobby.get_compatible_party(player_id,ACTIVITY)
                 end
-
-                log:info_data("Golden Prog mission selector opened", {
-                    player_id = player_id,
-                    area_id = area_id,
-                    mission_count = #missions,
-                })
-
-                -- MenuAPI resolves the selected row ID only after teardown.
-                -- A single profile body holds the mugshot and selectable rows.
-                local choice = await(MenuAPI.select(player_id, {
-                    type = "profile_list",
-                    profile_layout = "inline",
-                    anchor = "center",
-                    title = MENU_TITLE,
-                    visible_rows = 5,
-                    scrollbar = true,
-                    counter = true,
-                    auto_cancel = true,
-                    layout = MENU_LAYOUT,
-                    rows = rows,
-                    profile = mission_profile(),
-                }))
-                local mission = by_id[choice]
-                if not mission then return end
-                if not Net.is_player(player_id)
-                    or Net.get_player_area(player_id) ~= area_id then
-                    return
+                local function manage_parties()
+                    -- Same live, scoped recruitment service as the 3x3 tile
+                    -- around this NPC. No second membership/lobby registry.
+                    local Recruit=require("scripts/ezlibs-scripts/ezparty-interactions")
+                    local promise=Recruit.browse(player_id,{
+                        activity=ACTIVITY,selector=true,npc_dialogue=true,
+                        max_members=Constants.TeamLimits.Total,
+                    })
+                    if promise then await(promise) end
                 end
+                local function party_rows()
+                    local party=current_party()
+                    local out=PartyMenu.roster_rows(party,player_id)
+                    local host=party and party.leader_id==player_id
+                    out.title=party and ("Your party "..#party.members.."/"..party.max_members
+                        ..(host and " - Host" or " - Member")) or "Liberations - Solo"
+                    if party and party.mission_area_id then
+                        out[#out+1]={id="mission_scope",text="Mission: "..party.mission_area_id,selectable=false}
+                    end
+                    out[#out+1]={id="missions",text=(party and not host) and "Host selects mission" or "Select mission",
+                        enabled=not party or host}
+                    out[#out+1]={id="parties",text="Browse / manage parties"}
+                    return out
+                end
+                local function select_mission(party,solo)
+                    local rows,by_id={},{}
+                    for _,entry in ipairs(Selector.available_missions()) do
+                        if not party or not party.mission_area_id or party.mission_area_id==entry.id then
+                            local id="mission:"..entry.id
+                            rows[#rows+1]={id=id,text=entry.label};by_id[id]=entry
+                        end
+                    end
+                    if #rows==0 then rows[1]={id="empty",text="No missions available",enabled=false} end
+                    if solo then rows[#rows+1]={id="parties",text="Browse / manage parties"} end
+                    local choice=await(MenuAPI.select(player_id,{
+                        type="profile_list",profile_layout="inline",anchor="center",
+                        title=solo and "Liberations - Solo" or MENU_TITLE,
+                        visible_rows=5,scrollbar=true,counter=true,auto_cancel=true,layout=MENU_LAYOUT,
+                        rows=rows,profile=mission_profile(),vertical_navigation_priority=true,replace_changed_glyphs=true,
+                    }))
+                    return choice,by_id[choice]
+                end
+                local mission
+                while valid() do
+                    local party=current_party()
+                    local action
+                    if party then
+                        action=await(PartyMenu.overview(player_id,party_rows,valid))
+                        if not valid() or not action then return end
+                    end
+                    if action=="parties" then
+                        manage_parties()
+                    elseif not party or action=="missions" then
+                        -- Re-read just before opening. Never turn a stale
+                        -- host selection into a launch for another roster.
+                        local selected_party=current_party()
+                        if selected_party and selected_party.leader_id~=player_id then
+                            -- Return to the live overview for the new role.
+                        else
+                            local choice,entry=select_mission(selected_party,not selected_party)
+                            if not valid() then return end
+                            if choice=="parties" then manage_parties()
+                            elseif entry then
+                                local actual=current_party()
+                                if (not selected_party and not actual)
+                                    or (selected_party and actual and actual.id==selected_party.id
+                                        and actual.revision==selected_party.revision and actual.leader_id==player_id) then
+                                    mission=entry;break
+                                end
+                            elseif not selected_party then return end
+                            -- Back or membership change returns to the overview.
+                        end
+                    else return end
+                end
+                if not mission or not valid() then return end
 
                 log:info_data("Golden Prog mission selected", {
                     player_id = player_id,

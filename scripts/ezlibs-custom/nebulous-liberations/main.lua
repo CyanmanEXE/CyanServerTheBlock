@@ -4,7 +4,6 @@
 -- This module follows scripts/ezlibs-scripts/main.lua's plugin contract:
 -- it returns a table of handle_* functions and does not register its own Net
 -- event listeners. The ezlibs dispatcher passes event fields to these methods.
--- test
 
 math.randomseed(os.time())
 
@@ -398,7 +397,7 @@ function LibPlugin.choose_mode_for_player(player_id, liberation_id, return_desti
             and current and current.id==party.id and current.revision==party.revision
     end
     local Menu=require("scripts/net-games/menuAPI/main")
-    Menu.select(player_id,{type="option_menu",title="Liberation Mode",rows={
+    Menu.select(player_id,{type="option_menu",title="Liberation Mode",vertical_navigation_priority=true,replace_changed_glyphs=true,rows={
         {id="normal",text="Players vs NPCs",enabled=#party.members<=LIBERATION_LIMIT},
         {id="versus",text="Players vs Player",enabled=liberation_id~="DEBUGLIB" and #party.members<=VERSUS_LIMIT},
     }}).and_then(function(mode)
@@ -409,7 +408,7 @@ function LibPlugin.choose_mode_for_player(player_id, liberation_id, return_desti
         local function pick_hp(title,done)
             local choices={{id="default",text="Map / default HP"}}
             for hp=100,3000,100 do choices[#choices+1]={id=tostring(hp),text=tostring(hp).." HP"} end
-            Menu.select(player_id,{type="option_menu",title=title,visible_rows=4,rows=choices}).and_then(function(value)
+            Menu.select(player_id,{type="option_menu",title=title,visible_rows=4,vertical_navigation_priority=true,replace_changed_glyphs=true,rows=choices}).and_then(function(value)
                 if value and valid() then done(tonumber(value)) end
             end)
         end
@@ -445,6 +444,8 @@ local function detect_door_interaction(area_id, player_id, object_id, button)
     local mission_area = area_gates[object_id]
     local player = players[player_id]
     if mission_area ~= nil and player then
+        if not EzLobby.is_available(player_id,{area_id=area_id,check_widget=true,switch_activity="nebulous-liberations"})
+            or (player.textbox_promise_resolvers and #player.textbox_promise_resolvers>0) then return end
         log:debug_data("Gate interaction", {
             waiting_area_id = area_id,
             object_id = object_id,

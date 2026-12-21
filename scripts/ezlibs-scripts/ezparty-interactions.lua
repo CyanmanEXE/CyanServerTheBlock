@@ -219,12 +219,14 @@ function I.list_visible(player_id, region_id, filter, opts)
     local candidates,seen={},{}
     if not area or (region_id and not region_contains(area,region_id,player_id)) then return candidates end
     local s=scope(area,region_id,opts)
+    local own=Party.get_for_player(player_id)
     local function add(p,invite)
         if not matches(p,s) or seen[p.id] or not p.leader_id or (not s.selector and area_of(p.leader_id)~=area and not Party.same_party(player_id,p.leader_id))
             or (not s.selector and region_id and not region_contains(area,region_id,p.leader_id) and not Party.same_party(player_id,p.leader_id))
             or (filter and not filter(p)) then return end
         seen[p.id]=true
-        candidates[#candidates+1]={party=p,invite=invite,joinable=can_enter(player_id,area,s) and #p.members<p.max_members and party_available(p,area)}
+        candidates[#candidates+1]={party=p,invite=invite,is_own=own~=nil and own.id==p.id,
+            joinable=can_enter(player_id,area,s) and #p.members<p.max_members and party_available(p,area)}
     end
     for _,invite in ipairs(Party.list_invites()) do
         if invite.to==player_id and invite_in_scope(invite,area,player_id,region_id) then
@@ -232,10 +234,12 @@ function I.list_visible(player_id, region_id, filter, opts)
             if p and p.leader_id==invite.from then add(p,invite) end
         end
     end
-    local own=Party.get_for_player(player_id)
     if own then add(own) end
     for _,p in ipairs(Party.list('public')) do add(p) end
-    table.sort(candidates,function(a,b) return a.party.id<b.party.id end)
+    table.sort(candidates,function(a,b)
+        if a.is_own~=b.is_own then return a.is_own end
+        return a.party.id<b.party.id
+    end)
     return candidates
 end
 local function browse(ctx)

@@ -23,6 +23,9 @@ See [mission admission](../../main/index.md) and [Versus guide](../../VERSUS_LIB
 | 71 | `refresh(d,current)` |
 | 77 | `apply(d,pid,choice)` |
 | 119 | `T.open(lobby,on_ready)` |
+| 141 | `on_select(row)` |
+| 145 | `on_cancel()` |
+| 146 | `on_close(reason)` |
 
 ## 🔗 Dependencies and runtime integration
 
@@ -32,4 +35,4 @@ No literal Net event subscriptions detected.
 
 Net API references: `get_player_name`
 
-> Static source scan: 188 lines, SHA-256 prefix `d3d796fde4f3132d`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 189 lines, SHA-256 prefix `1b89bf4d484a01a4`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

@@ -302,14 +302,64 @@ assert(math.abs(yy-(center_start+(center_height-26)*2/11))<=0.500001)
 list_rows[2].enabled=nil
 MenuAPI.set_rows(player_id,{{id='1',text='Short'}},true); tick()
 assert(not sprites[thumb] and scroll.scroll_geometry.w<g.w)
-assert(scroll.scroll_panels.track and panels[scroll.scroll_panels.track])
-local short_track=panels[scroll.scroll_panels.track]
-local short_body=panels[scroll.scroll_panels.body]
-assert(short_track.y+short_track.h==short_body.y+short_body.h,'resized track lost bottom alignment')
-local short_header=panels[scroll.scroll_panels.header]
-assert(short_track.y==short_header.y and short_track.h==short_header.h+short_body.h,'resized track lost full-height alignment')
+assert(not scroll.scroll_panels.track)
+assert(scroll.plain_panels and not scroll.scrollable)
+assert(panels[scroll.scroll_panels.header].style.texture:match('/options%-header.png$'))
+assert(scroll.scroll_geometry.w==scroll.scroll_geometry.total_w)
 MenuAPI.set_rows(player_id,list_rows,true); tick(); assert(sprites[thumb])
 MenuAPI.close(player_id); empty()
+-- Width parity includes the actual track extension (not just the body).
+do
+local function repeated(count)
+    local rows={}
+    for i=1,count do rows[i]={id=tostring(i),text='Same option'} end
+    return rows
+end
+local function outer(menu)
+    local g=menu.scroll_geometry
+    local right=menu.scrollable and g.track_x+g.track_w or g.x+g.w
+    assert(math.abs(right-g.x-g.total_w)<0.00001)
+    return right-g.x
+end
+for _,kind in ipairs({'scroll_list','compact_menu','option_menu','settings_menu','profile_list'}) do
+    for _,scale in ipairs({1.5,2}) do
+        local spec={type=kind,title='Same width',counter=false,anchor='center',visible_rows=3,
+            rows=repeated(3),layout={slice_scale=scale,fixed_width=kind~='profile_list' and 130 or nil}}
+        if kind=='profile_list' then spec.profile_layout='inline';spec.profile={mug_texture='mug'} end
+        local menu=assert(MenuAPI.open(player_id,spec))
+        assert(menu.plain_panels and not menu.scroll_panels.track and not sprites[menu.prefix..'_scroll'])
+        local width,x,content=outer(menu),menu.scroll_geometry.x,menu.scroll_render_layout._panel_width
+        if spec.layout.fixed_width then assert(width==130) end
+        MenuAPI.set_rows(player_id,repeated(4),true);tick()
+        assert(menu.scrollable and menu.scroll_panels.track and sprites[menu.prefix..'_scroll'])
+        assert(outer(menu)==width and menu.scroll_geometry.x==x and menu.scroll_render_layout._panel_width==content)
+        local track_id=menu.scroll_panels.track
+        MenuAPI.set_rows(player_id,repeated(3),true);tick()
+        assert(not menu.scrollable and not menu.scroll_panels.track and not panels[track_id]
+            and not sprites[menu.prefix..'_scroll'] and outer(menu)==width and menu.scroll_geometry.x==x)
+        MenuAPI.close(player_id);empty()
+        spec.scrollbar=false;spec.rows=repeated(4)
+        menu=assert(MenuAPI.open(player_id,spec))
+        assert(outer(menu)==width and menu.scroll_geometry.x==x and not menu.scrollable)
+        assert(not menu.scroll_panels.track and not sprites[menu.prefix..'_scroll'])
+        MenuAPI.close(player_id);empty()
+    end
+end
+-- A requested row limit cannot override the actual screen-height capacity.
+local tall=assert(MenuAPI.open(player_id,{type='option_menu',visible_rows=20,rows=repeated(5),
+    layout={fixed_width=130,row_advance=40}}))
+assert(tall.scroll_render_layout.visible_rows<#tall.rows and tall.scrollable)
+MenuAPI.close(player_id);empty()
+-- Custom panel art must survive both states.
+local custom_art=assert(MenuAPI.open(player_id,{type='compact_menu',visible_rows=2,rows=repeated(3),
+    layout={header_texture='custom-header.png',header_animation='custom-header.animation',
+        body_texture='custom-body.png',body_animation='custom-body.animation'}}))
+assert(custom_art.scrollable and custom_art.scroll_geometry.layout.header_texture=='custom-header.png')
+MenuAPI.set_rows(player_id,repeated(2),true);tick()
+assert(not custom_art.scrollable and custom_art.scroll_geometry.layout.header_texture=='custom-header.png')
+MenuAPI.close(player_id);empty()
+print('PASS: overflow-only tracks, matching outer widths and anchors at both scales, live swaps, actual screen limits, custom assets and explicit opt-out')
+end
 local profile=assert(MenuAPI.open(player_id,{type='profile_list',title='Profile',rows=list_rows,profile={title='Details'}}))
 assert(profile.scroll_geometry.track_x+profile.scroll_geometry.track_w<profile.layout.profile_x)
 local pt,pb=panels[profile.scroll_panels.track],panels[profile.scroll_panels.body]
@@ -758,13 +808,13 @@ MenuAPI.set_title(player_id,'Actual track'); tick()
 assert(assert_track_geometry(actual_scroll)==tall_center,'center did not restore after title change')
 assert(previous_track_erase==0,'track weights caused sprite erasure during resize')
 MenuAPI.set_rows(player_id,{'One','Two'},true); tick()
-assert(assert_track_geometry(actual_scroll)<tall_center,'center did not shrink with menu')
-assert(sprites[actual_scroll.prefix..'_scroll'],'two options fitting still need thumb')
-tick(0.3); tick(); tick(); press('UI Down'); assert(actual_scroll.cursor==2); assert_track_geometry(actual_scroll)
-press('UI Up'); assert(actual_scroll.cursor==1); assert_track_geometry(actual_scroll)
+assert(not actual_scroll.scroll_panels.track and not sprites[actual_scroll.prefix..'_scroll'])
+assert(previous_track_erase==5,'removed track did not erase all five sprites')
+tick(0.3); tick(); tick(); press('UI Down'); assert(actual_scroll.cursor==2)
+press('UI Up'); assert(actual_scroll.cursor==1)
 MenuAPI.set_rows(player_id,list_rows,true); tick()
 assert(assert_track_geometry(actual_scroll)==tall_center,'center did not restore with menu')
-assert(previous_track_erase==0,'body resize erased track sprites')
+assert(previous_track_erase==5,'restoring the scrollbar erased unexpected sprites')
 Net.player_erase_sprite=original_erase
 MenuAPI.close(player_id); assert(next(live)==nil); empty()
 local fractional=assert(MenuAPI.open(player_id,{type='scroll_list',title='Scaled track',rows=list_rows,visible_rows=4,layout={slice_scale=1.5}}))
@@ -772,7 +822,8 @@ assert_track_geometry(fractional)
 tick(0.3); tick(); tick()
 for i=1,11 do press('UI Down'); assert_track_geometry(fractional) end
 assert(fractional.cursor==12)
-MenuAPI.set_rows(player_id,{'One'},true); tick(); assert_track_geometry(fractional)
+MenuAPI.set_rows(player_id,{'One'},true); tick()
+assert(not fractional.scroll_panels.track and not sprites[fractional.prefix..'_scroll'])
 MenuAPI.close(player_id); assert(next(live)==nil); empty()
 local short=assert(MenuAPI.open(player_id,{type='scroll_list',title='Short track',rows=list_rows,visible_rows=1,layout={slice_scale=3,scroll_scale=4.5}}))
 assert_track_geometry(short)
@@ -836,6 +887,21 @@ MenuAPI.set_profile(player_id,{title='No mugshot',lines={'Only one line'}}); tic
 assert(not sprites[card.prefix..'_profile_mug'] and not sprites[card.prefix..'_profile_scroll'])
 assert(not card.profile_panels_state.mug_backdrop and not card.profile_panels_state.scroll_panels.track)
 MenuAPI.close(player_id); assert(next(live)==nil); empty()
+do
+local detail=assert(MenuAPI.open(player_id,{type='profile_list',rows={'One'},profile={title='Text',
+    scrollbar=true,visible_lines=2,lines={'Same line','Same line','Same line'}}}))
+local dg=detail.profile_geometry
+assert(dg.track and detail.profile_panels_state.scroll_panels.track and sprites[detail.prefix..'_profile_scroll'])
+local dw,dx=dg.total_w,dg.x
+MenuAPI.set_profile(player_id,{title='Text',scrollbar=true,visible_lines=2,lines={'Same line','Same line'}});tick()
+dg=detail.profile_geometry
+assert(not dg.track and dg.w==dw and dg.x==dx and not detail.profile_panels_state.scroll_panels.track
+    and not sprites[detail.prefix..'_profile_scroll'])
+MenuAPI.set_profile(player_id,{title='Text',scrollbar=true,visible_lines=2,lines={'Same line','Same line','Same line'}});tick()
+dg=detail.profile_geometry
+assert(dg.track and dg.total_w==dw and dg.x==dx and detail.profile_panels_state.scroll_panels.track)
+MenuAPI.close(player_id);assert(next(live)==nil);empty()
+end
 local no_track=assert(MenuAPI.open(player_id,{type='profile_list',rows={'One'},profile={title='Text',visible_lines=1,lines={'First','Second','Third'}}}))
 assert(not no_track.profile_geometry.track and no_track.profile_geometry.max_offset==3)
 arm(); press('UI Right'); assert(no_track.profile_offset==2)
@@ -865,8 +931,8 @@ Selector.register({start_game_for_player=function(pid,area,dest)
 end})
 selector_event.action({},player_id)
 local selector=assert(MenuAPI.get_state(player_id),'selector failed to open')
-assert(selector.type==5 and selector.inline_profile and #selector.rows==7)
-assert(selector.rows[1].text=='Easy Liberation' and selector.rows[7]._auto_cancel)
+assert(selector.type==5 and selector.inline_profile and #selector.rows==8)
+assert(selector.rows[1].text=='Easy Liberation' and selector.rows[8]._auto_cancel)
 assert(not selector.profile_geometry and not selector.profile_panels_state,'unexpected separate detail panel')
 assert(not selector.profile.lines and not selector.text_slots.profile_title and not selector.text_slots.profile_line_1)
 local g=selector.scroll_geometry
@@ -896,7 +962,7 @@ assert_track_geometry(cancel); press('Confirm')
 assert(#launched==1); assert(next(live)==nil); empty()
 selector_event.action({},player_id); arm(); press('Cancel'); assert(#launched==1 and next(live)==nil); empty()
 mission_areas={'default'}; selector_event.action({},player_id)
-assert(MenuAPI.get_state(player_id).rows[1].enabled==false); arm(); press('Confirm')
+assert(MenuAPI.get_state(player_id).rows[1].enabled==false); arm(); press('Cancel')
 assert(#launched==1); assert(next(live)==nil); empty()
 -- Generic inline profile can be used without a scrollbar and resize a mugshot
 -- without leaving resources or opening a second panel.
@@ -955,6 +1021,115 @@ arm(); press('Cancel'); assert(promise.state=='fulfilled' and not MenuAPI.is_ope
 local p=Browser.select(player_id,candidates); arm(); press('Confirm'); emit('player_area_transfer',{player_id=player_id})
 assert(p.state=='fulfilled' and p.value[1]==nil and not MenuAPI.is_open(player_id)); empty()
 print('PASS: party mugshots, offset child, live action errors, confirmed mutation, transfer cleanup')
+
+-- Own party first, clearly marked, and real live roster rows never selectable.
+local owner_party={id='own',leader_id=player_id,activity='nebulous-liberations',max_members=9,members={}}
+owner_party.members[1]={player_id=player_id,online=true}
+for i=2,9 do owner_party.members[i]={player_id='Member'..i,online=true} end
+-- Every roster size uses the same two-column grid, including an empty
+-- right cell for odd counts. Preserve member order and passive entries.
+for count=1,9 do
+    local party={leader_id=player_id,members={}}
+    for i=1,count do party.members[i]=owner_party.members[i] end
+    local rows=Browser.roster_rows(party,player_id)
+    assert(#rows==math.ceil(count/2))
+    for i,row in ipairs(rows) do
+        assert(row.roster and row.roster_columns==2 and row.selectable==false)
+        assert(row.id=='member:'..party.members[2*i-1].player_id)
+        local expected=party.members[2*i]
+        if expected then
+            assert(row.second_cell and row.second_cell.id=='member:'..expected.player_id
+                and row.second_cell.selectable==false)
+        else
+            assert(row.second_cell==nil)
+        end
+    end
+end
+local live_candidates={candidates[1],{party=owner_party,is_own=true}}
+local live_promise=Browser.select(player_id,live_candidates,{
+    candidates=function()return live_candidates end,
+    options_for=function(id)
+        return {{id='leave',text='Leave party'},{id='private',text='Go private'}}
+    end,
+})
+local own_root=assert(MenuAPI.get_state(player_id))
+assert(own_root.rows[1].id=='own' and own_root.rows[1].text:find('Your party:',1,true)==1)
+assert(own_root.title=='Your party 9/9 - Host' and own_root.rows[1].tint and own_root.vertical_navigation_priority)
+arm(); press('Confirm')
+local roster_child=assert(MenuAPI.get_state(player_id))
+assert(roster_child~=own_root and roster_child.title=='Your party')
+assert(roster_child.rows[1].roster_columns==2 and roster_child.rows[1].second_cell and not roster_child.rows[1].selectable)
+assert(roster_child.rows[roster_child.cursor].id=='leave')
+assert(roster_child.scroll_render_layout.visible_rows>=#roster_child.rows)
+owner_party.members[9]=nil
+emit('tick',{delta_time=0.25});tick()
+assert(roster_child.rows[5].id=='leave','roster did not refresh while popup open')
+-- Keep the popup open across both directions of the old 4/5 breakpoint.
+local saved_members={}
+for i=1,8 do saved_members[i]=owner_party.members[i] end
+for i=8,5,-1 do owner_party.members[i]=nil end
+emit('tick',{delta_time=0.25});tick()
+assert(roster_child.rows[1].roster_columns==2 and roster_child.rows[2].second_cell
+    and roster_child.rows[3].id=='leave')
+owner_party.members[5]=saved_members[5]
+emit('tick',{delta_time=0.25});tick()
+assert(roster_child.rows[1].roster_columns==2 and roster_child.rows[3].roster_columns==2
+    and roster_child.rows[3].second_cell==nil and roster_child.rows[4].id=='leave')
+owner_party.members[5]=nil
+emit('tick',{delta_time=0.25});tick()
+assert(roster_child.rows[1].roster_columns==2 and roster_child.rows[3].id=='leave')
+assert(roster_child.rows[roster_child.cursor].id=='leave')
+for i=5,8 do owner_party.members[i]=saved_members[i] end
+emit('tick',{delta_time=0.25});tick()
+assert(roster_child.rows[5].id=='leave')
+print('PASS: fixed two-column rosters for 1-9 members, live 4/5 transitions and stable action selection')
+arm();press('Cancel')
+assert(MenuAPI.get_state(player_id)==own_root and own_root.title=='Your party 8/9 - Host' and own_root.rows[1].right=='8/9')
+arm();press('Cancel');assert(live_promise.state=='fulfilled');empty()
+
+-- Real roster overview. Revalidate role before A; no new controller or
+-- accidental action after a held button across this menu transition.
+local host=true
+local function overview_rows()
+    local rows=Browser.roster_rows(owner_party,player_id)
+    rows.title=host and 'Your party 8/9 - Host' or 'Your party 8/9 - Member'
+    rows[#rows+1]={id='missions',text='Select mission',enabled=host}
+    rows[#rows+1]={id='parties',text='Browse / manage parties'}
+    return rows
+end
+local overview=Browser.overview(player_id,overview_rows,function()return true end)
+local overview_state=assert(MenuAPI.get_state(player_id))
+assert(overview_state.rows[overview_state.cursor].id=='missions')
+host=false;emit('tick',{delta_time=0.25});tick()
+assert(overview_state.title:find('Member',1,true) and overview_state.rows[overview_state.cursor].id=='parties')
+arm();press('Confirm')
+assert(overview.state=='fulfilled' and overview.value[1]=='parties' and not MenuAPI.is_open(player_id));empty()
+print('PASS: own party precedence, live 9-slot two-column roster, role/selection refresh and child cleanup')
+
+-- Actual Gold Prog uses the overview for a real party, and blocks a guest
+-- from starting. B returns from the mission list to the overview.
+local RealParty=require('scripts/activityAPI/party')
+local prog_party=assert(RealParty.create(player_id,{activity='nebulous-liberations',max_members=9,visibility='public'}))
+assert(RealParty.join('prog_guest',prog_party.id))
+mission_areas={'LiberationEasyMode','default'}
+selector_event.action({},player_id)
+local prog=assert(MenuAPI.get_state(player_id))
+assert(prog.title=='Your party 2/9 - Host' and prog.rows[prog.cursor].id=='missions'
+    and prog.rows[1].roster_columns==2 and prog.rows[1].second_cell and prog.rows[2].id=='missions')
+arm();press('Confirm')
+assert(MenuAPI.get_state(player_id).type==5 and MenuAPI.get_state(player_id).title=='Liberations')
+arm();press('Cancel')
+assert(MenuAPI.get_state(player_id).title=='Your party 2/9 - Host')
+assert(RealParty.set_leader(player_id,'prog_guest'))
+emit('tick',{delta_time=0.25});tick()
+prog=assert(MenuAPI.get_state(player_id))
+assert(prog.title=='Your party 2/9 - Member' and prog.rows[prog.cursor].id=='parties')
+arm();press('Cancel');assert(not MenuAPI.is_open(player_id));empty()
+assert(RealParty.leave(player_id))
+assert(RealParty.disband('prog_guest'))
+print('PASS: live Gold Prog host/guest overview, mission list Back, leader migration and cleanup')
+
+
 
 -- FootBomb custom selectors share the same polling safeguards, even though
 -- their arrow/skin visuals are not rendered by MenuAPI.

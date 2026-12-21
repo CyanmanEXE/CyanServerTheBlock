@@ -165,7 +165,34 @@ See [FootBomb selection controls](../../ezlibs-custom/footbomb/README.md#-select
 
 The `layouts/slice_fit.lua` policy accepts `slice_fit_x`, `slice_fit_y`, `slice_fit_padding` and panel-specific `header_` / `body_` variants. Panel-specific settings take precedence over general settings and theme defaults. Built-in themes default to compact vertical header fit; disable with `header_slice_fit_y=false`. The underlying sliced sprite renderer uses opt-in `fit_x` / `fit_y`. Profile overrides are supported by the fit policy.
 
-Use `MenuAPI.set_rows(player_id, rows, true)` to refresh while retaining selection where possible. `row.highlight_tint` overrides selected enabled row tint. `hide_on_suspend=false` retains parent visuals behind a higher-z child. `layout.fixed_width`, `row_advance` and `fit_all_rows` support fixed-width adaptive lists. Tournament roster rows use `selectable=false`, `roster=true`, `roster_columns` and optional `second_cell`; the scrollbar-backed panel can retain its decorative track without drawing a thumb when all rows fit.
+Use `MenuAPI.set_rows(player_id, rows, true)` to refresh while retaining selection where possible. `row.highlight_tint` overrides selected enabled row tint. `hide_on_suspend=false` retains parent visuals behind a higher-z child. `layout.fixed_width`, `row_advance` and `fit_all_rows` support fixed-width adaptive lists. Party and tournament roster rows use `selectable=false`, `roster=true`, `roster_columns` and optional `second_cell`. Each cell can set its own `tint`; otherwise it inherits the menu row tint. 
+
+### Automatic scrollbar visibility and width
+
+Dynamic vertical menus use the plain header/body when every row fits in the measured viewport. Once the row count exceeds the **actual** visible row count (including Cancel, passive rows and screen-height clamping), MenuAPI switches to the scrollbar artwork and renders the track and thumb. The decision is repeated on live row updates; the next draw removes obsolete slices and thumb sprites without reopening the menu or resetting input ownership.
+
+- `scrollbar = true` (or omitted): automatically display the track and thumb only when needed.
+- `scrollbar = false`: keep the plain art even when rows overflow; scrolling input remains available.
+- `layout.fixed_width` is the **total visible menu width in virtual pixels**, excluding any separate profile or external mugshot. For example, `fixed_width = 180` means 180 with or without a track, subject to screen bounds and minimum usable width. The width budget includes the scrollbar extension in both states. Without a scrollbar the plain 9-slice fills that area. Auto-sized menus use the same width calculation in both states; changing text or width samples may still change their measured width.
+- Roster columns and regular row offsets retain their content-width budget. Menus opting into balanced cursor padding center that content when the track is hidden.
+- `fit_all_rows = true` tries to fit all rows without overlapping text; if they cannot fit, it falls back to the normal scrolling viewport.
+- Separate profile details retain their existing `profile.scrollbar` opt-in; their track is shown only when wrapped lines overflow. Profile maximum width includes the track extension.
+- Explicit custom header/body assets are preserved. A caller-supplied fixed background cannot be swapped automatically; an embedded track remains part of that image.
+
+```lua
+MenuAPI.open(player_id, {
+    type = "scroll_list",
+    title = "Available parties",
+    rows = party_rows,
+    visible_rows = 4,
+    scrollbar = true,
+    layout = { fixed_width = 180 },
+})
+```
+
+`MenuAPI.set_rows(player_id, updated_rows, true)` refreshes this layout in place. No separate menu implementation, new sprites or input cooldown is needed.
+
+For live lists use `replace_changed_glyphs=true` to replace changed glyphs rather than retaining obsolete sprite properties. For lists without adjustable horizontal values, `vertical_navigation_priority=true` gives vertical navigation priority over competing directional edges. Both flags are also available via `OptionMenu.select`'s config. They supplement the normal MenuAPI input settle/release guards; they do not change global guard durations. Gameplay handlers must separately reject reentry when a managed PlayerControl session or a pending gameplay capture owns the player.
 
 See [slice fit](layouts/slice_fit/index.md), [party browser](../../PARTY_MENU.md) and [tournament board](../../net-game-tourney/BOARD_MENU.md).
 

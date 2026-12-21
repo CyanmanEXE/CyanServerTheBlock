@@ -2,6 +2,10 @@
 
 [🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../ezlibs-scripts/ezparty-interactions.lua)
 
+## Party list ownership
+
+`I.list_visible(player_id, region_id, filter, opts)` marks each scoped candidate with `is_own` and orders the viewer's eligible party first. The existing activity, mission, region, visibility and invite checks still apply. The browser consumes this metadata rather than inferring membership from the cursor.
+
 ## Source-declared functions
 
 | Line | Signature |
@@ -38,28 +42,29 @@
 | 193 | `accept(ctx, invite)` |
 | 207 | `join(ctx, party_id)` |
 | 217 | `I.list_visible(player_id, region_id, filter, opts)` |
-| 222 | `add(p,invite)` |
-| 241 | `browse(ctx)` |
-| 242 | `candidates()` |
-| 243 | `current(id)` |
-| 249 | `options.valid()` |
-| 251 | `options.get_actions()` |
-| 258 | `options.options_for(id)` |
-| 272 | `options.apply(id,choice)` |
-| 309 | `I.browse(player_id,opts)` |
-| 310 | `I.prompt(player_id,opts)` |
-| 312 | `nearby_players(pid, actor)` |
-| 320 | `I.handle_actor_interaction(pid, actor, button)` |
-| 367 | `I.handle_tile_interaction(pid, x, y, z, button)` |
-| 374 | `I.register_board(area, object)` |
-| 380 | `I.handle_object_interaction(pid, object_id, button)` |
-| 397 | `I.register_trigger(area, object)` |
-| 407 | `I.register_party_area(area, object, opts)` |
-| 442 | `I.unregister_party_area(area, region_id)` |
-| 454 | `I.handle_player_transfer(pid)` |
-| 455 | `I.handle_player_disconnect(pid)` |
-| 456 | `I.on_tick(dt)` |
-| 469 | `I.register(npcs)` |
+| 223 | `add(p,invite)` |
+| 245 | `browse(ctx)` |
+| 246 | `candidates()` |
+| 247 | `current(id)` |
+| 253 | `options.valid()` |
+| 255 | `options.get_actions()` |
+| 262 | `options.options_for(id)` |
+| 276 | `options.apply(id,choice)` |
+| 313 | `I.browse(player_id,opts)` |
+| 314 | `I.prompt(player_id,opts)` |
+| 316 | `nearby_players(pid, actor)` |
+| 324 | `I.handle_actor_interaction(pid, actor, button)` |
+| 371 | `I.handle_tile_interaction(pid, x, y, z, button)` |
+| 378 | `I.register_board(area, object)` |
+| 384 | `I.handle_object_interaction(pid, object_id, button)` |
+| 401 | `I.register_trigger(area, object)` |
+| 411 | `I.register_party_area(area, object, opts)` |
+| 446 | `I.unregister_party_area(area, region_id)` |
+| 458 | `I.handle_player_transfer(pid)` |
+| 459 | `I.handle_player_disconnect(pid)` |
+| 460 | `I.on_tick(dt)` |
+| 473 | `I.register(npcs)` |
+| 486 | `action(npc, pid, dialogue)` |
 
 ## 🔗 Dependencies and runtime integration
 
@@ -69,4 +74,4 @@ No literal Net event subscriptions detected.
 
 No direct Net API references detected.
 
-> Static source scan: 494 lines, SHA-256 prefix `211cd24f6c921ed8`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 490 lines, SHA-256 prefix `0d275532a7c72816`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

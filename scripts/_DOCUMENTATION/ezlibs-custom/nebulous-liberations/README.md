@@ -14,7 +14,9 @@
 >
 > The implementation was reviewed statically. The host game's `Net`, `Async`, battle, map, asset, and transfer APIs are runtime-provided; this document does not claim that the module has been integration-tested in a live server.
 
-**New selector (November 11, 2026):** [🟡 Golden Prog mission selector — permanent Home Warp NPC, centered mugshot, 5-row scrolling menu](GOLDEN_PROG_MISSIONS.md). The selector offers only loaded maps that contain a valid `Liberation Config`/`Liberation Tileset` and a named `Spawn`, and uses the existing party-aware mission launcher.
+**Mission selector:** [🟡 Golden Prog mission selector and live party overview](GOLDEN_PROG_MISSIONS.md). Solo players see the centered profile mission list; party members see the live member roster and their Host/Member status. The host selects a mission and all players can browse/manage parties. The selector offers only loaded maps with a valid `Liberation Config`/`Liberation Tileset` and named `Spawn`, respects any mission-bound party and uses the existing party-aware launcher.
+
+**Menu ownership:** Mission, player action, team and boss piece menus use the shared MenuAPI guards. Tile/object interactions additionally reject managed UI ownership and pending liberation turn captures so that duplicate packets cannot restart a panel action. Native questions remain native.
 
 **Team invincibility:** the bonus loot grants each active liberator overworld
 damage protection for the current phase and protection during their next

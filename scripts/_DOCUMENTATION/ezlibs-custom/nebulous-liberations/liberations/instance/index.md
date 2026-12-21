@@ -18,6 +18,10 @@ DEBUGLIB TEST markers use the same candidate rules when they wake.
 
 `Mission:new` accepts optional `commander_player` and `versus_settings` after the shared instance argument. The normal `players` and `player_sessions` represent liberators only; `get_players()` includes both teams for transfer and cleanup. Human boss challenges use native PvP. Enemy-phase entry closes any boss spectator camera; the commander tick also manages guarded menu/spectator handoffs during both phases. See [Versus guide](../../VERSUS_LIBERATIONS.md).
 
+## Guarded panel interactions
+
+Tile and object interaction handlers reject input while a native textbox/widget is open, a managed PlayerControl session is active, or the named `liberation:turn` capture is still held. These checks precede acquisition of the turn capture, panel selection and prompt creation. A duplicate A interaction packet must not re-enter the panel flow, clear its selection or release another in-flight action's capture. Normal cancellation/completion releases its own capture; MenuAPI handles menu-level input ownership and settle/release guards.
+
 ## Source-declared functions
 
 | Line | Signature |
@@ -52,6 +56,7 @@ DEBUGLIB TEST markers use the same candidate rules when they wake.
 | 1279 | `take_enemy_turn(self)` |
 | 1346 | `heal_enemy(enemy)` |
 | 1543 | `Mission:new(base_area_id, new_area_id, players, max_order_points, shared_instance, commander_player, versus_settings)` |
+| 2043 | `can_place_initial_enemy(x, y, z)` |
 | 2153 | `refresh_debuglib_catalog_spawns(mission)` |
 | 2259 | `Mission:spawn_boss(boss_id, force, triggered)` |
 | 2370 | `Mission:spawn_bosses_for_cleared_dark_holes()` |
@@ -64,26 +69,26 @@ DEBUGLIB TEST markers use the same candidate rules when they wake.
 | 2578 | `finish_intro()` |
 | 2625 | `Mission:on_tick(elapsed)` |
 | 2697 | `Mission:handle_tile_interaction(player_id, x, y, z, button)` |
-| 2725 | `Mission:handle_object_interaction(player_id, object_id, button)` |
-| 2840 | `Mission:handle_actor_interaction(player_id,actor_id,button)` |
-| 2848 | `Mission:handle_player_avatar_change(player_id)` |
-| 2861 | `Mission:handle_player_transfer(player_id)` |
-| 2899 | `Mission:handle_player_disconnect(player_id)` |
-| 2954 | `Mission:get_players()` |
-| 2962 | `Mission:set_versus_result(result)` |
-| 2970 | `Mission:prepare_versus_cleanup()` |
-| 2987 | `Mission:get_spawn_position()` |
-| 2991 | `Mission:get_next_spawn_from_object(object_id)` |
-| 3003 | `Mission:get_panel_at(x, y, z)` |
-| 3018 | `Mission:remove_panel(panel)` |
-| 3047 | `Mission:get_enemy_at(x, y, z)` |
+| 2730 | `Mission:handle_object_interaction(player_id, object_id, button)` |
+| 2850 | `Mission:handle_actor_interaction(player_id,actor_id,button)` |
+| 2858 | `Mission:handle_player_avatar_change(player_id)` |
+| 2871 | `Mission:handle_player_transfer(player_id)` |
+| 2909 | `Mission:handle_player_disconnect(player_id)` |
+| 2964 | `Mission:get_players()` |
+| 2972 | `Mission:set_versus_result(result)` |
+| 2980 | `Mission:prepare_versus_cleanup()` |
+| 2997 | `Mission:get_spawn_position()` |
+| 3001 | `Mission:get_next_spawn_from_object(object_id)` |
+| 3013 | `Mission:get_panel_at(x, y, z)` |
+| 3028 | `Mission:remove_panel(panel)` |
+| 3057 | `Mission:get_enemy_at(x, y, z)` |
 
 ## 🔗 Dependencies and runtime integration
 
-Literal imports: `scripts/player-interface/main`, `scripts/ezlibs-custom/nebulous-liberations/liberations/free_camera`, `scripts/ezlibs-custom/nebulous-liberations/liberations/versus_battle`, `scripts/ezlibs-custom/nebulous-liberations/liberations/commander`, `scripts/logger/logger`, `scripts/libs/direction`, `scripts/ezlibs-custom/nebulous-liberations/liberations/player_session`, `scripts/ezlibs-custom/nebulous-liberations/liberations/enemy`, `scripts/ezlibs-custom/nebulous-liberations/liberations/enemy_helpers`, `scripts/ezlibs-custom/nebulous-liberations/liberations/panel_encounters`, `scripts/ezlibs-custom/nebulous-liberations/liberations/loot`, `scripts/ezlibs-custom/nebulous-liberations/liberations/preloader`, `scripts/ezlibs-custom/nebulous-liberations/liberations/constants`, `scripts/ezlibs-custom/nebulous-liberations/liberations/enemy_config`, `scripts/ezlibs-custom/nebulous-liberations/liberations/battle_scale`, `scripts/ezlibs-custom/nebulous-liberations/liberations/numbered_properties`, `scripts/ezlibs-custom/nebulous-liberations/liberations/enemy_templates`, `scripts/ezlibs-custom/nebulous-liberations/liberations/logger`, `scripts/ezlibs-custom/nebulous-liberations/liberations/panel_registry`, `scripts/ezlibs-custom/nebulous-liberations/liberations/camera_sequence`, `scripts/ezlibs-custom/nebulous-liberations/liberations/points_gauge`, `scripts/ezlibs-custom/nebulous-liberations/liberations/hp_indicators`, `scripts/libs/emotes`, `scripts/ezlibs-scripts/ezmemory`, `scripts/ezlibs-scripts/helpers`, `scripts/activityAPI/map`
+Literal imports: `scripts/player-interface/main`, `scripts/ezlibs-custom/nebulous-liberations/liberations/free_camera`, `scripts/ezlibs-custom/nebulous-liberations/liberations/versus_battle`, `scripts/ezlibs-custom/nebulous-liberations/liberations/commander`, `scripts/logger/logger`, `scripts/libs/direction`, `scripts/ezlibs-custom/nebulous-liberations/liberations/player_session`, `scripts/ezlibs-custom/nebulous-liberations/liberations/enemy`, `scripts/ezlibs-custom/nebulous-liberations/liberations/enemy_helpers`, `scripts/ezlibs-custom/nebulous-liberations/liberations/dark_hole_spawns`, `scripts/ezlibs-custom/nebulous-liberations/liberations/panel_encounters`, `scripts/ezlibs-custom/nebulous-liberations/liberations/loot`, `scripts/ezlibs-custom/nebulous-liberations/liberations/preloader`, `scripts/ezlibs-custom/nebulous-liberations/liberations/constants`, `scripts/ezlibs-custom/nebulous-liberations/liberations/enemy_config`, `scripts/ezlibs-custom/nebulous-liberations/liberations/battle_scale`, `scripts/ezlibs-custom/nebulous-liberations/liberations/numbered_properties`, `scripts/ezlibs-custom/nebulous-liberations/liberations/enemy_templates`, `scripts/ezlibs-custom/nebulous-liberations/liberations/logger`, `scripts/ezlibs-custom/nebulous-liberations/liberations/panel_registry`, `scripts/ezlibs-custom/nebulous-liberations/liberations/camera_sequence`, `scripts/ezlibs-custom/nebulous-liberations/liberations/points_gauge`, `scripts/ezlibs-custom/nebulous-liberations/liberations/hp_indicators`, `scripts/libs/emotes`, `scripts/ezlibs-scripts/ezmemory`, `scripts/ezlibs-scripts/helpers`, `scripts/activityAPI/map`
 
 No literal Net event subscriptions detected.
 
-Net API references: `clone_area`, `create_bot`, `create_object`, `exclude_object_for_player`, `get_area_custom_properties`, `get_area_custom_property`, `get_area_name`, `get_height`, `get_layer_count`, `get_object_by_id`, `get_object_by_name`, `get_player_area`, `get_player_position`, `get_tileset`, `include_object_for_player`, `is_player`, `is_player_in_widget`, `list_bots`, `list_objects`, `move_player_camera`, `remove_area`, `remove_bot`, `remove_object`, `set_background`, `set_bot_name`, `set_object_data`, `set_player_emote`, `set_song`, `slide_player_camera`, `unlock_player_camera`
+Net API references: `clone_area`, `create_bot`, `create_object`, `exclude_object_for_player`, `get_area_custom_properties`, `get_area_custom_property`, `get_area_name`, `get_height`, `get_layer_count`, `get_object_by_id`, `get_object_by_name`, `get_player_area`, `get_player_name`, `get_player_position`, `get_tileset`, `include_object_for_player`, `is_player`, `is_player_in_widget`, `list_bots`, `list_objects`, `move_player_camera`, `remove_area`, `remove_bot`, `remove_object`, `set_background`, `set_bot_name`, `set_object_data`, `set_player_emote`, `set_song`, `slide_player_camera`, `unlock_player_camera`
 
-> Static source scan: 2969 lines, SHA-256 prefix `20cdcaaac6190d8d`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 3068 lines, SHA-256 prefix `cbaf811544769e40`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

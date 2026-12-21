@@ -132,6 +132,7 @@ function T.open(lobby,on_ready)
         end
         local spec={
             type="option_menu",title="Choose Your Team",visible_rows=6,close_on_select=false,auto_cancel=false,
+            vertical_navigation_priority=true,replace_changed_glyphs=true,
             layout={anchor="bottom_right",width_samples={"Your team: Liberator","Boss: 123456789012345678","Not Ready"},
                 -- These are plain right-column labels. aligned_values is a
                 -- table of legacy adjustable field descriptors, not a boolean.

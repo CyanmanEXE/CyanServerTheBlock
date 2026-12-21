@@ -209,9 +209,9 @@ local config=Host.resolve({board_type='hosted',best_of=3,theme='red_orange_bn4'}
 local function check_board_geometry()
     local st=assert(Menu.get_state(p))
     local geo=assert(st.scroll_geometry)
-    equal(geo.w,180)
-    assert(geo.x>=0 and geo.y>=0 and geo.x+geo.w<=240 and geo.y+geo.hh+geo.bh<=160)
-    assert(st.scrollable and geo.layout.visible_rows<=6)
+    equal(geo.total_w,180)
+    assert(geo.x>=0 and geo.y>=0 and geo.x+geo.total_w<=240 and geo.y+geo.hh+geo.bh<=160)
+    assert(st.scrollable==(#st.rows>geo.layout.visible_rows) and geo.layout.visible_rows<=6)
     return st,geo
 end
 local settings=Board.select(p,function() return Host.rows(config,true) end,function() return true end)

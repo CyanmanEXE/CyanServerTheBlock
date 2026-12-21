@@ -64,15 +64,11 @@ local function geometry(st)
     local x=snap(clamp(tonumber(L.profile_x) or 144,margin,sw-margin-1))
     local border=math.max(1,math.floor(7*positive(p.slice_scale or L.profile_scale,2)/2+0.5))
     local scale=border*2/7
-    local track=p.scrollbar==true or (p.scrollbar==nil and L.profile_scrollbar==true)
-    local panel_fit=PanelFit.metrics(PanelFit.profile_layout(L,p),border,track)
+    local track_enabled=p.scrollbar==true or (p.scrollbar==nil and L.profile_scrollbar==true)
+    local panel_fit=PanelFit.metrics(PanelFit.profile_layout(L,p),border,true)
     local header,body=panel_fit.header,panel_fit.body
     local pad,pad_y=body.pad_x,body.pad_y
-    local tw=13*scale/2
-    local ts=positive(p.scroll_scale or L.profile_scroll_scale,2)
-    ts=math.min(ts,math.max(1,tw-1)*2/8)
-    local overlap=math.floor(math.max(0,math.min(3*scale/2,tw-8*ts/2-2))*2)/2
-    local extension=track and tw-overlap or 0
+    local tw,ts,overlap,extension=Dynamic.track_widths(scale,p.scroll_scale or L.profile_scroll_scale)
     -- Prefer the existing right-hand column, but borrow unused screen width
     -- from the list when needed to preserve a larger requested mugshot.
     if p.mug_texture and L.profile_auto_position~=false then
@@ -82,12 +78,12 @@ local function geometry(st)
         local bp=math.max(4*bs/2,tonumber(p.mug_padding) or 0)+1
         local reserve=#(p.lines or {})>0 and 16 or 0
         local wanted=2*pad+nw*sx/2+2*bp+reserve
-        local configured=positive(p.max_width or L.profile_max_width,wanted)
-        wanted=math.min(wanted,configured)
+        local configured=positive(p.max_width or L.profile_max_width,wanted+extension)
+        wanted=math.min(wanted,configured-extension)
         x=snap(math.min(x,math.max(math.min(x,100),sw-margin-extension-wanted)))
     end
     local avail=sw-margin-x
-    local maxw=math.min(avail-extension,positive(p.max_width or L.profile_max_width,avail-extension))
+    local maxw=math.min(avail,positive(p.max_width or L.profile_max_width,avail))-extension
     maxw=math.floor(maxw*2)/2
     assert(maxw>math.max(2*pad+1,2*header.pad_x+1,panel_fit.min_w),'profile column too narrow')
     local title=Dynamic.line(p.title or '')
@@ -137,16 +133,18 @@ local function geometry(st)
     local max_visible=math.max(1,math.floor((maxbh-2*pad_y)/advance))
     local limit=math.max(1,math.floor(positive(p.visible_lines or L.profile_visible_lines,max_visible)))
     local visible=math.min(#lines,max_visible,limit)
-    local w=ceil(math.max(panel_fit.min_w,2*pad+1,Dynamic.measure(title,tf,tscale)+2*header.pad_x,2*pad+backw+gap+widest))
-    w=math.min(w,maxw)
+    local track=track_enabled and #lines>visible
+    local content_w=math.min(maxw,ceil(math.max(panel_fit.min_w,2*pad+1,Dynamic.measure(title,tf,tscale)+2*header.pad_x,2*pad+backw+gap+widest)))
+    local total_w=content_w+extension
+    local w=track and content_w or total_w
     local bh=ceil(math.max(body.min_h,2*pad_y+backh,2*pad_y+visible*advance))
     assert(bh<=maxbh,'profile body cannot fit screen height')
     local y=snap(clamp(tonumber(L.profile_y) or 20,margin,sh-margin-hh-bh))
     local R={z=L.profile_z or L.z or 220,header_texture=L.profile_header_texture,header_animation=L.profile_header_animation,body_texture=L.profile_body_texture,body_animation=L.profile_body_animation,
         track_texture=L.track_texture or '/server/assets/ui/menuAPI/scrollbar-track.png',track_animation=L.track_animation or '/server/assets/ui/menuAPI/scrollbar-track.animation'}
-    local tx=x+w-overlap
+    local tx=x+content_w-overlap
     local max_offset=math.max(1,#lines-visible+1)
-    local g={x=x,y=y,w=w,hh=hh,bh=bh,scale=scale,track_x=tx,track_y=y,track_w=tw,track_h=hh+bh,layout=R,
+    local g={x=x,y=y,w=w,total_w=total_w,hh=hh,bh=bh,scale=scale,track_x=tx,track_y=y,track_w=tw,track_h=hh+bh,layout=R,
         asset_signature=table.concat({tostring(track),R.header_texture,R.header_animation,R.body_texture,R.body_animation,R.track_texture,R.track_animation},'|'),
         tint_signature=tostring(R.z),panel_fit=panel_fit,fit_signature=PanelFit.signature(panel_fit),track=track,max_offset=max_offset,visible=visible,lines=lines,font=font,textscale=textscale,advance=advance,
         title=title,title_font=tf,title_scale=tscale,title_x=x+(w-Dynamic.measure(title,tf,tscale))/2,title_y=y+(hh-th)/2,

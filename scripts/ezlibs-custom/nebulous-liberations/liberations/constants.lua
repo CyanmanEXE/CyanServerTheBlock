@@ -148,13 +148,11 @@ Constants.AbilityIDs = {
     ShdwShoe = "ShdwShoe",
 }
 
--- Asset paths for preloading
+-- Mission asset paths for preloading; MenuAPI provides its own UI assets on demand.
 Constants.PreloadAssets = {
     -- Shared THICK font remains available for other mission UI consumers.
     "/server/assets/net-games/fonts/separated/fonts_thick.png",
     "/server/assets/net-games/fonts/separated/fonts_thick.animation",
-    "/server/assets/ezlibs-custom/nebulous-liberations/ui/options-ui.png",
-    "/server/assets/ezlibs-custom/nebulous-liberations/ui/options-ui.animation",
     "/server/assets/ezlibs-custom/nebulous-liberations/tiles/attack indicator.png",
     "/server/assets/ezlibs-custom/nebulous-liberations/tiles/attack indicator.tsx",
     "/server/assets/ezlibs-custom/nebulous-liberations/tiles/Liberation Collision.png",

@@ -185,7 +185,7 @@ local function draw_rows(st)
                         draw_sprite(st,key,c.icon_texture,{anim_path=c.icon_anim,anim_state=c.icon_state,
                             x=x+13,y=y+(c.icon_y_offset or 0),z=(L.z or 220)+7,scale=c.icon_scale or 0.5})
                     end
-                    draw_text(st,key,label,x+25,y,tint_options(st.row_tint,{font=font,scale=scale,z=(L.z or 220)+5}))
+                    draw_text(st,key,label,x+25,y,tint_options(c.tint or st.row_tint,{font=font,scale=scale,z=(L.z or 220)+5}))
                 end
                 cell(row,1); cell(row.second_cell,2)
             else
@@ -258,8 +258,8 @@ end
 
 local function draw_scroll(st)
     local L = st.scroll_render_layout or st.layout
-    if not L.scroll_texture or #st.rows <= 1 or (L._scroll_dynamic and not st.scrollable)
-        or (L.fit_all_rows and #st.rows <= L.visible_rows) then
+    if not L.scroll_texture or #st.rows <= (L.visible_rows or 4)
+        or (L._scroll_dynamic and not st.scrollable) then
         return
     end
     -- Selection progress, not viewport offset. UISafe pixel-snaps the origin.

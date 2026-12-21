@@ -299,25 +299,31 @@ function MenuAPI.open(player_id, spec)
     if C.row_tint then st.row_tint=copy_table(C.row_tint) end
     if spec.auto_cancel then Rows.append_cancel(st.rows) end
     layout.visible_rows = math.max(1, math.floor(tonumber(layout.visible_rows) or 4))
-    -- Explicit custom fixed backgrounds remain backwards compatible. Optional
-    -- scrollbar switches dynamic atlas pairs, not the menu's input behavior.
+    -- Fixed backgrounds keep their authored artwork. Dynamic vertical menus
+    -- decide track visibility after measuring the viewport, on every draw.
     local fixed=spec.texture or (spec.layout and spec.layout.texture)
     local dynamic=not fixed and (inline_profile or layout.scroll_panels==true or layout.plain_panels==true)
-    local track=layout.scrollbar
-    if track==nil then track=layout.scroll_panels==true and spec.theme~="liberation" end
-    st.scrollable=dynamic and track==true and def.vertical==true
-    st.plain_panels=dynamic and not st.scrollable
+    st.scrollbar_capable=dynamic and def.vertical==true
+    st.scrollbar_enabled=st.scrollbar_capable and layout.scrollbar~=false
+    st.scrollable=false
+    st.plain_panels=dynamic
     if dynamic then
-        local suffix=st.scrollable and "-with-scrollbar" or ""
+        -- Preserve custom panel assets and profile artwork. Stock options
+        -- panels have matching plain and scrollbar atlas variants.
+        st.auto_panel_assets={}
         for _,name in ipairs({"header","body"}) do
             for key,ext in pairs({texture=".png",animation=".animation"}) do
                 local k=name.."_"..key
                 if C[k]==nil and not (spec.layout and spec.layout[k]~=nil) then
-                    layout[k]=inline_profile and layout["profile_"..k] or cfg.asset_root.."options-"..name..suffix..ext
+                    local base=cfg.asset_root.."options-"..name
+                    layout[k]=inline_profile and layout["profile_"..k] or base..ext
+                    if not inline_profile then
+                        st.auto_panel_assets[k]={plain=base..ext,scroll=base.."-with-scrollbar"..ext}
+                    end
                 end
             end
         end
-        if st.scrollable then
+        if st.scrollbar_enabled then
             layout.track_texture=layout.track_texture or cfg.asset_root.."scrollbar-track.png"
             layout.track_animation=layout.track_animation or cfg.asset_root.."scrollbar-track.animation"
             layout.scroll_texture=layout.scroll_texture or cfg.asset_root.."scroll.png"

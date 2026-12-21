@@ -152,7 +152,7 @@ end
 -- Returns a zero-based index to preserve the existing mission response handling.
 function Player:select_mission_option(options, title)
   if not player_is_live(self) then return cancelled_textbox() end
-  return OptionMenu.select(self.id, options, title)
+  return OptionMenu.select(self.id, options, title, {vertical_navigation_priority=true,replace_changed_glyphs=true})
 end
 
 function Player:is_battling()

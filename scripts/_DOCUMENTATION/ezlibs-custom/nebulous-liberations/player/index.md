@@ -26,6 +26,10 @@ hint. It does not issue a duplicate per-player request. On failure the
 battle resolver is cleared and settled as a missing/cancelled result.
 The activity session and final effect payload remain unchanged.
 
+## Mission action menus
+
+`Player:select_mission_option` uses `OptionMenu.select` backed by MenuAPI. Vertical navigation clears competing direction edges, and changed glyphs are replaced on a redraw. Native question/quiz/message calls stay native and use the existing single pending textbox resolver.
+
 ## Source-declared functions
 
 | Line | Signature |
@@ -66,4 +70,4 @@ No literal Net event subscriptions detected.
 
 Net API references: `get_area_custom_property`, `get_area_name`, `get_object_by_id`, `get_object_by_name`, `get_player_area`, `get_player_mugshot`, `get_player_position`, `get_spawn_position`, `is_player`, `list_areas`, `list_objects`, `message_player`, `question_player`, `quiz_player`, `transfer_player`
 
-> Static source scan: 566 lines, SHA-256 prefix `d95f0af2b01c9d9f`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 566 lines, SHA-256 prefix `6d04c8964d589154`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

@@ -2704,7 +2704,12 @@ function Mission:handle_tile_interaction(player_id, x, y, z, button)
     if not player_session or not player_session:is_active() then return end
     local panel = self:get_panel_at(player_session.player.x, player_session.player.y, player_session.player.z)
     if panel then return end
-    if player_session.completed_turn or Net.is_player_in_widget(player_id) then return end
+    -- A custom MenuAPI panel is not a native widget. Reject duplicate
+    -- tile/object packets before acquiring/releasing the same turn capture,
+    -- changing a selected panel, or opening a second prompt.
+    if player_session.completed_turn or Net.is_player_in_widget(player_id)
+        or PlayerControl.get_active(player_id)
+        or PlayerControl.has_capture(player_id, "liberation:turn") then return end
     PlayerControl.acquire_capture(player_id, "liberation:turn")
     local quiz_promise = player_session.player:select_mission_option({ "Pass", "Cancel" }, "Panel interaction")
     quiz_promise.and_then(function(response)
@@ -2731,7 +2736,12 @@ function Mission:handle_object_interaction(player_id, object_id, button)
     if not player_session or not player_session:is_active() then return end
     local panel_on_player = self:get_panel_at(player_session.player.x, player_session.player.y, player_session.player.z)
     if panel_on_player then return end
-    if player_session.completed_turn or Net.is_player_in_widget(player_id) then return end
+    -- A custom MenuAPI panel is not a native widget. Reject duplicate
+    -- tile/object packets before acquiring/releasing the same turn capture,
+    -- changing a selected panel, or opening a second prompt.
+    if player_session.completed_turn or Net.is_player_in_widget(player_id)
+        or PlayerControl.get_active(player_id)
+        or PlayerControl.has_capture(player_id, "liberation:turn") then return end
     local object = Net.get_object_by_id(self.area_id, object_id)
     if not object then
         log:warn_data("Object interaction: object missing", {

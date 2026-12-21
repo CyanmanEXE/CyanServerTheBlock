@@ -24,25 +24,26 @@ The optional launch options table accepts `mode` (`cooperative` or `versus`), `b
 | 394 | `valid()` |
 | 408 | `pick_hp(title,done)` |
 | 440 | `detect_door_interaction(area_id, player_id, object_id, button)` |
-| 465 | `loaded_area_id(reference)` |
-| 477 | `safe_respawn_position(area_id)` |
-| 599 | `versus_result_ready(instance,elapsed)` |
-| 639 | `LibPlugin.on_tick(delta_time)` |
-| 706 | `LibPlugin.handle_tile_interaction(player_id, x, y, z, button)` |
-| 713 | `LibPlugin.handle_object_interaction(player_id, object_id, button)` |
-| 731 | `LibPlugin.handle_actor_interaction(player_id,actor_id,button)` |
-| 738 | `LibPlugin.handle_textbox_response(player_id, response)` |
-| 745 | `LibPlugin.handle_battle_results(...)` |
-| 772 | `LibPlugin.handle_battle_exit(...)` |
-| 799 | `LibPlugin.handle_player_avatar_change(player_id, details)` |
-| 808 | `LibPlugin.handle_player_transfer(player_id)` |
-| 886 | `LibPlugin.handle_player_request(player_id, data)` |
-| 892 | `LibPlugin.handle_player_disconnect(player_id)` |
-| 903 | `LibPlugin.handle_player_move(player_id, x, y, z)` |
-| 921 | `resolve_area_reference(area_reference, area_ids)` |
-| 944 | `register_waiting_area(source_area_id, source_area_name, waiting_area, respawn_area, area_ids)` |
-| 971 | `initialize_areas()` |
-| 1073 | `configure_npc(obj)` |
+| 467 | `loaded_area_id(reference)` |
+| 479 | `safe_respawn_position(area_id)` |
+| 489 | `remove_instance(area_id)` |
+| 601 | `versus_result_ready(instance,elapsed)` |
+| 641 | `LibPlugin.on_tick(delta_time)` |
+| 708 | `LibPlugin.handle_tile_interaction(player_id, x, y, z, button)` |
+| 715 | `LibPlugin.handle_object_interaction(player_id, object_id, button)` |
+| 733 | `LibPlugin.handle_actor_interaction(player_id,actor_id,button)` |
+| 740 | `LibPlugin.handle_textbox_response(player_id, response)` |
+| 747 | `LibPlugin.handle_battle_results(...)` |
+| 774 | `LibPlugin.handle_battle_exit(...)` |
+| 801 | `LibPlugin.handle_player_avatar_change(player_id, details)` |
+| 810 | `LibPlugin.handle_player_transfer(player_id)` |
+| 888 | `LibPlugin.handle_player_request(player_id, data)` |
+| 894 | `LibPlugin.handle_player_disconnect(player_id)` |
+| 905 | `LibPlugin.handle_player_move(player_id, x, y, z)` |
+| 923 | `resolve_area_reference(area_reference, area_ids)` |
+| 946 | `register_waiting_area(source_area_id, source_area_name, waiting_area, respawn_area, area_ids)` |
+| 973 | `initialize_areas()` |
+| 1075 | `configure_npc(obj)` |
 
 ## 🔗 Dependencies and runtime integration
 
@@ -52,4 +53,4 @@ No literal Net event subscriptions detected.
 
 Net API references: `get_area_custom_properties`, `get_area_name`, `get_object_by_id`, `get_object_by_name`, `get_player_area`, `get_player_position`, `get_spawn_position`, `get_tileset`, `is_player`, `is_player_battling`, `list_areas`, `list_objects`, `transfer_player`
 
-> Static source scan: 1142 lines, SHA-256 prefix `f17511dfcc1114fe`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 1144 lines, SHA-256 prefix `5f3f91775f123e11`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

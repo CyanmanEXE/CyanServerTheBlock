@@ -36,7 +36,7 @@ package.preload["scripts/net-games/menuAPI/main"] = function()
             same(spec.type, "profile_list", "menu type")
             same(spec.profile.mug_state, "IDLE", "mugshot state")
             same(spec.profile_layout, "inline", "single profile layout")
-            same(spec.title, "Liberations", "menu title")
+            assert(spec.title=="Liberations - Solo" or spec.title=="Liberations","mission menu title")
             same(spec.profile.lines, nil, "no details")
             same(spec.on_move, nil, "no profile replacement on selection")
             same(spec.auto_cancel, true, "automatic Cancel")
@@ -53,6 +53,7 @@ local object = { id=272, x=10.25, y=20.75, z=3,
 local player_areas = {P="default"}
 local transfer_events = {}
 Net = {
+    on=function() end,
     list_areas = function() return {"default", "DEBUGLIB", "LiberationEasyMode", "liberation_clone"} end,
     get_area_name = function(area) return area end,
     list_objects = function(area)
@@ -143,6 +144,21 @@ package.preload["scripts/ezlibs-custom/nebulous-liberations/liberations/tileset_
 end
 
 local Selector = require("scripts/ezlibs-custom/nebulous-liberations/liberations/mission_selector")
+-- Real rendered overview is covered by test_input_owner; this fixture drives
+-- the NPC launch flow synchronously and therefore stubs the overview promise.
+local PartyMenu=require("scripts/ezlibs-scripts/ezparty-menu")
+PartyMenu.overview=function(pid,build,valid)
+    assert(valid())
+    local rows=build()
+    assert(rows[1].roster and rows[1].selectable==false)
+    for _,row in ipairs(rows) do
+        if row.id=="missions" then
+            if row.enabled then return "missions" end
+            assert(row.text=="Host selects mission");return nil
+        end
+    end
+end
+
 local missions = Selector.available_missions()
 same(#missions, 2, "base missions only")
 same(missions[1].id, "LiberationEasyMode", "sorted missions")
@@ -235,6 +251,9 @@ player_areas.Q = "default"
 Plugin.handle_player_request("Q")
 local invite=assert(EzParty.invite("P","Q",{area_id="default"}))
 assert(EzParty.accept("Q",invite.id))
+local before_guest=#transfer_events
+registered_event.action(reference_npc,"Q")
+assert(#transfer_events==before_guest,"guest Prog action cannot launch")
 registered_event.action(reference_npc,"P")
 same(#latest_instance.players,2,"party player count")
 remove_instance("liberation_P")

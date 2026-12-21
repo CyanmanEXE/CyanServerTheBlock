@@ -369,6 +369,7 @@ local function select(m,title,rows,show,block_cancel)
     end
     local promise=Menu.select(m.commander_player.id,{parent_session=c.root,type="option_menu",
         title=title,rows=rows,visible_rows=4,auto_cancel=false,
+        vertical_navigation_priority=true,replace_changed_glyphs=true,
         layout={anchor="bottom_right",balance_cursor_padding=true},
         on_move=function(_,row) display(row) end,
         on_cancel=block_cancel and function() return true end or nil})

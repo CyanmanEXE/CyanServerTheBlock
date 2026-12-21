@@ -45,6 +45,15 @@ local function ceil(v) return math.ceil(v*2)/2 end
 local function copy(t) local out={} for k,v in pairs(t) do out[k]=v end return out end
 local function positive(v,default) v=tonumber(v); return v and v>0 and v or default end
 local function clamp(v,lo,hi) return math.max(lo,math.min(hi,v)) end
+-- Shared horizontal track metrics. Snap to physical pixels once so the
+-- plain panel and the panel + track occupy exactly the same outer width.
+function M.track_widths(scale,requested_thumb_scale)
+    local track_w=math.floor(13*scale+0.5)/2
+    local thumb_scale=math.min(positive(requested_thumb_scale,2),math.max(1,track_w-1)*2/8)
+    local thumb_w=8*thumb_scale/2
+    local overlap=math.floor(math.max(0,math.min(3*scale/2,track_w-thumb_w-2))*2)/2
+    return track_w,thumb_scale,overlap,track_w-overlap
+end
 -- Shared track metrics for list and profile viewports (virtual coordinates).
 function M.thumb_geometry(R,x,y,hh,bh,track_x,track_y,track_w,track_h,border,thumb_scale,count)
     local thumb_w
@@ -82,21 +91,15 @@ function M.prepare(st)
 end
 local function geometry(st,inline_mug)
     local L=st.layout
-    local has_track=st.scrollable
     local sw,sh=Displayer:getScreenDimensions(); sw,sh=sw/2,sh/2
     local margin=6
     -- Integer virtual border sizes avoid fractional gaps between track parts.
     local border=math.max(1,math.floor(7*positive(L.slice_scale,2)/2+0.5))
     local scale=border*2/7
-    -- Keep the native cross scale exact so each fixed 7px slice has
-    -- the same height as the panel border, even at non-default scales.
-    local track_w=13*scale/2
-    local thumb_scale=math.min(positive(L.scroll_scale,2),math.max(1,track_w-1)*2/8)
-    local thumb_w=8*thumb_scale/2
-    -- Preserve the existing panel overlap; the thumb is drawn above both panels.
-    local overlap=math.max(0,math.min(3*scale/2,track_w-thumb_w-2))
-    overlap=math.floor(overlap*2)/2
-    local extension=has_track and (track_w-overlap) or 0
+    local track_w,thumb_scale,overlap,track_extension=M.track_widths(scale,L.scroll_scale)
+    -- A shared width budget for plain and scrolling lists, even when callers
+    -- explicitly turn off the scrollbar. No reserve on non-list panels.
+    local extension=st.scrollbar_capable and track_extension or 0
     local right_edge=sw-margin
     if st.type==5 and not st.inline_profile then right_edge=math.min(right_edge,(st.profile_geometry and st.profile_geometry.x or L.profile_x or 144)-2) end
     local mug=not st.inline_profile and L.mugshot
@@ -106,7 +109,7 @@ local function geometry(st,inline_mug)
     local mug_gap=mug and 6 or 0
     assert(mug_h<=sh-2*margin,'menu mugshot exceeds screen height')
     local available=right_edge-margin-extension-mug_w-mug_gap
-    local panel_fit=PanelFit.metrics(L,border,has_track)
+    local panel_fit=PanelFit.metrics(L,border,st.scrollbar_capable)
     local header,body=panel_fit.header,panel_fit.body
     assert(available>panel_fit.min_w,"menu has insufficient width for panel, track and mugshot")
     local pad=body.pad_x
@@ -190,7 +193,10 @@ local function geometry(st,inline_mug)
         return w,right_x,ceil(rh),ceil(th),nil,fields
     end
     local fixed_width=tonumber(L.fixed_width)
-    if fixed_width then available=math.min(available,math.max(2*border+1,fixed_width)) end
+    -- fixed_width refers to the entire header/body + optional track, not
+    -- the body alone. Retain the minimum usable body and screen clamping.
+    if fixed_width then available=math.min(available,math.max(2*border+1,fixed_width-extension)) end
+    available=math.floor(available*2)/2
     local fit=1
     local w,rx,rh,th,confirm,fields=dimensions(fit)
     local function confirm_total()
@@ -211,8 +217,10 @@ local function geometry(st,inline_mug)
     local advance=ceil(math.max(L.row_advance or 13,rh+2))
     if L.fit_all_rows then
         local room=sh-2*margin-ceil(math.max(header.min_h,th+2*header.pad_y))-2*pad_y
-        advance=math.min(advance,math.floor(room/math.max(1,#st.rows)*2)/2)
-        assert(advance>=rh, "roster cannot fit screen height")
+        local compressed=math.floor(room/math.max(1,#st.rows)*2)/2
+        -- If fitting all rows would overlap text, keep readable rows and
+        -- use the normal scrolling viewport instead.
+        if compressed>=rh then advance=math.min(advance,compressed) end
     end
     local hh=ceil(math.max(header.min_h,th+2*header.pad_y))
     local max_visible=math.max(1,math.min(st.scroll_limit or 8,math.max(1,#st.rows)))
@@ -222,7 +230,13 @@ local function geometry(st,inline_mug)
     local bh=confirm and (confirm_total()-hh) or ceil(math.max(body.min_h,2*pad_y+math.max(visible*advance,backh)))
     assert(hh+bh<=sh-2*margin,'menu cannot fit screen height')
     local total=hh+bh
-    local group_w=w+extension+mug_w+mug_gap
+    local has_track=st.scrollbar_enabled and #st.rows>visible
+    local content_w=w
+    local total_w=content_w+extension
+    -- Without overflow the normal 9-slice fills the reserved track space.
+    -- Text/roster columns retain the same content width across the swap.
+    w=has_track and content_w or total_w
+    local group_w=total_w+mug_w+mug_gap
     local group_h=math.max(total,mug_h)
     local anchor=L.centered and 'center' or L.anchor
     local gx,gy=tonumber(L.x) or 49,tonumber(L.y) or 17
@@ -238,21 +252,30 @@ local function geometry(st,inline_mug)
     gx,gy=math.floor(clamp(gx,margin,right_edge-group_w)*2)/2,math.floor(clamp(gy,margin,sh-margin-group_h)*2)/2
     local x=math.floor((gx+mug_w+mug_gap)*2)/2
     local y=math.floor((gy+(group_h-total)/2)*2)/2
-    local track_x=x+w-overlap
+    local track_x=x+content_w-overlap
     -- Span the entire header and body, sharing both outer boundaries.
     -- Slice 2 fills the header below slice 1; slice 3 fills the body
     -- above the two fixed bottom slices.
     local track_h=total
     local track_y=y
     local R=copy(L)
+    for key,variants in pairs(st.auto_panel_assets or {}) do
+        R[key]=has_track and variants.scroll or variants.plain
+    end
+    if not has_track then R.scroll_texture=nil end
     if has_track then
         M.thumb_geometry(R,x,y,hh,bh,track_x,track_y,track_w,track_h,border,thumb_scale,#st.rows)
     end
     R.x,R.y,R.visible_rows=x,y,visible
-    R._panel_width=w
+    R._panel_width=content_w
     R.title_text=M.title(st,visible)
     R.title_x=(w-measure(R.title_text,L.title_font,title_scale*fit))/2
     R.adjust_fields=fields
+    -- Keep the opt-in balanced cursor padding balanced in the wider plain
+    -- panel. Regular lists/rosters retain their column positions instead.
+    if not has_track and L.balance_cursor_padding and not inline_mug then
+        inset=inset+math.floor(extension+0.5)/2
+    end
     if fields and inset>0 then
         for _,key in ipairs({'left','value','right'}) do fields[key]=fields[key]+inset end
     end
@@ -271,10 +294,10 @@ local function geometry(st,inline_mug)
         R.yes_x=(w-confirm.yw-confirm.nw-8)/2
         R.no_x=R.yes_x+confirm.yw+8
     end
-    local asset_signature=table.concat({tostring(has_track),L.header_texture or '',L.header_animation or '',L.body_texture or '',L.body_animation or '',L.track_texture or '',L.track_animation or ''},'|')
+    local asset_signature=table.concat({tostring(has_track),R.header_texture or '',R.header_animation or '',R.body_texture or '',R.body_animation or '',R.track_texture or '',R.track_animation or ''},'|')
     local tint_signature=tostring(L.z or 220)
     for _,k in ipairs({'r','g','b','opacity','a','color_mode'}) do tint_signature=tint_signature..'|'..tostring((st.bg_tint or {})[k]) end
-    local g={x=x,y=y,w=w,hh=hh,bh=bh,track_x=track_x,track_y=track_y,track_w=track_w,track_h=track_h,scale=scale,layout=R,asset_signature=asset_signature,tint_signature=tint_signature,panel_fit=panel_fit,fit_signature=PanelFit.signature(panel_fit)}
+    local g={x=x,y=y,w=w,total_w=total_w,track=has_track,hh=hh,bh=bh,track_x=track_x,track_y=track_y,track_w=track_w,track_h=track_h,scale=scale,layout=R,asset_signature=asset_signature,tint_signature=tint_signature,panel_fit=panel_fit,fit_signature=PanelFit.signature(panel_fit)}
     if inline_mug then
         g.back_x=x+pad; g.back_y=math.floor((y+hh+(bh-backh)/2)*2+0.5)/2
         g.back_w,g.back_h=backw,backh
@@ -301,7 +324,7 @@ function M.cleanup(st)
     st.scroll_panels=nil; st.scroll_geometry=nil; st.scroll_render_layout=nil
 end
 local function draw_panels(st,g)
-    local L=st.layout
+    local L=g.layout
     if not st.scroll_panels then
         st.scroll_generation=(st.scroll_generation or 0)+1
         st.scroll_panels={}
@@ -353,6 +376,9 @@ function M.draw_panel_group(st,g)
 end
 function M.draw(st,inline_mug)
     local g=geometry(st,inline_mug)
+    st.scrollable=g.track==true
+    st.plain_panels=not st.scrollable
+    for key in pairs(st.auto_panel_assets or {}) do st.layout[key]=g.layout[key] end
     M.draw_panel_group(st,g)
     st.layout.visible_rows=g.layout.visible_rows
     Rows.ensure_visible(st)

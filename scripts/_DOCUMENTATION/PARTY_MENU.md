@@ -4,7 +4,11 @@
 
 ## Player flow
 
-`Recruitment.prompt` and `Recruitment.browse` open the same live MenuAPI list. Four rows are visible; the list scrolls, with Create party (when unaffiliated or in another activity) and Cancel actions. Each party row displays the leader mugshot, nickname and reserved member count. A selects an offset options menu; Cancel returns to the list. Successful create/join/leave/visibility actions refresh the root rather than transferring the player. The current party is visible even if private. The service validates scope and membership again on confirmation and displays errors in the child menu.
+`Recruitment.prompt` and `Recruitment.browse` open the same live MenuAPI list. Up to four rows are visible; the list scrolls when there are more rows, with Create party (when unaffiliated or in another activity) and Cancel actions. Each party row displays the leader mugshot, nickname and reserved member count. Your own eligible party is pinned first, labeled **Your party: [leader]** in green, and the header displays your member count, capacity and Host/Member role. This marker is independent of the cursor. Private parties remain visible to their own members if in scope.
+
+Confirm opens an offset options menu with a read-only roster above the actions. Roster entries show mugshots and names; `* ` marks the leader, `You: ` marks the viewer in green, and offline slots are muted. Rosters always use two evenly spaced columns, regardless of membership count. Members fill rows from left to right; an unpaired final member leaves the right cell empty. Joining or leaving never changes the column count. Only actions are selectable. All recruitment and roster panels switch between plain and scrollbar artwork based on actual overflow while retaining their full configured width. Create/Join/Leave, visibility changes and live member changes update the displayed party without transferring the player. Cancel returns to the browser. The service validates scope and membership again on confirmation and displays errors in the child menu.
+
+The [Golden Prog](ezlibs-custom/nebulous-liberations/GOLDEN_PROG_MISSIONS.md) also uses the read-only roster in a party overview before mission selection. This is separate from the browser's four-row scrolling list, and does not create a second party registry.
 
 ```lua
 local Recruitment = require("scripts/ezlibs-scripts/ezparty-interactions")
@@ -22,7 +26,9 @@ Recruitment.browse(player_id, {
 
 ## Integration
 
-`list_visible(player_id, region_id, filter)` returns candidate records with party, invite and joinable fields. `party_filter` is a synchronous predicate. `EzPartyMenu.select(pid,candidates,opts)` is the lower-level UI promise; `candidates`, `get_actions`, `options_for`, `apply`, and `valid` callbacks support live state. The root polls every 0.2 seconds, updates changed rows via `Menu.set_rows(pid,rows,true)`, and defers refresh while a child owns the stack. Transfer or invalid scope closes the menu. The recruitment service owns mutations; MenuAPI owns rendering and cleanup.
+`list_visible(player_id, region_id, filter, opts)` returns candidate records with `party`, `invite`, `joinable` and `is_own` fields. `party_filter` is a synchronous predicate. `EzPartyMenu.select(pid,candidates,opts)` is the lower-level UI promise; `candidates`, `get_actions`, `options_for`, `apply`, and `valid` callbacks support live state. The browser polls every 0.2 seconds and refreshes only changed rows on the currently active menu (root or options child). After the child closes, the root refreshes from the latest party snapshot. Transfer or invalid scope closes the menu. Recruitment owns mutations; MenuAPI owns rendering, guarded input and cleanup.
+
+`EzPartyMenu.roster_rows(party, player_id, opts)` constructs passive MenuAPI rows from the party snapshot. `EzPartyMenu.overview(player_id, build, valid)` opens a live roster/action panel; `build()` returns rows with an optional `.title`, and `valid()` returns whether the session can stay open. It resolves to a currently enabled action ID or nil on cancellation. Its rows and title are refreshed only when changed. Both helpers are UI-only; callers must still use ActivityAPI party/lobby checks before mutation or launch.
 
 [Browser source reference](ezlibs-scripts/ezparty-menu/index.md) · [Recruitment source reference](ezlibs-scripts/ezparty-interactions/index.md)
 

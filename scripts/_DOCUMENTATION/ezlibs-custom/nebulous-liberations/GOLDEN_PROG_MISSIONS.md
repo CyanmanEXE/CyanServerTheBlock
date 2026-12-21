@@ -13,9 +13,14 @@
 
 ## Overview
 
-A permanent, ordinary **eznpcs NPC** named `Golden Liberation Prog` stands near the **Home Warp** in `areas/default.tmx`. It is not a destructible Liberation Gate. Interacting with it runs the custom eznpcs dialogue event `Liberation Mission Selector` from `mission_selector.lua`, and displays the shared MenuAPI **profile_list** in inline mode with the Gold Prog mugshot and selectable mission rows.
+A permanent, ordinary **eznpcs NPC** named `Golden Liberation Prog` stands near the **Home Warp** in `areas/default.tmx`. It is not a destructible Liberation Gate. Interacting with it runs the custom eznpcs dialogue event `Liberation Mission Selector` from `mission_selector.lua`.
 
-The menu includes a **Gold Prog mugshot to the left**, centers the combined UI group on the 480×320 Displayer screen, and displays at most **five choices at once**. Both 9-slice panels size to the longest single-line option (including the `> ` cursor, padding, and header/counter), not a fixed 220px width. All choices, even currently hidden scroll rows, are measured up front so the menu does not change width as it scrolls. Unusually long text is scaled down to fit beside the mugshot rather than wrapped. Up/Down (including upward/downward diagonals) scroll through the full list (including Cancel); holding a direction uses controller repeat. Navigation consumes all transitional directional edges in one tick, avoiding double steps. Confirm selects the currently highlighted row, and Cancel closes directly. The existing lower-right Liberation interactions retain their original behavior.
+- **Solo:** the existing centered profile list of missions and Gold Prog mugshot opens, with a `Browse / manage parties` row.
+- **In a compatible party:** a live overview shows each member's mugshot and nickname, highlights `You:` in green, marks the host with `*`, and shows the count/capacity and your role in the header. All rosters use two even columns, including parties with only one member. An unpaired final member leaves the right cell empty. Member rows are not selectable.
+- **Host:** choose `Select mission` to open the mission list. A party tied to a mission area is limited to that mission.
+- **Member:** the mission action reads `Host selects mission` and is disabled. Browse/manage parties remains available.
+
+The recruitment browser uses the same [shared party menu](../../PARTY_MENU.md) as the surrounding recruitment region: four scrollable list rows, own party pinned first in green, live member counts, and an offset roster/actions popup. Closing it returns to the appropriate overview or solo mission list.
 
 ## Map configuration
 
@@ -61,11 +66,11 @@ If none are available, the panel displays **No missions available** and Cancel; 
 
 ## Menu and input
 
-The menu uses `MenuAPI.select(player_id, {type="profile_list", profile_layout="inline", ...})` with up to five visible mission rows, an automatic Cancel row and the Gold Prog mugshot inside a single centered profile body. Up/Down changes the selected mission and its scrollbar position. No mission details or independent text viewport are displayed.
+The mission list uses `MenuAPI.select(player_id, {type="profile_list", profile_layout="inline", ...})` with up to five visible mission rows, automatic Cancel, a fixed-width menu and the inline Gold Prog profile. The track and thumb appear only when the content exceeds its measured viewport; both plain and scrollable panels retain the same configured outer width. The party overview uses the shared `EzPartyMenu.overview` live roster/action menu.
 
-The existing `PlayerControl.begin(... profile="menu")` session continues to own virtual input, engine movement lock, and cleanup. The eznpcs dialogue's separate named capture remains scoped to the conversation. On completion or disconnect, the single panel group, its scrollbar resources and the mugshot/backdrop are erased, and the session is closed. Input release guards remain active to prevent selecting the first row accidentally. The input handler does not impose an additional indefinite neutral-direction gate after those guards. It reads the two return values from `PlayerControl.Session:input()` without a Lua logical operator, so the InputController ownership token is never lost.
+MenuAPI's PlayerControl menu session owns input, movement lock and cleanup. The eznpcs dialogue's separate named capture remains scoped to the conversation. The lists opt into vertical navigation priority and changed-glyph replacement; they retain the ordinary input settle and Confirm/Cancel release safeguards, without adding a new cooldown. Up/Down changes selectable rows, A confirms and B returns or closes. Native textbox confirmations elsewhere in Liberations remain native.
 
-The menu promise resolves to a **stable mission row ID**, or `nil` on cancellation/forced closure. The selector looks up the original mission record and calls `LibPlugin.start_game_for_player(player_id, mission.id, return_destination)`, preserving party behavior. The optional return destination is stored per instance and consumed at **each player's normal mission exit** in `player.lua`. `main.lua`'s `remove_instance()` retains the saved return destination for the abnormal/partial-transfer teardown fallback; normal exits must not rely on cleanup because the player has already left the mission by then. No gate object is changed, deleted, or disabled.
+Party rows and available actions are refreshed from the authoritative party data every 0.2 seconds when changed. The launcher checks the current party ID, roster revision, host permission and area before calling `choose_mode_for_player` (or the standard launcher). Membership changes during selection return to the party overview instead of launching a stale selection. Existing party scope and return point rules are preserved.
 
 ### API
 
@@ -85,22 +90,26 @@ Each `available` entry is `{ id = area_id, label = string, order = number }`. Av
 | `assets/ezlibs-assets/eznpcs/sheet/prog-gold.animation` | Overworld animations |
 | `assets/ezlibs-assets/eznpcs/mug/prog-gold.png` | 3-frame Gold Prog mugshot |
 | `assets/ezlibs-assets/eznpcs/mug/prog-gold.animation` | Explicit `IDLE` and `TALK` animation states cropping mugshot frames |
-| `assets/ezlibs-custom/nebulous-liberations/ui/options-header.png/.animation` | Original Liberation 9-slice header |
-| `assets/ezlibs-custom/nebulous-liberations/ui/options-body.png/.animation` | Original Liberation 9-slice body |
+| `assets/ui/menuAPI/options-header.png/.animation`, `options-body.png/.animation` | Shared plain 9-slice menu panels |
+| `assets/ui/menuAPI/options-header-with-scrollbar.png/.animation`, `options-body-with-scrollbar.png/.animation` | Shared options panels for overflowing lists |
+| `assets/ui/menuAPI/scrollbar-track.png/.animation`, `scroll.png` | Overflow-only track and thumb |
+| `assets/ui/menuAPI/profile-header.png/.animation`, `profile-body.png/.animation` | Shared inline profile panels |
+| `assets/ui/menuAPI/mugshot-backdrop.png/.animation` | Inline mugshot backdrop |
 
-Gold Prog and the menu are provisioned through existing eznpcs/Net/Displayer APIs. Menu asset paths follow the canonical `/server/assets/...` convention.
+Gold Prog and the menu are provisioned through existing eznpcs/Net/Displayer APIs. MenuAPI supplies its own assets as needed; the old mission-specific options UI directory is not required. Menu asset paths follow the canonical `/server/assets/...` convention.
 
 ## Flow and testing
 
 1. Confirm all six compatible mission maps from the organized Cyan drop-in are installed and loaded by the server.
 2. Open `default`, locate the Golden Prog near Home Warp, and interact with it.
-3. Verify the mug is cropped to **one 40×48 frame** and shown beside the centered 9-slice menu.
-4. Verify every choice stays on one line with room for its selection cursor. Scroll through more than five options and check the panel width stays fixed; verify selection and Cancel work without moving the player.
-5. Launch a mission; verify a new Liberation instance is created and party members transfer using the existing mission launcher.
-6. Return to `default` and confirm the player appears at the center of the tile directly in front of the **same Prog** (including its map elevation) and can open the menu again.
-7. Leave while the menu is open, if possible, and check the mug and menu UI are removed.
+3. As a solo player, verify the Gold Prog profile, mission list, and Browse/manage parties entry. Create a party and close the browser; the party overview should now appear.
+4. Join with another player. Check that both players see the correct header, role and live roster. Verify the viewer label and leader marker, and verify two columns for every party size from one to nine, including the transition from four to five members and back.
+5. Scroll through the list and manage parties with A/B; only action rows are selectable. Hold A through a menu transition and verify it does not confirm the next screen. The guest cannot choose the mission.
+6. Select a mission as host and press B to return. Change leadership or membership while selection is open and check that an old selection cannot launch the changed party.
+7. Launch a mission and verify all eligible participants transfer, and return to the tile directly in front of the same Prog. Spam A during panel interaction and verify existing selection remains stable.
+8. Disconnect or leave while a menu is open and verify its menu resources and captures are cleared.
 
-Offline tests cover mission filtering, party-launch call, five-row scroll, selection indices, mugshot cleanup, and legacy menu layout. Live ONB client rendering and transfers must be verified in-game.
+Offline tests exercise the real MenuAPI input/roster lifecycle with mocked native renderer and networking, party admission and live role change, mission launch/return, and duplicate tile/object interactions. Live ONB client rendering, latency and transfers must be verified in-game.
 
 ## Normal mission-exit timing and diagnostics
 
