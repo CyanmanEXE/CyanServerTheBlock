@@ -2,10 +2,6 @@
 
 [🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../net-games/menuAPI/renderer.lua)
 
-## Scrollbar drawing
-
-The renderer draws a selection thumb only when the row count exceeds the actual visible rows and the dynamic layout has an active track. The draw pass removes stale thumb sprites on a layout swap. Separate profile detail thumbs follow wrapped-line offsets.
-
 ## Source-declared functions
 
 | Line | Signature |
@@ -22,14 +18,15 @@ The renderer draws a selection thumb only when the row count exceeds the actual 
 | 126 | `tint_options(tint, extra)` |
 | 138 | `draw_background(st)` |
 | 151 | `draw_title(st)` |
-| 157 | `draw_rows(st)` |
-| 168 | `cell(c,j)` |
-| 238 | `draw_cursor(st)` |
-| 259 | `draw_scroll(st)` |
-| 276 | `draw_profile(st)` |
-| 304 | `draw_confirm(st)` |
-| 325 | `full_draw(st)` |
-| 367 | `cleanup(st)` |
+| 159 | `row_colors(st,row,selected)` |
+| 173 | `draw_rows(st)` |
+| 184 | `cell(c,j)` |
+| 276 | `draw_cursor(st)` |
+| 297 | `draw_scroll(st)` |
+| 323 | `draw_profile(st)` |
+| 351 | `draw_confirm(st)` |
+| 372 | `full_draw(st)` |
+| 415 | `cleanup(st)` |
 
 ## 🔗 Dependencies and runtime integration
 
@@ -39,4 +36,4 @@ No literal Net event subscriptions detected.
 
 Net API references: `is_player`
 
-> Static source scan: 380 lines, SHA-256 prefix `7eeb2f50befce944`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 428 lines, SHA-256 prefix `5cdb90923d958dd6`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

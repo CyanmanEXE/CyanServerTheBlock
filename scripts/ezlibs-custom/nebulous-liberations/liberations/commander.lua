@@ -14,6 +14,19 @@ local CURSOR_TEXTURE="/server/assets/net-games/cursors/text_cursor.png"
 local CURSOR_ANIM="/server/assets/net-games/cursors/text_cursor.animation"
 local SELECTED="/server/assets/ezlibs-custom/nebulous-liberations/tiles/selected tile.tsx"
 local ATTACK="/server/assets/ezlibs-custom/nebulous-liberations/tiles/attack indicator.tsx"
+local ICON_ROOT="/server/assets/ezlibs-custom/nebulous-liberations/ui/"
+local ROSTER_REFRESH_SECONDS=.35
+local function action_icon(name,enabled)
+    return {texture_path=ICON_ROOT..name..".png",animation_path=ICON_ROOT..name..".animation",
+        anim_state="ui",width=16,height=16,scale=1.25,enabled=enabled,color_mode=2}
+end
+-- One authority for both the roster and the piece action menu.
+local function availability(m,e,status)
+    if not Rules.controlled(m,e) then return false,false end
+    status=status or {}
+    return not status.moved and not status.attacked and #Rules.moves(m,e)>0,
+        not status.attacked and #Rules.attacks(m,e)>0
+end
 local function live(m)
     local p=m.commander_player
     return p and not p.disconnected and not m.disposed and not m.versus_result
@@ -252,7 +265,7 @@ end
 function C.stop(m)
     local c=m.commander
     if c then
-        c.stopping=true;c.active=false
+        c.stopping=true;c.active=false;c.roster_refresh=nil
         C.close_free_camera(m)
         clear(m)
         if c.root and c.root:is_alive() then pcall(c.root.close,c.root) end
@@ -346,6 +359,17 @@ function C.tick(m,dt)
         end
         return
     end
+    if c.roster_refresh then
+        c.roster_elapsed=(c.roster_elapsed or 0)+math.max(0,tonumber(dt) or 0)
+        if c.roster_elapsed>=ROSTER_REFRESH_SECONDS then
+            c.roster_elapsed=0
+            local ok,err=pcall(c.roster_refresh)
+            if not ok then
+                c.roster_refresh=nil
+                log:warn_data("Commander roster refresh failed",{area=m.area_id,error=tostring(err)})
+            end
+        end
+    end
     if c.selector then
         local ok,err=pcall(poll_selector,m,dt)
         if not ok then
@@ -355,7 +379,7 @@ function C.tick(m,dt)
     end
 end
 
-local function select(m,title,rows,show,block_cancel)
+local function select(m,title,rows,show,block_cancel,refresh)
     if not running(m) then return nil end
     local c=m.commander
     local Menu=require("scripts/net-games/menuAPI/main")
@@ -371,12 +395,28 @@ local function select(m,title,rows,show,block_cancel)
         title=title,rows=rows,visible_rows=4,auto_cancel=false,
         vertical_navigation_priority=true,replace_changed_glyphs=true,
         layout={anchor="bottom_right",balance_cursor_padding=true},
-        on_move=function(_,row) display(row) end,
+        on_move=function(_,row,st)
+            if refresh then refresh(st,false) end
+            display(row)
+        end,
         on_cancel=block_cancel and function() return true end or nil})
     local st=Menu.get_state(m.commander_player.id)
-    if st and st.control_session.parent==c.root then c.menu=st.control_session;display(st.rows[st.cursor]) end
+    if st and st.control_session.parent==c.root then
+        c.menu=st.control_session;display(st.rows[st.cursor])
+        if refresh then
+            c.roster_elapsed=0
+            c.roster_refresh=function()
+                -- Never update a submenu, free camera or another activity.
+                if Menu.get_state(m.commander_player.id)~=st or not st.control_session:is_current() then return end
+                local old=st.rows[st.cursor] and st.rows[st.cursor].id
+                refresh(st,true)
+                local row=st.rows[st.cursor]
+                if old~=(row and row.id) then display(row) end
+            end
+        end
+    end
     local choice=Async.await(promise)
-    c.menu=nil
+    c.roster_refresh=nil;c.menu=nil
     clear(m)
     if not running(m) then return nil end
     return choice
@@ -485,25 +525,67 @@ function C.run(m)
     C.close_free_camera(m)
     c.active=true;c.remaining=90;c.timed_out=false
     local used={}
+    local Menu=require("scripts/net-games/menuAPI/main")
+    local ids,units,next_id={},{},0
+    -- Stable IDs are necessary when a piece disappears while the roster is open.
+    local function roster_rows()
+        local rows,signature={},{}
+        local count=0
+        for _,e in ipairs(m.enemies) do
+            if Rules.controlled(m,e) then
+                local id=ids[e]
+                if not id then next_id=next_id+1;id=tostring(next_id);ids[e]=id end
+                units[id]=e
+                local label=(e.is_boss and "Boss: " or "")..display_name(e).." "..math.floor(e.health)
+                rows[#rows+1]={id=id,text=label,highlight_tint=Menu.config and Menu.config.highlight_tint,
+                    trailing_icons={action_icon("move",false),action_icon("attack",false)}}
+                signature[#signature+1]=id..":"..#label..":"..label
+                count=count+1
+            end
+        end
+        rows[#rows+1]={id="free_camera",text="Free Camera"}
+        rows[#rows+1]={id="end",text="End enemy phase"}
+        return rows,table.concat(signature,"|"),count
+    end
+    -- Only evaluate pathfinding/attack geometry for the actual viewport.
+    -- Large debug maps should not run hundreds of expensive checks every tick.
+    local function update_visible(rows,first,visible)
+        local changed=false
+        for i=first,math.min(#rows,first+visible-1) do
+            local row=rows[i]
+            if row.trailing_icons then
+                local e=units[row.id]
+                local move,attack=availability(m,e,used[e])
+                if row.trailing_icons[1].enabled~=move or row.trailing_icons[2].enabled~=attack then
+                    row.trailing_icons[1].enabled=move;row.trailing_icons[2].enabled=attack
+                    changed=true
+                end
+            end
+        end
+        return changed
+    end
     while running(m) do
         local has_target=false
         for _,session in pairs(m.player_sessions) do if Rules.target_live(m,session) then has_target=true;break end end
         if not has_target then break end
-        local rows,units={},{}
-        for _,e in ipairs(m.enemies) do
-            if Rules.controlled(m,e) then
-                local status=used[e] or {}
-                local id=tostring(#units+1);units[#units+1]=e
-                rows[#rows+1]={id=id,text=(e.is_boss and "Boss: " or "")..display_name(e).." "..math.floor(e.health)..(status.done and " (Done)" or "")}
+        local rows,signature,count=roster_rows()
+        if count==0 then break end
+        update_visible(rows,1,4)
+        local function refresh(st,full)
+            if full then
+                local new_rows,new_signature=roster_rows()
+                if signature~=new_signature then
+                    signature=new_signature
+                    Menu.set_rows(m.commander_player.id,new_rows,true)
+                end
             end
+            local visible=(st.scroll_render_layout or st.layout or {}).visible_rows or 4
+            if update_visible(st.rows,st.top_index or 1,visible) then Menu.refresh(m.commander_player.id) end
         end
-        if #units==0 then break end
-        rows[#rows+1]={id="free_camera",text="Free Camera"}
-        rows[#rows+1]={id="end",text="End enemy phase"}
         local id=select(m,"Choose Piece",rows,function(choice)
-            preview(m,choice=="free_camera" and m.boss or units[tonumber(choice) or 0])
-        end,true)
-        local e=units[tonumber(id) or 0]
+            preview(m,choice=="free_camera" and m.boss or units[choice])
+        end,true,refresh)
+        local e=units[id]
         if not id or id=="end" then break end
         if id=="free_camera" then
             survey_piece(m,m.boss)
@@ -512,9 +594,11 @@ function C.run(m)
             -- Stay on the selected piece after moving/aiming. Back alone
             -- returns to the roster. Spent commands stay visible but disabled.
             while running(m) and Rules.controlled(m,e) do
+                local can_move,can_attack=availability(m,e,status)
+                local highlight=Menu.config and Menu.config.highlight_tint
                 local actions={
-                    {id="move",text="Move",enabled=not status.moved and not status.attacked and #Rules.moves(m,e)>0},
-                    {id="attack",text="Attack",enabled=not status.attacked and #Rules.attacks(m,e)>0},
+                    {id="move",text="Move",enabled=can_move,highlight_tint=highlight},
+                    {id="attack",text="Attack",enabled=can_attack,highlight_tint=highlight},
                     {id="free_camera",text="Free Camera"},
                     {id="back",text="Back"},
                 }

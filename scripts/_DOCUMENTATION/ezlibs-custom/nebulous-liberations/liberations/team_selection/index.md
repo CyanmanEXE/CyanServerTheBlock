@@ -4,7 +4,7 @@
 
 ## Shared lobby integration
 
-`open(lobby, on_ready)` opens one guarded MenuAPI menu per reserved participant. All roles start unassigned. Selecting a team enforces the shared limits, clears that player's readiness and refreshes the exact menus. The host can join either team. Ready can be toggled. A single boss and 1–8 liberators must all be ready before the callback runs. The finalized `commander_id` is stored in ActivityAPI lobby settings. No separate party or activity authority is introduced.
+`open(lobby, on_ready)` opens one guarded MenuAPI menu per reserved participant. All roles start unassigned. Selecting a team enforces the shared limits, clears that player's readiness and refreshes the exact menus. The host can join either team. Ready can be toggled. The top two passive rows display Boss Max HP and Liberator Max HP; browse navigation keeps them readable and included in viewport scroll calculations. The viewport uses the native fixed-aspect-ratio scrollbar thumb; counted rows change the scroll travel and counter rather than stretching the thumb. Only the host sees Edit Rules. Editing suspends the host menu as a managed parent, disables ready actions during the draft, and preserves role selections. Confirming changed HP calls the authoritative lobby settings API (all readiness reset); Cancel or unchanged HP retains readiness. Both host and guests use settings-mode guards, including fresh input after publication. The draft checks the lobby revision and cannot overwrite a newer settings revision. A single boss and 1–8 liberators must all be ready before the callback runs. The finalized `commander_id` is stored in ActivityAPI lobby settings. No separate party or activity authority is introduced.
 
 Cancellation, closure, roster changes, and the shared 120-second waiting timeout release the reserved menus. The caller supplies the timeout and callback; the callback is responsible for beginning and committing the lobby. The menu uses ordinary row `right` values for read-only team and ready counts, with reserved label/value widths. The optional legacy `aligned_values` configuration must be a descriptor table, not a boolean, and is not needed here. `open` returns `true` or `false, reason`. If any menu fails to open, all already-open menus and lobby reservations are released before the error is reported. A draw error during initial opening is distinguished from a later cancellation. Setup errors are logged through the shared logger in `scripts/_DEBUGGING/nebulous-liberations/_TEAM_SELECTION.log` and `_FULL-log.log`; the main launcher reports one failure message to the host.
 
@@ -14,25 +14,25 @@ See [mission admission](../../main/index.md) and [Versus guide](../../VERSUS_LIB
 
 | Line | Signature |
 |---:|---|
-| 9 | `get_menu()` |
-| 12 | `counts(d,current)` |
-| 22 | `active(d)` |
-| 32 | `close(d)` |
-| 47 | `cancel(d,reason)` |
-| 52 | `rows(d,pid,current)` |
-| 71 | `refresh(d,current)` |
-| 77 | `apply(d,pid,choice)` |
-| 119 | `T.open(lobby,on_ready)` |
-| 141 | `on_select(row)` |
-| 145 | `on_cancel()` |
-| 146 | `on_close(reason)` |
+| 10 | `get_menu()` |
+| 13 | `counts(d,current)` |
+| 23 | `active(d)` |
+| 33 | `close(d)` |
+| 48 | `cancel(d,reason)` |
+| 53 | `rows(d,pid,current)` |
+| 77 | `refresh(d,current,guard)` |
+| 89 | `edit_rules(d,pid,current)` |
+| 98 | `is_current()` |
+| 102 | `done(result,reason)` |
+| 134 | `apply(d,pid,choice)` |
+| 178 | `T.open(lobby,on_ready)` |
 
 ## 🔗 Dependencies and runtime integration
 
-Literal imports: `scripts/activityAPI/lobby`, `scripts/ezlibs-custom/nebulous-liberations/liberations/constants`, `scripts/logger/logger`, `scripts/net-games/menuAPI/main`
+Literal imports: `scripts/activityAPI/lobby`, `scripts/ezlibs-custom/nebulous-liberations/liberations/constants`, `scripts/logger/logger`, `scripts/ezlibs-custom/nebulous-liberations/liberations/host_settings`, `scripts/net-games/menuAPI/main`
 
 No literal Net event subscriptions detected.
 
 Net API references: `get_player_name`
 
-> Static source scan: 189 lines, SHA-256 prefix `1b89bf4d484a01a4`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 255 lines, SHA-256 prefix `dd296b2a848e69ed`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

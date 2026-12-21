@@ -708,6 +708,30 @@ for _,kind in ipairs({'info_window','confirm_prompt'}) do
 end
 print('PASS: shared asset paths, unified imports, cross-type adjustable rows, counters, icons, mugshots, anchoring, optional track and stable resize')
 
+-- Default headers carry only the authored title, even when scrolling.
+-- Explicit opt-in remains tested in the cross-type fixture above.
+for _,kind in ipairs({'compact_menu','scroll_list','profile_list','option_menu','settings_menu'}) do
+    local st=assert(MenuAPI.open(player_id,{type=kind,theme='liberation',title='Choose Piece',visible_rows=2,
+        rows={'One','Two','Three','Four'},profile={title='Profile'}}))
+    assert(st.scrollable and st.scroll_render_layout.title_text=='Choose Piece')
+    local width=st.scroll_geometry.total_w
+    arm();press('UI Down');press('UI Down')
+    assert(st.scroll_render_layout.title_text=='Choose Piece' and st.scroll_geometry.total_w==width)
+    MenuAPI.set_title(player_id,'Your party 2/9');tick()
+    assert(st.scroll_render_layout.title_text=='Your party 2/9','meaningful count changed')
+    MenuAPI.close(player_id);empty()
+end
+local legacy=OptionMenu.select(player_id,{'A','B','C'},'Select option',{max_visible=2})
+local legacy_state=assert(MenuAPI.get_state(player_id))
+assert(legacy_state.scrollable and legacy_state.scroll_render_layout.title_text=='Select option')
+arm();press('UI Down');assert(legacy_state.scroll_render_layout.title_text=='Select option')
+arm();press('Cancel');assert(legacy.state=='fulfilled');empty()
+legacy=OptionMenu.select(player_id,{'A','B','C'},'Diagnostic',{max_visible=2,counter=true})
+legacy_state=assert(MenuAPI.get_state(player_id))
+assert(legacy_state.scroll_render_layout.title_text=='Diagnostic 1/4')
+arm();press('Cancel');assert(legacy.state=='fulfilled');empty()
+print('PASS: all vertical menu defaults and OptionMenu omit scroll counters, explicit opt-in and authored counts retained')
+
 -- Verify the production 9-slice implementation against the supplied animation
 -- files and engine mocks (not just the high-level panel mock above).
 local live,allocated,erase_fail={}, {}, nil
@@ -933,6 +957,7 @@ selector_event.action({},player_id)
 local selector=assert(MenuAPI.get_state(player_id),'selector failed to open')
 assert(selector.type==5 and selector.inline_profile and #selector.rows==8)
 assert(selector.rows[1].text=='Easy Liberation' and selector.rows[8]._auto_cancel)
+assert(selector.scroll_render_layout.title_text==selector.title,'mission selection header has an automatic count')
 assert(not selector.profile_geometry and not selector.profile_panels_state,'unexpected separate detail panel')
 assert(not selector.profile.lines and not selector.text_slots.profile_title and not selector.text_slots.profile_line_1)
 local g=selector.scroll_geometry
@@ -1269,4 +1294,127 @@ do
     assert(not MenuAPI.is_open(player_id) and Interface.get_active(player_id)==nil)
     empty(); assert(next(live)==nil)
     print('PASS: FootBomb ball/Navi/direction, fresh A/B, quick taps, no hold repeats, child focus, confirm/No/B, match cleanup')
+end
+
+-- Numeric editor uses the real input owner, dynamic renderer and guards.
+do
+    local value,reason
+    local parent=assert(MenuAPI.open(player_id,{rows={{id="edit",text="Edit HP"}},auto_cancel=false,
+        close_on_select=false,input_policy="settings",on_confirm=function()
+            assert(MenuAPI.open_number(player_id,{title="Set HP",value=1200,min=1,max=9999},function(v,r) value,reason=v,r end))
+            return true
+        end}))
+    arm()
+    raw('Confirm',1);tick()
+    local child=assert(MenuAPI.get_state(player_id))
+    assert(child~=parent and child.control_session.parent==parent.control_session)
+    for _=1,5 do raw('Confirm',2);tick(.1) end
+    assert(MenuAPI.get_state(player_id)==child and reason==nil,"held A accepted numeric editor")
+    raw('Confirm',3);arm()
+    press('UI Right');press('UI Up') -- 1300
+    press('UI Right');press('UI Down') -- 1390 (digit wraps, no borrowing)
+    press('UI Right');press('UI Up') -- 1391
+    arm();press('Confirm')
+    assert(value==1391 and reason=="select" and MenuAPI.get_state(player_id)==parent,"wrong precise value or parent return")
+    -- Carry-over A cannot reopen editor while held.
+    arm();press('Confirm')
+    assert(MenuAPI.get_state(player_id)~=parent)
+    arm();press('UI Up');press('Cancel')
+    assert(value==nil and reason=="cancel" and MenuAPI.get_state(player_id)==parent)
+    MenuAPI.close(player_id);empty()
+
+    local promise=MenuAPI.select_number(player_id,{value=1,min=1,max=9999})
+    arm()
+    press('UI Right');press('UI Right');press('UI Right');press('UI Down') -- 0000
+    arm();press('Confirm')
+    assert(promise.state=="pending","zero was accepted")
+    press('UI Up');arm();press('Confirm')
+    assert(promise.state=="fulfilled" and promise.value[1]==1,"minimum HP rejected")
+    empty()
+
+    promise=MenuAPI.select_number(player_id,{value=9999,min=1,max=9999})
+    arm();press('Confirm')
+    assert(promise.state=="fulfilled" and promise.value[1]==9999,"maximum HP rejected")
+    empty()
+    promise=MenuAPI.select_number(player_id,{min=10,max=1})
+    assert(promise.state=="fulfilled" and promise.value[1]==nil)
+    empty()
+
+    -- Closing a root session also closes its active precise-number child.
+    parent=assert(MenuAPI.open(player_id,{rows={"Parent"}}))
+    local closed=0
+    assert(MenuAPI.open_number(player_id,{value=500},function(v) assert(v==nil);closed=closed+1 end))
+    parent.control_session:close();tick()
+    assert(closed==1 and not MenuAPI.is_open(player_id))
+    empty()
+    print('PASS: numeric editor physical input, independent digits, min/max validation, held A, cancel, exact parent and nested cleanup')
+end
+
+-- Drive the actual host-settings module through the real MenuAPI/input path.
+do
+    local Host=require("scripts/ezlibs-custom/nebulous-liberations/liberations/host_settings")
+    local result
+    local st=assert(Host.open(player_id,{mission="Fixture",allow_pve=true,allow_pvp=true,
+        defaults={boss_hp=2000,liberator_hp=800}},function(v) result=v end))
+    local function focus() return st.rows[st.cursor] end
+    arm()
+    assert(focus().id=="mode" and focus().value=="PvE")
+    local width=st.scroll_geometry.total_w
+    press('UI Right');assert(focus().value=="PvP")
+    assert(st.scroll_geometry.total_w==width,"PvE/PvP setup width changed")
+    press('UI Down');assert(focus().id=="boss_hp")
+    press('UI Right');assert(focus().value=="2100")
+    raw('UI Down',1);raw('UI Right',1);tick()
+    raw('UI Down',3);tick();tick(.25);tick(.25)
+    assert(focus().id=="liberator_hp" and focus().value=="Map 800","diagonal changed next HP")
+    raw('UI Right',3);arm()
+    press('UI Right');assert(focus().value=="900")
+    press('Confirm');assert(MenuAPI.get_state(player_id)~=st)
+    arm();press('UI Right');press('UI Up') -- 0900 -> 0000 (9 -> 0)
+    press('UI Up') -- 0100
+    arm();press('Confirm')
+    assert(MenuAPI.get_state(player_id)==st and focus().value=="100")
+    -- Clamping to 1 must not shift the whole slider onto an n+1 grid.
+    arm();press('UI Left');assert(focus().value=="1")
+    press('UI Left');assert(focus().value=="1")
+    press('UI Right');assert(focus().value=="100")
+    press('UI Right');assert(focus().value=="200")
+    press('UI Left');assert(focus().value=="100")
+    press('UI Down');assert(focus().id=="increment")
+    press('UI Left');assert(focus().value==10)
+    press('UI Up');press('UI Right');assert(focus().value=="110")
+    press('UI Down');press('UI Down');assert(focus().id=="reset")
+    press('Confirm');assert(st.rows[2].value=="Map 2000" and st.rows[3].value=="Map 800")
+    press('UI Down');assert(focus().id=="continue")
+    arm();press('Confirm')
+    assert(result and result.mode=="versus" and result.boss_hp==nil and result.liberator_hp==nil)
+    empty()
+    print('PASS: actual Liberation settings, quick/precise editing, increment, diagonal isolation, reset defaults, apply')
+
+    -- Exercise the same HP rows in the live rules child: both boundaries,
+    -- off-grid exact values, all four increments, and committed result.
+    st=assert(Host.open(player_id,{mission="Fixture",allow_pvp=true,edit_only=true,
+        initial={mode="versus",boss_hp=9999,liberator_hp=1},
+        defaults={boss_hp=2000,liberator_hp=800}},function(v) result=v end))
+    arm()
+    assert(focus().id=="boss_hp" and focus().value=="9999")
+    press('UI Right');assert(focus().value=="9999")
+    press('UI Left');assert(focus().value=="9900")
+    press('UI Right');assert(focus().value=="9999")
+    press('UI Down');assert(focus().id=="liberator_hp" and focus().value=="1")
+    press('UI Down');assert(focus().id=="increment")
+    press('UI Right');assert(focus().value==1000)
+    press('UI Up');press('UI Right');assert(focus().value=="1000")
+    press('UI Up');press('UI Left');assert(focus().value=="9000")
+    press('UI Down');press('UI Down');press('UI Right');assert(focus().value==1)
+    press('UI Up');press('UI Left');assert(focus().value=="999")
+    press('UI Down');press('UI Right');assert(focus().value==10)
+    press('UI Up');press('UI Right');assert(focus().value=="1000")
+    press('UI Down');press('UI Right');assert(focus().value==100)
+    press('UI Up');press('UI Left');assert(focus().value=="900")
+    press('UI Down');press('UI Down');press('UI Down')
+    assert(focus().id=="continue");arm();press('Confirm')
+    assert(result.boss_hp==9000 and result.liberator_hp==900)
+    empty()
+    print('PASS: HP quick step grid, both endpoints, all increments, live rules commit')
 end

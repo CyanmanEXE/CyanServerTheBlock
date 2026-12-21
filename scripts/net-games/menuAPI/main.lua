@@ -25,6 +25,8 @@ local cfg = {
     title_tint = { r = 18, g = 42, b = 100, color_mode = 2 },
     row_tint   = { r = 95, g = 100, b = 108, color_mode = 2 },
     right_tint = { r = 95, g = 100, b = 108, color_mode = 2 },
+    -- Default highlight palette for selected rows and action-status icons.
+    highlight_tint = { r = 35, g = 90, b = 180, color_mode = 2 },
     disabled_tint = { r = 110, g = 110, b = 110, color_mode = 0, opacity = 150 },
 
     lock_input_by_default = true,
@@ -161,15 +163,30 @@ local function move_selection(st, direction)
         st.dirty = true; if not st.silent then play_sfx(st.player_id, cfg.move_sfx) end; return true
     end
     if #st.rows == 0 then return false end
-    local old_cursor = st.cursor
-    st.cursor = next_selectable(st.rows, st.cursor, direction)
-    ensure_visible(st)
-    if st.cursor == old_cursor then return false end
+    local old_cursor,old_top = st.cursor,st.top_index
+    if st.scroll_navigation=="browse" then Rows.browse(st,direction)
+    else st.cursor = next_selectable(st.rows, st.cursor, direction); ensure_visible(st) end
+    if st.cursor == old_cursor and st.top_index==old_top then return false end
     if not st.silent then play_sfx(st.player_id, cfg.move_sfx) end
     st.dirty = true
-    st.profile_offset = 1
-    if st.on_move then invoke(st.on_move, st.cursor, st.rows[st.cursor], st) end
+    if st.cursor~=old_cursor then
+        st.profile_offset = 1
+        if st.cursor>0 and st.on_move then invoke(st.on_move, st.cursor, st.rows[st.cursor], st) end
+    end
+    if st.top_index~=old_top and active(st.player_id)==st then
+        invoke(st.on_scroll,st.top_index,st)
+    end
     return true
+end
+
+local function navigate_vertical(st,direction)
+    if st.on_vertical then
+        local row=st.rows[st.cursor]
+        local ok,handled=invoke(st.on_vertical,row,st.cursor,direction,st)
+        if active(st.player_id)~=st then return end
+        if not ok or handled==true then st.dirty=true;return end
+    end
+    move_selection(st,direction)
 end
 
 local handle_cancel
@@ -237,6 +254,10 @@ function MenuAPI.open(player_id, spec)
         sliced = type_id >= 6 or spec.theme == "liberation",
         slice_config = {},
         on_horizontal = spec.on_horizontal,
+        on_vertical = spec.on_vertical,
+        scroll_navigation = def.vertical and (spec.scroll_navigation or layout.scroll_navigation)=="browse" and "browse" or "selectable",
+        scrollbar_rows = (spec.scrollbar_rows or layout.scrollbar_rows)=="selectable" and "selectable" or "all",
+        on_scroll = spec.on_scroll,
         input_policy = spec.input_policy,
         vertical_navigation_priority = spec.vertical_navigation_priority == true or spec.input_policy == "settings",
         on_confirm = spec.on_confirm,
@@ -268,6 +289,15 @@ function MenuAPI.open(player_id, spec)
         close_on_select = spec.close_on_select,
         lock_input = spec.lock_input ~= false and cfg.lock_input_by_default,
     }
+    if spec.highlight_tint==false then st.highlight_tint=false
+    else st.highlight_tint=copy_table(spec.highlight_tint or palette.highlight_tint or cfg.highlight_tint) end
+    local position=spec.scrollbar_position or layout.scrollbar_position
+    st.scrollbar_position=position=="viewport" and "viewport" or position=="cursor" and "cursor"
+        or (st.scroll_navigation=="browse" and "viewport" or "cursor")
+    local thumb=spec.scrollbar_thumb or layout.scrollbar_thumb
+    -- Browse changes the scroll position calculation, not the artwork.
+    -- Keep the native thumb proportions unless explicitly requested otherwise.
+    st.scrollbar_thumb=thumb=="proportional" and "proportional" or "fixed"
     for k,v in pairs(spec.slice_config or {}) do st.slice_config[k]=v end
     -- Common dynamic layout options. Legacy slice_config uses physical x/y;
     -- normal layout and top-level coordinates remain virtual pixels.
@@ -282,8 +312,9 @@ function MenuAPI.open(player_id, spec)
     end
     if spec.theme=="liberation" and type_id<6 then
         layout.anchor=layout.anchor or "bottom_right"
-        if layout.counter==nil then layout.counter=true end
     end
+    -- The scrollbar already indicates position. Header counts are
+    -- caller-authored unless a developer explicitly opts into a row counter.
     for _,k in ipairs({"anchor","centered","mugshot","counter","text_scale","width_samples","scrollbar","header_texture","header_animation","body_texture","body_animation","slice_scale"}) do
         if C[k]~=nil then layout[k]=C[k] end
     end
@@ -330,8 +361,7 @@ function MenuAPI.open(player_id, spec)
         else layout.scroll_texture=nil end
         Dynamic.prepare(st)
     end
-    st.cursor = tonumber(spec.cursor) or first_selectable(st.rows)
-    ensure_visible(st)
+    Rows.initial(st,spec.cursor)
 
     local stack = stack_for(player_id, true)
     local previous=stack[#stack]
@@ -441,6 +471,14 @@ function MenuAPI.is_open(player_id) return active(player_id) ~= nil end
 function MenuAPI.get_state(player_id) return active(player_id) end
 function MenuAPI.get_stack(player_id) return stack_for(player_id, false) end
 
+-- Re-arm an already visible menu after an externally published rules change.
+-- An optional expected state prevents guarding an unrelated newer menu.
+function MenuAPI.guard_inputs(player_id,expected)
+    local st=active(player_id)
+    if not st or (expected and st~=expected) then return false end
+    return guard_input(st)
+end
+
 function MenuAPI.refresh(player_id)
     local st = active(player_id)
     if not st then return false end
@@ -452,15 +490,37 @@ function MenuAPI.set_rows(player_id, rows, preserve_selection)
     local st = active(player_id)
     if not st then return false end
     local old_id = st.rows[st.cursor] and st.rows[st.cursor].id
+    local top_id = st.rows[st.top_index] and st.rows[st.top_index].id
     st.rows = normalize_rows(rows)
     if st.auto_cancel then Rows.append_cancel(st.rows) end
-    st.cursor = first_selectable(st.rows)
-    if preserve_selection and old_id then
-        for i, row in ipairs(st.rows) do if row.id == old_id and row_selectable(row) then st.cursor=i; break end end
+    if not preserve_selection then Rows.initial(st)
+    elseif st.scroll_navigation=="browse" then
+        -- Preserve where a reader was looking even if there was no cursor.
+        st.cursor=0
+        for i,row in ipairs(st.rows) do
+            if row.id==top_id then st.top_index=i;break end
+        end
+        for i,row in ipairs(st.rows) do
+            if row.id==old_id and row_selectable(row) then st.cursor=i;break end
+        end
+        ensure_visible(st)
+    else
+        st.cursor=first_selectable(st.rows)
+        if old_id then
+            for i,row in ipairs(st.rows) do if row.id==old_id and row_selectable(row) then st.cursor=i;break end end
+        end
+        ensure_visible(st)
     end
-    if not preserve_selection then st.top_index = 1 end
-    ensure_visible(st)
     st.dirty = true
+    return true
+end
+
+-- Explicit viewport movement for a browse menu, without activating rows.
+function MenuAPI.scroll_rows(player_id,delta)
+    local st=active(player_id)
+    if not st or not Rows.scroll(st,delta) then return false end
+    st.dirty=true
+    invoke(st.on_scroll,st.top_index,st)
     return true
 end
 
@@ -525,7 +585,7 @@ Net:on("tick", function(event)
                             or direction == "Down" or direction == "DownLeft" or direction == "DownRight"
                         if st.vertical_navigation_priority and MENU_TYPES[st.type].vertical and vertical and (pressed or repeated) then
                             Input.navigation_guard(st, ctrl, owner, {Up=true, Down=true, UpLeft=true, UpRight=true, DownLeft=true, DownRight=true})
-                            move_selection(st, (direction == "Up" or direction == "UpLeft" or direction == "UpRight") and -1 or 1)
+                            navigate_vertical(st, (direction == "Up" or direction == "UpLeft" or direction == "UpRight") and -1 or 1)
                         elseif cancel then handle_cancel(st)
                         elseif accept and MENU_TYPES[st.type].selectable then confirm(st)
                         elseif st.type == 4 then
@@ -536,6 +596,9 @@ Net:on("tick", function(event)
                                 local row = st.rows[st.cursor]
                                 if row and row_selectable(row) then
                                     if st.on_horizontal then
+                                        if st.input_policy=="settings" then
+                                            Input.navigation_guard(st,ctrl,owner,{Left=true,Right=true})
+                                        end
                                         local ok, handled = invoke(st.on_horizontal,row,st.cursor,delta,st)
                                         if ok and handled then st.dirty=true
                                         elseif ok and active(player_id)==st and st.type==5 and not row.adjust then MenuAPI.scroll_profile(player_id,delta) end
@@ -552,8 +615,8 @@ Net:on("tick", function(event)
                                     end
                                 elseif st.type==5 then MenuAPI.scroll_profile(player_id,delta)
                                 end
-                            elseif direction == "Up" or direction == "UpLeft" or direction == "UpRight" then move_selection(st, -1)
-                            elseif direction == "Down" or direction == "DownLeft" or direction == "DownRight" then move_selection(st, 1) end
+                            elseif direction == "Up" or direction == "UpLeft" or direction == "UpRight" then navigate_vertical(st, -1)
+                            elseif direction == "Down" or direction == "DownLeft" or direction == "DownRight" then navigate_vertical(st, 1) end
                         end
                     end
                     -- A callback may have closed/replaced the menu. Only the
@@ -613,6 +676,23 @@ function MenuAPI.select(player_id, spec)
         end
         local st=MenuAPI.open(player_id,spec)
         if not st then finish(nil) end
+    end)
+end
+
+-- A managed numeric editor can be a root menu or an exact child. The callback
+-- runs after teardown and receives nil for every non-confirming close.
+function MenuAPI.open_number(player_id,spec,on_done)
+    return require("scripts/net-games/menuAPI/number_editor").open(MenuAPI,player_id,spec,on_done)
+end
+
+function MenuAPI.select_number(player_id,spec)
+    return Async.create_promise(function(resolve)
+        local finished=false
+        local function done(value)
+            if not finished then finished=true;resolve(value) end
+        end
+        local st=MenuAPI.open_number(player_id,spec,done)
+        if not st then done(nil) end
     end)
 end
 

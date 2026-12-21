@@ -300,7 +300,7 @@ print("Cross-activity solo Liberation admission passed")
 -- Versus uses actual ActivityAPI admission, moves the selected player to the
 -- boss, and retains the usual Spawn chain for the remaining liberators.
 package.loaded["scripts/ezlibs-custom/nebulous-liberations/liberations/versus_battle"]={
-    valid_hp=function(v) return type(v)=="number" and v>0 and v<=9999 end,
+    valid_hp=function(v) local n=tonumber(v);if n and n>0 and n<=9999 and n==math.floor(n) then return n end end,
     snapshot=function() return true end,
 }
 player_areas.P="default";player_areas.Q="default"
@@ -327,23 +327,38 @@ print("Versus launch regression passed: real ActivityAPI, separate roles, boss s
 -- Host mode selection and self-assigned teams: use real ActivityAPI with
 -- an in-memory MenuAPI fixture (no client assets needed).
 local Menu=require("scripts/net-games/menuAPI/main")
-local menus,host_choices,mode_specs={},{},{}
-local function resolved(v) return {and_then=function(cb) cb(v) end} end
-Menu.select=function(id,spec)
-    mode_specs[#mode_specs+1]=spec
-    return resolved(table.remove(host_choices,1))
-end
+local menus,mode_specs={},{}
+local guarded={}
 Menu.get_state=function(id) return menus[id] end
 Menu.open=function(id,spec)
-    assert(not menus[id],"another menu was open")
-    local st={spec=spec,rows=spec.rows}
+    mode_specs[#mode_specs+1]=spec
+    local parent=menus[id]
+    local st={spec=spec,rows=spec.rows,parent=parent}
+    local session={alive=true}
+    st.control_session=session
+    function session:is_alive() return self.alive end
+    function session:close()
+        if not self.alive then return true end
+        while menus[id] and menus[id]~=st do
+            menus[id].control_session:close()
+        end
+        if menus[id]~=st then return false end
+        menus[id]=parent;self.alive=false
+        if spec.on_close then spec.on_close(st.reason or "closed",st) end
+        return true
+    end
     menus[id]=st
     return st
 end
 Menu.set_rows=function(id,rows) assert(menus[id]);menus[id].rows=rows;return true end
-Menu.close=function(id)
+Menu.guard_inputs=function(id,st) assert(menus[id]==st);guarded[id]=(guarded[id] or 0)+1;return true end
+Menu.close=function(id,opts)
     local st=menus[id];if not st then return false end
-    menus[id]=nil;st.spec.on_close("closed",st);return true
+    st.reason=opts and opts.reason
+    return st.control_session:close()
+end
+Menu.open_number=function(id,spec,done)
+    return require("scripts/net-games/menuAPI/number_editor").open(Menu,id,spec,done)
 end
 local function row(id,choice)
     for _,r in ipairs(assert(menus[id]).rows) do if r.id==choice then return r end end
@@ -353,7 +368,16 @@ local function select_row(id,choice,stale)
     local st=assert(menus[id])
     local r=row(id,choice)
     assert(stale or r.enabled~=false,"disabled row")
-    st.spec.on_select(r)
+    if st.spec.on_confirm then
+        local handled=st.spec.on_confirm(r,1,st)
+        if handled then return end
+    end
+    if st.spec.on_select then st.spec.on_select(r,1,st) end
+    if menus[id]==st and st.spec.close_on_select then Menu.close(id,{reason="select"}) end
+end
+local function adjust(id,choice,delta)
+    local st=assert(menus[id])
+    assert(st.spec.on_horizontal(row(id,choice),1,delta,st))
 end
 local function create_players(prefix,count)
     local ids={}
@@ -370,13 +394,30 @@ local host=ids[1]
 count=#transfer_events
 assert(not Plugin.start_game_for_player(host,"LiberationEasyMode"),"9-player cooperative blocked")
 assert(#transfer_events==count and not EzLobby.get_for_player(host))
-host_choices={"versus","1800","600"}
+-- Area overrides are real Tiled string properties; the editor starts from
+-- the resolved default without manufacturing an HP override.
+Net.get_area_custom_property=function(area,key)
+    if area=="LiberationEasyMode" then
+        if key=="Versus Boss HP" then return "1700" end
+        if key=="Versus Liberator HP" then return "500" end
+    end
+end
 assert(Plugin.choose_mode_for_player(host,"LiberationEasyMode"))
-assert(#mode_specs==3 and mode_specs[1].title=="Liberation Mode")
-same(mode_specs[1].rows[1].text,"Players vs NPCs","host cooperative mode")
-assert(mode_specs[1].rows[1].enabled==false)
-same(mode_specs[1].rows[2].text,"Players vs Player","host versus mode")
-assert(mode_specs[2].title=="Boss HP" and mode_specs[3].title=="Liberator HP")
+assert(#mode_specs==1 and mode_specs[1].title=="Liberation Setup")
+same(row(host,"mode").value,"PvP","9-player mode forced to PvP")
+adjust(host,"mode",-1)
+same(row(host,"mode").value,"PvP","cannot switch full party to PvE")
+same(row(host,"boss_hp").value,"Map 1700","resolved boss default")
+same(row(host,"liberator_hp").value,"Map 500","resolved liberator default")
+adjust(host,"boss_hp",1);adjust(host,"liberator_hp",1)
+same(row(host,"boss_hp").value,"1800","quick boss adjustment")
+same(row(host,"liberator_hp").value,"600","quick liberator adjustment")
+-- Opening exact editor and canceling must preserve the draft, not publish.
+select_row(host,"boss_hp")
+same(menus[host].spec.title,"Set Boss Max HP","precise editor")
+Menu.close(host,{reason="cancel"})
+same(row(host,"boss_hp").value,"1800","cancel exact edit retains value")
+select_row(host,"continue")
 for _,id in ipairs(ids) do assert(menus[id] and menus[id].spec.title=="Choose Your Team") end
 local l=EzLobby.get_for_player(host)
 same(l.max_players,9,"versus lobby capacity")
@@ -395,6 +436,9 @@ same(row(host,"liberator").right,"8/8","full liberation team")
 assert(row(host,"liberator").enabled==false)
 for i=2,9 do select_row(ids[i],"ready") end
 assert(#transfer_events==count,"must wait on host ready")
+-- Only the host can edit the live lobby. Stale guest actions cannot open it.
+menus[ids[2]].spec.on_select({id="edit_rules"})
+assert(menus[ids[2]].spec.title=="Choose Your Team")
 -- A ready player can unready and has to confirm again.
 select_row(ids[2],"ready")
 select_row(host,"ready")
@@ -416,8 +460,9 @@ for _,id in ipairs(ids) do assert(not EzLobby.get_for_player(id));player_areas[i
 -- with all eight members, no player boss and all eight spawn points.
 assert(EzParty.leave(ids[9]))
 auto_ready=true;count=#transfer_events
-host_choices={"normal"}
 assert(Plugin.choose_mode_for_player(host,"LiberationEasyMode"))
+same(row(host,"mode").value,"PvE","cooperative initial mode")
+select_row(host,"continue")
 same(#latest_instance.players,8,"8-player co-op")
 assert(latest_instance.commander_id==nil and #transfer_events==count+8)
 same(transfer_events[count+8].x,12.5,"eighth co-op spawn")
@@ -440,6 +485,43 @@ assert(#transfer_events==count+2 and latest_instance.commander_id==q)
 remove_instance("liberation_"..h)
 player_areas[h]="default";player_areas[q]="default"
 count=#transfer_events
+assert(Plugin.start_game_for_player(h,"LiberationEasyMode",nil,{mode="versus",boss_hp=2000,liberator_hp=800}))
+select_row(h,"boss");select_row(q,"liberator");select_row(q,"ready")
+assert(EzLobby.get_for_player(q).ready[q])
+select_row(h,"edit_rules")
+assert(menus[h].spec.title=="Versus Rules" and row(q,"ready").enabled==false)
+select_row(q,"ready",true)
+assert(EzLobby.get_for_player(q).ready[q],"stale ready while editing cannot change readiness")
+adjust(h,"boss_hp",1)
+same(EzLobby.get_for_player(q).settings.boss_hp,2000,"draft remains private")
+Menu.close(h,{reason="cancel"})
+assert(EzLobby.get_for_player(q).ready[q],"cancelled draft preserves readiness")
+same(row(q,"boss_hp").right,"2000","cancelled draft preserves HP")
+select_row(h,"edit_rules")
+adjust(h,"boss_hp",1)
+adjust(h,"increment",-1)
+adjust(h,"liberator_hp",1)
+select_row(h,"continue")
+local edited=EzLobby.get_for_player(q)
+same(edited.settings.boss_hp,2100,"published boss HP")
+same(edited.settings.liberator_hp,810,"published liberator HP")
+assert(not edited.ready[q] and not edited.ready[h],"settings reset all readiness")
+assert(guarded[h] and guarded[q],"each participant input guarded on publication")
+same(row(q,"boss_hp").right,"2100","guest live rule summary")
+same(row(h,"liberator_hp").right,"810","host live rule summary")
+same(row(h,"your_team").text,"Your team: Boss","host role retained")
+select_row(h,"ready");assert(#transfer_events==count)
+select_row(q,"ready");assert(#transfer_events==count+2)
+same(latest_instance.versus_settings.boss_hp,2100,"edited HP reaches instance")
+remove_instance("liberation_"..h)
+player_areas[h]="default";player_areas[q]="default"
+count=#transfer_events
+assert(Plugin.start_game_for_player(h,"LiberationEasyMode",nil,{mode="versus"}))
+select_row(h,"edit_rules")
+select_row(h,"boss_hp")
+assert(menus[h].spec.title=="Set Boss Max HP")
+EzLobby.on_tick(121)
+assert(not menus[h] and not menus[q] and not EzLobby.get_for_player(h),"nested editor destroyed on timeout")
 assert(Plugin.start_game_for_player(h,"LiberationEasyMode",nil,{mode="versus"}))
 local old_menu=menus[q]
 select_row(h,"boss");select_row(q,"cancel")

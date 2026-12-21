@@ -30,8 +30,9 @@ function M.field(st,i)
 end
 function M.title(st,visible)
     local t=line(st.title)
-    if st.layout.counter==true and #st.rows>visible and st.type~=4 then
-        t=t..' '..st.cursor..'/'..#st.rows
+    if st.layout.counter==true and st.type~=4 then
+        local counter=Rows.counter(st,Rows.scroll_metrics(st,visible))
+        if counter then t=t..' '..counter end
     end
     return t
 end
@@ -45,6 +46,22 @@ local function ceil(v) return math.ceil(v*2)/2 end
 local function copy(t) local out={} for k,v in pairs(t) do out[k]=v end return out end
 local function positive(v,default) v=tonumber(v); return v and v>0 and v or default end
 local function clamp(v,lo,hi) return math.max(lo,math.min(hi,v)) end
+-- Measured trailing status icons. Dimensions are native sprite pixels;
+-- scale follows the list's fit factor, and the result is in virtual pixels.
+function M.trailing_metrics(row,fit)
+    local icons,width,max_h={},0,0
+    for _,icon in ipairs(type(row.trailing_icons)=="table" and row.trailing_icons or {}) do
+        if type(icon)=="table" and icon.texture_path then
+            local scale=positive(icon.scale,1)*(fit or 1)
+            local w=positive(icon.width,16)*scale/2
+            local h=positive(icon.height,16)*scale/2
+            if #icons>0 then width=width+3 end
+            icons[#icons+1]={icon=icon,x=width,w=w,h=h,scale=scale}
+            width=width+w; max_h=math.max(max_h,h)
+        end
+    end
+    return icons,width,max_h
+end
 -- Shared horizontal track metrics. Snap to physical pixels once so the
 -- plain panel and the panel + track occupy exactly the same outer width.
 function M.track_widths(scale,requested_thumb_scale)
@@ -55,7 +72,7 @@ function M.track_widths(scale,requested_thumb_scale)
     return track_w,thumb_scale,overlap,track_w-overlap
 end
 -- Shared track metrics for list and profile viewports (virtual coordinates).
-function M.thumb_geometry(R,x,y,hh,bh,track_x,track_y,track_w,track_h,border,thumb_scale,count)
+function M.thumb_geometry(R,x,y,hh,bh,track_x,track_y,track_w,track_h,border,thumb_scale,count,ratio)
     local thumb_w
     assert(hh>border and bh>2*border,'scroll track too short for header/body sections')
     -- Only atlas slice 3 is the scrollable channel. It starts exactly
@@ -69,9 +86,18 @@ function M.thumb_geometry(R,x,y,hh,bh,track_x,track_y,track_w,track_h,border,thu
     -- very short center cannot fit it, leaving a pixel of travel if possible.
     local max_thumb_h=center_h
     if count>1 and center_h>1 then max_thumb_h=center_h-1 end
-    thumb_scale=math.min(thumb_scale,max_thumb_h/13)
+    local thumb_h
+    if ratio then
+        -- Proportional height; keep the thumb's width and horizontal
+        -- channel alignment independent of the counted viewport.
+        local min_h=math.min(max_thumb_h,math.max(1,math.floor(13*thumb_scale*.5+.5)))
+        local native_h=math.max(min_h,math.min(max_thumb_h,math.floor(center_h*ratio+.5)))
+        thumb_h=native_h/2;R.scroll_sy=native_h/13
+    else
+        thumb_scale=math.min(thumb_scale,max_thumb_h/13)
+        thumb_h=13*thumb_scale/2;R.scroll_sy=nil
+    end
     thumb_w=8*thumb_scale/2
-    local thumb_h=13*thumb_scale/2
     -- Artwork channel occupies native x=[4,7), not the middle of the full
     -- 13px atlas or its exposed portion. Use the actual rendered track width.
     local track_left=snap(track_x*2)
@@ -129,7 +155,7 @@ local function geometry(st,inline_mug)
         return bw+4,bw,bh
     end
     local function dimensions(fit)
-        local labels,values,arrow,has_fields=0,0,0,false
+        local labels,values,arrow,has_fields,trailing_w=0,0,0,false,0
         local row_x=row_offset(fit)
         local rh=height(L.row_font,row_scale*fit)
         local th=height(L.title_font,title_scale*fit)
@@ -137,7 +163,19 @@ local function geometry(st,inline_mug)
         for _,v in ipairs(L.title_width_samples or {}) do title_w=math.max(title_w,measure(v,L.title_font,title_scale*fit)) end
         if L.counter==true and st.type~=4 then
             -- Reserve the widest possible counter, never resize on cursor movement.
-            for i=1,#st.rows do title_w=math.max(title_w,measure(line(st.title)..' '..i..'/'..#st.rows,L.title_font,title_scale*fit)) end
+            local count=Rows.scroll_metrics(st,L.visible_rows).count
+            -- Reserve every digit shape at maximum length (including a
+            -- viewport range) without resizing during navigation.
+            local digits=#tostring(count)
+            if st.scrollbar_position~="viewport" and st.scroll_navigation~="browse" then
+                for i=1,count do title_w=math.max(title_w,measure(line(st.title)..' '..i..'/'..count,L.title_font,title_scale*fit)) end
+            elseif count>0 then
+                for i=0,9 do
+                    local sample=string.rep(tostring(i),digits)
+                    local suffix=sample..'-'..sample..'/'..sample
+                    title_w=math.max(title_w,measure(line(st.title)..' '..suffix,L.title_font,title_scale*fit))
+                end
+            end
         end
         for i,row in ipairs(st.type==4 and {} or st.rows) do
             local x=math.max(row_x,tonumber(row.text_x) or row_x)
@@ -146,6 +184,11 @@ local function geometry(st,inline_mug)
                 local iw=positive(row.icon_width or L.row_icon_width,16)*positive(row.icon_scale or L.row_icon_scale,1)/2
                 x=math.max(x,tonumber(L.row_icon_text_x) or 0,ix+iw+2)
                 rh=math.max(rh,positive(row.icon_height or L.row_icon_height,16)*positive(row.icon_scale or L.row_icon_scale,1)/2+math.abs(row.icon_y_offset or L.row_icon_y_offset or 0))
+            end
+            if not row.roster then
+                local _,iw,ih=M.trailing_metrics(row,fit)
+                trailing_w=math.max(trailing_w,iw)
+                rh=math.max(rh,ih)
             end
             local f=M.field(st,i)
             if not row.roster then labels=math.max(labels,x+measure(f and f.label or row.text or row.label or row.name or row.id,row.font or L.row_font,positive(row.scale,row_scale)*fit)) end
@@ -174,6 +217,7 @@ local function geometry(st,inline_mug)
             fields={left=right_x,value=right_x+arrow+2,value_w=values,right=right_x+arrow+2+values+2}
             row_end=fields.right+arrow
         end
+        if trailing_w>0 then row_end=row_end+5+trailing_w end
         local inset=inline_dimensions(fit)
         local right_pad=L.balance_cursor_padding and row_x or pad
         local w=ceil(math.max(panel_fit.min_w,title_w+2*header.pad_x,row_end+right_pad+inset))
@@ -230,7 +274,8 @@ local function geometry(st,inline_mug)
     local bh=confirm and (confirm_total()-hh) or ceil(math.max(body.min_h,2*pad_y+math.max(visible*advance,backh)))
     assert(hh+bh<=sh-2*margin,'menu cannot fit screen height')
     local total=hh+bh
-    local has_track=st.scrollbar_enabled and #st.rows>visible
+    local metrics=Rows.scroll_metrics(st,visible)
+    local has_track=st.scrollbar_enabled and metrics.show
     local content_w=w
     local total_w=content_w+extension
     -- Without overflow the normal 9-slice fills the reserved track space.
@@ -264,7 +309,7 @@ local function geometry(st,inline_mug)
     end
     if not has_track then R.scroll_texture=nil end
     if has_track then
-        M.thumb_geometry(R,x,y,hh,bh,track_x,track_y,track_w,track_h,border,thumb_scale,#st.rows)
+        M.thumb_geometry(R,x,y,hh,bh,track_x,track_y,track_w,track_h,border,thumb_scale,metrics.count,st.scrollbar_thumb=="proportional" and metrics.ratio or nil)
     end
     R.x,R.y,R.visible_rows=x,y,visible
     R._panel_width=content_w
@@ -280,6 +325,10 @@ local function geometry(st,inline_mug)
         for _,key in ipairs({'left','value','right'}) do fields[key]=fields[key]+inset end
     end
     R._list_inset=inset
+    -- Align groups to a shared right edge, before the reserved scroll track.
+    -- Inline mugshot space is already included in content_w.
+    local plain_shift=not has_track and L.balance_cursor_padding and not inline_mug and math.floor(extension+0.5)/2 or 0
+    R.trailing_right=content_w-(L.balance_cursor_padding and row_offset(fit) or pad)+plain_shift
     R.text_cursor_x=pad+inset
     if mug then R.mugshot_x=gx; R.mugshot_y=math.floor((gy+(group_h-mug_h)/2)*2)/2 end
     R.title_y=(hh-th)/2
@@ -381,7 +430,9 @@ function M.draw(st,inline_mug)
     for key in pairs(st.auto_panel_assets or {}) do st.layout[key]=g.layout[key] end
     M.draw_panel_group(st,g)
     st.layout.visible_rows=g.layout.visible_rows
-    Rows.ensure_visible(st)
+    Rows.layout_ready(st)
+    g.layout.title_text=M.title(st,g.layout.visible_rows)
+    g.layout.title_x=(g.w-measure(g.layout.title_text,g.layout.title_font,g.layout.title_scale))/2
 end
 -- The fixed renderer's row fields remain supported by dynamic lists.
 function M.row_x(L,row)
@@ -395,4 +446,5 @@ function M.row_x(L,row)
 end
 function M.line(v) return line(v) end
 function M.measure(v,font,scale) return measure(v,font,scale) end
+function M.text_height(font,scale) return height(font,scale) end
 return M

@@ -39,6 +39,44 @@ MenuAPI.close_all(player_id)
 
 Default art is expected under `/server/assets/ui/menuAPI/` (`menu1.png`, `menu2.png`, `menu3.png`, `cursor.png`, `scroll.png`). Copy that asset folder from `shadis_hp`, or override texture paths in each menu's `layout`.
 
+## Trailing status icons
+
+Measured dynamic list rows may specify `trailing_icons` to show multiple
+right-aligned, non-interactive status sprites after the label and any right
+value. They reserve their own layout width, follow text fit scaling, and are
+vertically centered against the row text. All groups share the same right edge
+before the scroll track. Fixed-art backgrounds and roster cells do not use this
+feature.
+
+```lua
+local root = "/server/assets/ezlibs-custom/nebulous-liberations/ui/"
+local rows = {
+    {id="boss", text="Boss: BigBrute 500",
+     highlight_tint=MenuAPI.config.highlight_tint,
+     trailing_icons={
+         {texture_path=root.."move.png", animation_path=root.."move.animation",
+          anim_state="ui", width=16, height=16, scale=1.25, enabled=true},
+         {texture_path=root.."attack.png", animation_path=root.."attack.animation",
+          anim_state="ui", width=16, height=16, scale=1.25, enabled=false},
+     }},
+}
+```
+
+Each icon's `enabled` is independent of cursor selection; it defaults to true,
+and a disabled row dims all its icons. Available icons use
+`MenuAPI.config.highlight_tint` (the shared blue highlight), unavailable
+icons use `MenuAPI.config.disabled_tint`. Per-icon `tint` and
+`disabled_tint` override those colors. Icons default to `color_mode=2`
+for recoloring the supplied art; an icon may explicitly override
+`color_mode`. Width/height are native pixels, and scale defaults to 1.
+Normal row selection and input guards are unchanged.
+
+Update `enabled` on the active menu's normalized rows and call
+`MenuAPI.refresh(player_id)` when a status changes, or use
+`MenuAPI.set_rows(player_id, rows, true)` to replace rows while preserving
+a matching ID. The renderer and UISafe own allocation, tint updates, scrolling
+and cleanup; do not draw or erase these sprites manually.
+
 ## 🎮 Managed controller ownership (November 2026)
 
 MenuAPI opens a `PlayerControl` session for the root menu and a child session for each pushed menu. Only the top session polls the shared InputController. A foreign focus owner cannot be displaced or reclaimed from the server tick. Each closed menu removes its own UI through `session:on_close`, including on player disconnect.
@@ -165,36 +203,101 @@ See [FootBomb selection controls](../../ezlibs-custom/footbomb/README.md#-select
 
 The `layouts/slice_fit.lua` policy accepts `slice_fit_x`, `slice_fit_y`, `slice_fit_padding` and panel-specific `header_` / `body_` variants. Panel-specific settings take precedence over general settings and theme defaults. Built-in themes default to compact vertical header fit; disable with `header_slice_fit_y=false`. The underlying sliced sprite renderer uses opt-in `fit_x` / `fit_y`. Profile overrides are supported by the fit policy.
 
-Use `MenuAPI.set_rows(player_id, rows, true)` to refresh while retaining selection where possible. `row.highlight_tint` overrides selected enabled row tint. `hide_on_suspend=false` retains parent visuals behind a higher-z child. `layout.fixed_width`, `row_advance` and `fit_all_rows` support fixed-width adaptive lists. Party and tournament roster rows use `selectable=false`, `roster=true`, `roster_columns` and optional `second_cell`. Each cell can set its own `tint`; otherwise it inherits the menu row tint. 
+Use `MenuAPI.set_rows(player_id, rows, true)` to refresh while retaining selection where possible. All selectable rows use the shared blue `MenuAPI.config.highlight_tint` by default when focused. A menu may supply `highlight_tint={...}` or `highlight_tint=false` to override or disable its default. A row may override that color with `row.highlight_tint` (or explicitly opt out with false). Right-hand values and adjustable controls follow the selected row color; `right_highlight_tint` overrides it or false retains their normal tint. Portraits and action-status icons retain their own meaning and colors. `hide_on_suspend=false` retains parent visuals behind a higher-z child. `layout.fixed_width`, `row_advance` and `fit_all_rows` support fixed-width adaptive lists. Tournament roster rows use `selectable=false`, `roster=true`, `roster_columns` and optional `second_cell`; the panel and scrollbar variant share the same outer width; no track is drawn if the counted rows fit in one viewport.
 
-### Automatic scrollbar visibility and width
+See [slice fit](layouts/slice_fit/index.md), [party browser](../../PARTY_MENU.md) and [tournament board](../../net-game-tourney/BOARD_MENU.md).
 
-Dynamic vertical menus use the plain header/body when every row fits in the measured viewport. Once the row count exceeds the **actual** visible row count (including Cancel, passive rows and screen-height clamping), MenuAPI switches to the scrollbar artwork and renders the track and thumb. The decision is repeated on live row updates; the next draw removes obsolete slices and thumb sprites without reopening the menu or resetting input ownership.
+## Read-only browsing and independent scrollbar counts
 
-- `scrollbar = true` (or omitted): automatically display the track and thumb only when needed.
-- `scrollbar = false`: keep the plain art even when rows overflow; scrolling input remains available.
-- `layout.fixed_width` is the **total visible menu width in virtual pixels**, excluding any separate profile or external mugshot. For example, `fixed_width = 180` means 180 with or without a track, subject to screen bounds and minimum usable width. The width budget includes the scrollbar extension in both states. Without a scrollbar the plain 9-slice fills that area. Auto-sized menus use the same width calculation in both states; changing text or width samples may still change their measured width.
-- Roster columns and regular row offsets retain their content-width budget. Menus opting into balanced cursor padding center that content when the track is hidden.
-- `fit_all_rows = true` tries to fit all rows without overlapping text; if they cannot fit, it falls back to the normal scrolling viewport.
-- Separate profile details retain their existing `profile.scrollbar` opt-in; their track is shown only when wrapped lines overflow. Profile maximum width includes the track extension.
-- Explicit custom header/body assets are preserved. A caller-supplied fixed background cannot be swapped automatically; an embedded track remains part of that image.
+Vertical lists (`scroll_list`, `compact_menu`, `option_menu`,
+`settings_menu` and `profile_list`) have separate activation, navigation
+and scrollbar policies:
+
+| Menu option | Values | Behavior |
+|---|---|---|
+| `scroll_navigation` | `selectable` (default), `browse` | Selectable skips inert rows and wraps as before. Browse moves among visible selectable rows and scrolls one physical row through inert spans. It stops at the actual viewport endpoints. |
+| `scrollbar_rows` | `all` (default), `selectable` | All includes passive and active rows in scrollbar calculations. Selectable counts only rows that are both selectable and enabled. |
+| `scrollbar_position` | `cursor`, `viewport` | Cursor tracks the counted rank of the focused row. Viewport tracks the counted rows scrolled past; excluded rows contribute no movement. Browse defaults to viewport, otherwise cursor. |
+| `scrollbar_thumb` | `fixed`, `proportional` | Fixed preserves the existing 8×13 thumb. Proportional uses the largest counted window divided by total counted rows, within the track channel and minimum thumb size. All menus default to fixed, including browse lists. Row counts affect track visibility and travel, not thumb artwork size. Proportional height is an explicit opt-in only. |
+| `scrollbar` | `true`, `false` | Enable/disable the visible track independently of navigation. |
+| `counter` | `false` (default), `true` | Explicitly opt into a generated row-position or viewport-range suffix on the header. Independent of scrollbar visibility. |
+
+Set `selectable=false` or `enabled=false` on a row to prevent
+selection, adjustment and confirmation. Set `scrollbar_include=true` or
+`scrollbar_include=false` on any row to override the menu's counting
+policy. Counting never hides a row or makes it selectable. A track is
+shown only when the counted rows cannot fit together in one actual
+viewport; their physical spacing matters. With no counted overflow the
+menu still scrolls physically in browse mode, but the track is hidden.
+Menu headings show the caller-provided title unchanged by default, even
+when the content scrolls. Meaningful titles such as `Your party 2/9 - Host`
+and `NPCs 6 (need 1 more)` retain their counts. `Tournament rules` stays
+unchanged while scrolling. Set `counter=true` in the menu spec, layout or
+legacy OptionMenu configuration only when a generated row-position suffix
+is specifically needed; the suffix uses the same counted ranks (a visible
+range when following the viewport). No digits are removed from authored titles.
+
+### Entirely read-only rules
 
 ```lua
 MenuAPI.open(player_id, {
-    type = "scroll_list",
-    title = "Available parties",
-    rows = party_rows,
+    type = "option_menu",
+    title = "Rules",
     visible_rows = 4,
-    scrollbar = true,
-    layout = { fixed_width = 180 },
+    scroll_navigation = "browse",
+    scrollbar_rows = "all",
+    rows = {
+        {id="r1", text="Best of 5", selectable=false},
+        {id="r2", text="1000 HP", selectable=false},
+        {id="r3", text="2 minute timeout", selectable=false},
+        {id="r4", text="NPCs allowed", selectable=false},
+        {id="r5", text="Board defaults", selectable=false},
+        {id="back", text="Back"},
+    },
+    close_on_select=true,
 })
 ```
 
-`MenuAPI.set_rows(player_id, updated_rows, true)` refreshes this layout in place. No separate menu implementation, new sprites or input cooldown is needed.
+The first page is shown even if Back is the only actionable row.
+Up/Down scroll the content until a selectable action comes into view.
+A cannot activate the read-only text; B closes the menu. In browse mode
+`st.cursor == 0` means no selectable focus, while `st.top_index` still
+identifies the first visible row. Callbacks must check for an existing
+selection before accessing `st.rows[st.cursor]`.
 
-For live lists use `replace_changed_glyphs=true` to replace changed glyphs rather than retaining obsolete sprite properties. For lists without adjustable horizontal values, `vertical_navigation_priority=true` gives vertical navigation priority over competing directional edges. Both flags are also available via `OptionMenu.select`'s config. They supplement the normal MenuAPI input settle/release guards; they do not change global guard durations. Gameplay handlers must separately reject reentry when a managed PlayerControl session or a pending gameplay capture owns the player.
+### Mixed counted and uncounted content
 
-See [slice fit](layouts/slice_fit/index.md), [party browser](../../PARTY_MENU.md) and [tournament board](../../net-game-tourney/BOARD_MENU.md).
+```lua
+MenuAPI.open(player_id, {
+    type = "option_menu",
+    scroll_navigation = "browse",
+    scrollbar_rows = "selectable",
+    rows = {
+        {id="roster", text="Party member", selectable=false},
+        {id="note", text="Important rule", selectable=false,
+         scrollbar_include=true},
+        {id="start", text="Start"},
+        {id="back", text="Back", scrollbar_include=false},
+    },
+})
+```
+
+Here the roster is still visible but excluded, the note is read-only
+and counted, Start is actionable and counted, and Back is actionable
+but excluded. Use `scrollbar_rows="all"` instead if most passive rows
+should count and only a few specific rows opt out.
+
+`MenuAPI.scroll_rows(player_id, delta)` moves a browse viewport by
+signed physical rows without activating anything. `on_scroll(top_index,
+state)` fires when navigation or this method moves the viewport.
+`on_move(index,row,state)` still fires for actual selectable focus
+changes only. `set_rows(..., true)` preserves both a surviving selection
+and the visible top row's ID when reading without focus. Input ownership,
+fresh Confirm/Cancel safeguards and sprite cleanup are unchanged.
+
+See [Tournament board](../../net-game-tourney/BOARD_MENU.md) for the
+read-only View Rules application and [row helpers](rows/index.md) for
+the underlying counting/viewport logic.
 
 ## Settings menus
 
@@ -217,3 +320,9 @@ The policy consumes physical-axis snapshots from the active,
 owner-checked InputController; it does not claim input or register
 new event handlers. For examples see the
 [FootBomb referee menu](../../ezlibs-custom/footbomb/referee_menu/index.md).
+
+## Controller-driven numeric entry
+
+For values that need more precision than a Left/Right adjustable field, use [the integer editor](number_editor/index.md). `MenuAPI.select_number(player_id, spec)` returns a promise resolving to the confirmed integer or nil; `MenuAPI.open_number(player_id, spec, on_done)` returns an exact managed menu state and delivers the value after close. Both work as a root or a child and use guarded settings input.
+
+For specialized settings interactions, `on_vertical(row, index, delta, state)` may return true to replace ordinary Up/Down selection (delta -1 is Up, +1 is Down). Returning false or nil retains the normal cursor navigation. `on_horizontal` receives its existing arguments and settings-mode callbacks now receive the same incompatible-axis/confirm guard as native adjustments. `MenuAPI.guard_inputs(player_id, expected_state)` re-arms a currently visible menu after an external data/rules change; pass the exact state to avoid guarding a newer unrelated menu. It does not close, replace or redraw that menu.

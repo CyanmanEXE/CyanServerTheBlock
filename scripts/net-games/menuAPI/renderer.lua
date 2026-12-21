@@ -154,6 +154,22 @@ local function draw_title(st)
         tint_options(st.title_tint, { font=L.title_font, scale=L.title_scale, z=(L.z or 220)+5 }))
 end
 
+-- Selected text always receives a highlight, even if the row did not
+-- author its own. Portraits and status sprites retain their own colors.
+local function row_colors(st,row,selected)
+    local selectable=row_selectable(row)
+    local base=row.tint or (selectable and st.row_tint or cfg.disabled_tint)
+    local highlight
+    if selectable and selected then
+        local requested=row.highlight_tint
+        if requested==nil then requested=st.highlight_tint end
+        if type(requested)=="table" then highlight=requested end
+    end
+    local right_highlight=row.right_highlight_tint
+    if right_highlight==nil then right_highlight=highlight end
+    return highlight or base, type(right_highlight)=="table" and highlight and right_highlight or nil,base
+end
+
 local function draw_rows(st)
     local L = st.scroll_render_layout or st.layout
     local visible = L.visible_rows or 4
@@ -206,13 +222,35 @@ local function draw_rows(st)
                 text_x = L.x + (row.text_x or L.row_icon_text_x or L.row_x or 0)
             end
 
-            local tint = (index == st.cursor and row_selectable(row) and row.highlight_tint) or row.tint or (row_selectable(row) and st.row_tint or cfg.disabled_tint)
+            local tint,right_highlight,base_tint=row_colors(st,row,index==st.cursor)
             if L._scroll_dynamic then text_x=L.x+Dynamic.row_x(L,row) end
             local field=L._scroll_dynamic and Dynamic.field(st,index)
             local label=field and field.label or row.text or row.label or row.name or row.id or ""
             if L._scroll_dynamic then label=Dynamic.line(label) end
             draw_text(st, "row_" .. slot, label, text_x, y,
                 tint_options(tint, { font=row.font or L.row_font, scale=row.scale and row.scale*(L._fit or 1) or L.row_scale, z=row.z or ((L.z or 220)+5) }))
+
+            if L._scroll_dynamic and row.trailing_icons then
+                local icons,width=Dynamic.trailing_metrics(row,L._fit)
+                local glyph_height=Dynamic.text_height(row.font or L.row_font,row.scale and row.scale*(L._fit or 1) or L.row_scale)
+                for i,item in ipairs(icons) do
+                    local icon=item.icon
+                    local available=icon.enabled~=false and row_selectable(row)
+                    local color=available and (icon.tint or cfg.highlight_tint) or (icon.disabled_tint or cfg.disabled_tint)
+                    color=color or {}
+                    draw_sprite(st,"row_status_"..slot.."_"..i,icon.texture_path,{
+                        anim_path=icon.animation_path,anim_state=icon.anim_state,
+                        x=L.x+L.trailing_right-width+item.x,
+                        y=y+(glyph_height-item.h)/2,
+                        z=(L.z or 220)+7,scale=item.scale,
+                        r=color.r or 255,g=color.g or 255,b=color.b or 255,
+                        opacity=color.opacity or 255,a=color.a or 255,
+                        -- Mode 2 recolors the underlying art rather than merely
+                        -- multiplying its already-dark pixels by the text tint.
+                        color_mode=icon.color_mode or 2,
+                    })
+                end
+            end
 
             local right = row.right
             if right == nil then right = row.value end
@@ -221,14 +259,14 @@ local function draw_rows(st)
                 local m=L.adjust_fields
                 local font=row.right_font or L.right_font
                 local scale=row.right_scale and row.right_scale*(L._fit or 1) or L.right_scale
-                local opts=tint_options(row.right_tint or tint,{font=font,scale=scale,z=(L.z or 220)+5})
+                local opts=tint_options(right_highlight or row.right_tint or base_tint,{font=font,scale=scale,z=(L.z or 220)+5})
                 local value=Dynamic.line(field.value)
                 draw_text(st,"slice_row_"..slot.."_left","<",L.x+m.left,y,opts)
                 draw_text(st,"slice_row_"..slot.."_value",value,L.x+m.value+(m.value_w-Dynamic.measure(value,font,scale))/2,y,opts)
                 draw_text(st,"slice_row_"..slot.."_right",">",L.x+m.right,y,opts)
             elseif right ~= nil and L.right_x then
                 draw_text(st, "right_" .. slot, L._scroll_dynamic and Dynamic.line(right) or tostring(right), L.x + L.right_x, y,
-                    tint_options(row.right_tint or st.right_tint, { font=row.right_font or L.right_font, scale=row.right_scale and row.right_scale*(L._fit or 1) or L.right_scale, z=(L.z or 220)+5 }))
+                    tint_options(right_highlight or row.right_tint or st.right_tint, { font=row.right_font or L.right_font, scale=row.right_scale and row.right_scale*(L._fit or 1) or L.right_scale, z=(L.z or 220)+5 }))
             end
             end
         end
@@ -244,7 +282,7 @@ local function draw_cursor(st)
     if slot < 1 or slot > (L.visible_rows or 4) then return end
     if L.text_cursor and L._scroll_dynamic then
         draw_text(st,"cursor_text",">",L.x+L.text_cursor_x,L.y+L.row_y+(slot-1)*L.row_advance,
-            tint_options(st.row_tint,{font=L.row_font,scale=L.row_scale,z=(L.z or 220)+6}))
+            tint_options(row_colors(st,st.rows[st.cursor],true),{font=L.row_font,scale=L.row_scale,z=(L.z or 220)+6}))
         return
     end
     if not L.cursor_texture then return end
@@ -258,18 +296,27 @@ end
 
 local function draw_scroll(st)
     local L = st.scroll_render_layout or st.layout
-    if not L.scroll_texture or #st.rows <= (L.visible_rows or 4)
+    local metrics=Rows.scroll_metrics(st,L.visible_rows)
+    if L.scrollbar==false or not L.scroll_texture or not metrics.show
         or (L._scroll_dynamic and not st.scrollable) then
         return
     end
-    -- Selection progress, not viewport offset. UISafe pixel-snaps the origin.
-    local t = math.max(0, math.min(1, (st.cursor - 1) / (#st.rows - 1)))
-    local top = L.scroll_top_y or 0
-    local bottom = math.max(top, (L.scroll_bottom_y or top) - (L.scroll_h or 0))
-    draw_sprite(st, "scroll", L.scroll_texture, {
-        anim_path=L.scroll_anim, anim_state=L.scroll_state,
-        x=L.x+(L.scroll_x or 0), y=L.y+top+(bottom-top)*t,
-        z=(L.z or 220)+6, scale=L.scroll_scale or 2,
+    local t=Rows.scroll_progress(st,metrics)
+    local top=L.scroll_top_y or 0
+    local thumb_h=L.scroll_h or 0
+    local sy=L.scroll_sy
+    if not L._scroll_dynamic and st.scrollbar_thumb=="proportional" then
+        local channel=math.max(0,(L.scroll_bottom_y or top)-top)
+        if channel>0 then
+            thumb_h=math.max(math.min(channel,4),math.min(math.max(0,channel-.5),channel*metrics.ratio))
+            sy=thumb_h*2/13
+        end
+    end
+    local bottom=math.max(top,(L.scroll_bottom_y or top)-thumb_h)
+    draw_sprite(st,"scroll",L.scroll_texture,{
+        anim_path=L.scroll_anim,anim_state=L.scroll_state,
+        x=L.x+(L.scroll_x or 0),y=L.y+top+(bottom-top)*t,
+        z=(L.z or 220)+6,scale=L.scroll_scale or 2,sy=sy,
     })
 end
 
@@ -342,7 +389,8 @@ local function full_draw(st)
                     x=g.mug.x,y=g.mug.y,z=(g.layout.z or 220)+7,sx=g.mug.sx,sy=g.mug.sy})
             end
         end
-        draw_title(st); ensure_visible(st)
+        Rows.layout_ready(st)
+        draw_title(st)
         draw_rows(st)
         if st.type~=2 then draw_cursor(st); draw_scroll(st) end
     end

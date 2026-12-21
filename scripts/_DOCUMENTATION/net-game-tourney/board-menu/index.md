@@ -4,18 +4,17 @@
 
 ## API
 
-`select(pid, build, valid, on_action)` returns an Async promise for a selected row ID or nil on cancellation/invalid scope. `build()` returns rows with optional title, visible_rows and fit_all_rows metadata; `valid()` checks scope. Optional `on_action(current_row)` returns true to handle selection in place, refreshing changed rows without closing the menu. Used for the NPC toggle list. The adapter keeps 180 virtual-pixel width and preserves valid scroll position on updates. See [board menu](../BOARD_MENU.md).
+`select(pid, build, valid, on_action, opts)` returns an Async promise for a selected row ID or nil on cancellation/invalid scope. `build()` returns rows with optional title, visible_rows, fit_all_rows, scroll navigation, scrollbar and input_policy metadata. The width_samples and right_width_samples metadata reserve stable field columns. `valid()` checks scope. Optional `on_action(current_row, menu_state)` returns true to handle selection in place; `opts.on_horizontal(current_row, delta, menu_state)` handles adjustment of an enabled selectable row with `adjust`. The adapter rechecks each row against a fresh build and refreshes changed values without closing the menu. 
+   
+To open the NPC picker, call `select` from the settings action with `opts.parent=menu_state` (the exact currently active board menu); the child owns input until it closes and the parent resumes at its prior focus and scroll position. Both screens retain scope checks, safeguards and the same 180 virtual-pixel width. See [board menu](../BOARD_MENU.md).
 
 ## Source-declared functions
 
 | Line | Signature |
 |---:|---|
 | 6 | `signature(rows)` |
-| 29 | `M.select(pid,build,valid,on_action)` |
-| 33 | `finish(v)` |
-| 38 | `s.refresh()` |
-| 50 | `on_confirm(row)` |
-| 61 | `on_close(reason)` |
+| 32 | `M.select(pid,build,valid,on_action,opts)` |
+| 40 | `finish(v)` |
 
 ## 🔗 Dependencies and runtime integration
 
@@ -25,4 +24,4 @@ Net event subscriptions: `tick`
 
 Net API references: `on`
 
-> Static source scan: 65 lines, SHA-256 prefix `c2c09d32cea3cd47`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 99 lines, SHA-256 prefix `1090c6d2b0d48719`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

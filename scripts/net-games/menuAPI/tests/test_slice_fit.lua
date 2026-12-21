@@ -214,21 +214,128 @@ local function check_board_geometry()
     assert(st.scrollable==(#st.rows>geo.layout.visible_rows) and geo.layout.visible_rows<=6)
     return st,geo
 end
-local settings=Board.select(p,function() return Host.rows(config,true) end,function() return true end)
-local st=check_board_geometry()
-assert(st.rows[2].right=='3')
-config.best_of=5; emit('tick',{delta_time=.25})
-assert(st.rows[2].right=='5')
-close(); assert(settings.state=='fulfilled')
-local choices=Board.select(p,function() return Host.choice_rows('best_of',config,{best_of=5}) end,function() return true end)
-st,g=check_board_geometry()
-assert(#st.rows==7 and g.layout.visible_rows<#st.rows)
-st.cursor=6; st.top_index=2; Menu.refresh(p); tick()
-assert(Menu.get_state(p)==st)
-st.on_confirm(st.rows[6]); tick()
-assert(choices.state=='fulfilled' and not Menu.is_open(p))
+local function field(st,id)
+    for i,row in ipairs(st.rows) do if row.id==id then return row,i end end
+    error("missing "..id)
+end
+local function focus_field(st,id)
+    local _,index=field(st,id)
+    st.cursor=index; Menu.refresh(p); tick()
+end
+local function raw(name,state)
+    emit('virtual_input',{player_id=p,events={{name=name,state=state}}})
+end
+local function press(name)
+    raw(name,1);tick();raw(name,3);tick()
+end
+local function arm() tick();tick();tick() end
+-- Exact choice boundaries, false/Current HP sentinel, authored values,
+-- categorical wrap, and unsupported/hidden field rejection.
+do
+    local cfg=Host.resolve({board_type="hosted",best_of=3,force_pvp_hp=false},{})
+    local changed,v=Host.step(cfg,"pvp_hp",-1);assert(not changed and v==false)
+    changed,v=Host.step(cfg,"pvp_hp",1);assert(changed and v==100)
+    cfg.force_pvp_hp=true;cfg.pvp_hp=100
+    changed,v=Host.step(cfg,"pvp_hp",-1);assert(changed and v==false)
+    cfg.pvp_hp=3000;changed,v=Host.step(cfg,"pvp_hp",1);assert(not changed and v==3000)
+    cfg.battle_timeout_seconds=420
+    changed,v=Host.step(cfg,"battle_timeout_seconds",1);assert(changed and v==600)
+    changed,v=Host.step(cfg,"battle_timeout_seconds",-1);assert(changed and v==300)
+    cfg.series_best_of=1;cfg.best_of=1
+    changed,v=Host.step(cfg,"best_of",-1);assert(not changed and v==1)
+    changed,v=Host.step(cfg,"best_of",1);assert(changed and v==3)
+    assert(not Host.step(cfg,"first_to",1) and not Host.step(cfg,"allowed_npc_ids",1))
+end
+local changes=0
+local queue_defaults={board_type='hosted',best_of=3,theme='red_orange_bn4'}
+local overrides={}
+local function update(key,value)
+    if key=="pvp_hp" then
+        overrides.pvp_hp=type(value)=="number" and value or nil
+        if value==nil then overrides.force_pvp_hp=nil else overrides.force_pvp_hp=value~=false end
+    else overrides[key]=value end
+    config=Host.resolve(queue_defaults,overrides); changes=changes+1
+end
+local valid=true
+local settings=Board.select(p,function() return Host.rows(config,true) end,function() return valid end,
+    function(row,parent)
+        if row.id=="allowed_npc_ids" then
+            Board.select(p,function() return Host.npc_rows(config,1) end,function() return valid end,
+                function(npc)
+                    if npc.id=="npc_none" then update("allowed_npc_ids",{}); return true end
+                    return false
+                end,{parent=parent})
+            return true
+        elseif row.adjust then update(row.id,nil); return true end
+    end,
+    {on_horizontal=function(row,delta)
+        local changed,value=Host.step(config,row.id,delta)
+        if changed then update(row.id,value) end
+    end})
+local st,g=check_board_geometry()
+assert(st.input_policy=="settings" and st.title=="Tournament settings")
+assert(field(st,"best_of").value=="3")
+assert(g.layout.adjust_fields and g.layout.adjust_fields.right<g.w)
+local function style()
+    local L=st.scroll_render_layout
+    return L.adjust_fields.left,L.adjust_fields.right,L.row_scale
+end
+local left,right,scale=style()
+arm();press('UI Down');assert(st.rows[st.cursor].id=="best_of")
+press('UI Right');assert(config.best_of==5 and field(st,"best_of").value=="5" and Menu.get_state(p)==st)
+local l,r,sc=style(); equal(l,left);equal(r,right);equal(sc,scale)
+-- A diagonal navigates, never changes the newly selected row; the
+-- lingering horizontal direction must not act after Down is released.
+raw('UI Down',1);raw('UI Right',1);tick()
+assert(st.rows[st.cursor].id=="pvp_hp")
+local old_hp=config.pvp_hp; local old_changes=changes
+raw('UI Down',3);for i=1,8 do tick() end
+assert(config.pvp_hp==old_hp and changes==old_changes)
+raw('UI Right',3);tick();press('UI Right')
+assert(config.pvp_hp==old_hp+100 and config.force_pvp_hp)
+-- Field defaults don't leave the menu.
+press('Confirm');assert(config.pvp_hp==1000 and Menu.get_state(p)==st)
+focus_field(st,"title_banner_key");press('UI Left')
+assert(config.title_banner_key=="red-sun")
+press('UI Right');assert(config.title_banner_key=="free-tourney")
+focus_field(st,"battle_timeout_seconds");press('UI Left')
+assert(config.battle_timeout_seconds==300)
+focus_field(st,"theme");press('UI Right');assert(config.theme=="blue_bn4")
+focus_field(st,"match_format");press('UI Right')
+assert(config.match_format=="first_to" and field(st,"first_to").value=="3 wins")
+l,r,sc=style(); equal(l,left);equal(r,right);equal(sc,scale)
+focus_field(st,"allowed_npc_ids");local old_cursor,old_top=st.cursor,st.top_index
+raw('Confirm',1);tick();local child=assert(Menu.get_state(p));assert(child~=st and child.title:match("^NPCs"))
+raw('Confirm',2);tick();assert(#config.allowed_npc_ids==19)
+raw('Confirm',3);tick();arm()
+focus_field(child,"npc_none");press('Confirm')
+assert(#config.allowed_npc_ids==0 and child.title=="NPCs 0 (need 7 more)")
+press('Cancel');tick()
+assert(Menu.get_state(p)==st and st.cursor==old_cursor and st.top_index==old_top)
+assert(field(st,"allowed_npc_ids").right=="0/19")
+-- Parent remains the same session, even when the child closes.
+assert(settings.state=="pending")
+arm();press('Cancel');assert(settings.state=="fulfilled" and not Menu.is_open(p))
 assert(next(live)==nil and next(glyphs)==nil and next(sprites)==nil)
-print('PASS: tournament settings live refresh, fixed width, scrollable best-of choices, confirm and cleanup')
+-- Loss of scope inside a nested NPC menu must close both screens and
+-- release the board adapter, so the next interaction can still open.
+valid=true
+settings=Board.select(p,function() return Host.rows(config,true) end,function() return valid end,
+    function(row,parent)
+        if row.id=="allowed_npc_ids" then
+            Board.select(p,function() return Host.npc_rows(config,1) end,function() return valid end,nil,{parent=parent})
+            return true
+        end
+    end)
+st=assert(Menu.get_state(p));focus_field(st,"allowed_npc_ids");arm();press("Confirm")
+assert(Menu.get_state(p)~=st and Menu.get_state(p))
+valid=false;emit('tick',{delta_time=.25});tick()
+assert(settings.state=="fulfilled" and not Menu.is_open(p) and next(live)==nil and next(glyphs)==nil and next(sprites)==nil)
+valid=true
+local retry=Board.select(p,function() return Host.rows(config,true) end,function() return valid end)
+assert(Menu.get_state(p));close();assert(retry.state=="fulfilled")
+config=Host.resolve(queue_defaults,{})
+print('PASS: tournament inline settings, font/arrow alignment, axis isolation, live values, per-field default, NPC child + focus restoration, and cleanup')
 
 -- Real board-menu inline action does not close or reset the NPC list.
 local npcpool=require('scripts/net-game-tourney/tournament-npcs')
@@ -252,6 +359,7 @@ local npcpromise=Board.select(p,function() return Host.npc_rows(config,1) end,fu
 end)
 st,g=check_board_geometry()
 assert(#st.rows==#npcids+4 and st.rows[4].right=='On' and st.title=='NPCs 19 (need 0 more)')
+assert(st.scroll_render_layout.title_text=='NPCs 19 (need 0 more)','NPC title gained a scroll-only suffix')
 local party_menu=require('scripts/ezlibs-scripts/ezparty-menu')
 -- Compare the NPC row with a real party-menu row configured with a 40px mug.
 Net.get_player_mugshot=function()return {texture_path='party.png',animation_path='party.animation'}end
@@ -290,6 +398,8 @@ check_npc_mugs()
 config.allowed_npc_ids={}; for i=1,6 do config.allowed_npc_ids[i]=npcids[i] end
 emit('tick',{delta_time=.25})
 assert(st.title=='NPCs 6 (need 1 more)' and st.cursor==10)
+tick()
+assert(st.scroll_render_layout.title_text=='NPCs 6 (need 1 more)','live NPC shortage title was altered')
 check_npc_mugs()
 st.cursor=#st.rows; st.top_index=#st.rows-g.layout.visible_rows+1
 Menu.refresh(p); tick(); check_npc_mugs()
@@ -302,17 +412,18 @@ do
     local Lobby=require('scripts/activityAPI/lobby')
     local Party=require('scripts/activityAPI/party')
     local Teams=require('scripts/ezlibs-custom/nebulous-liberations/liberations/team_selection')
+    local Settings=require('scripts/ezlibs-custom/nebulous-liberations/liberations/host_settings')
     local q='versus-recruit'
     emit('player_join',{player_id=q})
     Net.get_player_name=function(id) return id==q and 'Second Player' or 'Host' end
     local party=assert(Party.create(p,{activity='nebulous-liberations',max_members=9,visibility='public'}))
     assert(Party.join(q,party.id))
-    local function reserve()
+    local function reserve(settings)
         local state=assert(Party.get(party.id))
         return assert(Lobby.open('nebulous-liberations',{p,q},{
             party_id=state.id,party_revision=state.revision,area_id='default',
             max_players=9,min_players=2,cancel_on_leave=true,timeout_seconds=120,
-            settings={mode='versus'},
+            settings=settings or {mode='versus'},
         },{check_widget=true,widget_exempt_player=p}))
     end
     local function raw(id,name,state)
@@ -334,27 +445,45 @@ do
         assert(next(sprites)==nil,'orphaned team sprites')
     end
 
-    -- Simulate confirming the final host HP menu: the promise resolves
-    -- during MenuAPI's actual close/handoff, then opens all team menus.
+    local function focus(id,choice)
+        local _,target=row(id,choice)
+        for _=1,25 do
+            local st=assert(Menu.get_state(id))
+            if st.cursor==target then return end
+            local at=st.cursor>0 and st.cursor or st.top_index
+            press(id,target<at and 'UI Up' or 'UI Down')
+        end
+        error("could not focus "..choice)
+    end
+    -- The actual host setup closes, then opens all participant menus from
+    -- its on_close callback without requiring an extra delayed tick.
     local lobby,launched,opened,open_err
-    Menu.select(p,{type='option_menu',title='Liberator HP',rows={{id='default',text='Map / default HP'}}}):and_then(function(value)
-        assert(value=='default')
-        lobby=reserve()
+    local setup=assert(Settings.open(p,{mission="fixture",allow_pvp=true,
+        defaults={boss_hp=2000,liberator_hp=800},
+        initial={mode="versus",boss_hp=2000,liberator_hp=800}},function(result)
+        assert(result and result.boss_hp==2000 and result.liberator_hp==800)
+        lobby=reserve(result)
         opened,open_err=Teams.open(lobby,function()
             launched=assert(Lobby.begin(lobby.id,p))
             return true
         end)
-    end)
+    end))
     tick();tick();tick()
+    focus(p,"continue")
     raw(p,'Confirm',1);tick()
     assert(opened,tostring(open_err or 'team menu could not open'))
     local host_menu,guest_menu=assert(Menu.get_state(p)),assert(Menu.get_state(q))
     for _,state in ipairs({host_menu,guest_menu}) do
         local geo=assert(state.scroll_geometry,'team menu failed real layout')
-        assert(state.title=='Choose Your Team' and #state.rows==6)
+        assert(state.title=='Choose Your Team' and #state.rows==(state.player_id==p and 9 or 8))
+        assert(state.scroll_render_layout.title_text=='Choose Your Team')
+        assert(state.scrollbar_thumb=='fixed' and state.scroll_render_layout.scroll_sy==nil,
+            'team viewport must retain the native thumb proportions')
         assert(geo.x>=0 and geo.y>=0 and geo.x+geo.w<=240 and geo.y+geo.hh+geo.bh<=160)
         assert(state.control_session:is_current())
     end
+    assert(row(p,"boss_hp").right=="2000" and row(q,"liberator_hp").right=="800")
+    assert(row(p,"boss_hp").selectable==false and host_menu.scroll_navigation=="browse")
     local width=host_menu.scroll_geometry.w
     -- A still held from the HP selector may not choose a team.
     raw(p,'Confirm',2);tick()
@@ -370,13 +499,24 @@ do
     assert(row(p,'boss').right=='1/1' and row(p,'boss').enabled==false)
     assert(row(p,'boss_name').text=='Boss: Second Player')
     equal(host_menu.scroll_geometry.w,width)
-    press(p,'UI Down')
-    assert(host_menu.rows[host_menu.cursor].id=='ready')
+    focus(p,"ready")
     press(p,'Confirm')
     assert(Lobby.get(lobby.id).ready[p] and not launched)
     assert(row(q,'ready').right=='1/2')
-    press(q,'UI Down');press(q,'Confirm')
-    assert(launched and launched.settings.commander_id==q and #launched.player_ids==2)
+    -- Real child menu, live guest summary, published readiness revision.
+    focus(p,"edit_rules");press(p,"Confirm")
+    assert(Menu.get_state(p)~=host_menu and Menu.get_state(p).title=="Versus Rules")
+    assert(row(q,"ready").enabled==false)
+    tick();tick();tick()
+    focus(p,"boss_hp");press(p,"UI Right")
+    focus(p,"continue");press(p,"Confirm")
+    assert(Menu.get_state(p)==host_menu)
+    assert(not Lobby.get(lobby.id).ready[p] and row(q,"boss_hp").right=="2100")
+    tick();tick();tick()
+    focus(q,"ready");press(q,"Confirm")
+    assert(not launched)
+    focus(p,"ready");press(p,"Confirm")
+    assert(launched and launched.settings.commander_id==q and #launched.player_ids==2 and launched.settings.boss_hp==2100)
     assert_empty()
     assert(Lobby.finish(lobby.id,'test_done'))
     print('PASS: actual Liberation team menu render, host HP handoff, guarded confirm, live rows, exclusive boss and launch')
@@ -408,7 +548,10 @@ do
         if id==q then return false,'injected late refresh failure' end
         return original_draw9(id,...)
     end
-    Menu.set_title(q,'Long refresh probe for changing width')
+    -- Force a geometry change rather than relying on an oversized title
+    -- (the header no longer reserves extra space for a scroll counter).
+    Menu.get_state(q).layout.fixed_width=Menu.get_state(q).scroll_geometry.w-16
+    Menu.refresh(q)
     tick()
     S.draw9=original_draw9
     assert(#close_reasons==2 and close_reasons[2]=='team_selection_render_failed')
@@ -578,8 +721,10 @@ do
     press('Confirm');menu('Move BigBrute');arm();press('Confirm')
     menu('BigBrute');assert(warps==1 and slides==0 and piece.x==selected.x and piece.y==selected.y)
     assert(menu('BigBrute').rows[1].enabled==false,'movement action not spent')
-    arm();press('Confirm') -- only selectable Back
-    menu('Choose Piece');arm();press('UI Down');press('Confirm')
+    -- Free Camera remains selectable after the move. Explicitly choose Back.
+    arm();press('UI Down');press('Confirm')
+    -- The roster also includes Free Camera before End enemy phase.
+    menu('Choose Piece');arm();press('UI Down');press('UI Down');press('Confirm')
     assert(phase.state=='fulfilled' and not next(objects) and not m.commander.cursor)
 
     -- Next phase: cancel/timeout while on the map, no stale selected tile.

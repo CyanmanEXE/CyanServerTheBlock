@@ -13,6 +13,8 @@
 | `commander_rules` | [Open](commander_rules/index.md) |
 | `enemy_actor` | [Open](enemy_actor/index.md) |
 | `versus_battle` | [Open](versus_battle/index.md) |
+| `versus_health` | [Open](versus_health/index.md) |
+| `host_settings` | [Open](host_settings/index.md) |
 | `ability` | [Open](ability/index.md) |
 | `ability_ownership` | [Open](ability_ownership/index.md) |
 | `ability_shop` | [Open](ability_shop/index.md) |

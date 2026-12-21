@@ -235,7 +235,7 @@ function Selector.register(plugin)
                     local choice=await(MenuAPI.select(player_id,{
                         type="profile_list",profile_layout="inline",anchor="center",
                         title=solo and "Liberations - Solo" or MENU_TITLE,
-                        visible_rows=5,scrollbar=true,counter=true,auto_cancel=true,layout=MENU_LAYOUT,
+                        visible_rows=5,scrollbar=true,counter=false,auto_cancel=true,layout=MENU_LAYOUT,
                         rows=rows,profile=mission_profile(),vertical_navigation_priority=true,replace_changed_glyphs=true,
                     }))
                     return choice,by_id[choice]

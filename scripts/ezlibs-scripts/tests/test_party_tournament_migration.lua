@@ -36,16 +36,22 @@ local function find(rows,id)
     for _,r in ipairs(rows) do if r.id==id then return r end end
 end
 package.loaded["scripts/net-game-tourney/board-menu"]={
-    select=function(pid,build,valid,on_action)
+    select=function(pid,build,valid,on_action,opts)
         while valid() do
         local rows=build()
         if check_rows then check_rows(pid,rows) end
         local chosen=table.remove(choices,1)
-        if type(chosen)=="function" then return chosen(pid,rows,valid) end
+        if type(chosen)=="function" then return chosen(pid,rows,valid,opts) end
+        if type(chosen)=="table" then
+            local row=assert(find(rows,chosen.id),"Missing adjustable row: "..chosen.id)
+            assert(row.adjust and row.selectable~=false and opts and opts.on_horizontal)
+            for _=1,chosen.count or 1 do opts.on_horizontal(row,chosen.delta) end
+        else
         if not chosen then return nil end
         local row=assert(find(rows,chosen),"Missing menu action: "..chosen)
         assert(row.selectable~=false and row.enabled~=false,"Disabled action: "..chosen)
-        if not on_action or not on_action(row) then return chosen end
+        if not on_action or not on_action(row,{mock=true}) then return chosen end
+        end
         end
     end
 }
@@ -80,7 +86,10 @@ assert(not set("A","winner_money_reward",1000000))
 assert(not set("A","theme","unknown"))
 assert(not set("A","best_of",5,2))
 local other=assert(L.create("footbomb")); assert(not L.join(other.id,"A",{switch_activity=false}))
-interact("A","settings","best_of","value:3","pvp_hp","value:16","battle_timeout_seconds","value:4","theme","value:2","title_banner_key","value:3","cancel","cancel")
+interact("A","settings",
+    {id="best_of",delta=1},{id="pvp_hp",delta=1,count=15},
+    {id="battle_timeout_seconds",delta=-1},{id="theme",delta=1},
+    {id="title_banner_key",delta=1,count=2},"cancel","cancel")
 assert(config().best_of==5 and config().force_pvp_hp==true and config().pvp_hp==1500 and config().battle_timeout_seconds==300)
 assert(config().theme=="blue_bn4" and config().title_banner_key=="eagle")
 -- A rescan must not overwrite the active lobby overrides.
@@ -100,15 +109,28 @@ interact("B","settings","cancel","cancel"); interact("C","settings","cancel","ca
 check_rows=nil
 assert(set("A","force_pvp_hp",false)); assert(config().force_pvp_hp==false)
 assert(set("A","force_pvp_hp",nil)); assert(config().force_pvp_hp==false)
--- Simulate host transfer while a choice menu is open. The stale choice cannot mutate.
-interact("A","settings","best_of",function(_,_,valid)
-    assert(L.set_host(lobby().id,"A","B")); assert(not valid()); return "value:5"
+-- The host can switch formats and edit the series without closing settings.
+interact("A","settings",{id="best_of",delta=-1,count=2},"cancel","cancel")
+assert(config().best_of==1 and config().match_format=="best_of")
+interact("A","settings",{id="best_of",delta=1,count=2},"cancel","cancel")
+assert(config().best_of==5)
+interact("A","settings",{id="match_format",delta=1},{id="first_to",delta=1},"cancel","cancel")
+assert(config().match_format=="first_to" and config().first_to==4 and config().best_of==7)
+interact("A","settings",{id="match_format",delta=-1},"cancel","cancel")
+assert(config().match_format=="best_of" and config().best_of==5)
+-- Simulate host transfer while a settings menu is open. Even a stale
+-- horizontal callback cannot mutate another host's lobby.
+interact("A","settings",function(_,rows,valid,opts)
+    assert(L.set_host(lobby().id,"A","B")); assert(not valid())
+    opts.on_horizontal(assert(find(rows,"best_of")),1)
 end,"cancel")
 assert(config().best_of==5 and lobby().host_id=="B")
 assert(not set("A","best_of",9))
 local switched=assert(P.create("A",{activity="nebulous-liberations",mission_area_id="mission_b"}))
 assert(not L.get_for_player("A") and P.get(switched.id))
 assert(lobby().host_id=="B" and config().best_of==5)
+interact("B","settings","theme","cancel","cancel")
+assert(config().theme=="red_orange_bn4" and config().best_of==5)
 interact("B","settings","reset","cancel","cancel")
 assert(config().best_of==3 and config().theme=="red_orange_bn4")
 assert(set("B","best_of",5)); assert(set("B","pvp_hp",1700))

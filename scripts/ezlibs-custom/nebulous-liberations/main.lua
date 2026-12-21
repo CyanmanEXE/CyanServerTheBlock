@@ -396,30 +396,19 @@ function LibPlugin.choose_mode_for_player(player_id, liberation_id, return_desti
         return Net.is_player(player_id) and Net.get_player_area(player_id)==area
             and current and current.id==party.id and current.revision==party.revision
     end
-    local Menu=require("scripts/net-games/menuAPI/main")
-    Menu.select(player_id,{type="option_menu",title="Liberation Mode",vertical_navigation_priority=true,replace_changed_glyphs=true,rows={
-        {id="normal",text="Players vs NPCs",enabled=#party.members<=LIBERATION_LIMIT},
-        {id="versus",text="Players vs Player",enabled=liberation_id~="DEBUGLIB" and #party.members<=VERSUS_LIMIT},
-    }}).and_then(function(mode)
-        if not mode or not valid() then return end
-        if mode=="normal" then LibPlugin.start_game_for_player(player_id,liberation_id,return_destination);return end
-        if mode~="versus" then return end
-        local settings={mode="versus"}
-        local function pick_hp(title,done)
-            local choices={{id="default",text="Map / default HP"}}
-            for hp=100,3000,100 do choices[#choices+1]={id=tostring(hp),text=tostring(hp).." HP"} end
-            Menu.select(player_id,{type="option_menu",title=title,visible_rows=4,vertical_navigation_priority=true,replace_changed_glyphs=true,rows=choices}).and_then(function(value)
-                if value and valid() then done(tonumber(value)) end
-            end)
+    local Settings=require("scripts/ezlibs-custom/nebulous-liberations/liberations/host_settings")
+    local opened,err=Settings.open(player_id,{
+        mission=liberation_id,allow_pve=#party.members<=LIBERATION_LIMIT,
+        allow_pvp=#party.members<=VERSUS_LIMIT,is_current=valid,
+    },function(settings)
+        if settings and valid() then
+            LibPlugin.start_game_for_player(player_id,liberation_id,return_destination,settings)
         end
-        pick_hp("Boss HP",function(hp)
-            settings.boss_hp=hp
-            pick_hp("Liberator HP",function(hp2)
-                settings.liberator_hp=hp2
-                if valid() then LibPlugin.start_game_for_player(player_id,liberation_id,return_destination,settings) end
-            end)
-        end)
     end)
+    if not opened then
+        log:warn_data("Unable to open Liberation setup",{player_id=player_id,mission=liberation_id,error=tostring(err)})
+        return false,err
+    end
     return true
 end
 

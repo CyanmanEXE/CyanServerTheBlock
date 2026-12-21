@@ -96,7 +96,7 @@ Each `available` entry is `{ id = area_id, label = string, order = number }`. Av
 | `assets/ui/menuAPI/profile-header.png/.animation`, `profile-body.png/.animation` | Shared inline profile panels |
 | `assets/ui/menuAPI/mugshot-backdrop.png/.animation` | Inline mugshot backdrop |
 
-Gold Prog and the menu are provisioned through existing eznpcs/Net/Displayer APIs. MenuAPI supplies its own assets as needed; the old mission-specific options UI directory is not required. Menu asset paths follow the canonical `/server/assets/...` convention.
+Gold Prog and the menu are provisioned through existing eznpcs/Net/Displayer APIs. MenuAPI supplies its own assets as needed; the obsolete mission-specific options backdrop files are not required. Keep the Move/Attack icon assets in `assets/ezlibs-custom/nebulous-liberations/ui/` for the versus commander roster. Menu asset paths follow the canonical `/server/assets/...` convention.
 
 ## Flow and testing
 

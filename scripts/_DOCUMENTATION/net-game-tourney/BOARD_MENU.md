@@ -12,9 +12,26 @@ Registering, Spectate Next and Spectate replace an unrelated party tag and any i
 
 ## Registration and rules
 
-On a board with `Board Type = hosted`, the first registered player is the host. Register, select **Settings**, select a field, then confirm a value. Each confirmed value is applied immediately. **Board default** clears that field's override; **Reset to board defaults** clears all overrides. Back/B leaves the current screen without applying an unconfirmed choice. The host can return to the lobby and select **Start**.
+On a board with `Board Type = hosted`, the first registered player is the host. Register and select **Settings** to open one adjustable menu. Use Up/Down to focus a row and Left/Right to change its value directly; no separate value-selection screens are needed. Changes take effect immediately on the waiting lobby and are visible in other players' rule views.
 
-Waiting non-hosts, unregistered players and spectators can select **View Rules** to inspect current rules without editing them. Other board types retain their existing automatic start behavior and expose read-only rules.
+- Match format, bracket color and title banner wrap through their supported choices.
+- Best of, Wins required, Battle HP and Timeout / battle use bounded ordered choices. Battle HP changes by 100 and includes Current HP below 100 HP. The visible series-count field follows the selected format; Best of 1 remains a valid single-battle series.
+- Press A on an adjustable value to restore that field's board default. The **Reset defaults** action restores all board defaults, including the NPC pool. **NPC opponents** opens the only settings submenu.
+- Press B or select Back to return to the lobby, keeping the already applied settings. Select **Start** when ready.
+
+The settings menu uses MenuAPI's settings input policy: physical-axis isolation, vertical navigation priority, guarded A/B presses and the shared delayed repeat cadence. A diagonal or held horizontal component cannot change the next row when navigating vertically.
+
+Waiting non-hosts, unregistered players and spectators can select **View Rules** to inspect current rules without editing them. The view opens at the first rule, not Back. Up/Down browse the read-only rows one line at a time, with no cursor on inert text. All rules contribute to the fixed-size viewport scrollbar; Back becomes selectable when it enters view, and B returns at any time. Editable Settings skips informational rows for selection and counts all rows for its scrollbar. Other board types retain their existing automatic start behavior and expose read-only rules.
+
+The lobby uses browse navigation too, but its scrollbar counts selectable
+actions only by default. Roster, notice and countdown rows remain physically
+visible and scrollable; they do not contribute to the scrollbar's count or
+progress. The fixed outer width is retained even when the track is hidden.
+The editable settings screen and NPC toggle list use selectable-row navigation. The NPC list retains its own ordinary input policy. All current actionable rows use the MenuAPI highlight tint.
+The scrollbar indicates position without adding a row range to the header.
+The rules and settings titles remain unchanged while scrolling; the NPC
+selector retains its live allowed count and shortage, and the lobby retains
+its player-capacity count.
 
 | Setting | Host choices |
 |---|---|
@@ -31,11 +48,11 @@ Authored map settings are defaults. Even authored best-of values normalize to th
 
 ## Selecting NPC opponents
 
-Choose **NPC opponents** in Settings. Each NPC row shows its catalog mugshot to the left of its name at the same quarter-size scale as the EZParty browser (0.5 sprite scale relative to normal 2.0), with the name vertically aligned and On/Off status on the right. Portraits use the tournament bracket’s existing shared `mug.anim` UI state; action rows have no portrait. The existing MenuAPI sprite lifecycle replaces portraits as the list scrolls and clears them when closed. Press A on an NPC to toggle On/Off without closing the list, or use Allow all/Allow none/Board default. The header displays the allowed count and the additional NPCs needed (max(0, 8 − registered players − enabled NPCs)) for the live roster. The start error reports the same shortage. The default pool is the entire registered NPC catalog. A full eight-player bracket needs zero NPCs. A partial bracket can start only if enough distinct allowed NPCs exist to fill its empty slots; excluded NPCs are never added as a fallback.
+Choose **NPC opponents** in Settings. This pushes a child MenuAPI screen; Back/B restores the same parent settings menu, selected row and scroll position, with the allowed count refreshed. Each NPC row shows its catalog mugshot to the left of its name at the same quarter-size scale as the EZParty browser (0.5 sprite scale relative to normal 2.0), with the name vertically aligned and On/Off status on the right. Portraits use the tournament bracket’s existing shared `mug.anim` UI state; action rows have no portrait. The existing MenuAPI sprite lifecycle replaces portraits as the list scrolls and clears them when closed. Press A on an NPC to toggle On/Off without closing the list, or use Allow all/Allow none/Board default. The header displays the allowed count and the additional NPCs needed (max(0, 8 − registered players − enabled NPCs)) for the live roster. The start error reports the same shortage. The default pool is the entire registered NPC catalog. A full eight-player bracket needs zero NPCs. A partial bracket can start only if enough distinct allowed NPCs exist to fill its empty slots; excluded NPCs are never added as a fallback.
 
 ## Layout and updates
 
-All screens use the same 180 virtual-pixel panel width, liberation theme and scrollbar-backed artwork. The roster screen fits its rows on screen (up to nine visible); settings and value lists use up to six visible rows and scroll rather than compressing long lists. The lobby shows its current best-of beside Settings/View Rules. Asterisks mark current choices. The board adapter polls every 0.2 seconds and refreshes changed rows while preserving the selected row and valid scroll position. The selected action and host authority are checked again before mutation. Changing area, losing authority while choosing a value, or replacing/launching the lobby closes the affected settings screen.
+All screens use the same 180 virtual-pixel panel width, liberation theme and scrollbar-backed artwork. The roster screen fits its rows on screen (up to nine visible); settings and NPC lists use up to six visible rows and scroll rather than compressing long lists. Adjustable value columns reserve the longest supported labels and values, maintaining a consistent width, arrow positions and text size as settings change. The lobby shows its current match format beside Settings/View Rules. The board adapter polls every 0.2 seconds and refreshes changed rows while preserving the selected row and valid scroll position. The selected action and host authority are checked again before mutation. Changing area, losing host authority while editing, or replacing/launching the lobby closes the affected settings screen and its NPC child, if open.
 
 Settings overrides are held in EzLobby, so rescanning Tiled properties does not erase the current group's changes. They survive host transfer and are locked into a tournament config snapshot on launch. After the tournament completes or all registered players leave, the next group begins with the board defaults.
 

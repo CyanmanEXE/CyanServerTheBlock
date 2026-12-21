@@ -22,8 +22,6 @@ local fields = {
     {key="best_of", label="Best of", choices=series},
     {key="first_to", label="Wins required", choices=first_to},
     {key="pvp_hp", label="Battle HP", choices=hp_choices},
-    {key="allowed_npc_ids",label="NPC opponents"},
-
     {key="battle_timeout_seconds", label="Timeout / battle", choices={
         option(60,"1 min"), option(120,"2 min"), option(180,"3 min"),
         option(300,"5 min"), option(600,"10 min"), option(900,"15 min"),
@@ -42,6 +40,7 @@ local fields = {
         option("free-tourney","Free Tourney"), option("den-battle","Den Battle"),
         option("eagle","Eagle"), option("red-sun","Red Sun"),
     }},
+    {key="allowed_npc_ids",label="NPC opponents"},
 }
 
 function M.field(key)
@@ -110,36 +109,84 @@ function M.label(key,value)
     return tostring(value)
 end
 
+-- Actual values, rather than label strings or row indices, are sent to
+-- the manager. Current HP is a boolean false sentinel, never nil/default.
+local function field_value(config,key)
+    if key=="pvp_hp" and not config.force_pvp_hp then return false end
+    if key=="best_of" then return config.series_best_of or config.best_of end
+    return config[key]
+end
+
+-- Wrap categorical choices, clamp ordered choices. For an authored numeric
+-- value between supported presets, step to the nearest preset in that direction.
+function M.step(config,key,delta)
+    local field=M.field(key)
+    if not field or field.hidden or not field.choices or (delta~=1 and delta~=-1) then return false end
+    if (key=="best_of" and config.match_format~="best_of")
+        or (key=="first_to" and config.match_format~="first_to") then return false end
+    local choices=field.choices
+    local current=field_value(config,key)
+    local wrap=key=="match_format" or key=="theme" or key=="title_banner_key"
+    for i,choice in ipairs(choices) do
+        if choice.value==current then
+            local next_i=wrap and ((i-1+delta)%#choices+1) or math.max(1,math.min(#choices,i+delta))
+            return next_i~=i,choices[next_i].value
+        end
+    end
+    if type(current)=="number" then
+        if delta>0 then
+            for _,choice in ipairs(choices) do
+                if type(choice.value)=="number" and choice.value>current then return true,choice.value end
+            end
+            return true,choices[#choices].value
+        else
+            for i=#choices,1,-1 do
+                if type(choices[i].value)=="number" and choices[i].value<current then return true,choices[i].value end
+            end
+            return true,choices[1].value
+        end
+    end
+    return true,choices[delta>0 and 1 or #choices].value
+end
+
 function M.rows(config,editable)
-    local rows={title=editable and "Tournament settings" or "Tournament rules",fit_all_rows=false,visible_rows=6}
+    local rows={title=editable and "Tournament settings" or "Tournament rules",fit_all_rows=false,visible_rows=6,
+        scroll_navigation=editable and "selectable" or "browse",scrollbar_rows="all",scrollbar_position="viewport",scrollbar_thumb="fixed"}
+    if editable then
+        rows.input_policy="settings"
+        rows[#rows+1]={id="field_help",text="A: Field default",selectable=false}
+        -- Reserve both conditional labels and the longest possible values
+        -- so changing mode, colors or banners won't shift the arrow columns.
+        rows.width_samples={"Match format","Wins required","Timeout / battle","NPC opponents","Reset defaults","A: Field default","8 battles; tie +1"}
+        rows.right_width_samples={"First to wins","Single battle","Current HP",#NPCs.NPC_LIST.."/"..#NPCs.NPC_LIST}
+        for _,field in ipairs(fields) do
+            if not field.hidden then
+                for _,choice in ipairs(field.choices or {}) do
+                    rows.right_width_samples[#rows.right_width_samples+1]=choice.label
+                end
+            end
+        end
+    end
     for _,field in ipairs(fields) do
         local key=field.key
         if not field.hidden and (key~="best_of" or config.match_format=="best_of")
             and (key~="first_to" or config.match_format=="first_to") then
-            local value=config[key]
-            if key=="pvp_hp" and not config.force_pvp_hp then value=false end
-            rows[#rows+1]={id=key,text=field.label,right=M.label(key,value),selectable=editable}
+            local label=M.label(key,field_value(config,key))
+            local row={id=key,text=field.label,selectable=editable}
+            if editable and field.choices then
+                local choices={}
+                for _,choice in ipairs(field.choices) do choices[#choices+1]=choice.label end
+                row.value=label
+                row.adjust={kind="choice",choices=choices}
+            else row.right=label end
+            rows[#rows+1]=row
         end
     end
     if config.match_format=="best_of" and config.best_of>1 then
         rows[#rows+1]={id="series_info",text=(config.best_of-1).." battles; tie +1",selectable=false}
     end
-    if editable then rows[#rows+1]={id="reset",text="Reset to board defaults"} end
-    rows[#rows+1]={id="cancel",text="Back"}
-    return rows
-end
-
-function M.choice_rows(key,config,overrides)
-    local field=M.field(key)
-    local rows={title=field.label,fit_all_rows=false,visible_rows=6}
-    local is_default=overrides[key]==nil
-    if key=="pvp_hp" then is_default=is_default and overrides.force_pvp_hp==nil end
-    rows[#rows+1]={id="default",text="Board default",right=is_default and "*" or nil}
-    local value=config[key]
-    if key=="pvp_hp" and not config.force_pvp_hp then value=false end
-    if key=="best_of" then value=config.series_best_of end
-    for i,choice in ipairs(field.choices or {}) do
-        rows[#rows+1]={id="value:"..i,text=choice.label,right=value==choice.value and "*" or nil}
+    if editable then
+        rows[#rows+1]={id="reset",text="Reset defaults"}
     end
     rows[#rows+1]={id="cancel",text="Back"}
     return rows

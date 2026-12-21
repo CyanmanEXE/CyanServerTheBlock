@@ -5,11 +5,7 @@ local Lobby=require("scripts/activityAPI/lobby")
 local Control=require("scripts/player-interface/main")
 local Indicators=require("scripts/ezlibs-custom/nebulous-liberations/liberations/hp_indicators")
 local V={}
-local function hp(v)
-    local n=tonumber(v)
-    if n and n==n and n>0 and n<=9999 and n==math.floor(n) then return n end
-end
-V.valid_hp=hp
+V.valid_hp=require("scripts/ezlibs-custom/nebulous-liberations/liberations/versus_health").valid_hp
 local function here(m,p)
     return p and not p.disconnected and Net.is_player(p.id) and Net.get_player_area(p.id)==m.area_id
 end

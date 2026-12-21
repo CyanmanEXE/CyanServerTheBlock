@@ -313,7 +313,7 @@ local function can_edit_settings(queue, pid)
 end
 
 -- Public server-side host configuration API. A nil value restores the board default.
-function TournamentManager.set_host_setting(area_id, object_id, pid, key, value)
+function TournamentManager.set_host_setting(area_id, object_id, pid, key, value, keep_format)
     local queue=waiting_queues[board_key(area_id,object_id)]
     if not can_edit_settings(queue,pid) then return false,"Only the waiting host can change settings." end
     local ok,err=HostSettings.validate(key,value)
@@ -326,7 +326,12 @@ function TournamentManager.set_host_setting(area_id, object_id, pid, key, value)
         else settings.force_pvp_hp=value~=false end
     else
         settings[key]=value
-        if key=="best_of" and value~=nil then settings.match_format=value==1 and "single" or "best_of"
+        -- Inline settings have an independent format row, so even Best of 1
+        -- stays within that format. Existing API calls still choose the
+        -- corresponding format when setting the series length directly.
+        if keep_format and value~=nil and (key=="best_of" or key=="first_to") then
+            settings.match_format=effective_settings(queue,lobby).match_format
+        elseif key=="best_of" and value~=nil then settings.match_format=value==1 and "single" or "best_of"
         elseif key=="first_to" and value~=nil then settings.match_format="first_to" end
     end
     return EzLobby.set_settings(lobby.id,pid,settings)
@@ -707,7 +712,8 @@ function TournamentManager.handle_board_interaction(player_id, board_object, are
         local function rows()
             local lobby=lobby_for(queue)
             local members=lobby and lobby.player_ids or {}
-            local out={title="Tournament lobby ("..#members.."/8)"}
+            local out={title="Tournament lobby ("..#members.."/8)",
+                scroll_navigation="browse",scrollbar_rows="selectable",scrollbar_position="viewport",scrollbar_thumb="fixed"}
             local roster={}
             for _,pid in ipairs(members) do
                 local name=Net.is_player(pid) and Net.get_player_name(pid) or tostring(pid)
@@ -763,59 +769,63 @@ function TournamentManager.handle_board_interaction(player_id, board_object, are
             local function editable()
                 return waiting() and can_edit_settings(queue,player_id)
             end
-            while waiting() do
-                local choice=await(BoardMenu.select(player_id,function()
-                    return HostSettings.rows(effective_settings(queue,lobby_for(queue)),editable())
-                end,waiting))
-                if not choice or choice=="cancel" or not editable() then return true end
-                local ok,err
-                if choice=="reset" then
-                    ok,err=TournamentManager.reset_host_settings(area_id,board_object.id,player_id)
-                elseif choice=="allowed_npc_ids" then
-                    await(BoardMenu.select(player_id,function()
-                        local lobby=lobby_for(queue)
-                        return HostSettings.npc_rows(effective_settings(queue,lobby),#lobby.player_ids)
-                    end,editable,function(row)
-                        if not editable() then return false end
-                        local lobby=lobby_for(queue)
-                        local ids=effective_settings(queue,lobby).allowed_npc_ids
-                        local value,handled
-                        if row.id=="npc_all" then value=tournament_npcs.get_all_ids(); handled=true
-                        elseif row.id=="npc_none" then value={}; handled=true
-                        elseif row.id=="npc_default" then handled=true
-                        elseif row.id:sub(1,4)=="npc:" then
-                            local id=row.id:sub(5)
-                            local found=false
-                            for i,v in ipairs(ids) do if v==id then table.remove(ids,i); found=true; break end end
-                            if not found then ids[#ids+1]=id end
-                            value=ids; handled=true
-                        end
-                        if not handled then return false end
-                        local changed,reason=TournamentManager.set_host_setting(area_id,board_object.id,player_id,choice,value)
-                        if not changed then print("[Tournament Manager] NPC selection: "..tostring(reason)) end
-                        return true
-                    end))
-                    ok=true
-                elseif HostSettings.field(choice) then
-                    local field=HostSettings.field(choice)
-                    local selected=await(BoardMenu.select(player_id,function()
-                        local lobby=lobby_for(queue)
-                        return HostSettings.choice_rows(choice,effective_settings(queue,lobby),lobby.settings)
-                    end,editable))
-                    if not editable() then return true end
-                    if selected=="default" then
-                        ok,err=TournamentManager.set_host_setting(area_id,board_object.id,player_id,choice,nil)
-                    elseif selected then
-                        local index=tonumber(selected:match("^value:(%d+)$"))
-                        local option=index and field.choices[index]
-                        if option then
-                            ok,err=TournamentManager.set_host_setting(area_id,board_object.id,player_id,choice,option.value)
-                        end
-                    end
-                end
-                if ok==false then return false,err end
-                await(Async.sleep(0.15))
+            local host=editable()
+            local function valid()
+                return host and editable() or not host and waiting()
             end
+            local error_message
+            local function apply(key,value,keep_format)
+                if not editable() then return false end
+                local ok,err=TournamentManager.set_host_setting(area_id,board_object.id,player_id,key,value,keep_format)
+                if not ok then error_message=err or "Could not change setting." end
+                return ok
+            end
+            local function open_npcs(parent)
+                BoardMenu.select(player_id,function()
+                    local lobby=lobby_for(queue)
+                    return HostSettings.npc_rows(effective_settings(queue,lobby),#lobby.player_ids)
+                end,editable,function(row)
+                    if not editable() then return false end
+                    local ids=effective_settings(queue,lobby_for(queue)).allowed_npc_ids
+                    local value,handled
+                    if row.id=="npc_all" then value=tournament_npcs.get_all_ids(); handled=true
+                    elseif row.id=="npc_none" then value={}; handled=true
+                    elseif row.id=="npc_default" then handled=true
+                    elseif row.id:sub(1,4)=="npc:" then
+                        local id=row.id:sub(5)
+                        local found=false
+                        for i,v in ipairs(ids) do if v==id then table.remove(ids,i); found=true; break end end
+                        if not found then ids[#ids+1]=id end
+                        value=ids; handled=true
+                    end
+                    if not handled then return false end
+                    apply("allowed_npc_ids",value)
+                    return true
+                end,{parent=parent})
+            end
+            await(BoardMenu.select(player_id,function()
+                return HostSettings.rows(effective_settings(queue,lobby_for(queue)),host)
+            end,valid,host and function(row,st)
+                if not editable() then return true end
+                if row.id=="reset" then
+                    local ok,err=TournamentManager.reset_host_settings(area_id,board_object.id,player_id)
+                    if not ok then error_message=err or "Could not reset settings." end
+                    return true
+                elseif row.id=="allowed_npc_ids" then
+                    open_npcs(st)
+                    return true
+                elseif row.adjust then
+                    -- A resets just the field; B/Back leaves applied settings intact.
+                    apply(row.id,nil,true)
+                    return true
+                end
+                return false
+            end or nil,{on_horizontal=host and function(row,delta)
+                if not editable() then return end
+                local changed,value=HostSettings.step(effective_settings(queue,lobby_for(queue)),row.id,delta)
+                if changed then apply(row.id,value,true) end
+            end or nil}))
+            if error_message then return false,error_message end
             return true
         end
         while still_current() do

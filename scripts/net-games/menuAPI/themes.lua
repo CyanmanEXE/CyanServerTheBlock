@@ -113,7 +113,7 @@ end
 for id,name in pairs({[6]="option_menu",[7]="settings_menu"}) do
     local L={}
     for k,v in pairs(MENU_TYPES[3].layout) do L[k]=v end
-    L.visible_rows=5; L.anchor="bottom_right"; L.counter=true
+    L.visible_rows=5; L.anchor="bottom_right"; L.counter=false
     L.cursor_texture=nil; L.text_cursor=true; L.row_advance=10
     L.slice_scale=1.5; L.row_x=0
     MENU_TYPES[id]={name=name,selectable=true,vertical=true,layout=L}

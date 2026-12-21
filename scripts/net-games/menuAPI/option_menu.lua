@@ -34,7 +34,7 @@ function OptionMenu.select(player_id, options, title, config)
             return handled==true
         end
         local slice_config={centered=config.centered,mugshot=config.mugshot,width_samples=config.width_samples,
-            aligned_values=config.aligned_values, counter=config.counter~=false,
+            aligned_values=config.aligned_values, counter=config.counter==true,
             anchor=config.anchor,x=config.x,y=config.y,text_scale=config.text_scale,scrollbar=config.scrollbar,
             header_texture=config.header_texture,header_animation=config.header_animation,
             body_texture=config.body_texture,body_animation=config.body_animation,slice_scale=config.slice_scale}
