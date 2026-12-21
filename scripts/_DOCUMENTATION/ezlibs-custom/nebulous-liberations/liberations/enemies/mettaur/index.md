@@ -20,4 +20,4 @@ No literal Net event subscriptions detected.
 
 Net API references: `get_tile`
 
-> Static source scan: 232 lines, SHA-256 prefix `1ca8278e1350d732`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 232 lines, SHA-256 prefix `4343d16b533470f7`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

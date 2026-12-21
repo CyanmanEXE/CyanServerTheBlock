@@ -18,7 +18,7 @@ Net={
     animate_player=function() end,
     get_player_position=function(id) return coords[id] end,
     animate_player_properties=function(id,f)
-        assert(id=="B");local p=f[1].properties
+        assert(id=="B" and f[1].duration==0);local p=f[1].properties
         coords[id]={x=p[1].value,y=p[2].value,z=p[3].value};centers=centers+1
     end,
 }
@@ -108,9 +108,9 @@ local cells,hits=R.preview(m,e,{direction=Direction.UP_RIGHT})
 assert(#cells==2 and #hits==1 and hits[1]==s)
 assert(R.valid_attack(m,e,{direction=Direction.UP_RIGHT}))
 assert(not R.valid_attack(m,e,{direction=Direction.DOWN_LEFT}))
--- The boss is a PLAYER, not a duplicate bot. Movement uses player frames.
+-- The boss is a PLAYER, not a duplicate bot. Warp fallback uses zero-duration frames.
 local ok,err=coroutine.resume(coroutine.create(function()
-    assert(Actor.move_player(e,2,3,0,Direction.DOWN_LEFT,.2))
+    assert(Actor.warp_player(e,2,3,0,Direction.DOWN_LEFT))
 end));assert(ok,err)
 assert(e.x==2 and e.y==3 and coords.B.y==3.5 and centers==1 and bot_ops==0)
 assert(V.snapshot(m,boss) and V.snapshot(m,attacker))

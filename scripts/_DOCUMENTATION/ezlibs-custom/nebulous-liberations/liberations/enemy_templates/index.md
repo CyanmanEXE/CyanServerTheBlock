@@ -16,13 +16,13 @@ register an enemy whose creation returned nil.
 |---:|---|
 | 23 | `EnemyTemplates.has(name)` |
 | 27 | `EnemyTemplates.register(name, template)` |
-| 32 | `EnemyTemplates.create(instance, position, direction, template_name, spawn_options)` |
-| 234 | `sign(a)` |
-| 245 | `EnemyTemplates.ai.simple_charge(self, plan)` |
-| 257 | `attempt_axis(xstep, ystep, diff)` |
-| 350 | `EnemyTemplates.command_attack(enemy, plan)` |
-| 357 | `EnemyTemplates.command_attack_kind(enemy)` |
-| 371 | `EnemyTemplates.ai.ranged(self)` |
+| 34 | `EnemyTemplates.create(instance, position, direction, template_name, spawn_options)` |
+| 236 | `sign(a)` |
+| 247 | `EnemyTemplates.ai.simple_charge(self, plan)` |
+| 259 | `attempt_axis(xstep, ystep, diff)` |
+| 352 | `EnemyTemplates.command_attack(enemy, plan)` |
+| 359 | `EnemyTemplates.command_attack_kind(enemy)` |
+| 373 | `EnemyTemplates.ai.ranged(self)` |
 
 ## 🔗 Dependencies and runtime integration
 
@@ -32,4 +32,4 @@ No literal Net event subscriptions detected.
 
 Net API references: `create_bot`, `set_bot_minimap_color`, `shake_player_camera`
 
-> Static source scan: 424 lines, SHA-256 prefix `dc488216819cc64e`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 436 lines, SHA-256 prefix `315ef3cfdbb9951a`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

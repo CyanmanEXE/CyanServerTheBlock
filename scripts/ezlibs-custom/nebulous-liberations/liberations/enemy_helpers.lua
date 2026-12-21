@@ -282,13 +282,15 @@ local function clear_destination(instance,enemy,x,y,z,special)
 end
 
 function EnemyHelpers.movement_style(enemy)
-  return enemy.movement_style=="warp" and "warp" or "smooth"
+  -- Informational only. Real enemy units always use the warp primitive.
+  return "warp"
 end
 
 -- All active template AI and manual move orders enter here. Special
 -- attack/return movement can use any free solid panel; normal orders may
 -- only enter existing enemy territory. The explicit move() remains a warp
 -- primitive used for the Dark Hole respawn animation.
+-- Sliding attack bots are handled separately in ai/attack_runtime.lua.
 function EnemyHelpers.reposition(instance,enemy,x,y,z,direction,options)
   options=options or {}
   x,y,z=math.floor(x),math.floor(y),math.floor(z)
@@ -298,61 +300,7 @@ function EnemyHelpers.reposition(instance,enemy,x,y,z,direction,options)
   if not clear_destination(instance,enemy,x,y,z,options.special) then
     return Async.create_promise(function(resolve) resolve(false) end)
   end
-  if EnemyHelpers.movement_style(enemy)=="warp" then
-    return EnemyHelpers.move(instance,enemy,x,y,z,direction)
-  end
-  return EnemyHelpers.move_smooth(instance,enemy,x,y,z,direction,options.seconds_per_tile,options.special)
-end
-
--- Smooth reposition for patterned OW bots. Unlike the legacy move() used by
--- boss/ambush attacks, this never transfers the bot away/offscreen. The
--- existing PlayerSession HP digits are hidden during movement as usual.
-function EnemyHelpers.move_smooth(instance, enemy, x, y, z, direction, seconds_per_tile, special)
-  local co = coroutine.create(function()
-    x, y = math.floor(x), math.floor(y)
-    if x == enemy.x and y == enemy.y and z == enemy.z then return true end
-    if not clear_destination(instance,enemy,x,y,z,special) then
-      print("[NL_AI][SMOOTH_MOVE_BLOCKED]", tostring(enemy.id),x,y,z)
-      return
-    end
-    if enemy.player_id then
-      HPIndicators.hide_enemy(instance,enemy)
-      local moved=Actor.move_player(enemy,x,y,z,direction,.38)
-      if Actor.live(enemy) and not instance.disposed then HPIndicators.show_enemy(instance,enemy) end
-      return moved
-    end
-    if type(Net.animate_bot_properties) ~= "function" then
-      print("[NL_AI][SMOOTH_MOVE_UNAVAILABLE]", tostring(enemy.id))
-      return
-    end
-    local steps = math.abs(x - enemy.x) + math.abs(y - enemy.y)
-    local per_tile = tonumber(seconds_per_tile) or 0.38
-    if per_tile <= 0 or per_tile ~= per_tile or per_tile == math.huge then per_tile=0.38 end
-    per_tile = math.max(0.30, math.min(0.70, per_tile))
-    local duration = steps * per_tile
-    if direction then Actor.face(enemy, direction) end
-    HPIndicators.hide_enemy(instance, enemy)
-    local frames = {{
-      properties = {
-        { property = "X", value = x + 0.5, ease = "Linear" },
-        { property = "Y", value = y + 0.5, ease = "Linear" },
-        { property = "Z", value = z, ease = "Linear" },
-      },
-      duration = duration,
-    }}
-    local ok, result = pcall(Net.animate_bot_properties, enemy.id, frames)
-    if not ok or result == false then
-      HPIndicators.show_enemy(instance, enemy)
-      print("[NL_AI][SMOOTH_MOVE_FAILED]", tostring(enemy.id), tostring(result))
-      return
-    end
-    Async.await(Async.sleep(duration))
-    if instance.disposed or not Actor.live(enemy) then return false end
-    enemy.x,enemy.y,enemy.z = x,y,z
-    HPIndicators.show_enemy(instance, enemy)
-    return true
-  end)
-  return Async.promisify(co)
+  return EnemyHelpers.move(instance,enemy,x,y,z,direction)
 end
 
 function EnemyHelpers.offset_position_with_direction(position, direction)

@@ -123,9 +123,9 @@ Every value above is present in the actual map. Replace only the referenced IDs 
 | `OW Attack Damage`, `OW Damage Multiplier`, `OW Defense Multiplier` | Optional | Positive numbers override relevant overworld statistics |
 | `Battle Attack Multiplier`, `Battle Defense Multiplier` | Optional | Positive numbers override battle modifiers |
 | `AI Type` | Optional | `Auto` or one of the schema's enemy AI profiles; the runtime validator currently lists fewer enum values than the Tiled editor, so check the validator for the chosen type |
-| `OW Movement Style` | Optional | Auto (inherit), Warp (blur/snap), Smooth (interpolate); defaults to the template style. Applies to AI and commanded movement. |
+| `OW Movement Style` | Optional | Warp (default, blur/snap) or Auto (also resolves to Warp). Applies to AI and commanded movement. Legacy non-warp values are diagnosed and normalized to Warp; update them in Tiled. Attack-effect movement has separate timing. |
 | `OW Attack Shape`, `OW Attack Range`, `OW Movement Mode`, `OW Movement Tiles` | Optional | Override a template's own attack/movement profile; `OW Movement Tiles=0` explicitly allows no movement |
-| `OW Telegraph Seconds`, `OW Windup Seconds`, `OW Step Seconds` | Optional | Positive numbers override action timing |
+| `OW Telegraph Seconds`, `OW Windup Seconds`, `OW Step Seconds` | Optional | Positive numbers override attack timing; step seconds control attack-effect travel, not enemy warp duration. |
 | `Heal Percent Per Turn`, `Heal Flat Per Turn` | Optional | `-1` is inherit; `0` is explicitly disabled; boss default percentage is `10` if no value resolves |
 
 **Examples in this actual DEBUGLIB map:** Mettaur bot configurations `#124` (`0.75`, 40 HP), `#128` (`1.5`, 240 HP), `#132` (`2`, 1200 HP). The map also includes other virus tests and per-template scaling. These are **configuration values**, not proof of correct ONB battle-client rendering.

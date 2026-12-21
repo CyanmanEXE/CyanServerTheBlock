@@ -203,7 +203,7 @@ end
 -- every Liberation mission, including maps with no Mettaurs.
 
 EnemyTemplates.register("Mettaur", {
-    movement_style = "smooth",
+    movement_style = "warp",
     battle_name = "Mettaur",
     default_ow_bot_encounter_name = "Mettaur",
     is_special_encounter = true,

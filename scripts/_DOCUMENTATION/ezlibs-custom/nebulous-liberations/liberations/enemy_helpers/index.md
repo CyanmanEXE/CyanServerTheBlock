@@ -22,13 +22,12 @@
 | 171 | `EnemyHelpers.move(instance, enemy, x, y, z, direction)` |
 | 274 | `clear_destination(instance,enemy,x,y,z,special)` |
 | 284 | `EnemyHelpers.movement_style(enemy)` |
-| 292 | `EnemyHelpers.reposition(instance,enemy,x,y,z,direction,options)` |
-| 310 | `EnemyHelpers.move_smooth(instance, enemy, x, y, z, direction, seconds_per_tile, special)` |
-| 358 | `EnemyHelpers.offset_position_with_direction(position, direction)` |
-| 378 | `EnemyHelpers.chebyshev_tile_distance(enemy, x, y)` |
-| 385 | `EnemyHelpers.find_closest_player_session(instance, enemy)` |
-| 409 | `normalize_enemy_name(value)` |
-| 418 | `EnemyHelpers.sync_health(enemy, results, encounter_data)` |
+| 294 | `EnemyHelpers.reposition(instance,enemy,x,y,z,direction,options)` |
+| 306 | `EnemyHelpers.offset_position_with_direction(position, direction)` |
+| 326 | `EnemyHelpers.chebyshev_tile_distance(enemy, x, y)` |
+| 333 | `EnemyHelpers.find_closest_player_session(instance, enemy)` |
+| 357 | `normalize_enemy_name(value)` |
+| 366 | `EnemyHelpers.sync_health(enemy, results, encounter_data)` |
 
 ## 🔗 Dependencies and runtime integration
 
@@ -38,4 +37,4 @@ No literal Net event subscriptions detected.
 
 Net API references: `animate_bot`, `animate_bot_properties`, `create_bot`, `get_bot_area`, `get_player_area`, `get_tile`, `get_width`, `is_player`, `remove_bot`, `set_bot_name`, `slide_player_camera`, `transfer_bot`
 
-> Static source scan: 479 lines, SHA-256 prefix `9141750181dadf5d`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 427 lines, SHA-256 prefix `e057e758a817218c`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

@@ -384,22 +384,21 @@ end
 
 local function move_unit(m,e,plan)
     if not running(m) or not Rules.controlled(m,e) then return false end
-    -- A warp traverses the validated path in one visual transition. Smooth
-    -- pieces execute each step so their actor never cuts across blocked tiles.
+    -- Validate the entire allowed path, then warp in one transition.
+    -- The human boss and every controlled virus use the same actor policy.
+    local dest=plan.path[#plan.path]
+    if not dest then return false end
     for _,step in ipairs(plan.path) do
         if not Rules.vacant(m,e,step.x,step.y,step.z) then return false end
     end
-    local steps=plan.path
-    if Helpers.movement_style(e)=="warp" then steps={steps[#steps]} end
-    local moved=false
-    for _,step in ipairs(steps) do
-        if not running(m) or not Rules.controlled(m,e) or not Rules.vacant(m,e,step.x,step.y,step.z) then break end
-        Async.await(Helpers.reposition(m,e,step.x,step.y,step.z,step.direction))
-        if e.x~=step.x or e.y~=step.y or e.z~=step.z then break end
-        moved=true;e.direction=step.direction
-        if m.commander.camera then m.commander.camera:slide_to(e.x+.5,e.y+.5,e.z,.18) end
+    if not running(m) or not Rules.controlled(m,e) or not Rules.vacant(m,e,dest.x,dest.y,dest.z) then
+        return false
     end
-    return moved
+    Async.await(Helpers.reposition(m,e,dest.x,dest.y,dest.z,dest.direction))
+    if e.x~=dest.x or e.y~=dest.y or e.z~=dest.z then return false end
+    e.direction=dest.direction
+    if m.commander.camera then m.commander.camera:slide_to(e.x+.5,e.y+.5,e.z,.18) end
+    return true
 end
 
 local function choose_destination(m,e,previous)

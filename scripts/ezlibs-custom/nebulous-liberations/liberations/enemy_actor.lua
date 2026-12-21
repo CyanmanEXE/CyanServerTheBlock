@@ -29,10 +29,10 @@ function A.animate(e,state,loop)
     end
     Net.animate_bot(e.id,state,loop)
 end
-function A.move_player(e,x,y,z,d,duration)
+-- Native snap fallback. Never interpolate a player-backed boss between tiles.
+local function snap_player_keyframes(e,x,y,z)
     if not A.live(e) then return false end
-    A.face(e,d)
-    local frames={{duration=duration or .38,properties={
+    local frames={{duration=0,properties={
         {property="X",value=x+.5,ease="Linear"},
         {property="Y",value=y+.5,ease="Linear"},
         {property="Z",value=z,ease="Linear"},
@@ -40,7 +40,7 @@ function A.move_player(e,x,y,z,d,duration)
     if type(Net.animate_player_properties)~="function" then return false end
     local ok,result=pcall(Net.animate_player_properties,e.id,frames)
     if not ok or result==false then return false end
-    Async.await(Async.sleep(math.max(.042,duration or .38)))
+    Async.await(Async.sleep(.042))
     if not A.live(e) or e.instance.versus_result then return false end
     e.x,e.y,e.z=x,y,z
     local p=e.instance.commander_player
@@ -59,7 +59,7 @@ function A.warp_player(e,x,y,z,d)
     end
     if not moved then
         -- Native keyframe fallback, with zero duration rather than a slide.
-        return A.move_player(e,x,y,z,d,0)
+        return snap_player_keyframes(e,x,y,z)
     end
     if not A.live(e) or e.instance.versus_result then return false end
     e.x,e.y,e.z=x,y,z

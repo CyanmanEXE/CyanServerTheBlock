@@ -14,9 +14,7 @@
 >
 > The implementation was reviewed statically. The host game's `Net`, `Async`, battle, map, asset, and transfer APIs are runtime-provided; this document does not claim that the module has been integration-tested in a live server.
 
-**Mission selector:** [🟡 Golden Prog mission selector and live party overview](GOLDEN_PROG_MISSIONS.md). Solo players see the centered profile mission list; party members see the live member roster and their Host/Member status. The host selects a mission and all players can browse/manage parties. The selector offers only loaded maps with a valid `Liberation Config`/`Liberation Tileset` and named `Spawn`, respects any mission-bound party and uses the existing party-aware launcher.
-
-**Menu ownership:** Mission, player action, team and boss piece menus use the shared MenuAPI guards. Tile/object interactions additionally reject managed UI ownership and pending liberation turn captures so that duplicate packets cannot restart a panel action. Native questions remain native.
+**New selector (November 11, 2026):** [🟡 Golden Prog mission selector — permanent Home Warp NPC, centered mugshot, 5-row scrolling menu](GOLDEN_PROG_MISSIONS.md). The selector offers only loaded maps that contain a valid `Liberation Config`/`Liberation Tileset` and a named `Spawn`, and uses the existing party-aware mission launcher.
 
 **Team invincibility:** the bonus loot grants each active liberator overworld
 damage protection for the current phase and protection during their next
@@ -839,10 +837,9 @@ Enemy instances are associated with their mission and coordinates. Mission code 
 | `heal(enemy, amount)` | enemy, health amount | Heals an enemy. |
 | `face_position(enemy, x, y)` | enemy, target coordinates | Faces an enemy toward a target position. |
 | `can_move_to(instance, x, y, z)` | mission, coordinates | Checks whether the destination is traversable. |
-| `movement_style(enemy)` | enemy | Returns `warp` or `smooth` (template/config derived). |
-| `reposition(instance, enemy, x, y, z, direction?, options?)` | mission, enemy, destination, optional direction and options | Validates free destination and dispatches the configured movement style; resolves success. Set `options.special=true` only for authored attack/retreat repositioning on other solid tiles. |
+| `movement_style(enemy)` | enemy | Returns `warp` for every live enemy template. |
+| `reposition(instance, enemy, x, y, z, direction?, options?)` | mission, enemy, destination, optional direction and options | Validates free destination and performs a warp; resolves success. Set `options.special=true` only for authored attack/retreat repositioning on other solid tiles. |
 | `move(instance, enemy, x, y, z, direction?)` | mission, enemy, destination, optional direction | Explicit warp primitive (also used by Dark Hole respawn). Prefer `reposition` for normal movement. |
-| `move_smooth(instance, enemy, x, y, z, direction?, seconds_per_tile?, special?)` | mission, enemy, destination, optional timing | Interpolates without off-map transfer or scale changes. |
 | `offset_position_with_direction(position, direction)` | position, direction | Computes a directional position offset. |
 | `chebyshev_tile_distance(enemy, x, y)` | enemy, coordinates | Computes grid distance using the maximum axis delta. |
 | `find_closest_player_session(instance, enemy)` | mission, enemy | Selects the nearest tracked player session. |

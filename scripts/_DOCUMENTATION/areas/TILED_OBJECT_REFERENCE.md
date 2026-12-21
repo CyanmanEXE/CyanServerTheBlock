@@ -194,7 +194,7 @@ Reusable OW bot template, native/persistent HP and scale, AI, damage and per-tur
 | `AI Type` | `string` | Optional | `Auto` | enum LiberationAIType: Auto, simple_charge, ranged, shockwave_line, patterned_attack, roll_heart_whip, shademan_ambush, bladia_strike |
 | `OW Attack Shape` | `string` | Optional | `Auto` | enum LiberationAttackShape: Auto, line, arc, cone, cross, diamond |
 | `OW Attack Range` | `int` | Optional | `0` |  |
-| `OW Movement Style` | `string` | Optional | `Auto` | enum LiberationMovementStyle: Auto, Warp, Smooth |
+| `OW Movement Style` | `string` | Optional | `Warp` | enum LiberationMovementStyle: Auto, Warp (both resolve to warp; attack-effect bots use separate movement) |
 | `OW Movement Mode` | `string` | Optional | `Auto` | enum LiberationMovementMode: Auto, stationary, approach, reposition |
 | `OW Movement Tiles` | `int` | Optional | `-1` |  |
 | `OW Telegraph Seconds` | `float` | Optional | `0` |  |
@@ -994,7 +994,7 @@ Configuration object for a liberation mission. Liberation Tileset, Max Order Poi
 | `AI Type` | `string` | Optional | `Auto` | enum LiberationAIType: Auto, simple_charge, ranged, shockwave_line, patterned_attack, roll_heart_whip, shademan_ambush, bladia_strike |
 | `OW Attack Shape` | `string` | Optional | `Auto` | enum LiberationAttackShape: Auto, line, arc, cone, cross, diamond |
 | `OW Attack Range` | `int` | Optional | `0` |  |
-| `OW Movement Style` | `string` | Optional | `Auto` | enum LiberationMovementStyle: Auto, Warp, Smooth |
+| `OW Movement Style` | `string` | Optional | `Warp` | enum LiberationMovementStyle: Auto, Warp (both resolve to warp; attack-effect bots use separate movement) |
 | `OW Movement Mode` | `string` | Optional | `Auto` | enum LiberationMovementMode: Auto, stationary, approach, reposition |
 | `OW Movement Tiles` | `int` | Optional | `-1` |  |
 | `OW Telegraph Seconds` | `float` | Optional | `0` |  |

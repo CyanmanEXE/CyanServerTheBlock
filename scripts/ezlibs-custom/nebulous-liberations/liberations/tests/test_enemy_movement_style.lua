@@ -2,7 +2,7 @@
 local root="scripts/ezlibs-custom/nebulous-liberations/liberations/"
 local function mock(name,value) package.loaded[name]=value end
 local noop=function() end
-mock(root.."logger",{spawning={error_data=noop},config={debug_data=noop},map_problems={error_data=noop}})
+mock(root.."logger",{spawning={error_data=noop},config={debug_data=noop},map_problems={error_data=noop,warn_data=noop}})
 mock(root.."enemy_selection",{new=function() return {set_shape=noop,move=noop,detect_player_sessions=function() return {} end} end})
 mock(root.."preloader",{provide_template=noop})
 mock(root.."guard_interception",{})
@@ -64,7 +64,36 @@ local T=require(root.."enemy_templates")
 local C=require(root.."enemy_config")
 local m={area_id="mission",players={},enemies={},player_sessions={target={health=100,player={x=4.5,y=2.5,z=0}}},commander_player=player}
 function m:get_panel_at(x,y,z) if Net.get_tile(nil,x,y,z).gid>0 and x~=5 then return {type="Dark Panel"} end end
-assert(T.BigBrute.movement_style=="warp" and T.ShadeMan.movement_style=="warp" and T.Roll.movement_style=="warp")
+local names={}
+for name,template in pairs(T) do
+    if type(template)=="table" and template.texture_path and template.animation_path then
+        assert(template.movement_style=="warp",name.." is not a warp template")
+        names[#names+1]=name
+    end
+end
+assert(#names>=131,"registered templates unexpectedly missing")
+-- Exercise the constructor and actual repositioning primitive for ALL
+-- registered aliases, including DEBUGLIB generic bots. A stale/mutated
+-- movement_style must not be able to route an actor into a slide.
+for _,name in ipairs(names) do
+    local unit=assert(T.create(m,{x=1,y=2,z=0},"Down Right",name,{scale=1.5}))
+    assert(unit.movement_style=="warp",name)
+    m.enemies={unit}
+    unit.movement_style="smooth"
+    events={}
+    assert(Async.await(H.reposition(m,unit,2,2,0,"Down Right")),name)
+    assert(unit.x==2 and count("transfer")==2 and count("X")==0
+        and count("Y")==0 and count("Z")==0 and hidden==0,name)
+    assert(bots[unit.id].ScaleX==1.5 and bots[unit.id].ScaleY==1.5,name)
+    Net.remove_bot(unit.id)
+end
+m.enemies={};events={}
+local legacy_template={}
+for k,v in pairs(T.Mettaur) do legacy_template[k]=v end
+legacy_template.movement_style="smooth"
+T.register("LegacyMovementTest",legacy_template)
+assert(T.LegacyMovementTest.movement_style=="warp")
+print("PASS: all "..#names.." registered templates create and warp without position interpolation")
 local e=T.create(m,{x=1,y=2,z=0},"Down Right","BigBrute",{scale=1.5})
 m.enemies={e}
 assert(e.movement_style=="warp")
@@ -74,9 +103,17 @@ assert(bots[e.id].ScaleX==1.5 and bots[e.id].ScaleY==1.5 and hidden==0)
 local cfg=C.resolve("mission",{id=3,custom_properties={["Bot Config"]=1,["OW Movement Style"]="Auto"}},"HP","Boss")
 assert(cfg.ow_move_style=="warp")
 cfg=C.resolve("mission",{id=3,custom_properties={["Bot Config"]=1,["OW Movement Style"]="Smooth"}},"HP","Boss")
-C.apply(e,cfg);assert(e.movement_style=="smooth")
+assert(cfg.ow_move_style=="warp")
+C.apply(e,cfg);assert(e.movement_style=="warp")
+C.apply(e,{ow_move_style="slide"});assert(e.movement_style=="warp")
+for _,category in ipairs({"Dark Hole","Buffed Virus","Boss"}) do
+    local inherited=C.resolve("mission",{id=3,custom_properties={}},"HP",category)
+    assert(inherited.ow_move_style=="warp",category)
+end
+local explicit=C.resolve("mission",{id=3,custom_properties={["OW Movement Style"]="Slide"}},"HP","Buffed Virus")
+assert(explicit.ow_move_style=="warp")
 events={};assert(Async.await(H.reposition(m,e,2,2,0,"Up Left")))
-assert(e.x==2 and count("X")==1 and count("transfer")==0 and hidden==0)
+assert(e.x==2 and count("X")==0 and count("transfer")==2 and hidden==0)
 assert(not Async.await(H.reposition(m,e,4,2,0,"Down Right"))) -- occupied by liberator
 assert(not Async.await(H.reposition(m,e,5,2,0,"Down Right"))) -- not dark
 assert(Async.await(H.reposition(m,e,5,2,0,"Down Right",{special=true})))
@@ -91,6 +128,23 @@ assert(Async.await(H.reposition(m,human,3,2,0,"Down Right")))
 assert(human.x==3 and player.x==3.5 and count("player_frames")==1 and events[#events][1]=="player_frames" and events[#events][2]==0)
 human.movement_style="smooth";events={}
 assert(Async.await(H.reposition(m,human,3,1,0,"Up Right")))
-assert(count("player_frames")==1 and events[1][2]>0 and hidden==0)
+assert(count("player_frames")==1 and events[#events][1]=="player_frames" and events[#events][2]==0 and hidden==0)
 assert(not H.can_move_to(m,3,1,0,e))
-print("PASS: real BigBrute AI warp, preserved scale, Tiled override, smooth movement, blocked and special destinations, human native snap and zero-duration fallback")
+print("PASS: real BigBrute AI warp, preserved scale, Tiled override rejection, warp-only movement, blocked and special destinations, human native snap and zero-duration fallback")
+
+
+-- Real attack effect runtime remains the separate interpolated movement path.
+package.loaded[root.."ai/attack_runtime"]=nil
+package.loaded[root.."preloader"].ensure_paths=function() return true end
+package.loaded[root.."preloader"].validate_animation_state=function() return true end
+local Attack=require(root.."ai/attack_runtime")
+events={}
+assert(not Attack.move_effect(e,e.id,2.5,3.5,0,"SHOCKWAVE",.36))
+assert(count("X")==0)
+local effect=assert(Attack.spawn_effect(e,{texture_path="test-effect.png",animation_path="test-effect.animation",
+    animation="SHOCKWAVE",area_id=m.area_id,x=2.5,y=3.5,z=0}))
+local moved,duration=Attack.move_effect(e,effect,3.5,3.5,0,"SHOCKWAVE",.36)
+assert(moved and duration==.36 and count("X")==1 and count("Y")==1 and count("Z")==1)
+assert(count("transfer")==0 and e.x==5 and e.y==2)
+Attack.remove_effect(effect);assert(not Net.is_bot(effect))
+print("PASS: attack-effect bots retain interpolation, live enemy IDs are rejected by effect travel")

@@ -163,14 +163,16 @@ function Config.resolve(area_id, source, legacy_health_property, category)
     local pool = enc("Encounter Pool") or enc("OW Encounter Pool")
     -- An Encounter Config can itself be the numbered weighted pool.
     if not pool and encounter_ref and mode == "Pool" then pool = encounter_ref.id end
-    local move_style = bot_text("OW Movement Style")
-    if move_style then
-        move_style = move_style:lower()
-        if move_style ~= "warp" and move_style ~= "smooth" then
-            if move_style ~= "auto" then
-                problems:warn_data("Invalid OW Movement Style",{area_id=area_id,value=move_style,action="inherit template"})
-            end
-            move_style=nil
+    -- Movement presentation is an invariant of real enemy actors. Old Tiled
+    -- Smooth/Slide settings cannot opt a virus or boss into projectile travel.
+    local requested_style = bot_text("OW Movement Style")
+    local move_style = "warp"
+    if requested_style then
+        local normalized = requested_style:lower()
+        if normalized ~= "warp" and normalized ~= "auto" then
+            problems:warn_data("Unsupported enemy OW Movement Style", {
+                area_id=area_id, object_id=source and source.id,
+                value=requested_style, action="use Warp; slides are attack effects only"})
         end
     end
     local resolved = {
@@ -235,7 +237,7 @@ function Config.apply(enemy, cfg)
     if cfg.battle_attack_multiplier then enemy.battle_attack_multiplier = cfg.battle_attack_multiplier end
     if cfg.battle_defense_multiplier then enemy.battle_defense_multiplier = cfg.battle_defense_multiplier end
     if cfg.ai_type then enemy.ai_type = cfg.ai_type end
-    if cfg.ow_move_style then enemy.movement_style=cfg.ow_move_style end
+    enemy.movement_style="warp"
     if type(enemy.attack_profile) == "table" then
         local overrides = cfg.ow_attack_shape or cfg.ow_attack_range
             or cfg.ow_move_mode or cfg.ow_move_tiles ~= nil

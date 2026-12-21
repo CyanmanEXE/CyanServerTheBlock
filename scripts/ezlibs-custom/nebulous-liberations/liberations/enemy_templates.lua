@@ -25,6 +25,8 @@ function EnemyTemplates.has(name)
 end
 
 function EnemyTemplates.register(name, template)
+    -- Every registered template is an actual OW enemy, not a projectile.
+    template.movement_style = "warp"
     EnemyTemplates[name] = template
 end
 
@@ -69,7 +71,7 @@ function EnemyTemplates.create(instance, position, direction, template_name, spa
         is_boss = (spawn_options and spawn_options.is_boss == true) or template.is_boss or false,
         is_special_encounter = template.is_special_encounter or false,
         ai_type = template.ai_type or "simple_charge",
-        movement_style = template.movement_style == "warp" and "warp" or "smooth",
+        movement_style = "warp",
         ai_params = template.ai_params or {},
         attack_profile = template.attack_profile,
         attack_effect_animation = template.attack_effect_animation,

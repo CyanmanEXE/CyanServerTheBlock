@@ -9,29 +9,29 @@
 | 155 | `prop(name, typ, default, enumName)` |
 | 168 | `dark_hole_members()` |
 | 178 | `bot_config_members()` |
-| 205 | `encounter_config_members()` |
-| 1948 | `validate_schema()` |
-| 1950 | `err(fmt, ...)` |
-| 2017 | `strip_member(p)` |
-| 2025 | `strip_class_members(members)` |
-| 2033 | `build_tiled_types()` |
-| 2071 | `lua_quote(s)` |
-| 2075 | `serialize_value(v, indent)` |
-| 2115 | `merge_member_meta(ot, p)` |
-| 2125 | `build_schema_lua()` |
-| 2127 | `w(s)` |
-| 2168 | `md_escape(s)` |
-| 2174 | `fmt_default(v)` |
-| 2186 | `fmt_type(p)` |
-| 2194 | `category_of(ot_name, p)` |
-| 2201 | `required_of(ot_name, p)` |
-| 2206 | `description_of(ot_name, p)` |
-| 2211 | `conditional_of(ot_name, p)` |
-| 2233 | `build_reference_md()` |
-| 2235 | `w(s)` |
-| 2318 | `dirname(p)` |
-| 2322 | `script_dirname()` |
-| 2334 | `main(output_path, pretty)` |
+| 207 | `encounter_config_members()` |
+| 1952 | `validate_schema()` |
+| 1954 | `err(fmt, ...)` |
+| 2021 | `strip_member(p)` |
+| 2029 | `strip_class_members(members)` |
+| 2037 | `build_tiled_types()` |
+| 2075 | `lua_quote(s)` |
+| 2079 | `serialize_value(v, indent)` |
+| 2119 | `merge_member_meta(ot, p)` |
+| 2129 | `build_schema_lua()` |
+| 2131 | `w(s)` |
+| 2172 | `md_escape(s)` |
+| 2178 | `fmt_default(v)` |
+| 2190 | `fmt_type(p)` |
+| 2198 | `category_of(ot_name, p)` |
+| 2205 | `required_of(ot_name, p)` |
+| 2210 | `description_of(ot_name, p)` |
+| 2215 | `conditional_of(ot_name, p)` |
+| 2237 | `build_reference_md()` |
+| 2239 | `w(s)` |
+| 2322 | `dirname(p)` |
+| 2326 | `script_dirname()` |
+| 2338 | `main(output_path, pretty)` |
 
 ## 🔗 Dependencies and runtime integration
 
@@ -41,4 +41,4 @@ No literal Net event subscriptions detected.
 
 No literal Net API references detected.
 
-> Static source scan: 2392 lines, SHA-256 prefix `afb0740a3627759c`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 2396 lines, SHA-256 prefix `057719ef017ed898`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
