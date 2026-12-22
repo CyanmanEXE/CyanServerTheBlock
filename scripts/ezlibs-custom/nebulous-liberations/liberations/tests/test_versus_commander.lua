@@ -231,6 +231,10 @@ Control.activate_free_camera=function(id,mode,lock,options)
     survey_camera.is_active=true
     return true
 end
+mock(prefix.."free_camera",{activate_survey=function(mission,id,options)
+    assert(mission==m and options.parent==root,"commander must use mission survey entry")
+    return Control.activate_free_camera(id,Control.CameraMode.PlayerControlled,true,options)
+end})
 Control.deactivate_free_camera=function()
     survey_camera.is_active=false;survey_camera.input_session=nil
     return true

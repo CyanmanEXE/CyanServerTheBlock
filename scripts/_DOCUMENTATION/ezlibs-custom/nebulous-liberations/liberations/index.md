@@ -29,6 +29,7 @@
 | `enemy_selection` | [Open](enemy_selection/index.md) |
 | `enemy_templates` | [Open](enemy_templates/index.md) |
 | `free_camera` | [Open](free_camera/index.md) |
+| `free_camera_overlay` | [Open](free_camera_overlay/index.md) |
 | `gate_party` | [Open](gate_party/index.md) |
 | `guard_effect` | [Open](guard_effect/index.md) |
 | `guard_interception` | [Open](guard_interception/index.md) |

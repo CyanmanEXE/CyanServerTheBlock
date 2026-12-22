@@ -259,6 +259,8 @@ function InputController:_clear_transient_state()
     self.swallow_until = 0.0
     self.camera_guard_until = 0
     self.camera_blocked_axes = nil
+    self.camera_axis_press_order = nil
+    self.camera_press_batch = nil
     -- An input reset clears edges, not the active owner's repeat policy.
 end
 
@@ -523,12 +525,20 @@ function InputController:handle_raw_input(events)
             end
         end
     end
+    -- Separate free-camera recency from generic direction/gesture handling.
+    -- All new presses in one packet share an order: simultaneous opposites
+    -- cancel, rather than depending on pairs() iteration order.
+    local camera_order = self.camera_axis_press_order
+    if camera_order then
+        self.camera_press_batch = self.camera_press_batch + 1
+    end
     -- Capture actual cardinal-axis transitions before alias reconciliation.
     -- A diagonal becoming a cardinal direction does not constitute a new
     -- physical press of that cardinal button.
     for dir, state in pairs(direction_updates) do
         if state ~= 3 and not direction_is_physically_down(self, dir) then
             note_physical_press(self, dir)
+            if camera_order then camera_order[dir] = self.camera_press_batch end
         end
     end
     for _, ev in ipairs(normalized) do
@@ -767,6 +777,8 @@ function InputController:begin_camera_guard(seconds, owner)
     if not self:has_input_control(owner) then return false end
     self.camera_guard_until = self.time + math.max(0, seconds)
     self.camera_blocked_axes = {}
+    self.camera_axis_press_order = {}
+    self.camera_press_batch = 0
     for dir, aliases in pairs(DPad.Directions) do
         for _, raw in ipairs(aliases) do
             local state = self.raw_states[raw]
@@ -781,23 +793,35 @@ end
 
 function InputController:get_camera_direction(owner)
     if not self:has_input_control(owner) or not self:is_active() or self:_swallowing() then return nil end
-    local pressed = {}
-    for dir, aliases in pairs(DPad.Directions) do
-        if not (self.camera_blocked_axes and self.camera_blocked_axes[dir]) then
-            for _, raw in ipairs(aliases) do
-                local state = self.raw_states[raw]
-                if self.direction_raw_names[raw] and (state == 1 or state == 2 or state == 4) then
-                    pressed[#pressed+1] = {name=raw}
-                end
-            end
-        end
+    local held = {}
+    for dir in pairs(DPad.Directions) do
+        held[dir] = not (self.camera_blocked_axes and self.camera_blocked_axes[dir])
+            and direction_is_physically_down(self, dir)
     end
-    return DPad.getActiveDirection(pressed, self.player_id)
+
+    -- Latest new physical direction wins within each opposing pair. Held
+    -- packets and Move/UI alias handoffs do not refresh press order. The
+    -- previous axis can resume if it is still held after the newer releases.
+    -- Generic D-pad polling, repeat events and menu snapshots remain unchanged.
+    local order = self.camera_axis_press_order or {}
+    local function resolve_axis(negative, positive)
+        if held[negative] and held[positive] then
+            local a, b = order[negative] or 0, order[positive] or 0
+            if a > b then return negative end
+            if b > a then return positive end
+            return ""
+        end
+        return held[negative] and negative or (held[positive] and positive or "")
+    end
+    local direction = resolve_axis("Up", "Down") .. resolve_axis("Left", "Right")
+    return direction ~= "" and direction or nil
 end
 
 function InputController:end_camera_guard()
     self.camera_guard_until = 0
     self.camera_blocked_axes = nil
+    self.camera_axis_press_order = nil
+    self.camera_press_batch = nil
 end
 
 -- Owner-scoped, non-destructive snapshot for guarded menus. Opposing

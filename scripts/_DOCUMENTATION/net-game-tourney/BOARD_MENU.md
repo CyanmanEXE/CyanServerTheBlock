@@ -16,7 +16,7 @@ Registering, Spectate Next and Spectate replace an unrelated party tag and any i
 
 ## Registration and rules
 
-On a board with `Board Type = hosted`, the first registered player is the host. Register and select **Settings** to open one adjustable menu. Use Up/Down to focus a row and Left/Right to change its value directly; no separate value-selection screens are needed. Changes take effect immediately on the waiting lobby and are visible in other players' rule views.
+On a board with `Board Type = hosted`, the first registered player is the host. Register and select **Settings** to open one adjustable menu, starting with Match format. Use Up/Down to focus a row and Left/Right to change its value directly; no separate value-selection screens are needed. Changes take effect immediately on the waiting lobby and are visible in other players' rule views.
 
 - Match format, bracket color and title banner wrap through their supported choices.
 - Best of, Wins required, Battle HP and Timeout / battle use bounded ordered choices. Battle HP changes by 100 and includes Current HP below 100 HP. The visible series-count field follows the selected format; Best of 1 remains a valid single-battle series.

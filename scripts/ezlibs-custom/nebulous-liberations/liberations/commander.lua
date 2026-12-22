@@ -242,7 +242,7 @@ local function start_survey(m,piece)
         or m.commander_player:is_battling()
         or (Net.is_player_in_widget and Net.is_player_in_widget(m.commander_id)) then return nil end
     clear(m)
-    local ok,err=PlayerControl.activate_free_camera(m.commander_id,PlayerControl.CameraMode.PlayerControlled,true,{
+    local ok,err=require("scripts/ezlibs-custom/nebulous-liberations/liberations/free_camera").activate_survey(m,m.commander_id,{
         parent=c.root,start_position={x=piece.x+.5,y=piece.y+.5,z=piece.z},
     })
     if not ok then

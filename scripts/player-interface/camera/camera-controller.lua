@@ -4,10 +4,9 @@ local CameraFocus = require("scripts/player-interface/camera-focus")
 -- Unified camera controller with mode-based input handling.
 -- Subscribes to the shared per-player InputController's emitter.
 --
--- The camera applies its own repeat cadence to the shared InputController
--- while it is active, and restores the controller's configured defaults on
--- deactivate. This lets camera movement feel snappier without affecting any
--- other consumer of the same InputController.
+-- PlayerControlled motion samples physical direction once per tick. Custom
+-- input handlers retain their own repeat policy; managed ownership ensures
+-- it never overwrites another consumer's policy.
 
 local InputSystem = require("scripts/player-interface/input/api")
 local PredefinedEnums = require("scripts/enum/predefined-enums")
@@ -98,20 +97,31 @@ local function handle_player_controlled_movement(self, dt)
     end
 
     if not self:has_input_control() then return end
-    local d = self.mode == CameraMode.PlayerControlled and self.input:get_camera_direction(self.input_session.state.owner)
-        or nil
-    if self.mode ~= CameraMode.PlayerControlled then d = self.input:get_active_direction(self.input_session.state.owner) end
+    local manual = self.mode == CameraMode.PlayerControlled
+    local owner = self.input_session.state.owner
+    local d
+    if manual then d = self.input:get_camera_direction(owner)
+    else d = self.input:get_active_direction(owner) end
     dbg("movement: dir=", tostring(d),
         "release_required=", tostring(self.input.release_required[d]))
 
-    if not d then return end
+    if not d then
+        self._last_manual_direction = nil
+        return
+    end
     if self.mode ~= CameraMode.PlayerControlled and self.input.release_required[d] then
         dbg("movement: gated by require_release, skipping")
         return
     end
 
-    local X_CAMERA_ADJUST = self.movement_speed * dt
-    local Y_CAMERA_ADJUST = self.movement_speed * dt
+    -- In the 2:1 isometric projection the world-axis directions (screen
+    -- diagonals) travel sqrt(5)/2 as many screen pixels per step as the
+    -- cardinal directions. Keep the existing cardinal speed and normalize
+    -- only PlayerControlled diagonals, not custom/scripted movement.
+    local diagonal = d == "UpLeft" or d == "UpRight" or d == "DownLeft" or d == "DownRight"
+    local factor = manual and diagonal and (2 / math.sqrt(5)) or 1
+    local X_CAMERA_ADJUST = self.movement_speed * dt * factor
+    local Y_CAMERA_ADJUST = self.movement_speed * dt * factor
     local new_x = self.current_position.x
     local new_y = self.current_position.y
     local moved = false
@@ -153,7 +163,15 @@ local function handle_player_controlled_movement(self, dt)
     if moved then
         dbg("movement: moveTo", new_x, new_y, self.current_position.z)
         local started = self._timing and os.clock()
-        local ok = self:moveTo(new_x, new_y, self.current_position.z, self.interpolation_seconds)
+        -- Preserve the direct move path (no slides or queued targets). On
+        -- a new direction send a zero-duration target immediately. While
+        -- holding a direction, never request more duration than this tick.
+        local duration = self.interpolation_seconds
+        if manual then
+            duration = d == self._last_manual_direction and math.min(duration, dt) or 0
+        end
+        local ok = self:moveTo(new_x, new_y, self.current_position.z, duration)
+        if manual then self._last_manual_direction = ok and d or nil end
         if started and self._timing then
             local elapsed = math.max(0, os.clock()-started)
             self._timing.api_cpu=self._timing.api_cpu+elapsed
@@ -403,7 +421,7 @@ function CameraController:activate(mode, lock_player_input, options)
     -- rolls back partial capture/HUD/camera failures on session begin.
     local session,err=PlayerControl.begin(self.player_id,{
         owner="free_camera", profile="free_camera", camera="exclusive",
-        capture=capture, parent=options.parent,
+        capture=capture, parent=options.parent, hud=options.hud,
         first_repeat_delay=(new_mode==CameraMode.Custom and self.custom_handlers and self.custom_handlers.onInput) and self.camera_first_repeat_delay or nil,
         repeat_delay=(new_mode==CameraMode.Custom and self.custom_handlers and self.custom_handlers.onInput) and self.camera_repeat_delay or nil,
     })
@@ -412,11 +430,16 @@ function CameraController:activate(mode, lock_player_input, options)
         return false,err
     end
     self.input_session=session
+    if type(options.on_frame)=="function" and new_mode==CameraMode.PlayerControlled then
+        self._view_update={session=session,callback=options.on_frame}
+    end
     session:on_close(function()
+        if self._view_update and self._view_update.session==session then self._view_update=nil end
         if self.input_session==session then
             local was_active=self.is_active
             self.input_session=nil
             self.is_active=false
+            self._last_manual_direction=nil
             self.pending_position=nil
             self.pending_seconds=0
             self.input_locked=false
@@ -461,6 +484,7 @@ function CameraController:activate(mode, lock_player_input, options)
         self._timing=nil
         self._command_clock=0
         self._last_command=nil
+        self._last_manual_direction=nil
         if self.mode==CameraMode.PlayerControlled then
             self.settle_remaining=self.activation_settle_seconds
             session:guard_input(self.settle_remaining)
@@ -486,6 +510,7 @@ function CameraController:deactivate(keep_camera_position, user_exit)
     if not self.is_active and not self.input_session then return false end
     report(self,true)
     self.is_active=false
+    self._last_manual_direction=nil
     self.pending_position=nil
     self.pending_seconds=0
     local session=self.input_session
@@ -548,13 +573,22 @@ end
 function CameraController:setMode(new_mode, custom_handlers)
     assert(CameraMode:isValid(new_mode), "Invalid CameraMode")
     dbg("setMode: ", tostring(self.mode), " -> ", tostring(new_mode))
+    local old_mode = self.mode
     self.mode = new_mode
+    self._last_manual_direction = nil
     if custom_handlers then
         self.custom_handlers = custom_handlers
     end
     if self.is_active and self.input_session then
         local _,owner=self.input_session:input()
-        if owner then self.input:require_release(CAMERA_DIRECTIONS,owner) end
+        if owner then
+            self.input:require_release(CAMERA_DIRECTIONS,owner)
+            if old_mode ~= new_mode and new_mode == CameraMode.PlayerControlled then
+                self.input:begin_camera_guard(self.settle_remaining, owner)
+            elseif old_mode == CameraMode.PlayerControlled and new_mode ~= old_mode then
+                self.input:end_camera_guard()
+            end
+        end
         if new_mode==CameraMode.Custom and self.custom_handlers and self.custom_handlers.onInput then self:_apply_repeat_delays() end
     end
 end
@@ -567,6 +601,7 @@ end
 -- Camera movement API (unchanged)
 -- --------------------------------------------------------------------------
 function CameraController:moveTo(x, y, z, duration)
+    self._last_manual_direction = nil
     local current=CameraFocus.get_current(self.player_id)
     if (current and (not self.input_session or
         not CameraFocus.is_current(self.input_session.camera_handle))) or
@@ -596,6 +631,7 @@ end
 function CameraController:pan(dx, dy, dz) self:relativeMoveTo(dx, dy, dz) end
 
 function CameraController:setPosition(new_x, new_y, new_z)
+    self._last_manual_direction = nil
     self.current_position.x = new_x or self.current_position.x
     self.current_position.y = new_y or self.current_position.y
     self.current_position.z = new_z or self.current_position.z
@@ -620,6 +656,7 @@ function CameraController:hasPendingMove() return self.pending_position ~= nil e
 -- duration, NOT an engine-render-completion acknowledgement (the supplied
 -- Net API does not expose a completion callback).
 function CameraController:slideTo(x, y, z, duration)
+    self._last_manual_direction = nil
     local current=CameraFocus.get_current(self.player_id)
     if current and (not self.input_session or
         not CameraFocus.is_current(self.input_session.camera_handle)) then
@@ -635,6 +672,20 @@ function CameraController:slideTo(x, y, z, duration)
     return true
 end
 
+-- Optional presentation-only hook. The same tick/direction that drove the
+-- camera drives the overlay. It neither consumes input nor schedules movement.
+local function update_view(self, dt, direction)
+    local view=self._view_update
+    if not view or self.mode~=CameraMode.PlayerControlled or not self.is_active
+        or self.input_session~=view.session or not view.session:is_current() then return end
+    local ok,err=pcall(view.callback,dt,direction)
+    if not ok then
+        log("free camera presentation failed",{player_id=self.player_id,error=tostring(err)})
+        -- A broken overlay must not leave the player with a hidden HUD.
+        self:deactivate(false)
+    end
+end
+
 function CameraController:tick(delta_time, event_token)
     if event_token ~= nil and self._last_tick_token == event_token then
         if self._timing then self._timing.duplicates=self._timing.duplicates+1 end
@@ -647,10 +698,12 @@ function CameraController:tick(delta_time, event_token)
         if self.exit_remaining==0 then self:clear_exit_guard() end
     end
     if self.settle_remaining>0 then
+        self._last_manual_direction=nil
         self.settle_remaining=math.max(0,self.settle_remaining-dt)
         if self.settle_remaining==0 and self.input_session and self.input_session:is_current() then
             self.input_session:guard_input(0)
         end
+        update_view(self,dt,nil)
         return
     end
     if self.is_active then
@@ -660,9 +713,11 @@ function CameraController:tick(delta_time, event_token)
     end
     -- Retire the previous slide before issuing another; never queue slides.
     if self.pending_position then
+        self._last_manual_direction=nil
         self.pending_seconds=math.max(0,(self.pending_seconds or 0)-dt)
         if self.pending_seconds>0.000001 then
             if self._timing then self._timing.pending=self._timing.pending+1 end
+            update_view(self,dt,nil)
             return
         end
         self.current_position=self.pending_position
@@ -673,7 +728,10 @@ function CameraController:tick(delta_time, event_token)
         (self.mode==CameraMode.PlayerControlled or (self.mode==CameraMode.Custom and
         not (self.custom_handlers and self.custom_handlers.onInput))) then
         if dt>0 then handle_player_controlled_movement(self,math.min(dt,0.075)) end
+    else
+        self._last_manual_direction=nil
     end
+    update_view(self,dt,self._last_manual_direction)
 end
 
 function CameraController:fadePlayerCamera(color, durationInSeconds)

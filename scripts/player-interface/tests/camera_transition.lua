@@ -1,4 +1,4 @@
--- Run at server root: texlua scripts/player-interface/tests/unified.lua
+-- Run at server root: texlua scripts/player-interface/tests/camera_transition.lua
 -- Isolated ONB Net mock validating single-entry initialization, camera
 -- activation guards, input session lifetime, and the shared input registry.
 package.path = './?.lua;./?/init.lua;' .. package.path
@@ -17,7 +17,10 @@ function Net.lock_player_input(pid) calls.lock=calls.lock+1 end
 function Net.unlock_player_input(pid) calls.unlock=calls.unlock+1 end
 function Net.unlock_player_camera(pid) end
 function Net.track_with_player_camera(pid) calls.follow=calls.follow+1 end
-function Net.move_player_camera(pid,x,y,z) calls.move=calls.move+1 end
+function Net.move_player_camera(pid,x,y,z,duration)
+    calls.move=calls.move+1
+    calls.last_move={player_id=pid,x=x,y=y,z=z,duration=duration}
+end
 function Net.slide_player_camera(pid,x,y,z,duration) calls.slide=calls.slide+1 end
 function Net.toggle_player_hud(pid) end
 function Net.get_player_position(pid) return {x=1,y=2,z=0} end
@@ -128,3 +131,97 @@ assert(calls.move==before+1,'same tick event must not move twice')
 for i=1,60 do emit('tick',{delta_time=.04}) end
 assert(camera:deactivate(false))
 print('Duplicate registration and tick protection passed')
+
+-- Direction priority and duration changes are scoped to manual free camera.
+assert(Players.activate_free_camera('p1',Players.CameraMode.PlayerControlled,true))
+input:handle_raw_input({['Move Right']=3})
+emit('tick',{delta_time=.21})
+local function send(raw)
+    input:handle_raw_input(raw)
+end
+local function step(dt, dx, dy, duration)
+    local last = camera:getPosition()
+    local count = calls.move
+    local slides = calls.slide
+    emit('tick',{delta_time=dt})
+    local pos = camera:getPosition()
+    assert(math.abs(pos.x-last.x-dx)<.000001 and math.abs(pos.y-last.y-dy)<.000001,
+        'unexpected movement delta: '..(pos.x-last.x)..', '..(pos.y-last.y))
+    if dx==0 and dy==0 then
+        assert(calls.move==count, 'neutral input issued a move')
+    else
+        assert(calls.move==count+1 and calls.slide==slides, 'one direct move per tick')
+        assert(math.abs(calls.last_move.duration-duration)<.000001, 'unexpected camera command duration')
+    end
+    assert(not camera:hasPendingMove(), 'manual step left pending motion')
+end
+send({['Move Left']=1})
+step(.02,-.05,.05,0)
+step(.02,-.05,.05,.02)
+-- Press Right before Left has released: do not pause/cancel on free cam.
+send({['Move Right']=1})
+step(.02,.05,-.05,0)
+local owner=camera.input_session.state.owner
+assert(input:get_active_direction(owner)==nil, 'generic direction must still cancel opposites')
+assert(input:get_camera_direction('other_owner')==nil, 'camera respects input ownership')
+local snapshot=input:get_physical_input_snapshot(owner)
+assert(snapshot.held.Left and snapshot.held.Right, 'menu physical snapshot changed')
+send({['UI Left']=2})
+step(.02,.05,-.05,.02) -- old held alias must not win again
+send({['Move Right']=3})
+step(.02,-.05,.05,0) -- genuinely held previous direction resumes
+send({['UI Left']=3})
+step(.02,0,0)
+-- Same-packet opposite presses are deterministic and neutral on that axis.
+send({['Move Right']=1,['Move Left']=1})
+step(.02,0,0)
+send({['Move Up']=1})
+step(.02,-.1,-.1,0)
+send({['Move Down']=1})
+step(.02,.1,.1,0)
+send({['UI Right']=3})
+local diag=.1*2/math.sqrt(5)
+step(.02,0,diag,0)
+send({['Move Down']=3,['Move Up']=3,['Move Left']=3})
+step(.02,0,0)
+
+-- Normalize the eight screen directions (2:1 isometric projection) without
+-- changing the established cardinal baseline or losing time-based movement.
+local vectors={
+    {'Up',-1,-1}, {'Down',1,1}, {'Left',-.5,.5}, {'Right',.5,-.5},
+    {'UpLeft',-2/math.sqrt(5),0}, {'UpRight',0,-2/math.sqrt(5)},
+    {'DownLeft',0,2/math.sqrt(5)}, {'DownRight',2/math.sqrt(5),0}
+}
+for _,v in ipairs(vectors) do
+    local raw={}
+    for _,axis in ipairs({'Up','Down','Left','Right'}) do
+        raw['Move '..axis]=v[1]:find(axis,1,true) and 1 or 3
+    end
+    send(raw)
+    local dx, dy=v[2]*.1,v[3]*.1
+    local screen_x, screen_y=32*(dx-dy),16*(dx+dy)
+    assert(math.abs(math.sqrt(screen_x^2+screen_y^2)-3.2)<.000001)
+    step(.02,dx,dy,0)
+    send({['Move Up']=3,['Move Down']=3,['Move Left']=3,['Move Right']=3})
+    step(.02,0,0)
+end
+send({['Move Right']=1})
+step(.5,.1875,-.1875,0) -- old 75ms cap still prevents catch-up jumps
+step(.05,.125,-.125,.03)
+send({['Move Right']=3})
+step(.02,0,0)
+
+-- A scripted slide (when explicitly requested) remains separate, and manual
+-- direction does not interrupt it or replay multiple ticks of displacement.
+assert(camera:slideTo(10,20,0,.10))
+send({['Move Left']=1})
+local count=calls.move
+emit('tick',{delta_time=.04})
+assert(calls.move==count and camera:hasPendingMove())
+emit('tick',{delta_time=.06})
+assert(not camera:hasPendingMove() and calls.move==count+1)
+assert(calls.last_move.duration==0, 'first movement after slide must start fresh')
+send({['Move Left']=3})
+assert(camera:deactivate(false))
+assert(input.camera_axis_press_order==nil, 'camera recency leaked across exit')
+print('Free camera direction priority, normalized speed, duration, and script isolation passed')

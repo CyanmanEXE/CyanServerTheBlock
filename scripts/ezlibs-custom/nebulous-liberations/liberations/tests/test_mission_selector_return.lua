@@ -188,6 +188,61 @@ local no_return = Selector.return_destination_for_npc(reference_npc, "default")
 same(no_return, nil, "invalid direction must use fallback")
 object.custom_properties.Direction = "Down Left"
 
+local Menu=require("scripts/net-games/menuAPI/main")
+local menus,mode_specs={},{}
+local guarded={}
+Menu.get_state=function(id) return menus[id] end
+Menu.open=function(id,spec)
+    mode_specs[#mode_specs+1]=spec
+    local parent=menus[id]
+    local st={spec=spec,rows=spec.rows,parent=parent}
+    local session={alive=true}
+    st.control_session=session
+    function session:is_alive() return self.alive end
+    function session:close()
+        if not self.alive then return true end
+        while menus[id] and menus[id]~=st do
+            menus[id].control_session:close()
+        end
+        if menus[id]~=st then return false end
+        menus[id]=parent;self.alive=false
+        if spec.on_close then spec.on_close(st.reason or "closed",st) end
+        return true
+    end
+    menus[id]=st
+    return st
+end
+Menu.set_title=function(id,title) assert(menus[id]);menus[id].spec.title=title;return true end
+Menu.set_rows=function(id,rows) assert(menus[id]);menus[id].rows=rows;return true end
+Menu.guard_inputs=function(id,st) assert(menus[id]==st);guarded[id]=(guarded[id] or 0)+1;return true end
+Menu.close=function(id,opts)
+    local st=menus[id];if not st then return false end
+    st.reason=opts and opts.reason
+    return st.control_session:close()
+end
+Menu.open_number=function(id,spec,done)
+    return require("scripts/net-games/menuAPI/number_editor").open(Menu,id,spec,done)
+end
+local function row(id,choice)
+    for _,r in ipairs(assert(menus[id]).rows) do if r.id==choice then return r end end
+    error("missing row "..choice)
+end
+local function select_row(id,choice,stale)
+    local st=assert(menus[id])
+    local r=row(id,choice)
+    assert(stale or r.enabled~=false,"disabled row")
+    if st.spec.on_confirm then
+        local handled=st.spec.on_confirm(r,1,st)
+        if handled then return end
+    end
+    if st.spec.on_select then st.spec.on_select(r,1,st) end
+    if menus[id]==st and st.spec.close_on_select then Menu.close(id,{reason="select"}) end
+end
+local function adjust(id,choice,delta)
+    local st=assert(menus[id])
+    assert(st.spec.on_horizontal(row(id,choice),1,delta,st))
+end
+
 local Plugin = require("scripts/ezlibs-custom/nebulous-liberations/main")
 same(registered_event.name, "Liberation Mission Selector", "event registration")
 Plugin.handle_player_request("P")
@@ -201,6 +256,8 @@ same(latest_instance, nil, "empty list must not launch")
 Net.list_areas = original_list
 chosen = "mission:DEBUGLIB"
 registered_event.action(reference_npc, "P")
+assert(menus.P.spec.title=="Mission Ready Check" and not latest_instance,"solo waits for ready")
+select_row("P","ready")
 same(latest_instance.return_destination.area_id, "default", "instance destination")
 same(latest_instance.return_destination.x, 10.5, "instance return x")
 same(latest_instance.return_destination.y, 21.5, "instance return y")
@@ -225,6 +282,7 @@ same(returned.z,3,"selector return elevated z")
 -- must keep the original spawn-based return flow.
 player_areas.P = "default"
 Plugin.start_game_for_player("P", "DEBUGLIB")
+select_row("P","ready")
 same(latest_instance.return_destination, nil, "gate has no override")
 remove_instance("liberation_P")
 returned = transfer_events[#transfer_events]
@@ -239,6 +297,7 @@ player_areas.P = "default"
 Plugin.start_game_for_player("P", "DEBUGLIB", {
     area_id="missing-source", x=33.5, y=34.5, z=1,
 })
+select_row("P","ready")
 remove_instance("liberation_P")
 returned = transfer_events[#transfer_events]
 same(returned.area,"default","missing source fallback area")
@@ -255,6 +314,9 @@ local before_guest=#transfer_events
 registered_event.action(reference_npc,"Q")
 assert(#transfer_events==before_guest,"guest Prog action cannot launch")
 registered_event.action(reference_npc,"P")
+assert(#transfer_events==before_guest)
+select_row("P","ready");assert(#transfer_events==before_guest)
+select_row("Q","ready")
 same(#latest_instance.players,2,"party player count")
 remove_instance("liberation_P")
 local n = #transfer_events
@@ -271,18 +333,25 @@ local count=#transfer_events
 assert(not Plugin.start_game_for_player("Q","DEBUGLIB"),"guest cannot launch")
 assert(Plugin.start_game_for_player("P","DEBUGLIB"))
 assert(#transfer_events==count and EzLobby.get_for_player("P").state=="open")
-pending_ready.Q(0)
+select_row("Q","cancel")
 assert(#transfer_events==count and not EzLobby.get_for_player("P"))
 assert(Plugin.start_game_for_player("P","DEBUGLIB"))
-local stale=pending_ready.Q
-EzLobby.on_tick(31)
-assert(not EzLobby.get_for_player("P"))
-stale(1); assert(#transfer_events==count)
+local stale=menus.Q.spec.on_select
+EzLobby.on_tick(121)
+assert(not EzLobby.get_for_player("P") and not menus.P and not menus.Q)
+stale({id="ready"}); assert(#transfer_events==count)
 assert(Plugin.start_game_for_player("P","DEBUGLIB"))
-pending_ready.Q(1); assert(#transfer_events==count+2)
+assert(row("P","ready").right=="0/2" and row("Q","member:P").right=="Waiting")
+assert(row("Q","member:P").selectable==false)
+select_row("Q","ready")
+assert(row("P","ready").right=="1/2" and row("P","member:Q").right=="Ready")
+select_row("Q","ready")
+select_row("P","ready")
+assert(#transfer_events==count and row("Q","member:P").right=="Ready")
+select_row("Q","ready"); assert(#transfer_events==count+2 and not menus.P and not menus.Q)
 remove_instance("liberation_P")
 assert(not EzLobby.get_for_player("P") and EzParty.same_party("P","Q"))
-print("Mission Selector return and readiness tests passed (8 directions + solo/party/gate/fallback teardown + decline/timeout/accept)")
+print("Mission Selector return and readiness tests passed (8 directions + solo/party/gate/fallback teardown + cancel/timeout/ready toggling)")
 
 -- Solo mission selection with a stale, unrelated party and waiting queue.
 player_areas.P="default";player_areas.Q="default"; auto_ready=true
@@ -291,6 +360,7 @@ assert(EzParty.join("Q",previous.id))
 local board=assert(EzLobby.create("tournament",{persistent=true,require_ready=false}))
 assert(EzLobby.join(board.id,"P"))
 assert(Plugin.start_game_for_player("P","DEBUGLIB"))
+select_row("P","ready")
 assert(#latest_instance.players==1 and not EzParty.get_for_player("P"))
 assert(EzParty.get(previous.id).leader_id=="Q")
 assert(#EzLobby.get(board.id).player_ids==0)
@@ -326,59 +396,6 @@ print("Versus launch regression passed: real ActivityAPI, separate roles, boss s
 
 -- Host mode selection and self-assigned teams: use real ActivityAPI with
 -- an in-memory MenuAPI fixture (no client assets needed).
-local Menu=require("scripts/net-games/menuAPI/main")
-local menus,mode_specs={},{}
-local guarded={}
-Menu.get_state=function(id) return menus[id] end
-Menu.open=function(id,spec)
-    mode_specs[#mode_specs+1]=spec
-    local parent=menus[id]
-    local st={spec=spec,rows=spec.rows,parent=parent}
-    local session={alive=true}
-    st.control_session=session
-    function session:is_alive() return self.alive end
-    function session:close()
-        if not self.alive then return true end
-        while menus[id] and menus[id]~=st do
-            menus[id].control_session:close()
-        end
-        if menus[id]~=st then return false end
-        menus[id]=parent;self.alive=false
-        if spec.on_close then spec.on_close(st.reason or "closed",st) end
-        return true
-    end
-    menus[id]=st
-    return st
-end
-Menu.set_rows=function(id,rows) assert(menus[id]);menus[id].rows=rows;return true end
-Menu.guard_inputs=function(id,st) assert(menus[id]==st);guarded[id]=(guarded[id] or 0)+1;return true end
-Menu.close=function(id,opts)
-    local st=menus[id];if not st then return false end
-    st.reason=opts and opts.reason
-    return st.control_session:close()
-end
-Menu.open_number=function(id,spec,done)
-    return require("scripts/net-games/menuAPI/number_editor").open(Menu,id,spec,done)
-end
-local function row(id,choice)
-    for _,r in ipairs(assert(menus[id]).rows) do if r.id==choice then return r end end
-    error("missing row "..choice)
-end
-local function select_row(id,choice,stale)
-    local st=assert(menus[id])
-    local r=row(id,choice)
-    assert(stale or r.enabled~=false,"disabled row")
-    if st.spec.on_confirm then
-        local handled=st.spec.on_confirm(r,1,st)
-        if handled then return end
-    end
-    if st.spec.on_select then st.spec.on_select(r,1,st) end
-    if menus[id]==st and st.spec.close_on_select then Menu.close(id,{reason="select"}) end
-end
-local function adjust(id,choice,delta)
-    local st=assert(menus[id])
-    assert(st.spec.on_horizontal(row(id,choice),1,delta,st))
-end
 local function create_players(prefix,count)
     local ids={}
     for i=1,count do
@@ -402,6 +419,7 @@ Net.get_area_custom_property=function(area,key)
         if key=="Versus Liberator HP" then return "500" end
     end
 end
+mode_specs={}
 assert(Plugin.choose_mode_for_player(host,"LiberationEasyMode"))
 assert(#mode_specs==1 and mode_specs[1].title=="Liberation Setup")
 same(row(host,"mode").value,"PvP","9-player mode forced to PvP")
@@ -462,7 +480,25 @@ assert(EzParty.leave(ids[9]))
 auto_ready=true;count=#transfer_events
 assert(Plugin.choose_mode_for_player(host,"LiberationEasyMode"))
 same(row(host,"mode").value,"PvE","cooperative initial mode")
+same(row(host,"continue").text,"Ready Check","PvE action label")
 select_row(host,"continue")
+for i=1,8 do
+    local id=ids[i]
+    assert(menus[id].spec.title=="Mission Ready Check")
+    assert(row(id,"ready").right=="0/8")
+    for _,r in ipairs(menus[id].rows) do
+        assert(r.id~="liberator" and r.id~="boss" and r.id~="boss_hp" and r.id~="liberator_hp" and r.id~="edit_rules")
+    end
+end
+assert(#transfer_events==count)
+-- Forged PvP choices cannot acquire a role or open a host-rule editor.
+menus[host].spec.on_select({id="boss"})
+menus[host].spec.on_select({id="edit_rules"})
+assert(menus[host].spec.title=="Mission Ready Check")
+for i=2,8 do select_row(ids[i],"ready") end
+assert(#transfer_events==count and row(host,"ready").right=="7/8")
+select_row(host,"ready")
+for i=1,8 do assert(not menus[ids[i]]) end
 same(#latest_instance.players,8,"8-player co-op")
 assert(latest_instance.commander_id==nil and #transfer_events==count+8)
 same(transfer_events[count+8].x,12.5,"eighth co-op spawn")
@@ -557,9 +593,50 @@ assert(#messages==before_messages+1,"opening failure must report exactly one tex
 same(messages[#messages],"Unable to open team selection. Please try again.","opening failure message")
 assert(not menus[rh] and not menus[rq] and not EzLobby.get_for_player(rh) and not EzLobby.get_for_player(rq))
 assert(#transfer_events==count)
+before_messages=#messages
+assert(not Plugin.start_game_for_player(rh,"LiberationEasyMode"))
+assert(#messages==before_messages+1)
+same(messages[#messages],"Unable to open ready check. Please try again.","PvE opening failure message")
+assert(not menus[rh] and not menus[rq] and not EzLobby.get_for_player(rh) and not EzLobby.get_for_player(rq))
+assert(#transfer_events==count)
 Menu.open=normal_open
 assert(Plugin.start_game_for_player(rh,"LiberationEasyMode",nil,{mode="versus"}))
 assert(menus[rh] and menus[rq])
 select_row(rq,"cancel")
 assert(not menus[rh] and not menus[rq] and not EzLobby.get_for_player(rh))
 print("PASS: opening failure emits one host message, releases all reservations and can be retried")
+
+-- The cooperative ready lobby is cancelled on disconnect, not silently
+-- shortened. All participants' menu/session handles are released.
+assert(Plugin.start_game_for_player(rh,"LiberationEasyMode"))
+select_row(rh,"ready")
+EzLobby.handle_disconnect(rq)
+assert(not menus[rh] and not menus[rq] and not EzLobby.get_for_player(rh) and #transfer_events==count)
+print("PASS: cooperative ready check disconnect cleanup")
+
+-- Use the real shared kick menu and ActivityAPI mutation with fake drawing.
+Async=Async or {}
+Async.create_promise=function(run) run(function() end);return {} end
+local kick_duo=create_players("K",2)
+local kh,kq=kick_duo[1],kick_duo[2]
+count=#transfer_events
+assert(Plugin.start_game_for_player(kh,"LiberationEasyMode"))
+select_row(kq,"ready")
+select_row(kh,"kick_member")
+assert(menus[kh].spec.title=="Kick member" and row(kq,"ready").enabled==false)
+select_row(kh,"back")
+assert(menus[kh].spec.title=="Mission Ready Check" and row(kq,"ready").enabled~=false)
+assert(row(kh,"member:"..kq).right=="Ready")
+select_row(kh,"kick_member")
+local target=menus[kh].rows[1].id
+assert(target:sub(1,5)=="kick:")
+select_row(kh,target)
+assert(menus[kh].spec.title=="Kick this member?")
+select_row(kh,"confirm_kick")
+assert(not menus[kh] and not menus[kq] and not EzLobby.get_for_player(kh) and not EzLobby.get_for_player(kq))
+assert(not EzParty.same_party(kh,kq) and #transfer_events==count)
+assert(Plugin.start_game_for_player(kh,"LiberationEasyMode"))
+select_row(kh,"ready")
+assert(#transfer_events==count+1)
+remove_instance("liberation_"..kh)
+print("PASS: cooperative kick submenu cancel, confirmed removal, frozen lobby cleanup, and solo retry")

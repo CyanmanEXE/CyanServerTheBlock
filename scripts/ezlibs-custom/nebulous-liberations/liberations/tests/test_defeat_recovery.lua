@@ -17,7 +17,7 @@ end}
 local logger={debug_data=no_op,info_data=no_op}
 logger.register_subsystem=function() return logger end
 mock("scripts/logger/logger",{register=function() return logger end})
-mock("scripts/player-interface/main",{acquire_capture=no_op,release_capture=no_op})
+mock("scripts/player-interface/main",{acquire_capture=no_op,release_capture=no_op,get_input_controller=function() return nil end})
 mock(prefix.."liberations/ability",{resolve_for_player=function() return {} end})
 mock(prefix.."liberations/player_selection",{new=function() return {clear=no_op} end})
 mock(prefix.."liberations/loot",{})

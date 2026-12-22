@@ -524,6 +524,7 @@ local function boot_player(player, isVictory, mapName)
 end
 
 local function liberate(self)
+    FreeCamera.finish(self)
     if self.commander_id then
         self:set_versus_result("liberators")
         return
@@ -682,7 +683,7 @@ local function convert_indestructible_panels(self)
     end
 
     if #converting == 0 then return end
-    FreeCamera.close_all(self)
+    local resume_free_camera = FreeCamera.suspend(self)
 
     local sessions = {}
     for _, session in pairs(self.player_sessions) do
@@ -749,6 +750,7 @@ local function convert_indestructible_panels(self)
         end
         player:say("Indestructible Panels have been unlocked!")
     end
+    resume_free_camera()
 end
 
 local DARK_HOLE_SHAPE = {
@@ -1277,6 +1279,7 @@ local function liberate_panel(self, player_session)
 end
 
 local function take_enemy_turn(self)
+    self.updating = true
     if self.commander_id then commander_api().close_free_camera(self) end
     FreeCamera.close_all(self)
     local hold_time = .15
@@ -1303,6 +1306,7 @@ local function take_enemy_turn(self)
         })
 
         if down_count == #self.players then
+            FreeCamera.finish(self)
             if self.commander_id then
                 self:set_versus_result("commander")
                 self.updating=false
@@ -1533,7 +1537,6 @@ local function take_enemy_turn(self)
             self:clean_up()
         end
     end)
-    self.updating = true
     Async.promisify(co)
 end
 
@@ -2664,7 +2667,8 @@ function Mission:on_tick(elapsed)
         take_enemy_turn(self)
     end
     self.emote_timer = self.emote_timer - elapsed
-    for _, player_session in pairs(self.player_sessions) do
+    for id, player_session in pairs(self.player_sessions) do
+        FreeCamera.poll_waiting(self, player_session, id)
         if self.emote_timer <= 0 then
             player_session:emote_state()
             self.emote_timer = 1
@@ -2972,6 +2976,7 @@ end
 function Mission:set_versus_result(result)
     if not self.commander_id or self.versus_result then return false end
     self.versus_result=result
+    FreeCamera.finish(self)
     commander_api().stop(self)
     log:info_data("Liberation versus result",{area_id=self.area_id,result=result,phase=self.phase})
     return true

@@ -17,6 +17,7 @@ mock("scripts/libs/emotes",{})
 local sync_fails,assets_fail,fail_digit=false,false,false
 mock("scripts/ezlibs-scripts/ezmemory",{set_player_health_state=function() return not sync_fails end})
 local private,bots,events,callbacks={},{},{},{}
+local excluded,included={},{}
 local function record(kind,id,value) events[#events+1]={kind=kind,id=id,value=value} end
 mock("scripts/net-games/main",{
     add_map_element=function(name,viewer,texture,animation,state,x,y,z)
@@ -36,7 +37,9 @@ Net={
     get_player_position=function(id) return pos[id] end,
     get_player_area=function(id) return areas[id] end,
     is_player=function(id) return areas[id]~=nil end,
-    provide_asset=noop,provide_asset_for_player=noop,exclude_actor_for_player=noop,
+    provide_asset=noop,provide_asset_for_player=noop,
+    exclude_actor_for_player=function(viewer,id) excluded[viewer..":"..id]=true end,
+    include_actor_for_player=function(viewer,id) included[viewer..":"..id]=true;excluded[viewer..":"..id]=nil end,
     on=function(_,name,callback) callbacks[name]=callback end,
     create_bot=function(args)
         if fail_digit and args.texture_path:find("digit_5") then return nil end
@@ -166,6 +169,38 @@ fail_digit=true
 assert(not HP.show_damage(m,"player","p",15,pos.p))
 assert(not m.hp_indicator_state.damage.player_p)
 fail_digit=false
+-- A free camera hides only the chosen viewer's current HP and shared
+-- damage feedback. Updates retain live values; nested suppression releases
+-- restore only on the last release, and never in another area.
+assert(HP.show_damage(m,"player","g",12,pos.g))
+local current=m.hp_indicator_state.damage.player_g
+local teammate_key="glibhp_player_player_p_1"
+local own_view="plibhp_player_player_g_1"
+assert(private[own_view] and private[teammate_key])
+local release_one=HP.suppress_viewer(m,"p")
+local release_two=HP.suppress_viewer(m,"p")
+assert(not private[own_view] and private[teammate_key])
+for _,id in ipairs(current.bots) do assert(excluded["p:"..id] and not excluded["g:"..id]) end
+HP.update_player_hp(m,"g",75)
+assert(not private[own_view] and private[teammate_key])
+assert(HP.show_damage(m,"player","g",25,pos.g))
+local new=m.hp_indicator_state.damage.player_g
+for _,id in ipairs(new.bots) do assert(excluded["p:"..id] and not excluded["g:"..id]) end
+release_one(true)
+assert(not private[own_view])
+release_two(true)
+assert(private[own_view].texture:find("digit_7") and private[teammate_key])
+for _,id in ipairs(new.bots) do assert(included["p:"..id] and not included["g:"..id]) end
+release_two(true) -- idempotent
+local gone=HP.suppress_viewer(m,"p")
+areas.p="other";gone(false)
+HP.update_player_hp(m,"g",74)
+assert(not private[own_view],"departing survey recreated HP in destination")
+areas.p="arena"
+-- This simulated return is a new viewer registration; reset all private
+-- indicators exactly as a real mission would on new registration.
+HP.register(m)
+print("PASS: per-viewer HP/damage suppression, live state, nested release, transfer")
 -- Transfer and mission teardown immediately remove barrier/damage actors.
 Guard.prepare_attack(m,boss,{g},.5);barrier=m.guard_effects.g.bot
 assert(g:hurt(25,boss)==0)

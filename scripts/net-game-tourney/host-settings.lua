@@ -154,10 +154,9 @@ function M.rows(config,editable)
         scroll_navigation=editable and "selectable" or "browse",scrollbar_rows="all",scrollbar_position="viewport",scrollbar_thumb="fixed"}
     if editable then
         rows.input_policy="settings"
-        rows[#rows+1]={id="field_help",text="A: Field default",selectable=false}
         -- Reserve both conditional labels and the longest possible values
         -- so changing mode, colors or banners won't shift the arrow columns.
-        rows.width_samples={"Match format","Wins required","Timeout / battle","NPC opponents","Reset defaults","A: Field default","8 battles; tie +1"}
+        rows.width_samples={"Match format","Wins required","Timeout / battle","NPC opponents","Reset defaults","8 battles; tie +1"}
         rows.right_width_samples={"First to wins","Single battle","Current HP",#NPCs.NPC_LIST.."/"..#NPCs.NPC_LIST}
         for _,field in ipairs(fields) do
             if not field.hidden then

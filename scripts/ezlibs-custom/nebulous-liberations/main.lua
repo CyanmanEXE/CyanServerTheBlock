@@ -282,6 +282,7 @@ function LibPlugin.start_game_for_player(player_id, liberation_id, return_destin
     if options.mode=="cooperative" and commander_id then return fail("Cooperative missions cannot have a player boss.") end
     local versus=options.mode=="versus" or commander_id~=nil
     local choosing_teams=versus and commander_id==nil
+    local using_ready_menu=not versus or choosing_teams
     local max_players=versus and VERSUS_LIMIT or LIBERATION_LIMIT
     if versus then
         local found=commander_id==nil
@@ -313,7 +314,7 @@ function LibPlugin.start_game_for_player(player_id, liberation_id, return_destin
     for i,pid in ipairs(ids) do if pid==player_id then table.remove(ids,i); table.insert(ids,1,pid); break end end
     local lobby,err = EzLobby.open("nebulous-liberations",ids,{
         party_id=party and party.id,party_revision=party and party.revision,
-        area_id=area,max_players=max_players,min_players=#ids,timeout_seconds=choosing_teams and 120 or 30,cancel_on_leave=true,
+        area_id=area,max_players=max_players,min_players=#ids,timeout_seconds=using_ready_menu and 120 or 30,cancel_on_leave=true,
         settings={mission=liberation_id,return_destination=return_destination,mode=versus and "versus" or "cooperative",commander_id=commander_id,boss_hp=options.boss_hp,liberator_hp=options.liberator_hp},
     },{switch_activity=#ids==1,check_widget=true,widget_exempt_player=player_id})
     if not lobby then return fail(err) end
@@ -346,18 +347,19 @@ function LibPlugin.start_game_for_player(player_id, liberation_id, return_destin
         end
         return true
     end
-    if choosing_teams then
+    if using_ready_menu then
         local Teams=require("scripts/ezlibs-custom/nebulous-liberations/liberations/team_selection")
         local ok,opened,open_error=pcall(Teams.open,lobby,launch_if_ready)
         if not ok or not opened then
-            log:error_data("Team selection setup failed",{
+            log:error_data("Mission ready menu setup failed",{
                 lobby_id=lobby.id,host_id=player_id,mission=liberation_id,
                 error=tostring((not ok and opened) or open_error or "Unknown menu error"),
             })
             EzLobby.finish(lobby.id,"team_selection_failed")
             -- The opening path owns the single host-facing message. The
             -- lobby closed observer handles later cancellations instead.
-            return fail("Unable to open team selection. Please try again.")
+            return fail(versus and "Unable to open team selection. Please try again."
+                or "Unable to open ready check. Please try again.")
         end
         return true
     end
@@ -384,7 +386,7 @@ function LibPlugin.start_game_for_player(player_id, liberation_id, return_destin
 end
 
 -- The party-aware launch menu is offered only when there is a possible
--- opposing player. Solo and callers of the existing start API are unchanged.
+-- opposing player. Solo and DEBUGLIB bypass mode selection but still ready up.
 function LibPlugin.choose_mode_for_player(player_id, liberation_id, return_destination)
     local party=EzLobby.get_compatible_party(player_id,"nebulous-liberations")
     if liberation_id=="DEBUGLIB" or not party or #party.members<2 or party.leader_id~=player_id then
@@ -418,7 +420,8 @@ EzLobby.events:on("closed",function(_,lobby,reason)
         local host=players[lobby.host_id]
         if host and not host.disconnected then
             if reason=="team_selection_render_failed" then
-                host:say("Team menu failed. Select the mission again.")
+                host:say(lobby.settings and lobby.settings.mode=="cooperative"
+                    and "Ready check failed. Select the mission again." or "Team menu failed. Select the mission again.")
             else
                 host:say("Mission setup cancelled. Select the mission again.")
             end

@@ -18,9 +18,9 @@ DEBUGLIB TEST markers use the same candidate rules when they wake.
 
 `Mission:new` accepts optional `commander_player` and `versus_settings` after the shared instance argument. The normal `players` and `player_sessions` represent liberators only; `get_players()` includes both teams for transfer and cleanup. Human boss challenges use native PvP. Enemy-phase entry closes any boss spectator camera; the commander tick also manages guarded menu/spectator handoffs during both phases. See [Versus guide](../../VERSUS_LIBERATIONS.md).
 
-## Guarded panel interactions
+## Waiting-player camera
 
-Tile and object interaction handlers reject input while a native textbox/widget is open, a managed PlayerControl session is active, or the named `liberation:turn` capture is still held. These checks precede acquisition of the turn capture, panel selection and prompt creation. A duplicate A interaction packet must not re-enter the panel flow, clear its selection or release another in-flight action's capture. Normal cancellation/completion releases its own capture; MenuAPI handles menu-level input ownership and settle/release guards.
+`on_tick(elapsed)` checks phase readiness before polling completed liberators for a fresh L input. The [free-camera policy](../free_camera/index.md) keeps completed-turn movement captures intact. Shared panel-unlock cinematics suspend surveys, the enemy phase closes every survey before taking control, and terminal outcomes prevent new surveys.
 
 ## Source-declared functions
 
@@ -46,42 +46,42 @@ Tile and object interaction handlers reject input while a native textbox/widget 
 | 511 | `is_adjacent(position_a, position_b)` |
 | 520 | `boot_player(player, isVictory, mapName)` |
 | 526 | `liberate(self)` |
-| 572 | `normalized_reference(value)` |
-| 577 | `boss_group_ids_from_properties(properties)` |
-| 592 | `object_is_associated_with_boss(properties, boss_group_id)` |
-| 601 | `count_dark_holes_for_boss(self, boss_definition)` |
-| 611 | `convert_indestructible_panels(self)` |
-| 619 | `add_camera_focus(definition)` |
-| 760 | `liberate_panel(self, player_session)` |
-| 1279 | `take_enemy_turn(self)` |
-| 1346 | `heal_enemy(enemy)` |
-| 1543 | `Mission:new(base_area_id, new_area_id, players, max_order_points, shared_instance, commander_player, versus_settings)` |
-| 2043 | `can_place_initial_enemy(x, y, z)` |
-| 2153 | `refresh_debuglib_catalog_spawns(mission)` |
-| 2259 | `Mission:spawn_boss(boss_id, force, triggered)` |
-| 2370 | `Mission:spawn_bosses_for_cleared_dark_holes()` |
-| 2380 | `Mission:handle_boss_defeated(enemy)` |
-| 2437 | `Mission:set_order_points(value)` |
-| 2445 | `Mission:clean_up()` |
-| 2491 | `Mission:cleaning_up()` |
-| 2495 | `Mission:begin()` |
-| 2507 | `defer_start(id)` |
-| 2578 | `finish_intro()` |
-| 2625 | `Mission:on_tick(elapsed)` |
-| 2697 | `Mission:handle_tile_interaction(player_id, x, y, z, button)` |
-| 2730 | `Mission:handle_object_interaction(player_id, object_id, button)` |
-| 2850 | `Mission:handle_actor_interaction(player_id,actor_id,button)` |
-| 2858 | `Mission:handle_player_avatar_change(player_id)` |
-| 2871 | `Mission:handle_player_transfer(player_id)` |
-| 2909 | `Mission:handle_player_disconnect(player_id)` |
-| 2964 | `Mission:get_players()` |
-| 2972 | `Mission:set_versus_result(result)` |
-| 2980 | `Mission:prepare_versus_cleanup()` |
-| 2997 | `Mission:get_spawn_position()` |
-| 3001 | `Mission:get_next_spawn_from_object(object_id)` |
-| 3013 | `Mission:get_panel_at(x, y, z)` |
-| 3028 | `Mission:remove_panel(panel)` |
-| 3057 | `Mission:get_enemy_at(x, y, z)` |
+| 573 | `normalized_reference(value)` |
+| 578 | `boss_group_ids_from_properties(properties)` |
+| 593 | `object_is_associated_with_boss(properties, boss_group_id)` |
+| 602 | `count_dark_holes_for_boss(self, boss_definition)` |
+| 612 | `convert_indestructible_panels(self)` |
+| 620 | `add_camera_focus(definition)` |
+| 762 | `liberate_panel(self, player_session)` |
+| 1281 | `take_enemy_turn(self)` |
+| 1350 | `heal_enemy(enemy)` |
+| 1546 | `Mission:new(base_area_id, new_area_id, players, max_order_points, shared_instance, commander_player, versus_settings)` |
+| 2046 | `can_place_initial_enemy(x, y, z)` |
+| 2156 | `refresh_debuglib_catalog_spawns(mission)` |
+| 2262 | `Mission:spawn_boss(boss_id, force, triggered)` |
+| 2373 | `Mission:spawn_bosses_for_cleared_dark_holes()` |
+| 2383 | `Mission:handle_boss_defeated(enemy)` |
+| 2440 | `Mission:set_order_points(value)` |
+| 2448 | `Mission:clean_up()` |
+| 2494 | `Mission:cleaning_up()` |
+| 2498 | `Mission:begin()` |
+| 2510 | `defer_start(id)` |
+| 2581 | `finish_intro()` |
+| 2628 | `Mission:on_tick(elapsed)` |
+| 2701 | `Mission:handle_tile_interaction(player_id, x, y, z, button)` |
+| 2734 | `Mission:handle_object_interaction(player_id, object_id, button)` |
+| 2854 | `Mission:handle_actor_interaction(player_id,actor_id,button)` |
+| 2862 | `Mission:handle_player_avatar_change(player_id)` |
+| 2875 | `Mission:handle_player_transfer(player_id)` |
+| 2913 | `Mission:handle_player_disconnect(player_id)` |
+| 2968 | `Mission:get_players()` |
+| 2976 | `Mission:set_versus_result(result)` |
+| 2985 | `Mission:prepare_versus_cleanup()` |
+| 3002 | `Mission:get_spawn_position()` |
+| 3006 | `Mission:get_next_spawn_from_object(object_id)` |
+| 3018 | `Mission:get_panel_at(x, y, z)` |
+| 3033 | `Mission:remove_panel(panel)` |
+| 3062 | `Mission:get_enemy_at(x, y, z)` |
 
 ## 🔗 Dependencies and runtime integration
 
@@ -91,4 +91,4 @@ No literal Net event subscriptions detected.
 
 Net API references: `clone_area`, `create_bot`, `create_object`, `exclude_object_for_player`, `get_area_custom_properties`, `get_area_custom_property`, `get_area_name`, `get_height`, `get_layer_count`, `get_object_by_id`, `get_object_by_name`, `get_player_area`, `get_player_name`, `get_player_position`, `get_tileset`, `include_object_for_player`, `is_player`, `is_player_in_widget`, `list_bots`, `list_objects`, `move_player_camera`, `remove_area`, `remove_bot`, `remove_object`, `set_background`, `set_bot_name`, `set_object_data`, `set_player_emote`, `set_song`, `slide_player_camera`, `unlock_player_camera`
 
-> Static source scan: 3068 lines, SHA-256 prefix `cbaf811544769e40`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 3073 lines, SHA-256 prefix `ef1bcc6caf3cf05c`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

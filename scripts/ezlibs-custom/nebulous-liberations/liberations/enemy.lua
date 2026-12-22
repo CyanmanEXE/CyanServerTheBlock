@@ -1,5 +1,6 @@
 local Actor = require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemy_actor")
 local PlayerControl = require("scripts/player-interface/main")
+local FreeCamera = require("scripts/ezlibs-custom/nebulous-liberations/liberations/free_camera")
 -- enemy.lua
 local SharedLogger = require("scripts/logger/logger")
 local log = SharedLogger.register("nebulous-liberations"):register_subsystem("enemy")
@@ -156,6 +157,7 @@ function Enemy.destroy(instance, enemy)
                 enemy_id = tostring(enemy.id),
             })
         end
+        local resume_free_camera = FreeCamera.suspend(instance)
         local slide_time = .2
         local hold_time = 3
         local extra_explosion_time = .5
@@ -186,6 +188,7 @@ function Enemy.destroy(instance, enemy)
         for _, player in ipairs(instance.players) do
             PlayerControl.release_capture(player.id, "liberation:enemy")
         end
+        resume_free_camera()
     end)
     return Async.promisify(co)
 end

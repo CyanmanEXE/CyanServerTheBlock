@@ -82,6 +82,16 @@ input before reopening UI. Without options, activation retains the original
 player-position behavior. See [commander](../ezlibs-custom/nebulous-liberations/liberations/commander/index.md)
 for a complete mission integration.
 
+**Optional survey UI:** `activate_free_camera` also supports
+`hud="hidden"` and `on_frame(dt,direction)` in its options. The first uses the
+camera session's native HUD lease; the second receives the movement
+direction (nil when idle/guarded) after the existing camera tick.
+The callback must not drive camera movement, consume input, or yield;
+register any associated display cleanup on the camera session's
+`on_close`. Nebulous Liberations uses these options for its
+[directional survey overlay](../ezlibs-custom/nebulous-liberations/liberations/free_camera_overlay/index.md).
+The normal overworld path leaves them unset.
+
 **Server-directed camera** uses an exclusive lease; do not call raw `Net`
 camera restore methods from a different owner during a lease:
 
@@ -104,7 +114,33 @@ asynchronous lifetime and multiple participants need a separate migration.
 
 Gameplay imports `scripts/player-interface/main`. Each Lua environment has its own controller and ownership registries. Only `scripts/ezlibs-scripts/main.lua` calls `Players.enable_overworld_camera()` for automatic overworld activation. Do not call this bootstrap from other plugins. Explicit camera activation remains available to mission/game code. The automatic handler accepts tile button `1` (L), excludes `liberation_` and `footbomb_`/`footbomb-` areas, and checks active input ownership. Liberation uses its own mission policy in [free_camera.lua](../ezlibs-custom/nebulous-liberations/liberations/free_camera/index.md).
 
-Player-controlled movement uses tick delta, speed 5, maximum movement delta 0.075 seconds, and `moveTo` with 0.03 seconds. Activation/deactivation settle defaults are 0.20 seconds; held actions are guarded and releases are processed. Cancel or ShoulderL exits PlayerControlled mode. Scripted slides remain separate.
+### Player-controlled motion
+
+Free camera uses the newest active physical direction on each server tick,
+not UI repeat events. If opposite buttons overlap, the most recently
+pressed direction wins on that axis; simultaneous new opposite presses in
+the same input packet cancel. Releasing the newer button restores the older
+direction only if it is still reported held. Move/UI alias handoffs and
+repeated Held packets do not change priority. This rule is isolated from
+menu navigation, regular D-pad directional cancellation, and minigame
+input.
+
+Movement uses tick delta, speed 5, and a 0.075-second maximum movement delta.
+The eight directions use equal projected speed on the standard 2:1
+isometric map (cardinal speed unchanged; diagonal world steps multiplied
+by 2/√5). Manual movement sends a direct `moveTo` target each movement
+tick, with zero requested duration after starting or changing direction
+and at most `min(interpolation_seconds, movement_delta)` (default cap 0.03
+seconds) during continuous movement. There are no manual slide queues,
+acceleration or stored movement requests; neutral input sends no new
+movement command. This adjusts the server's requests, not the client's
+rendering or network latency.
+
+The 0.20-second activation/deactivation settle defaults and release
+guards are unchanged. Cancel or ShoulderL exits PlayerControlled mode.
+Custom camera handlers and scripted slides retain their existing timing
+and direction rules. Liberation's waiting and commander cameras use
+the same controller, with their existing parent-session restoration.
 
 Diagnostics are opt-in: set `CameraController.DIAGNOSTICS = true` in `camera/camera-controller.lua` for timing, or `enabled=true` in `camera-trace.lua` for global tracing, then restart. The latter writes `scripts/_DEBUGGING/_CAMERA_TRACE.log`. Timing uses the shared player-control logger. Trace identifiers and source attribution depend on sandbox support. Ownership is not shared across independent Lua environments; do not assume a local lease is a server-wide mutex.
 

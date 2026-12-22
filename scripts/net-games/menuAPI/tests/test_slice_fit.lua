@@ -274,6 +274,8 @@ local settings=Board.select(p,function() return Host.rows(config,true) end,funct
     end})
 local st,g=check_board_geometry()
 assert(st.input_policy=="settings" and st.title=="Tournament settings")
+assert(st.rows[1].id=="match_format" and st.rows[st.cursor].id=="match_format" and st.top_index==1)
+for _,r in ipairs(st.rows) do assert(r.id~="field_help") end
 assert(field(st,"best_of").value=="3")
 assert(g.layout.adjust_fields and g.layout.adjust_fields.right<g.w)
 local function style()

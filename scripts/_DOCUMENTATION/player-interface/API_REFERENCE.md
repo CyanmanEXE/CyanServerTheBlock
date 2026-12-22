@@ -64,7 +64,7 @@ returns an object with `:move_to(x,y,z)`, `:slide_to(x,y,z,duration)`, and
 | Method | Arguments | Behavior |
 |---|---|---|
 | `get_camera_controller` | `player_id` | Registered camera controller; lazily creates it for a connected player when the join handler was loaded late |
-| `activate_free_camera` | `player_id,mode,lock_input,options?` | Uses existing controller; optional `parent` (current PlayerControl session) and `start_position={x,y,z}`; true/false. Parent restores its view on child exit. |
+| `activate_free_camera` | `player_id,mode,lock_input,options?` | Uses existing controller; optional `parent` (current PlayerControl session), `start_position={x,y,z}`, `hud="hidden"` and `on_frame(dt,direction)`; true/false. Parent restores its view on child exit. |
 | `deactivate_free_camera` | `player_id,keep_camera_position` | Close free camera; true when already inactive |
 | `is_free_camera_active` | `player_id` | Whether free camera is active |
 | `move_free_camera` | `player_id,x,y,z` | Immediate camera movement through camera controller |
@@ -78,6 +78,14 @@ returns an object with `:move_to(x,y,z)`, `:slide_to(x,y,z,duration)`, and
 `begin_scripted_camera` options passed to `Control.begin`: `parent`,
 `capture`, `restore_camera`. `Players.CameraMode` is the enum from
 `scripts/enum/predefined-enums.lua`.
+
+For a custom survey presentation, `hud="hidden"` acquires the camera
+session's native HUD lease. In PlayerControlled mode `on_frame(dt,direction)`
+is a non-yielding presentation hook driven by the camera tick, with nil
+direction when not moving. Attach feature cleanup to the active
+`camera.input_session:on_close(fn)`. Hook errors close the camera.
+Ordinary free camera does not enable either option. See
+[the controller](camera/camera-controller/index.md#optional-survey-presentation).
 
 ## Advanced internals exposed without another require
 

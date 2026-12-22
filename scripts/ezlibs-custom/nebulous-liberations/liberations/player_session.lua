@@ -15,6 +15,7 @@ local Emotes = require("scripts/libs/emotes")
 local HPIndicators = require("scripts/ezlibs-custom/nebulous-liberations/liberations/hp_indicators")
 local GuardInterception = require("scripts/ezlibs-custom/nebulous-liberations/liberations/guard_interception")
 local GuardEffect = require("scripts/ezlibs-custom/nebulous-liberations/liberations/guard_effect")
+local FreeCamera = require("scripts/ezlibs-custom/nebulous-liberations/liberations/free_camera")
 
 -- Battle end reasons supplied by the battle engine.
 local BattleReason = {
@@ -445,6 +446,7 @@ function PlayerSession:complete_turn()
     self.completed_turn = true
     self.selection:clear()
     PlayerControl.acquire_capture(self.player.id, "liberation:turn")
+    FreeCamera.arm_waiting(self.player.id)
     self:emote_state()
     self.instance.ready_count = self.instance.ready_count + 1
     log:info_data("Player turn complete", {

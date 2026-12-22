@@ -123,7 +123,7 @@ live=true
 print("PASS: missing saved HP, zero HP, invalid values, HPMem cap, disconnect guard")
 
 local no_op=function() end
-mock("scripts/player-interface/main",{acquire_capture=no_op,release_capture=no_op})
+mock("scripts/player-interface/main",{acquire_capture=no_op,release_capture=no_op,get_input_controller=function() return nil end})
 mock("scripts/net-games/menuAPI/option_menu",{})
 mock("scripts/ezlibs-scripts/ezencounters/scale_registry",{enrich=function(data) return data end})
 mock(prefix.."liberations/ability",{resolve_for_player=function() return {name="Guard"} end})

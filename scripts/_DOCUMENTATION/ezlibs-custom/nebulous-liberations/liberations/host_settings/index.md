@@ -18,6 +18,6 @@ Map values are resolved from the mission's corresponding Versus HP properties, t
 | `is_current` | Validity predicate (area/party revision or exact waiting lobby) |
 | `defaults` | Optional read-only result from `defaults(mission)` |
 
-Completion receives `(settings, reason)` after close; settings are nil unless confirmed and still valid. Only `mode` and optional numeric `boss_hp` and `liberator_hp` are returned, never the presentation labels or HP increment. PvE returns no HP overrides. The caller owns admission, publication and launch. In a live team lobby, only the host can open this editor. Applying changed HP uses ActivityAPI.set_settings and requires every member to ready again; unchanged settings or Cancel retain previous readiness.
+Completion receives `(settings, reason)` after close; settings are nil unless confirmed and still valid. Only `mode` and optional numeric `boss_hp` and `liberator_hp` are returned, never the presentation labels or HP increment. PvE hides the versus-only fields and shows Ready Check instead of Choose Teams; it returns no HP overrides. The caller owns admission, publication and launch. In a live team lobby, only the host can open this editor. Applying changed HP uses ActivityAPI.set_settings and requires every member to ready again; unchanged settings or Cancel retain previous readiness.
 
 `defaults(mission_area_id)` reads the same map/config/template max HP sources used at boss spawn without creating bots. `label(key, value, defaults)` formats either a manual override or its inherited source for UI.

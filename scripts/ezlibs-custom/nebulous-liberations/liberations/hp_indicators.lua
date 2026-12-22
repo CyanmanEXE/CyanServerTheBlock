@@ -122,6 +122,7 @@ local function render_player_for_viewer(state, viewer_id, target)
     -- HP digits. This avoids asynchronous cosmetic-bot recreation and keeps
     -- each viewer's copy anchored to the same authoritative player position.
     remove_viewer_digits(viewer_id, target)
+    if state.suppressed_viewers and state.suppressed_viewers[viewer_id] then return end
 
     local hp_text = tostring(math.max(0, math.floor(tonumber(target.hp) or 0)))
     local names = {}
@@ -160,6 +161,7 @@ end
 
 local function render_enemy_for_viewer(state, viewer_id, target)
     remove_viewer_digits(viewer_id, target)
+    if state.suppressed_viewers and state.suppressed_viewers[viewer_id] then return end
     local hp_text = tostring(math.max(0, math.floor(tonumber(target.hp) or 0)))
     local names = {}
     target.elements[viewer_id] = names
@@ -249,7 +251,7 @@ function HPIndicators.register(instance)
         HPIndicators.destroy(instance)
     end
 
-    local state = { instance = instance, viewers = {}, targets = {}, damage = {} }
+    local state = { instance = instance, viewers = {}, targets = {}, damage = {}, suppressed_viewers = {} }
     instance.hp_indicator_state = state
     instances_by_area[instance.area_id] = instance
 
@@ -386,6 +388,11 @@ function HPIndicators.show_damage(instance,target_type,target_id,amount,position
             return false
         end
         entry.bots[#entry.bots+1]=id
+        -- Shared damage bots are hidden only from surveying viewers. Other
+        -- teammates (and the damaged player) retain their normal feedback.
+        for viewer_id in pairs(state.suppressed_viewers or {}) do
+            pcall(Net.exclude_actor_for_player,viewer_id,id)
+        end
         local animated,result=pcall(Net.animate_bot,id,asset.state,true)
         if not animated or result==false then
             clear_damage(state,key,entry)
@@ -396,6 +403,48 @@ function HPIndicators.show_damage(instance,target_type,target_id,amount,position
         if instance.hp_indicator_state==state then clear_damage(state,key,entry) end
     end)
     return true
+end
+
+-- Hide this viewer's UI, not the real actors or another player's copies.
+-- The returned release owns this exact state; it cannot recreate indicators
+-- from an old mission or rejoin. HP values/positions continue to update.
+function HPIndicators.suppress_viewer(instance, viewer_id)
+    local state=instance and instance.hp_indicator_state
+    if not state or not state.viewers[viewer_id] then return function() end end
+    state.suppressed_viewers=state.suppressed_viewers or {}
+    local existing=state.suppressed_viewers[viewer_id] or 0
+    state.suppressed_viewers[viewer_id]=existing+1
+    if existing==0 then
+        for _,target in pairs(state.targets) do remove_viewer_digits(viewer_id,target) end
+        for _,entry in pairs(state.damage or {}) do
+            for _,id in ipairs(entry.bots) do pcall(Net.exclude_actor_for_player,viewer_id,id) end
+        end
+    end
+    local released=false
+    return function(restore)
+        if released then return end
+        released=true
+        if instance.hp_indicator_state~=state or not state.viewers[viewer_id] then return end
+        local count=state.suppressed_viewers[viewer_id]
+        if not count then return end
+        if count>1 then state.suppressed_viewers[viewer_id]=count-1;return end
+        -- Keep a departing viewer suppressed until remove_player/destroy.
+        -- A late health change between transfer and detachment must not
+        -- recreate old mission digits in the destination area.
+        if restore==false or instance.disposed or not Net.is_player(viewer_id)
+            or Net.get_player_area(viewer_id)~=instance.area_id then return end
+        state.suppressed_viewers[viewer_id]=nil
+        for _,target in pairs(state.targets) do
+            if target.type=="player" and target.id~=viewer_id then
+                render_player_for_viewer(state,viewer_id,target)
+            elseif target.type=="enemy" and not target.hidden then
+                render_enemy_for_viewer(state,viewer_id,target)
+            end
+        end
+        for _,entry in pairs(state.damage or {}) do
+            for _,id in ipairs(entry.bots) do pcall(Net.include_actor_for_player,viewer_id,id) end
+        end
+    end
 end
 
 function HPIndicators.hide_enemy(instance, enemy)
@@ -473,6 +522,7 @@ function HPIndicators.remove_player(instance, player_id)
         remove_viewer_digits(player_id, other_target)
     end
     state.viewers[player_id] = nil
+    if state.suppressed_viewers then state.suppressed_viewers[player_id]=nil end
     if instances_by_player[player_id] == instance then
         instances_by_player[player_id] = nil
     end

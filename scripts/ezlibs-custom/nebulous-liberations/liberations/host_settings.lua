@@ -116,7 +116,7 @@ function H.open(pid,opts,done)
             out[#out+1]={id="increment",text="HP Increment:",value=step,adjust={kind="choice",choices=STEPS,reserve="1000"}}
             out[#out+1]={id="reset",text="Reset Map Defaults"}
         end
-        out[#out+1]={id="continue",text=opts.edit_only and "Apply Settings" or (mode=="versus" and "Choose Teams" or "Start Mission")}
+        out[#out+1]={id="continue",text=opts.edit_only and "Apply Settings" or (mode=="versus" and "Choose Teams" or "Ready Check")}
         out[#out+1]={id="cancel",text="Cancel"}
         return out
     end

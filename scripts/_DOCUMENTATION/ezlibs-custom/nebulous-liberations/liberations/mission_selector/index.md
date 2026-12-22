@@ -2,7 +2,7 @@
 
 [🏠 Documentation home](../../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../../ezlibs-custom/nebulous-liberations/liberations/mission_selector.lua)
 
-The mission selector uses MenuAPI without a generated scroll-position suffix. The scrollbar remains available for overflowing mission lists.
+The mission selector uses MenuAPI without a generated scroll-position suffix. The scrollbar remains available for overflowing mission lists. Selecting a mission in PvE opens the shared [mission ready check](../team_selection/index.md), including solo and DEBUGLIB. All participants must explicitly ready up before transfer.
 
 ## Source-declared functions
 

@@ -1,5 +1,6 @@
 -- A single waiting ActivityAPI lobby owns admission and readiness. This
--- module holds only the temporary role choices and exact MenuAPI handles.
+-- module holds only temporary PvP role choices and exact MenuAPI handles.
+-- Cooperative missions use the same ready check, without role assignment.
 -- No new party registry, Net listeners, or direct battle dispatch.
 local Lobby=require("scripts/activityAPI/lobby")
 local Limits=require("scripts/ezlibs-custom/nebulous-liberations/liberations/constants").TeamLimits
@@ -7,6 +8,10 @@ local log=require("scripts/logger/logger").register("nebulous-liberations"):regi
 local Settings=require("scripts/ezlibs-custom/nebulous-liberations/liberations/host_settings")
 local T={}
 local drafts={}
+-- Match shared party roster colors; status colors are independent.
+local HOST_TINT={r=18,g=112,b=56,color_mode=2}
+local MEMBER_TINT={r=35,g=90,b=180,color_mode=2}
+local WAITING_TINT={r=80,g=100,b=116,color_mode=2}
 local function get_menu()
     return require("scripts/net-games/menuAPI/main")
 end
@@ -16,7 +21,7 @@ local function counts(d,current)
     for _,id in ipairs(current.player_ids) do
         if d.teams[id]=="liberator" then liberators=liberators+1 end
         if d.teams[id]=="boss" then bosses=bosses+1;boss_id=id end
-        if current.ready[id] and d.teams[id] then ready=ready+1 end
+        if current.ready[id] and (d.cooperative or d.teams[id]) then ready=ready+1 end
     end
     return liberators,bosses,ready,boss_id
 end
@@ -52,6 +57,25 @@ local function cancel(d,reason)
 end
 local function rows(d,pid,current)
     local n,b,r,boss_id=counts(d,current)
+    if d.cooperative then
+        local list={
+            {id="ready",text=d.editing and "Host Editing" or (current.ready[pid] and "Not Ready" or "Ready"),
+                right=r.."/"..#d.ids,enabled=not d.editing},
+        }
+        for _,id in ipairs(d.ids) do
+            local ok,name=pcall(Net.get_player_name,id)
+            if not ok or type(name)~="string" or name=="" then name="Player" end
+            list[#list+1]={id="member:"..id,text=name:gsub("[\r\n\f]"," "):sub(1,18),
+                tint=id==d.host and HOST_TINT or MEMBER_TINT,
+                right=current.ready[id] and "Ready" or "Waiting",
+                right_tint=current.ready[id] and HOST_TINT or WAITING_TINT,selectable=false}
+        end
+        if pid==d.host and #d.ids>1 then
+            list[#list+1]={id="kick_member",text="Kick member",enabled=not d.editing}
+        end
+        list[#list+1]={id="cancel",text="Cancel"}
+        return list
+    end
     local team=d.teams[pid]
     local name=team=="boss" and "Boss" or (team=="liberator" and "Liberator" or "None")
     local boss_name="Empty"
@@ -90,7 +114,7 @@ end
 -- menu. Guests keep their own menus and roles; no launch is allowed while
 -- this draft is open. Publishing a changed draft resets shared readiness.
 local function edit_rules(d,pid,current)
-    if pid~=d.host or d.editing then return end
+    if d.cooperative or pid~=d.host or d.editing then return end
     local Menu=get_menu()
     local parent=d.menus[pid]
     if Menu.get_state(pid)~=parent then return end
@@ -142,7 +166,7 @@ local function apply(d,pid,choice)
     if choice=="cancel" then cancel(d,"team_selection_cancelled");return end
     if choice=="edit_rules" then edit_rules(d,pid,current);return end
     if choice=="kick_member" then
-        if pid~=d.host or d.editing then return end
+        if pid~=d.host or d.editing or #d.ids<2 then return end
         local PartyMenu=require("scripts/ezlibs-scripts/ezparty-menu")
         local parent=d.menus[pid]
         local token={}
@@ -165,7 +189,7 @@ local function apply(d,pid,choice)
         return
     end
     local n,b=counts(d,current)
-    if choice=="liberator" or choice=="boss" then
+    if not d.cooperative and (choice=="liberator" or choice=="boss") then
         -- Even if two confirmations originate from the same tick, this
         -- synchronous check reserves the unique seat before refreshing UI.
         if d.teams[pid]~=choice then
@@ -174,40 +198,42 @@ local function apply(d,pid,choice)
             d.teams[pid]=choice
             if not Lobby.set_ready(d.id,pid,false) then cancel(d,"roster_changed");return end
         end
-    elseif choice=="ready" and d.teams[pid] and not d.editing then
+    elseif choice=="ready" and (d.cooperative or d.teams[pid]) and not d.editing then
         if not Lobby.set_ready(d.id,pid,not current.ready[pid]) then cancel(d,"roster_changed");return end
     else return end
 
     current=active(d)
     if not current then cancel(d,"roster_changed");return end
     local liberators,bosses,ready,boss_id=counts(d,current)
-    if not d.editing and bosses==1 and liberators>=1 and liberators<=Limits.Liberators
-        and liberators+bosses==#d.ids and ready==#d.ids then
-        -- Freeze choices and close every owned menu before launch. Publishing
-        -- final settings resets shared readiness, so restore the now-final
-        -- unanimous ready check before calling ActivityAPI.begin.
-        local settings=current.settings or {}
-        settings.mode="versus";settings.commander_id=boss_id
+    if not d.editing and ready==#d.ids and (d.cooperative or
+        (bosses==1 and liberators>=1 and liberators<=Limits.Liberators and liberators+bosses==#d.ids)) then
+        -- Close every owned menu before launch. Only PvP needs to publish
+        -- its final role assignment, which resets readiness before begin.
         close(d)
-        if not Lobby.set_settings(d.id,d.host,settings) then Lobby.finish(d.id,"roster_changed");return end
-        for _,id in ipairs(d.ids) do
-            if not Lobby.set_ready(d.id,id,true) then Lobby.finish(d.id,"roster_changed");return end
+        if not d.cooperative then
+            local settings=current.settings or {}
+            settings.mode="versus";settings.commander_id=boss_id
+            if not Lobby.set_settings(d.id,d.host,settings) then Lobby.finish(d.id,"roster_changed");return end
+            for _,id in ipairs(d.ids) do
+                if not Lobby.set_ready(d.id,id,true) then Lobby.finish(d.id,"roster_changed");return end
+            end
         end
         local ok,result=pcall(d.on_ready)
         if not ok or result==false then
             Lobby.finish(d.id,"start_rejected")
-            if not ok then log:error_data("Team launch callback failed",{lobby_id=d.id,error=tostring(result)}) end
+            if not ok then log:error_data("Mission launch callback failed",{lobby_id=d.id,error=tostring(result)}) end
         end
     else refresh(d,current) end
 end
 
 function T.open(lobby,on_ready)
+    local cooperative=lobby and lobby.settings and lobby.settings.mode=="cooperative"
     if not lobby or lobby.activity~="nebulous-liberations" or lobby.state~="open"
-        or #lobby.player_ids<2 or #lobby.player_ids>Limits.Total
-        or type(on_ready)~="function" or drafts[lobby.id] then return false,"Invalid or already-open team-selection lobby." end
+        or #lobby.player_ids<(cooperative and 1 or 2) or #lobby.player_ids>(cooperative and Limits.Liberators or Limits.Total)
+        or type(on_ready)~="function" or drafts[lobby.id] then return false,"Invalid or already-open mission ready lobby." end
     local Menu=get_menu()
     local d={id=lobby.id,host=lobby.host_id,ids=lobby.player_ids,teams={},menus={},on_ready=on_ready,opening=true,
-        defaults=Settings.defaults(lobby.settings and lobby.settings.mission)}
+        cooperative=cooperative,defaults=not cooperative and Settings.defaults(lobby.settings and lobby.settings.mission)}
     drafts[d.id]=d
     for _,pid in ipairs(d.ids) do
         local id=pid
@@ -217,13 +243,14 @@ function T.open(lobby,on_ready)
             return false,"Lobby roster changed while opening team selection."
         end
         local spec={
-            type="option_menu",title="Choose Your Team",visible_rows=6,close_on_select=false,auto_cancel=false,
+            type="option_menu",title=cooperative and "Mission Ready Check" or "Choose Your Team",visible_rows=6,close_on_select=false,auto_cancel=false,
             input_policy="settings",vertical_navigation_priority=true,replace_changed_glyphs=true,
             scroll_navigation="browse",scrollbar_rows="all",
-            layout={anchor="bottom_right",width_samples={"Your team: Liberator","Boss: 123456789012345678","Host Editing","Liberator Max HP"},
+            layout={anchor="bottom_right",width_samples=cooperative and {"123456789012345678","Host Editing","Kick member"}
+                    or {"Your team: Liberator","Boss: 123456789012345678","Host Editing","Liberator Max HP"},
                 -- These are plain right-column labels. aligned_values is a
                 -- table of legacy adjustable field descriptors, not a boolean.
-                right_width_samples={"9/9","Map 9999","Own HP"},balance_cursor_padding=true},
+                right_width_samples=cooperative and {"8/8","Waiting","Ready"} or {"9/9","Map 9999","Own HP"},balance_cursor_padding=true},
             rows=rows(d,id,current),
             on_select=function(row)
                 if not d.closed then apply(d,id,row.id) end
