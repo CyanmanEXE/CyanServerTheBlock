@@ -281,3 +281,65 @@ assert(I.handle_actor_interaction("Y","X",0));msg("Y","Join X")
 close("Y");choice("Y",0);msg("Y","Party joined");close("Y")
 assert(not P.get(previous.id) and P.same_party("X","Y"))
 print("PASS: direct cross-activity recruitment between previous teammates")
+
+-- NPC-linked party areas allow the recruitment browser but never direct
+-- actor invitations, including across an overlapping gate or map flag.
+for _,id in ipairs({"NPC_A","NPC_B","NPC_C"}) do
+    areas[id]="npc_hub";pos[id]={x=11,y=11,z=2}
+end
+local nrect={id=200,type="Party Area Trigger",x=10,y=10,z=2,width=3,height=3,data={type="rect"}}
+local grect={id=201,type="Party Area Trigger",x=8,y=8,z=2,width=7,height=7,data={type="rect"}}
+objects.npc_hub={[200]=nrect,[201]=grect}
+assert(G.configure("npc_hub",{class="NPC",custom_properties={["Party Area Trigger"]=200}})=="region")
+assert(G.configure("npc_hub",gate(201,false),"mission_test")=="region")
+I.enable_area("npc_hub",{activity="nebulous-liberations",actor=true})
+assert(I.is_player_in_party_area("NPC_A"))
+assert(not I.handle_actor_interaction("NPC_A","NPC_B",0) and not pending.NPC_A)
+pos.NPC_B.x=9.5;pos.NPC_A.x=10.5
+assert(not I.handle_actor_interaction("NPC_A","NPC_B",0))
+assert(not I.handle_actor_interaction("NPC_B","NPC_A",0))
+-- The region does not block a different floor.
+pos.NPC_A.z=1;pos.NPC_B.z=1
+assert(I.handle_actor_interaction("NPC_A","NPC_B",0));close("NPC_A");choice("NPC_A",1)
+pos.NPC_A.z=2;pos.NPC_B.z=2;pos.NPC_A.x=9.5;pos.NPC_B.x=9.5
+-- They may open an invite outside the NPC region; moving in before Yes
+-- invalidates the action from either side.
+assert(I.handle_actor_interaction("NPC_A","NPC_B",0));close("NPC_A")
+pos.NPC_B.x=10.5;choice("NPC_A",0)
+assert(not P.get_invite("NPC_A","NPC_B") and not P.get_for_player("NPC_A"))
+pos.NPC_A.x=11;pos.NPC_B.x=11
+assert(I.prompt("NPC_A",{npc_dialogue=true,activity="nebulous-liberations",selector=true}))
+menu_action("NPC_A","__create","create")
+assert(P.get_for_player("NPC_A").activity=="nebulous-liberations")
+-- Use the NPC's own registered region in isolation for the tile prompt.
+assert(I.unregister_party_area("npc_hub",201))
+assert(T.handle_tile_interaction("NPC_B",0,0,2,0));browser("NPC_B","NPC_A",true)
+assert(P.same_party("NPC_A","NPC_B"))
+-- Existing invitation emotes are suppressed inside the NPC recruitment
+-- region without removing the invitation itself.
+pos.NPC_C.x=9.5;pos.NPC_A.x=9.5
+assert(P.invite("NPC_A","NPC_C",{area_id="npc_hub"}))
+local npc_emotes=0
+Net.exclusive_player_emote=function(viewer,actor,value) if viewer=="NPC_C" and actor=="NPC_A" then npc_emotes=npc_emotes+1 end end
+I.on_tick(1);assert(npc_emotes==1)
+pos.NPC_C.x=10.5;I.on_tick(1);assert(npc_emotes==1 and P.get_invite("NPC_A","NPC_C"))
+pos.NPC_A.x=11
+assert(T.handle_tile_interaction("NPC_C",0,0,2,0));browser("NPC_C","NPC_A",true)
+assert(P.same_party("NPC_C","NPC_A"))
+-- Whole-map NPC opt-out overrides authored map flags and later gate
+-- fallback registration. Tile menus survive.
+areas.NPC_A="npc_wide";areas.NPC_B="npc_wide"
+properties.npc_wide={["Party Area"]=true}
+assert(G.configure("npc_wide",{type="NPC",custom_properties={["Party Area"]=true}})=="area")
+assert(G.configure("npc_wide",gate(0,true))=="area")
+assert(not I.is_party_area("npc_wide") and I.is_player_in_party_area("NPC_A"))
+assert(not I.handle_actor_interaction("NPC_A","NPC_B",0))
+assert(I.handle_tile_interaction("NPC_A",0,0,2,0));dismiss("NPC_A")
+I.disable_area("npc_wide");assert(I.is_party_area("npc_wide"))
+-- Shared exact rectangle: whichever source registered first, menu-only wins.
+areas.NPC_A="npc_hub";areas.NPC_B="npc_hub"
+pos.NPC_A.x=11;pos.NPC_B.x=11
+local identical={activity="nebulous-liberations",selector=true,max_members=9}
+assert(I.register_party_area("npc_hub",nrect,identical))
+assert(not I.handle_actor_interaction("NPC_A","NPC_B",0))
+print("PASS: NPC menu-only region, overlapping gate/map, boundary, elevation, stale invitation, tile/NPC menus, emote suppression and whole-map veto")

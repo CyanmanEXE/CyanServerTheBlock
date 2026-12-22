@@ -24,14 +24,16 @@ end
 local function prop(area) return net("get_area_custom_properties", area) or {} end
 local function config(area)
     local p, fallback = prop(area), enabled_areas[area] or {}
-    return { actor=bool(p["Party Area"], fallback.actor),
+    return { actor=not fallback.block_actor and bool(p["Party Area"], fallback.actor),
         tile=bool(p["Party Tile Prompt"], fallback.tile), activity=fallback.activity, mission_area_id=fallback.mission_area_id, selector=fallback.selector,max_members=fallback.max_members }
 end
--- Runtime opt-in (e.g. Liberation Waiting Area). Explicit map flags win.
+-- Runtime opt-in. Explicit map flags win except for an explicit menu-only
+-- whole-map restriction (which must survive later gate registration).
 function I.enable_area(area, opts)
     if type(area) ~= "string" or area == "" then return false end
     opts = opts or {}
-    enabled_areas[area] = { actor=opts.actor ~= false, tile=opts.tile == true, activity=opts.activity, mission_area_id=opts.mission_area_id, selector=opts.selector,max_members=opts.max_members }
+    enabled_areas[area] = { actor=opts.actor ~= false, tile=opts.tile == true, activity=opts.activity, mission_area_id=opts.mission_area_id, selector=opts.selector,max_members=opts.max_members,
+        block_actor=opts.block_actor==true or (enabled_areas[area] or {}).block_actor==true }
     return true
 end
 function I.disable_area(area) enabled_areas[area] = nil end
@@ -67,12 +69,26 @@ end
 
 function I.is_player_in_party_area(pid)
     local area = area_of(pid)
-    return area ~= nil and (config(area).actor or #I.get_player_party_regions(pid) > 0) or false
+    return area ~= nil and (config(area).actor or (enabled_areas[area] or {}).block_actor==true or #I.get_player_party_regions(pid) > 0) or false
+end
+
+-- Menu-only regions veto direct recruitment even if a map-wide Party Area
+-- or an overlapping gate would otherwise allow it. Check BOTH participants.
+local function actor_recruitment_blocked(area, pid)
+    if (enabled_areas[area] or {}).block_actor then return true end
+    for id, region in pairs(party_regions[area] or {}) do
+        if not region.actor and region_contains(area, id, pid) then return true end
+    end
+    return false
+end
+
+local function direct_recruitment_blocked(area, a, b)
+    return actor_recruitment_blocked(area, a) or actor_recruitment_blocked(area, b)
 end
 
 local function shared_region(area, a, b)
     for _, id in ipairs(I.get_player_party_regions(a)) do
-        if region_contains(area, id, b) then return id end
+        if party_regions[area][id].actor and region_contains(area, id, b) then return id end
     end
 end
 
@@ -144,6 +160,8 @@ local function valid(ctx)
     return prompts[ctx.pid] == ctx and area_of(ctx.pid) == ctx.area
         and available(ctx.pid, ctx.area, false,ctx.scope.activity)
         and (not ctx.region_id or region_contains(ctx.area, ctx.region_id, ctx.pid))
+        and (not ctx.actor_id or (area_of(ctx.actor_id)==ctx.area
+            and not direct_recruitment_blocked(ctx.area,ctx.pid,ctx.actor_id)))
 end
 local function message(ctx, msg)
     if not valid(ctx) then return false end
@@ -181,7 +199,7 @@ local function run(pid, opts, action)
     if region_id and not region_contains(area, region_id, pid) then return nil end
     local s=scope(area,region_id,opts)
     if not available(pid,area,not opts.npc_dialogue,s.activity) then return nil end
-    local ctx = {scope=s,pid=pid, area=area, mug=opts.mug, region_id=region_id, party_filter=opts.party_filter, menu_options=opts.menu_options}
+    local ctx = {scope=s,pid=pid, area=area, mug=opts.mug, region_id=region_id, actor_id=opts.actor_id, party_filter=opts.party_filter, menu_options=opts.menu_options}
     prompts[pid] = ctx
     return Async.promisify(coroutine.create(function()
         local ok, err = pcall(action, ctx)
@@ -324,10 +342,11 @@ end
 function I.handle_actor_interaction(pid, actor, button)
     local area = area_of(pid)
     if button ~= 0 or not area or actor == pid
-        or area_of(actor) ~= area or not nearby_players(pid, actor) then return false end
+        or area_of(actor) ~= area or not nearby_players(pid, actor)
+        or direct_recruitment_blocked(area,pid,actor) then return false end
     local region_id = shared_region(area,pid,actor)
     if not region_id and not config(area).actor then return false end
-    run(pid, {region_id=region_id}, function(ctx)
+    run(pid, {region_id=region_id,actor_id=actor}, function(ctx)
         if not available(actor, ctx.area, false,ctx.scope.activity) then message(ctx, "That player is busy."); return end
         if Party.same_party(pid, actor) and matches(Party.get_for_player(pid),ctx.scope) then message(ctx, "Already in your party."); return end
         local incoming = Party.get_invite(actor, pid)
@@ -406,8 +425,8 @@ function I.register_trigger(area, object)
     end)
 end
 
--- Gate-controlled regional recruitment. An unreferenced Tiled rectangle is
--- inert; the gate calls this API after resolving its object reference.
+-- Gate/NPC-controlled regional recruitment. An unreferenced rectangle is
+-- inert. opts.actor=false makes a registered region menu-only.
 function I.register_party_area(area, object, opts)
     opts=opts or {}
     if type(area) ~= "string" or area == "" or not object or object.id == nil
@@ -422,11 +441,17 @@ function I.register_party_area(area, object, opts)
     end
     local id = tostring(object.id)
     local tile = bool((object.custom_properties or {})["Party Tile Prompt"], true)
+    local actor = opts.actor ~= false
     party_regions[area] = party_regions[area] or {}
     local old = party_regions[area][id]
     if old then
-        if old.x == x and old.y == y and old.w == w and old.h == h and old.z == z and old.tile == tile and old.activity==opts.activity and old.mission_area_id==opts.mission_area_id and old.selector==opts.selector and old.max_members==opts.max_members then
-            return true -- more than one gate may reference the same region
+        if old.x == x and old.y == y and old.w == w and old.h == h and old.z == z and old.tile == tile then
+            -- Actor opt-out wins for shared rectangles regardless of registration
+            -- order. Keep the existing scope conflict check for the tile menu.
+            old.actor = old.actor and actor
+            if old.activity==opts.activity and old.mission_area_id==opts.mission_area_id and old.selector==opts.selector and old.max_members==opts.max_members then
+                return true
+            end
         end
         return false, "Party Area Trigger already has different geometry or settings."
     end
@@ -439,7 +464,7 @@ function I.register_party_area(area, object, opts)
         end)
         if not ok then return false, err end
     end
-    party_regions[area][id] = {x=x,y=y,w=w,h=h,z=z,tile=tile,activity=opts.activity,mission_area_id=opts.mission_area_id,selector=opts.selector,max_members=opts.max_members}
+    party_regions[area][id] = {x=x,y=y,w=w,h=h,z=z,tile=tile,actor=actor,activity=opts.activity,mission_area_id=opts.mission_area_id,selector=opts.selector,max_members=opts.max_members}
     return true
 end
 
@@ -465,6 +490,7 @@ function I.on_tick(dt)
         local area = invite.area_id
         if area and area_of(invite.from) == area and area_of(invite.to) == area
             and invite_in_scope(invite, area, invite.to)
+            and not direct_recruitment_blocked(area,invite.from,invite.to)
             and (config(area).actor or shared_region(area, invite.from, invite.to)) then
             emote(invite.to, invite.from, Emotes.QUESTION)
         end

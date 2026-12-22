@@ -6,6 +6,15 @@
 
 Gate and Golden Prog scopes use `Constants.TeamLimits.Total` (nine) for new parties. The mission leader chooses the mode at launch; ordinary cooperative admission is capped at eight.
 
+## Gate and NPC policy
+
+`configure` distinguishes Liberation Gate objects from NPC objects by
+their type or class. A gate-linked rectangle permits direct actor
+recruitment; an NPC-linked rectangle is registered with `actor=false`.
+For an NPC configured with whole-area recruitment, `block_actor=true`
+takes precedence over actor-enabled map/gate defaults. Both retain
+their tile prompt and dedicated NPC/mission interaction routes.
+
 ## Source-declared functions
 
 | Line | Signature |
@@ -21,4 +30,4 @@ No literal Net event subscriptions detected.
 
 Net API references: `get_object_by_id`
 
-> Static source scan: 42 lines, SHA-256 prefix `2213bd508d1c31a1`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 43 lines, SHA-256 prefix `e513175da0284aae`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

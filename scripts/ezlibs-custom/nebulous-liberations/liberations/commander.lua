@@ -5,6 +5,7 @@ local Templates=require("scripts/ezlibs-custom/nebulous-liberations/liberations/
 local Helpers=require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemy_helpers")
 local Preloader=require("scripts/ezlibs-custom/nebulous-liberations/liberations/preloader")
 local PlayerControl=require("scripts/player-interface/main")
+local FreeCamera=require("scripts/ezlibs-custom/nebulous-liberations/liberations/free_camera")
 local log=require("scripts/logger/logger").register("nebulous-liberations"):register_subsystem("commander")
 local Input=require("scripts/net-games/menuAPI/input")
 local INPUT_CONFIG={input_settle_seconds=.20,release_ticks_to_arm=2,allow_released_tap=true}
@@ -111,7 +112,7 @@ local function focus(m,p,camera_position,skip_camera)
     end
 end
 
-local function preview(m,p,cells,hits,camera_position)
+local function preview(m,p,cells,hits,camera_position,skip_camera)
     clear(m)
     if not p then return end
     local red={}
@@ -123,7 +124,7 @@ local function preview(m,p,cells,hits,camera_position)
         mark(m,tile,false)
         if red[Rules.key(tile.x,tile.y,tile.z)] then mark(m,tile,true) end
     end
-    focus(m,p,camera_position)
+    focus(m,p,camera_position,skip_camera)
 end
 
 -- The yellow liberation tile (first GID) marks every reachable panel.
@@ -203,11 +204,20 @@ end
 -- boss actor or replaces the root's capture, even during the liberator phase.
 local function restore_survey(m, survey)
     local c=m.commander
-    if survey.returned then return end
-    if not c.stopping and live(m) and c.root:is_current() then
-        local piece=survey.piece
-        if not Rules.controlled(m,piece) then piece=m.boss end
-        if piece and c.camera then c.camera:move_to(piece.x+.5,piece.y+.5,piece.z) end
+    if survey.returned or survey.session.survey_preempted then return end
+    if not c.stopping and live(m) and c.root:is_current()
+        and not m.versus_duel and (m.free_camera_suspensions or 0)==0
+        and not m.free_camera_finished and not m.needs_disposal then
+        if survey.session.survey_user_exit then
+            -- The child has already restored native tracking of the boss.
+            -- Reopen its command menu without immediately changing the view;
+            -- subsequent deliberate navigation resumes normal piece preview.
+            c.resume_player_view=c.active or nil
+        else
+            local piece=survey.piece
+            if not Rules.controlled(m,piece) then piece=m.boss end
+            if piece and c.camera then c.camera:move_to(piece.x+.5,piece.y+.5,piece.z) end
+        end
         c.root:guard_input(.20)
         survey.returned=true
     end
@@ -233,16 +243,24 @@ function C.close_free_camera(m)
     finish_survey(m)
 end
 
-local function start_survey(m,piece)
+local function can_survey(m,piece)
     local c=m.commander
     if not live(m) or not m.begin_started or m.versus_duel or not c or c.survey
         or c.stopping or not c.root:is_current() or not piece
+        or m.free_camera_finished or m.needs_disposal or m.party_cleanup_requested
+        or (m.free_camera_suspensions or 0)>0 or (not c.active and m.updating)
         or not Rules.controlled(m,piece)
         or (Net.is_player_battling and Net.is_player_battling(m.commander_id))
         or m.commander_player:is_battling()
-        or (Net.is_player_in_widget and Net.is_player_in_widget(m.commander_id)) then return nil end
+        or (Net.is_player_in_widget and Net.is_player_in_widget(m.commander_id)) then return false end
+    local camera=PlayerControl.get_camera_controller(m.commander_id)
+    return camera and not camera.is_active and camera.exit_remaining<=0
+end
+local function start_survey(m,piece)
+    local c=m.commander
+    if not can_survey(m,piece) then return nil end
     clear(m)
-    local ok,err=require("scripts/ezlibs-custom/nebulous-liberations/liberations/free_camera").activate_survey(m,m.commander_id,{
+    local ok,err=FreeCamera.activate_survey(m,m.commander_id,{
         parent=c.root,start_position={x=piece.x+.5,y=piece.y+.5,z=piece.z},
     })
     if not ok then
@@ -265,6 +283,7 @@ end
 function C.stop(m)
     local c=m.commander
     if c then
+        FreeCamera.remove_hint(m,m.commander_id)
         c.stopping=true;c.active=false;c.roster_refresh=nil
         C.close_free_camera(m)
         clear(m)
@@ -321,6 +340,7 @@ end
 function C.tick(m,dt)
     local c=m.commander
     if not c then return end
+    FreeCamera.update_hint(m,m.commander_id,not c.active and can_survey(m,m.boss),dt)
     if c.active then
         c.remaining=c.remaining-math.max(0,tonumber(dt) or 0)
         if c.remaining<=0 or not live(m) or not c.root:is_alive() then
@@ -335,12 +355,12 @@ function C.tick(m,dt)
     end
     if c.survey then
         local camera=PlayerControl.get_camera_controller(m.commander_id)
-        if not live(m) or m.versus_duel or (not c.active and m.updating) then
+        if not live(m) or m.versus_duel or (m.free_camera_suspensions or 0)>0 or (not c.active and m.updating) then
             C.close_free_camera(m)
         elseif not camera or not camera.is_active or camera.input_session~=c.survey.session then
-            -- The camera's B/L close already relinquished the child lease.
-            -- Restore the piece view now, but wait out the existing exit
-            -- guard before reopening a command menu or accepting idle L.
+            -- The camera's B close (or server preemption) already relinquished the child lease.
+            -- Preserve native self tracking on user exit, or restore the
+            -- piece view for other closures; wait out the exit guard.
             restore_survey(m,c.survey)
             if not camera or camera.exit_remaining<=0 then finish_survey(m) end
         end
@@ -383,9 +403,9 @@ local function select(m,title,rows,show,block_cancel,refresh)
     if not running(m) then return nil end
     local c=m.commander
     local Menu=require("scripts/net-games/menuAPI/main")
-    local function display(row)
+    local function display(row,skip_camera)
         if show then
-            local ok,err=pcall(show,row and row.id)
+            local ok,err=pcall(show,row and row.id,skip_camera)
             if not ok then
                 clear(m);log:warn_data("Commander preview failed",{error=tostring(err)})
             end
@@ -402,7 +422,9 @@ local function select(m,title,rows,show,block_cancel,refresh)
         on_cancel=block_cancel and function() return true end or nil})
     local st=Menu.get_state(m.commander_player.id)
     if st and st.control_session.parent==c.root then
-        c.menu=st.control_session;display(st.rows[st.cursor])
+        local preserve=c.resume_player_view
+        c.resume_player_view=nil
+        c.menu=st.control_session;display(st.rows[st.cursor],preserve)
         if refresh then
             c.roster_elapsed=0
             c.roster_refresh=function()
@@ -524,6 +546,7 @@ function C.run(m)
     local c=m.commander
     C.close_free_camera(m)
     c.active=true;c.remaining=90;c.timed_out=false
+    FreeCamera.update_hint(m,m.commander_id,false,0)
     local used={}
     local Menu=require("scripts/net-games/menuAPI/main")
     local ids,units,next_id={},{},0
@@ -582,8 +605,8 @@ function C.run(m)
             local visible=(st.scroll_render_layout or st.layout or {}).visible_rows or 4
             if update_visible(st.rows,st.top_index or 1,visible) then Menu.refresh(m.commander_player.id) end
         end
-        local id=select(m,"Choose Piece",rows,function(choice)
-            preview(m,choice=="free_camera" and m.boss or units[choice])
+        local id=select(m,"Choose Piece",rows,function(choice,skip_camera)
+            preview(m,choice=="free_camera" and m.boss or units[choice],nil,nil,nil,skip_camera)
         end,true,refresh)
         local e=units[id]
         if not id or id=="end" then break end
@@ -602,7 +625,7 @@ function C.run(m)
                     {id="free_camera",text="Free Camera"},
                     {id="back",text="Back"},
                 }
-                local action=select(m,display_name(e),actions,function() preview(m,e) end)
+                local action=select(m,display_name(e),actions,function(_,skip_camera) preview(m,e,nil,nil,nil,skip_camera) end)
                 if action=="move" and not status.moved and not status.attacked then
                     local moved,back=move_choice(m,e)
                     status.moved=moved or status.moved
@@ -616,7 +639,7 @@ function C.run(m)
             end
         end
     end
-    c.active=false;clear(m)
+    c.active=false;c.resume_player_view=nil;clear(m)
     if live(m) and m.boss and c.camera then c.camera:slide_to(m.boss.x+.5,m.boss.y+.5,m.boss.z,.18) end
     return live(m)
 end

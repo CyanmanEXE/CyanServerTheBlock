@@ -2,9 +2,16 @@
 
 [🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../ezlibs-scripts/ezparty-interactions.lua)
 
-## Party list ownership
+## Menu-only NPC regions
 
-`I.list_visible(player_id, region_id, filter, opts)` marks each scoped candidate with `is_own` and orders the viewer's eligible party first. The existing activity, mission, region, visibility and invite checks still apply. The browser consumes this metadata rather than inferring membership from the cursor.
+`register_party_area(area, object, {actor=false})` marks a region as
+menu-only. Either participant standing inside the region on its floor
+vetoes direct actor recruitment, including overlapping actor-enabled
+regions and map-wide flags. Tile/NPC/board menus remain independent.
+The validation runs again after any awaited direct prompt. Existing
+invitation reminders are suppressed there, but the invitations themselves
+are retained. `enable_area(area,{block_actor=true})` opts out of direct
+actor invitations throughout an area until `disable_area(area)`.
 
 ## Source-declared functions
 
@@ -16,55 +23,52 @@
 | 20 | `bool(v, default)` |
 | 24 | `prop(area)` |
 | 25 | `config(area)` |
-| 31 | `I.enable_area(area, opts)` |
-| 37 | `I.disable_area(area)` |
-| 38 | `I.is_party_area(area)` |
-| 43 | `region_contains(area, region_id, pid)` |
-| 53 | `I.is_player_in_party_region(pid, region_id)` |
-| 58 | `I.get_player_party_regions(pid)` |
-| 68 | `I.is_player_in_party_area(pid)` |
-| 73 | `shared_region(area, a, b)` |
-| 81 | `scope(area, region_id, opts)` |
-| 86 | `matches(p,s)` |
-| 89 | `invite_in_scope(invite, area, recipient, region_id)` |
-| 97 | `available(pid, area, check_widget, activity)` |
-| 100 | `can_enter(pid,area,s)` |
-| 105 | `party_available(party, area)` |
-| 114 | `joinable(party, area, region_id)` |
-| 121 | `I.list_joinable(player_id, region_id, opts)` |
-| 133 | `emote(viewer, actor, value)` |
-| 138 | `cheer(pid, actor)` |
-| 143 | `valid(ctx)` |
-| 148 | `message(ctx, msg)` |
-| 157 | `quiz(ctx, a, b, c)` |
-| 167 | `confirm(ctx, msg)` |
-| 176 | `run(pid, opts, action)` |
-| 193 | `accept(ctx, invite)` |
-| 207 | `join(ctx, party_id)` |
-| 217 | `I.list_visible(player_id, region_id, filter, opts)` |
-| 223 | `add(p,invite)` |
-| 245 | `browse(ctx)` |
-| 246 | `candidates()` |
-| 247 | `current(id)` |
-| 253 | `options.valid()` |
-| 255 | `options.get_actions()` |
-| 262 | `options.options_for(id)` |
-| 276 | `options.apply(id,choice)` |
-| 313 | `I.browse(player_id,opts)` |
-| 314 | `I.prompt(player_id,opts)` |
-| 316 | `nearby_players(pid, actor)` |
-| 324 | `I.handle_actor_interaction(pid, actor, button)` |
-| 371 | `I.handle_tile_interaction(pid, x, y, z, button)` |
-| 378 | `I.register_board(area, object)` |
-| 384 | `I.handle_object_interaction(pid, object_id, button)` |
-| 401 | `I.register_trigger(area, object)` |
-| 411 | `I.register_party_area(area, object, opts)` |
-| 446 | `I.unregister_party_area(area, region_id)` |
-| 458 | `I.handle_player_transfer(pid)` |
-| 459 | `I.handle_player_disconnect(pid)` |
-| 460 | `I.on_tick(dt)` |
-| 473 | `I.register(npcs)` |
-| 486 | `action(npc, pid, dialogue)` |
+| 32 | `I.enable_area(area, opts)` |
+| 39 | `I.disable_area(area)` |
+| 40 | `I.is_party_area(area)` |
+| 45 | `region_contains(area, region_id, pid)` |
+| 55 | `I.is_player_in_party_region(pid, region_id)` |
+| 60 | `I.get_player_party_regions(pid)` |
+| 70 | `I.is_player_in_party_area(pid)` |
+| 77 | `actor_recruitment_blocked(area, pid)` |
+| 85 | `direct_recruitment_blocked(area, a, b)` |
+| 89 | `shared_region(area, a, b)` |
+| 97 | `scope(area, region_id, opts)` |
+| 102 | `matches(p,s)` |
+| 105 | `invite_in_scope(invite, area, recipient, region_id)` |
+| 113 | `available(pid, area, check_widget, activity)` |
+| 116 | `can_enter(pid,area,s)` |
+| 121 | `party_available(party, area)` |
+| 130 | `joinable(party, area, region_id)` |
+| 137 | `I.list_joinable(player_id, region_id, opts)` |
+| 149 | `emote(viewer, actor, value)` |
+| 154 | `cheer(pid, actor)` |
+| 159 | `valid(ctx)` |
+| 166 | `message(ctx, msg)` |
+| 175 | `quiz(ctx, a, b, c)` |
+| 185 | `confirm(ctx, msg)` |
+| 194 | `run(pid, opts, action)` |
+| 211 | `accept(ctx, invite)` |
+| 225 | `join(ctx, party_id)` |
+| 235 | `I.list_visible(player_id, region_id, filter, opts)` |
+| 241 | `add(p,invite)` |
+| 263 | `browse(ctx)` |
+| 264 | `candidates()` |
+| 265 | `current(id)` |
+| 331 | `I.browse(player_id,opts)` |
+| 332 | `I.prompt(player_id,opts)` |
+| 334 | `nearby_players(pid, actor)` |
+| 342 | `I.handle_actor_interaction(pid, actor, button)` |
+| 390 | `I.handle_tile_interaction(pid, x, y, z, button)` |
+| 397 | `I.register_board(area, object)` |
+| 403 | `I.handle_object_interaction(pid, object_id, button)` |
+| 420 | `I.register_trigger(area, object)` |
+| 430 | `I.register_party_area(area, object, opts)` |
+| 471 | `I.unregister_party_area(area, region_id)` |
+| 483 | `I.handle_player_transfer(pid)` |
+| 484 | `I.handle_player_disconnect(pid)` |
+| 485 | `I.on_tick(dt)` |
+| 499 | `I.register(npcs)` |
 
 ## 🔗 Dependencies and runtime integration
 
@@ -74,4 +78,4 @@ No literal Net event subscriptions detected.
 
 No direct Net API references detected.
 
-> Static source scan: 490 lines, SHA-256 prefix `0d275532a7c72816`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 516 lines, SHA-256 prefix `b413ecc0e83f552b`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

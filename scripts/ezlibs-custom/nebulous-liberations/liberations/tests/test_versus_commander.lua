@@ -214,6 +214,12 @@ local Control=package.loaded["scripts/player-interface/main"]
 local survey_camera={is_active=false,exit_remaining=0}
 local origins={}
 local root_centers={}
+local preview_slides={}
+local raw_slide=camera.slide_to
+camera.slide_to=function(self,...)
+    preview_slides[#preview_slides+1]=#menu_calls
+    return raw_slide(self,...)
+end
 local l_pressed=false
 function root:poll()
     if l_pressed then l_pressed=false;return {events={{name="survey",state=1}}} end
@@ -231,21 +237,33 @@ Control.activate_free_camera=function(id,mode,lock,options)
     survey_camera.is_active=true
     return true
 end
-mock(prefix.."free_camera",{activate_survey=function(mission,id,options)
+local survey_policy={update_hint=function()end,remove_hint=function()end,activate_survey=function(mission,id,options)
     assert(mission==m and options.parent==root,"commander must use mission survey entry")
     return Control.activate_free_camera(id,Control.CameraMode.PlayerControlled,true,options)
-end})
+end}
+-- Commander holds the loaded policy, so patch its methods rather than
+-- replacing a cached module after require.
+local loaded_policy=require(prefix.."free_camera")
+for k,v in pairs(survey_policy) do loaded_policy[k]=v end
 Control.deactivate_free_camera=function()
     survey_camera.is_active=false;survey_camera.input_session=nil
     return true
 end
 local function user_exit()
+    survey_camera.input_session.survey_user_exit=true
+    local before=#root_centers
     Control.deactivate_free_camera()
     survey_camera.exit_remaining=.20
     Commander.tick(m,.10)
     assert(m.commander.survey,"menu reopened before exit guard ended")
+    assert(#root_centers==before,"commander overwrote native self tracking")
     survey_camera.exit_remaining=0
+    local reopened=#menu_calls+1
+    local previous_slides=#preview_slides
     Commander.tick(m,.20)
+    for i=previous_slides+1,#preview_slides do
+        assert(preview_slides[i]~=reopened,"initial command menu preview replaced native self tracking")
+    end
 end
 root.alive=true;m.commander=nil;m.begin_started=true;m.updating=true
 assert(Commander.prepare(m))

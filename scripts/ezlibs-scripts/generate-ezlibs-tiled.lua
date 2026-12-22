@@ -1007,7 +1007,7 @@ local object_types = {
 local META = {
     classes = {
         ["Party Area Trigger"] = { category = "gameplay",
-            description = "Gate- or NPC-linked rectangle for regional player recruitment (standard Liberation size: 3x3 tiles). Both actors must share a region on its floor. A tile A prompt is optional; register via a Liberation Gate or NPC reference or the shared runtime API." },
+            description = "Gate- or NPC-linked recruitment rectangle (standard Liberation size: 3x3 tiles). Gate regions allow direct invitations between players on the same floor; NPC regions are menu-only and suppress direct invitations for either player inside them. Tile A prompt is optional." },
         ["Party Area"] = { category = "gameplay",
             description = "Optional map class. Both map flags default off. Explicit map properties override automatic Liberation waiting-area registration." },
         ["Party Recruitment Trigger"] = { category = "gameplay",
@@ -1112,7 +1112,7 @@ local META = {
 
     properties = {
         ["Party Area Trigger"] = {
-            ["Party Tile Prompt"] = { category = "gameplay", description = "Allow A on the ground within the rectangle to join/create/manage a social party. Default true; false permits only player-to-player recruitment." },
+            ["Party Tile Prompt"] = { category = "gameplay", description = "Allow A on the ground within the rectangle to join/create/manage a party. Default true. False disables only the tile prompt; gate actor recruitment and NPC interaction retain their own policy." },
         },
         ["Party Area"] = {
             ["Party Area"] = { category = "gameplay", description = "Enable A-button player-to-player recruitment across the map." },
@@ -1257,8 +1257,8 @@ local META = {
 
         -- NPC / Pushback / FootBomb / Spawner ---------------------------
         ["NPC"] = {
-            ["Party Area"] = { category = "gameplay", description = "Enable whole-map recruitment for this NPC unless a region is linked." },
-            ["Party Area Trigger"] = { category = "gameplay", description = "Link a same-layer Party Area Trigger rectangle; standard Liberation Mission Prog region is 3x3 tiles." },
+            ["Party Area"] = { category = "gameplay", description = "Enable whole-map menu recruitment for this NPC unless a region is linked. Direct player invitations are disabled in that area." },
+            ["Party Area Trigger"] = { category = "gameplay", description = "Link a same-layer menu-only Party Area Trigger rectangle; standard Liberation Mission Prog region is 3x3 tiles. Direct actor invitations are disabled within it." },
             ["Direction"] = { category = "appearance",
                 description = "Initial facing (Tiled default populates it).",
                 required = true },

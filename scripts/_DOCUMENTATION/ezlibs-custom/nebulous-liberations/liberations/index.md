@@ -29,7 +29,10 @@
 | `enemy_selection` | [Open](enemy_selection/index.md) |
 | `enemy_templates` | [Open](enemy_templates/index.md) |
 | `free_camera` | [Open](free_camera/index.md) |
+| `free_camera_hint` | [Open](free_camera_hint/index.md) |
 | `free_camera_overlay` | [Open](free_camera_overlay/index.md) |
+| `free_camera_palette` | [Open](free_camera_palette/index.md) |
+| `free_camera_tracking` | [Open](free_camera_tracking/index.md) |
 | `gate_party` | [Open](gate_party/index.md) |
 | `guard_effect` | [Open](guard_effect/index.md) |
 | `guard_interception` | [Open](guard_interception/index.md) |

@@ -64,7 +64,7 @@ returns an object with `:move_to(x,y,z)`, `:slide_to(x,y,z,duration)`, and
 | Method | Arguments | Behavior |
 |---|---|---|
 | `get_camera_controller` | `player_id` | Registered camera controller; lazily creates it for a connected player when the join handler was loaded late |
-| `activate_free_camera` | `player_id,mode,lock_input,options?` | Uses existing controller; optional `parent` (current PlayerControl session), `start_position={x,y,z}`, `hud="hidden"` and `on_frame(dt,direction)`; true/false. Parent restores its view on child exit. |
+| `activate_free_camera` | `player_id,mode,lock_input,options?` | Uses existing controller; optional `parent` (current PlayerControl session), `start_position={x,y,z}`, `hud="hidden"` `on_frame(dt,direction)`, and optional `on_shoulder_l(camera)`; true/false. Parent restores its view on child exit. |
 | `deactivate_free_camera` | `player_id,keep_camera_position` | Close free camera; true when already inactive |
 | `is_free_camera_active` | `player_id` | Whether free camera is active |
 | `move_free_camera` | `player_id,x,y,z` | Immediate camera movement through camera controller |
@@ -84,7 +84,7 @@ session's native HUD lease. In PlayerControlled mode `on_frame(dt,direction)`
 is a non-yielding presentation hook driven by the camera tick, with nil
 direction when not moving. Attach feature cleanup to the active
 `camera.input_session:on_close(fn)`. Hook errors close the camera.
-Ordinary free camera does not enable either option. See
+Optional `on_shoulder_l(camera)` replaces the L exit; B remains unchanged. It can synchronously open a direct input-only child, retaining the parent camera lease and pausing manual motion. The frame hook may follow a target while that child is current. Closing it re-arms the parent release/settle guard. Ordinary free camera leaves these options unset. See
 [the controller](camera/camera-controller/index.md#optional-survey-presentation).
 
 ## Advanced internals exposed without another require

@@ -189,6 +189,7 @@ Auto-generated from `generate-ezlibs-tiled.lua`. Do not edit by hand.
 
 - `Auto`
 - `Warp`
+- `Smooth`
 
 ### MysteryType
 
@@ -439,8 +440,8 @@ Placed non-player character. Set `Template Only` to use an NPC purely as a refer
 | `Cutscene` | string |  | `""` | gameplay | Optional cutscene name. Plays before First Dialogue on the first interaction; subsequent interactions go straight to dialogue. |
 | `Date` | string |  | `""` | gameplay |  |
 | `Next Waypoint 1` | object |  | `""` | gameplay | First waypoint in the NPC's path. |
-| `Party Area` | bool |  | false | gameplay | Enable whole-map recruitment for this NPC unless a region is linked. |
-| `Party Area Trigger` | object |  | 0 | gameplay | Link a same-layer Party Area Trigger rectangle; standard Liberation Mission Prog region is 3x3 tiles. |
+| `Party Area` | bool |  | false | gameplay | Enable whole-map menu recruitment for this NPC unless a region is linked. Direct player invitations are disabled in that area. |
+| `Party Area Trigger` | object |  | 0 | gameplay | Link a same-layer menu-only Party Area Trigger rectangle; standard Liberation Mission Prog region is 3x3 tiles. Direct actor invitations are disabled within it. |
 | `Wait Time` | number |  | 0 | gameplay |  |
 | `Waypoint Type` | string (WaypointType) |  | `first` | gameplay |  |
 | `Player Exclusive` | bool |  | false | advanced | Only spawned for the owning player. |
@@ -1157,7 +1158,7 @@ Placed Liberation panel. Bot Config defines the overworld enemy, OW Encounter Co
 |---|---|---|---|---|---|
 | `Boss ID 1` | string |  | `""` | gameplay | Optional boss dependency. Add Boss ID 2 through Boss ID 9 manually when needed. |
 | `Bot Config` | object |  | 0 | gameplay | Reference to Bot Config. Required for a spawned enemy unless legacy Spawns is present. |
-| `Direction` | string (Direction) |  | `Down` | gameplay | Preferred adjacent virus spawn direction and initial facing (all eight directions). Defaults Down; if unavailable, another free enemy panel next to the source is selected. |
+| `Direction` | string (Direction) |  | `Down` | gameplay | Initial Direction enum, defaults Down. |
 | `Liberation Encounter Config` | object |  | 0 | gameplay | Optional panel-liberation encounter list (separate from the bot encounter). |
 | `OW Encounter Config` | object |  | 0 | gameplay | Optional battle selector for the spawned bot. |
 
@@ -1169,7 +1170,7 @@ Buffed panel with external Bot Config and Encounter Config references. Only Dire
 |---|---|---|---|---|---|
 | `Boss ID 1` | string |  | `""` | gameplay | Optional boss dependency. Add Boss ID 2 through Boss ID 9 manually. |
 | `Bot Config` | object |  | 0 | gameplay | Reference to Bot Config, including buffs and scaling. |
-| `Direction` | string (Direction) |  | `Down` | gameplay | Preferred adjacent virus spawn direction and initial facing (all eight directions). Defaults Down; if unavailable, another free enemy panel next to the source is selected. |
+| `Direction` | string (Direction) |  | `Down` | gameplay | Initial Direction enum, defaults Down. |
 | `Liberation Encounter Config` | object |  | 0 | gameplay | Optional panel-liberation battle list. |
 | `OW Encounter Config` | object |  | 0 | gameplay | Optional spawned-bot battle selector. |
 
@@ -1195,8 +1196,6 @@ Reusable OW bot template, native/persistent HP and scale, AI, damage and per-tur
 | `AI Type` | string (LiberationAIType) |  | `Auto` | gameplay | Existing LiberationAIType enum. |
 | `Battle Attack Multiplier` | float |  | 0 | gameplay |  |
 | `Battle Defense Multiplier` | float |  | 0 | gameplay |  |
-| `Battle Effects` | string |  | `""` | gameplay | Comma-separated ENEMY_ or ALL_ effect names, applied only to the matching persistent enemy in battle. |
-| `Battle Rank` | int |  | 0 | gameplay | 1-8 selects V1 through Nightmare; zero inherits encounter rank. |
 | `Heal Flat Per Turn` | float |  | -1 | gameplay | Flat HP restored per enemy turn in addition to percentage; -1/unset inherits 0. |
 | `Heal Percent Per Turn` | float |  | -1 | gameplay | Percentage of max HP to heal on each enemy turn; -1/unset inherits Boss=10% or other=0%, and explicit 0 disables. |
 | `Max HP` | int |  | 0 | gameplay | Zero/unset inherits template HP; explicit positive overrides persistent OW maximum and matching battle HP where character supports it. |
@@ -1206,7 +1205,7 @@ Reusable OW bot template, native/persistent HP and scale, AI, damage and per-tur
 | `OW Damage Multiplier` | float |  | 0 | gameplay |  |
 | `OW Defense Multiplier` | float |  | 0 | gameplay |  |
 | `OW Movement Mode` | string (LiberationMovementMode) |  | `Auto` | gameplay |  |
-| `OW Movement Style` | string (LiberationMovementStyle) |  | `Warp` | gameplay |  |
+| `OW Movement Style` | string (LiberationMovementStyle) |  | `Auto` | gameplay |  |
 | `OW Movement Tiles` | int |  | -1 | gameplay |  |
 | `OW Step Seconds` | float |  | 0 | gameplay |  |
 | `OW Telegraph Seconds` | float |  | 0 | gameplay |  |
@@ -1234,8 +1233,6 @@ Reusable battle selection. Fixed name, category, or optional numbered Name 1..9 
 | `AI Type` | string (LiberationAIType) |  | `Auto` |  |  |
 | `Battle Attack Multiplier` | float |  | 0 |  |  |
 | `Battle Defense Multiplier` | float |  | 0 |  |  |
-| `Battle Effects` | string |  | `""` |  |  |
-| `Battle Rank` | int |  | 0 |  |  |
 | `Battle Scale` | float |  | 0 |  |  |
 | `Battle Scale Scope` | string (LiberationBattleScaleScope) |  | `Auto` |  |  |
 | `Heal Flat Per Turn` | float |  | -1 |  |  |
@@ -1247,7 +1244,7 @@ Reusable battle selection. Fixed name, category, or optional numbered Name 1..9 
 | `OW Damage Multiplier` | float |  | 0 |  |  |
 | `OW Defense Multiplier` | float |  | 0 |  |  |
 | `OW Movement Mode` | string (LiberationMovementMode) |  | `Auto` |  |  |
-| `OW Movement Style` | string (LiberationMovementStyle) |  | `Warp` |  |  |
+| `OW Movement Style` | string (LiberationMovementStyle) |  | `Auto` |  |  |
 | `OW Movement Tiles` | int |  | -1 |  |  |
 | `OW Scale` | float |  | 0 |  |  |
 | `OW Step Seconds` | float |  | 0 |  |  |
@@ -1293,9 +1290,9 @@ A-interactable map object for local party recruitment, kept in the map like a To
 
 ### Party Area Trigger
 **Category:** gameplay
-Gate- or NPC-linked rectangle for regional player recruitment (standard Liberation size: 3x3 tiles). Both actors must share a region on its floor. A tile A prompt is optional; register via a Liberation Gate or NPC reference or the shared runtime API.
+Gate- or NPC-linked recruitment rectangle (standard Liberation size: 3x3 tiles). Gate regions allow direct invitations between players on the same floor; NPC regions are menu-only and suppress direct invitations for either player inside them. Tile A prompt is optional.
 
 | Property | Type | Required | Default | Category | Description |
 |---|---|---|---|---|---|
-| `Party Tile Prompt` | bool |  | true | gameplay | Allow A on the ground within the rectangle to join/create/manage a social party. Default true; false permits only player-to-player recruitment. |
+| `Party Tile Prompt` | bool |  | true | gameplay | Allow A on the ground within the rectangle to join/create/manage a party. Default true. False disables only the tile prompt; gate actor recruitment and NPC interaction retain their own policy. |
 

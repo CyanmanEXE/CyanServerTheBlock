@@ -1,4 +1,4 @@
--- Liberation Gate recruitment policy. No private party registry or mission state.
+-- Liberation Gate and NPC recruitment policy. No private party registry or mission state.
 local Recruit = require("scripts/ezlibs-scripts/ezparty-interactions")
 local Cache = require("scripts/ezlibs-scripts/ezcache")
 local G = {}
@@ -12,7 +12,8 @@ end
 -- A nonzero reference takes precedence; invalid references fail closed rather
 -- than accidentally enabling actor recruitment throughout a map.
 function G.configure(area, gate, mission_area_id)
-    local opts={activity="nebulous-liberations",mission_area_id=mission_area_id,selector=mission_area_id==nil,max_members=Limits.Total}
+    local npc = gate.type == "NPC" or gate.class == "NPC"
+    local opts={activity="nebulous-liberations",mission_area_id=mission_area_id,selector=mission_area_id==nil,max_members=Limits.Total,actor=not npc}
     local p = gate.custom_properties or {}
     local ref = p["Party Area Trigger"]
     if ref ~= nil and ref ~= "" and tostring(ref) ~= "0" then
@@ -32,7 +33,7 @@ function G.configure(area, gate, mission_area_id)
         return "region"
     end
     if truthy(p["Party Area"]) then
-        opts.actor=true; opts.tile=true
+        opts.tile=true; opts.block_actor=npc
         Recruit.enable_area(area, opts)
         return "area"
     end

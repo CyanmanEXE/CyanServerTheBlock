@@ -14,4 +14,4 @@ No literal Net event subscriptions detected.
 
 No literal Net API references detected.
 
-> Static source scan: 4000 lines, SHA-256 prefix `c3ef98857f523be6`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 4024 lines, SHA-256 prefix `5e396118298b35f4`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

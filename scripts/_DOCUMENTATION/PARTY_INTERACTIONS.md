@@ -31,6 +31,7 @@ an existing map: adding the boolean property is enough.
   the recruiter's question emote (only they see it); A on the recruiter
   accepts or declines via a prompt. The same invitation can also be accepted
   at a recruitment point. Invites expire through EzParty (30 seconds by default).
+- NPC-linked recruitment regions are menu-only: neither participant may be inside one when using direct player recruitment, even when a gate or map-wide flag also permits invitations. The restriction respects elevation and also applies during pending confirmations.
 - Both players must be in the same area (and share the same region for regional recruitment). Walking around, using another
   button, and interacting with a bot are not direct player recruitment.
 
@@ -50,22 +51,19 @@ A nonzero reference takes precedence over the boolean. Invalid references
 warn and do not broaden recruitment to the whole map. Explicit map-wide
 `Party Area` / `Party Tile Prompt` properties are independent; they
 override runtime whole-map defaults. A valid whole-area gate on the same
-map intentionally enables whole-map actor recruitment.
+map intentionally enables whole-map actor recruitment, except within NPC menu-only regions or when an NPC explicitly blocks actor recruitment for the whole map.
 
 A `Party Area Trigger` is different from the v1.1 `Party Recruitment Trigger`:
-it is a **rectangle covering a party area**, with actor recruitment and
-optional A-button tile prompts. The rectangle's `Party Tile Prompt`
-(boolean, default true) can be disabled for actor-only regions. Unreferenced
+it is a **rectangle covering a party area** with optional A-button tile prompts. Gate-linked regions allow direct player recruitment; NPC-linked regions do not. The rectangle's `Party Tile Prompt` (boolean, default true) controls the tile prompt independently. Unreferenced
 Party Area Triggers are inert metadata until a gate or trusted script
 registers them. No separate Event Name is needed. Select the rectangle
 using the gate's Tiled object-reference picker, rather than a text ID.
 
-The migration links every Liberation Gate and Mission Selector NPC to a 3x3-tile region on its own layer. On 64x32 isometric maps this is **96 x 96 object-coordinate units**. The origin is aligned one tile around the anchor, clamped inward at map boundaries. The NPC retains its original First Dialogue and mission event. Both NPC and gate support Party Area and Party Area Trigger; a valid reference takes priority.
+The migration links every Liberation Gate and Mission Selector NPC to a 3x3-tile region on its own layer. On 64x32 isometric maps this is **96 x 96 object-coordinate units**. The origin is aligned one tile around the anchor, clamped inward at map boundaries. The NPC retains its original First Dialogue and mission event. Both NPC and gate support Party Area and Party Area Trigger; a valid reference takes priority. NPC-linked regions preserve NPC and tile-menu recruitment while preventing player-to-player invitations. No object or map migration is required to apply this policy.
 
 Run the generator from the server root with `lua scripts/ezlibs-scripts/generate-ezlibs-tiled.lua --update-party-regions scripts/ezlibs-scripts/ezlibs-types.json` to regenerate schema and explicitly migrate maps (Python 3 required). To preview only, run `python3 scripts/ezlibs-scripts/update-liberation-party-regions.py`. The map migration backs up changed maps and preserves existing region IDs.
 
-For direct regional recruitment, both players must share at least one
-region at the same elevation. For A within a region, the list contains
+For direct regional recruitment, both players must share at least one actor-enabled region at the same elevation, and neither can occupy a menu-only region. For A within a region, the list contains
 eligible public party leaders inside that region and valid invitations.
 Overlapping rectangles resolve to one prompt, with the lowest
 lexicographic matching object ID taking priority; nearby actors may
@@ -142,13 +140,13 @@ local Lobby = require("scripts/activityAPI/lobby")
 |---|---|
 | `Recruit.prompt(player_id[, opts])` | Returns native async promise; nil if offline, busy, or already prompting. Opens live join/create/manage browser; resolves when closed. |
 | `Recruit.list_joinable(player_id[, region_id])` | Detached EzParty snapshots, area- or region-filtered, public and available; excludes full parties and players already in a party. |
-| `Recruit.enable_area(area_id[, {actor=true, tile=false}])` | Set runtime fallback flags; explicit map properties override each flag. |
+| `Recruit.enable_area(area_id[, {actor=true, tile=false}])` | Set runtime fallback flags; explicit map properties override the defaults except that `block_actor=true` explicitly disables direct invitations for the whole map, until `disable_area`. |
 | `Recruit.disable_area(area_id)` | Remove runtime flags (does not override an authored true map property). |
 | `Recruit.is_party_area(area_id)` | Effective whole-map actor-recruitment flag. Does not imply every player is in a gate region. |
-| `Recruit.is_player_in_party_area(pid)` | Check whole-map actor flag or membership of any registered regional rectangle. |
+| `Recruit.is_player_in_party_area(pid)` | Check whole-map recruitment (including menu-only NPC areas) or membership of any registered regional rectangle. |
 | `Recruit.get_player_party_regions(pid)` | Sorted region ID strings currently containing player on their floor. |
 | `Recruit.is_player_in_party_region(pid, region_id)` | Check one registered region in player's current area. |
-| `Recruit.register_party_area(area_id, object)` | Register gate-style rect, idempotent for identical geometry; true or false/error. |
+| `Recruit.register_party_area(area_id, object[, opts])` | Register a rectangle. `opts.actor` defaults to true; false makes it menu-only and vetoes direct invitations for either actor inside it. Shared identical rectangles retain the opt-out regardless of registration order. Activity/mission scope must still agree. Returns true or false/error. |
 | `Recruit.unregister_party_area(area_id, region_id)` | Remove runtime rect and its optional A trigger. |
 | `Recruit.register_trigger(area_id, object)` | Register runtime A trigger; returns boolean and optional error. |
 | `Recruit.register_board(area_id, object)` | Register runtime board, which must still exist with the canonical type/class. |
@@ -223,7 +221,7 @@ unused flat eztriggers module.
 4. At the point create a public party or publish your private party. Have a
    third client browse it from the same map and join; try another map.
 5. Repeat via the NPC and board; check normal NPC/board/mission interactions
-   still work. Try a full party, transfer, disconnect, and invite expiry.
+   still work. Inside an NPC-linked party area, A on another player must not open an invitation; the NPC and its enabled tile menu must still work. Try a full party, transfer, disconnect, and invite expiry.
 6. Start Liberation/FootBomb/Runner/Tournament with the same party, verify
    readiness flows; ensure a busy party is not discoverable and game
    completion does not clear social membership.

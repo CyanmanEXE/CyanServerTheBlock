@@ -43,6 +43,19 @@ function Net.player_dealloc_sprite(pid,id) sprite_assets[id]=nil end
 function Net.get_player_position(pid) return {x=1,y=2,z=0} end
 function Net.get_player_area(pid) return areas[pid] end
 function Net.is_player(pid) return areas[pid]~=nil end
+local hint_glyphs={}
+package.loaded["scripts/displayer/font-system"]={
+    getGlyphState=function(_,_,char) return char~=" " and char or nil end,
+    getVirtualAdvance=function(_,_,char,scale) return (char==" " and 3 or 5)*(scale or 2)/2 end,
+    drawGlyph=function(_,pid,_,char,x,y,opt)
+        hint_glyphs[opt.instance_id]={pid=pid,char=char,x=x,y=y,r=opt.r,g=opt.g,b=opt.b}
+        return opt.instance_id
+    end,
+    updateGlyph=function(_,pid,id,opt)
+        local g=assert(hint_glyphs[id]);for k,v in pairs(opt) do g[k]=v end
+    end,
+    eraseGlyph=function(_,pid,id) hint_glyphs[id]=nil end,
+}
 local Players = require('scripts/player-interface/main')
 assert(Players == require('scripts/player-interface/main'), 'single cached public module')
 assert(Players.Input == require('scripts/player-interface/input/api'), 'one input registry')
@@ -83,6 +96,39 @@ local function arrow(direction,pid)
         if props.anim_state=="CURSOR_"..string.upper(direction) then return props end
     end
 end
+local function check_gold(direction,a,r,g,b)
+    local props=assert(arrow(direction))
+    assert(props.color_mode==0 and props.opacity==255 and props.a==a and props.r==r and props.g==g and props.b==b,
+        direction.." cursor palette mismatch")
+end
+local function idle_gold(direction)
+    check_gold(direction,255,235,185,35)
+end
+local function active_gold(direction)
+    local props=assert(arrow(direction))
+    assert(props.color_mode==0 and props.a==255 and props.opacity==255
+        and props.r>=250 and props.r<=255 and props.g>=210 and props.g<=245
+        and props.b>=45 and props.b<=140 and props.r>props.g and props.g>props.b,
+        direction.." cursor must remain brighter gold throughout its pulse")
+end
+-- Physical (480x320) coordinates of the outer tip edge, including
+-- the black outline, derived from the original animation origins at 2x.
+-- Odd sprite anchors intentionally center the even-width tip on the axis.
+local function tip_position(direction)
+    local props=assert(arrow(direction))
+    assert(props.sx==2 and props.sy==2)
+    if direction=="Up" then return props.x+1,props.y-14 end
+    if direction=="Right" then return props.x,props.y+1 end
+    if direction=="Down" then return props.x+1,props.y+16 end
+    return props.x-18,props.y+1
+end
+local function check_tip(direction,inset)
+    local x,y=tip_position(direction)
+    if direction=="Up" then assert(x==240 and y==inset,"Up tip alignment: "..x..","..y.." expected inset "..inset)
+    elseif direction=="Right" then assert(x==480-inset and y==160,"Right tip alignment: "..x..","..y.." expected inset "..inset)
+    elseif direction=="Down" then assert(x==240 and y==320-inset,"Down tip alignment: "..x..","..y.." expected inset "..inset)
+    else assert(x==inset and y==160,"Left tip alignment: "..x..","..y.." expected inset "..inset) end
+end
 local function cursor_count(pid)
     local n=0
     for _ in pairs(sprite_draws[pid or "p1"] or {}) do n=n+1 end
@@ -100,12 +146,15 @@ assert(FreeCamera.handle(mission,session,'p1',1) and not camera.is_active)
 session.completed_turn=false
 assert(FreeCamera.handle(mission,session,'p1',1) and camera.is_active)
 assert(hud_hidden.p1 and not gauge.visible and cursor_count()==4)
+local allocated=0
+for _,props in pairs(sprite_assets) do
+    assert(props.texture_path=="/server/assets/net-games/cursors/bright_grayscale_text_cursor.png")
+    assert(props.anim_path=="/server/assets/net-games/cursors/bright_grayscale_text_cursor.animation")
+    allocated=allocated+1
+end
+assert(allocated==4,"four independent bright-atlas sprite allocations")
 assert(not hud_hidden.p2 and cursor_count("p2")==0)
-assert(arrow("Up").x==240 and arrow("Down").x==240)
-assert(arrow("Right").y==160 and arrow("Left").y==160)
-assert(arrow("Left").x==22 and arrow("Right").x==472)
-assert(arrow("Up").y==22 and arrow("Down").y==298)
-for _,name in ipairs({"Up","Right","Down","Left"}) do assert(arrow(name).r==144) end
+for _,name in ipairs({"Up","Right","Down","Left"}) do idle_gold(name);check_tip(name,6) end
 assert(FreeCamera.handle(mission,session,'p1',1) and camera.is_active)
 camera:_on_input_event('pressed',{action='ShoulderL'})
 assert(camera.is_active,'activation guard')
@@ -114,27 +163,34 @@ emit('tick',{delta_time=0.03})
 local input=Players.get_input_controller("p1")
 input:handle_raw_input({["Move Up"]=1,["Move Right"]=1})
 emit('tick',{delta_time=.03})
-assert(arrow("Up").r>144 and arrow("Right").r>144)
-assert(arrow("Left").r==144 and arrow("Down").r==144)
-assert(arrow("Up").y<22 and arrow("Right").x>472 and arrow("Right").x<=478)
+check_gold("Up",255,255,245,140);check_gold("Right",255,255,245,140)
+idle_gold("Left");idle_gold("Down")
+check_tip("Up",0);check_tip("Right",0)
+check_tip("Left",6);check_tip("Down",6)
 local first_y=arrow("Up").y
-local first_r=arrow("Up").r
-for _=1,6 do emit('tick',{delta_time=.05}) end
-assert(arrow("Up").y~=first_y and arrow("Up").r~=first_r,"slow bob and tint pulse")
+local first_g=arrow("Up").g
+local first_b=arrow("Up").b
+for _=1,6 do
+    emit('tick',{delta_time=.05})
+    active_gold("Up");active_gold("Right")
+end
+assert(arrow("Up").y~=first_y and arrow("Up").g~=first_g and arrow("Up").b~=first_b,
+    "slow bob and gold pulse with full alpha")
 -- Opposite horizontal press before old Right release. Up continues,
 -- old Right returns immediately to idle, Left brightens on the same tick.
 input:handle_raw_input({["Move Left"]=1})
 emit('tick',{delta_time=.01})
-assert(arrow("Up").r>144 and arrow("Left").r>144 and arrow("Right").r==144)
-assert(arrow("Right").x==472)
+active_gold("Up");check_gold("Left",255,255,245,140);idle_gold("Right")
+check_tip("Right",6);check_tip("Left",0)
 input:handle_raw_input({["Move Up"]=3,["Move Right"]=3,["Move Left"]=3})
 emit('tick',{delta_time=.01})
-assert(arrow("Up").r==144 and arrow("Left").r==144)
+idle_gold("Up");idle_gold("Left")
+for _,name in ipairs({"Up","Right","Down","Left"}) do check_tip(name,6) end
 local draws=sprite_draw_count
 for _=1,6 do emit('tick',{delta_time=.03}) end
 assert(sprite_draw_count==draws,"idle arrows must not retransmit")
 gauge.value=7
-camera:_on_input_event('pressed',{action='ShoulderL'})
+camera:_on_input_event('pressed',{action='Cancel'})
 assert(not camera.is_active and not hud_hidden.p1 and gauge.visible and gauge.value==7)
 assert(cursor_count()==0 and not next(sprite_assets))
 assert(FreeCamera.handle(mission,session,'p1',1) and not camera.is_active)
@@ -155,7 +211,47 @@ assert(FreeCamera.handle(mission,session,'p1',1) and camera.is_active)
 FreeCamera.close_all(mission)
 assert(not camera.is_active)
 assert(Players.get_debug_state('p1').capture.input_lock.count==0)
-print('Liberation free camera policy tests passed')
+-- Exercise every direction through the real overlay and UISafe. Test
+-- exact peak/trough/rest positions and all intermediate quantized bobs,
+-- proving that all four tips follow the same distance and never clip.
+local Overlay=require("scripts/ezlibs-custom/nebulous-liberations/liberations/free_camera_overlay")
+local palette_overlay=Overlay.new(mission,"p1")
+assert(palette_overlay:open())
+local names={"Up","Right","Down","Left"}
+for _,name in ipairs(names) do
+    palette_overlay:update(0,name)
+    check_gold(name,255,255,245,140)
+    check_tip(name,0)
+    for _,other in ipairs(names) do
+        if name~=other then idle_gold(other);check_tip(other,6) end
+    end
+    for step=1,16 do
+        palette_overlay:update(.075,name)
+        local pulse=.5+.5*math.cos(step*.075*2*math.pi/1.2)
+        local x,y=tip_position(name)
+        local inset=({Up=y,Right=480-x,Down=320-y,Left=x})[name]
+        -- A floating-point tie may snap either way; allow either nearest pixel.
+        assert(inset>=0 and inset<=6 and math.abs(inset-6*(1-pulse))<=.500001,
+            name.." bob must remain on the same 6-pixel curve")
+        check_tip(name,inset)
+        active_gold(name)
+        if step==8 then check_gold(name,255,250,210,45);check_tip(name,6) end
+    end
+    check_gold(name,255,255,245,140)
+    check_tip(name,0)
+    palette_overlay:update(0,nil)
+    for _,other in ipairs(names) do idle_gold(other);check_tip(other,6) end
+end
+palette_overlay:update(0,"Down Right")
+check_tip("Down",0);check_tip("Right",0)
+check_tip("Up",6);check_tip("Left",6)
+palette_overlay:update(.6,"Down Right")
+check_tip("Down",6);check_tip("Right",6)
+palette_overlay:update(.6,"Down Right")
+check_tip("Down",0);check_tip("Right",0)
+palette_overlay:close()
+assert(cursor_count()==0 and gauge.visible)
+print('Liberation free camera policy, gold palette and tip alignment tests passed')
 
 -- A minigame may borrow the same camera from a live root and start at a
 -- controlled piece instead of the player's physical position.
@@ -177,7 +273,7 @@ emit("tick",{delta_time=.3})
 camera:_on_input_event("pressed",{action="Cancel"})
 assert(root:is_current() and not camera.is_active)
 assert(hud_hidden.p1 and cursor_count()==0 and gauge.visible,"parent HUD lease must survive")
-assert(calls.follow==before_follow and calls.unlock==before_unlock)
+assert(calls.follow==before_follow+1 and calls.unlock==before_unlock,"full survey exit must track viewer and retain parent capture")
 emit("tick",{delta_time=.3})
 assert(Players.get_debug_state("p1").capture.input_lock.count==1)
 assert(Players.activate_free_camera("p1",Players.CameraMode.PlayerControlled,true,{
@@ -276,7 +372,7 @@ assert(count()==1 and m.ready_count==1)
 q.player.battling=false;battles.p2=false
 press("Shoulder L");arm()
 assert(camera.is_active)
-press("Shoulder L");arm()
+press("Cancel");arm()
 assert(not camera.is_active and count()==1 and locked.p1)
 -- Enemy death and panel-unlock cinematics borrow the whole team's view;
 -- overlapping suspensions must not let a camera reopen too soon.

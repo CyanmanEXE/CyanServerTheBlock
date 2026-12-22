@@ -86,11 +86,11 @@ for a complete mission integration.
 `hud="hidden"` and `on_frame(dt,direction)` in its options. The first uses the
 camera session's native HUD lease; the second receives the movement
 direction (nil when idle/guarded) after the existing camera tick.
-The callback must not drive camera movement, consume input, or yield;
+The callback must not consume input or yield. Use it for presentation in manual mode; an explicitly delegated tracking child may drive the still-current camera lease while manual movement is paused;
 register any associated display cleanup on the camera session's
 `on_close`. Nebulous Liberations uses these options for its
 [directional survey overlay](../ezlibs-custom/nebulous-liberations/liberations/free_camera_overlay/index.md).
-The normal overworld path leaves them unset.
+The normal overworld path leaves them unset. Optional `on_shoulder_l(camera)` replaces the PlayerControlled L exit behavior, while B remains the exit. The callback may synchronously open one direct input-only child of the camera scope. It receives guarded menu input while the camera frame hook continues with nil manual direction. Closure re-arms the parent camera’s input guard. Loss of child focus or camera lease closes the survey.
 
 **Server-directed camera** uses an exclusive lease; do not call raw `Net`
 camera restore methods from a different owner during a lease:

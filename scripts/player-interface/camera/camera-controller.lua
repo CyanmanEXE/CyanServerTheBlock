@@ -361,6 +361,19 @@ function CameraController:_on_input_event(kind, ev)
         "pending=", tostring(self:hasPendingMove()))
 
     if self.settle_remaining > 0 then return end
+    -- Opt-in shoulder action. Only the direct child opened synchronously
+    -- by this callback may borrow input while the camera retains its lease.
+    if kind=="pressed" and ev.action=="ShoulderL" and self.mode==CameraMode.PlayerControlled
+        and self._shoulder_action then
+        self._opening_focus_child=true
+        local ok,err=pcall(self._shoulder_action,self)
+        self._opening_focus_child=nil
+        if not ok then
+            log("free camera shoulder action failed",{player_id=self.player_id,error=tostring(err)})
+            self:deactivate(false)
+        end
+        return
+    end
     if kind == "pressed" and (ev.action == "Cancel"
         or (ev.action == "ShoulderL" and self.mode == CameraMode.PlayerControlled)) then
         dbg("_on_input_event: Exit button pressed -> deactivate")
@@ -430,11 +443,16 @@ function CameraController:activate(mode, lock_player_input, options)
         return false,err
     end
     self.input_session=session
+    self._shoulder_action=new_mode==CameraMode.PlayerControlled and type(options.on_shoulder_l)=="function"
+        and options.on_shoulder_l or nil
     if type(options.on_frame)=="function" and new_mode==CameraMode.PlayerControlled then
         self._view_update={session=session,callback=options.on_frame}
     end
     session:on_close(function()
         if self._view_update and self._view_update.session==session then self._view_update=nil end
+        self._shoulder_action=nil
+        self._focus_child=nil
+        self._opening_focus_child=nil
         if self.input_session==session then
             local was_active=self.is_active
             self.input_session=nil
@@ -461,21 +479,40 @@ function CameraController:activate(mode, lock_player_input, options)
             session:on_repeat(action,function(ev) self:_on_input_event("repeat",ev) end)
         end
         session:on_suspend(function()
+            local child=PlayerControl.get_active(self.player_id)
+            if self._opening_focus_child and child and child.parent==session
+                and not child.camera_handle then
+                self._focus_child=child
+                self._last_manual_direction=nil
+                return
+            end
             -- Forced ownership changes are abnormal but must never restore
             -- camera position or repeat policy over the new owner.
             if self.is_active then self:deactivate(true) end
         end)
+        session:on_resume(function()
+            if not self._focus_child then return end
+            self._focus_child=nil
+            if not self.is_active or session.closing then return end
+            self._last_manual_direction=nil
+            self.settle_remaining=self.activation_settle_seconds
+            session:guard_input(self.settle_remaining)
+            self.input:begin_camera_guard(self.settle_remaining,session.state.owner)
+        end)
         local pos=options.start_position or Net.get_player_position(self.player_id)
         assert(pos and type(pos.x)=="number" and type(pos.y)=="number" and type(pos.z)=="number",
             "camera start position unavailable")
+        if not options.start_position or new_mode==CameraMode.PlayerControlled then
+            -- Native actor tracking survives position-only camera commands.
+            -- Release it before entering manual control, including borrowed
+            -- surveys that start at a piece rather than the player.
+            assert(type(Net.unlock_player_camera)=="function","camera API unavailable")
+            local unlocked=Net.unlock_player_camera(self.player_id)
+            assert(unlocked~=false,"camera unlock failed")
+        end
         if options.start_position then
-            -- A child camera borrows its parent's view. Start from the
-            -- supplied world location without briefly following the actor.
             local moved=Net.move_player_camera(self.player_id,pos.x,pos.y,pos.z,0)
             assert(moved~=false,"camera start failed")
-        else
-            assert(type(Net.unlock_player_camera)=="function","camera API unavailable")
-            Net.unlock_player_camera(self.player_id)
         end
         self.current_position={x=pos.x,y=pos.y,z=pos.z}
         self.pending_position=nil
@@ -509,11 +546,41 @@ end
 function CameraController:deactivate(keep_camera_position, user_exit)
     if not self.is_active and not self.input_session then return false end
     report(self,true)
+    local session=self.input_session
+    -- A user leaving a nested liberation survey must return to native
+    -- self tracking even though the commander still owns the parent lease.
+    -- The ordinary root CameraFocus release already performs this reset.
+    if user_exit and not keep_camera_position and self._shoulder_action and session
+        and session:is_current() and CameraFocus.is_current(session.camera_handle)
+        and session.camera_handle.parent then
+        local unlocked,result=pcall(Net.unlock_player_camera,self.player_id)
+        local reset,followed=false,false
+        if unlocked and result~=false then
+            reset,followed=pcall(Net.track_with_player_camera,self.player_id)
+        end
+        if reset and followed~=false then
+            session.survey_user_exit=true
+            self._tracked_actor=nil
+            self._tracking_area=nil
+        else
+            log("survey self-tracking restore failed",{player_id=self.player_id,error=tostring(followed or result)})
+        end
+    end
+    -- Freeze a native actor-follow before returning a borrowed view or
+    -- handing off an owned one. Never issue commands from a stale lease,
+    -- or after the viewer has transferred/disconnected.
+    if self._tracked_actor and self.input_session
+        and CameraFocus.is_current(self.input_session.camera_handle)
+        and self._tracking_area==camera_area(self) and self._tracking_area~="unknown"
+        and (keep_camera_position==true or self.input_session.camera_handle.parent) then
+        self:stopTracking()
+    end
+    self._tracked_actor=nil
+    self._tracking_area=nil
     self.is_active=false
     self._last_manual_direction=nil
     self.pending_position=nil
     self.pending_seconds=0
-    local session=self.input_session
     self.input_session=nil
     self.settle_remaining=0
     if self.input then self.input:end_camera_guard() end
@@ -600,6 +667,15 @@ end
 -- --------------------------------------------------------------------------
 -- Camera movement API (unchanged)
 -- --------------------------------------------------------------------------
+-- The native tracking lock is independent of queued camera coordinates.
+local function unlock_tracking(self)
+    local ok,result=pcall(Net.unlock_player_camera,self.player_id)
+    if not ok or result==false then return false,result end
+    self._tracked_actor=nil
+    self._tracking_area=nil
+    return true
+end
+
 function CameraController:moveTo(x, y, z, duration)
     self._last_manual_direction = nil
     local current=CameraFocus.get_current(self.player_id)
@@ -608,16 +684,101 @@ function CameraController:moveTo(x, y, z, duration)
         (self.is_active and not self.input_session) then
         return false, "camera focus lost"
     end
+    if self._tracked_actor then
+        local unlocked,err=unlock_tracking(self)
+        if not unlocked then return false,err end
+    end
     self.pending_position = {
         x = x,
         y = y,
         z = z or self.current_position.z or 100
     }
     local ok,err=pcall(Net.move_player_camera,self.player_id,x,y,z or self.current_position.z or 100,duration or 0)
-    if not ok then self.pending_position=nil; return false,err end
+    if not ok or err==false then self.pending_position=nil; return false,err end
     self.current_position = self.pending_position
     self.pending_position = nil
     self.pending_seconds = 0
+    self._tracked_actor=nil
+    self._tracking_area=nil
+    return true
+end
+
+-- Native actor tracking uses the existing exclusive camera scope. The
+-- client follows the rendered actor with no per-tick packets. Liberation
+-- surveys deliberately do not use this API: some client builds retain
+-- the external actor after unlock. Use coordinate following when a
+-- reliably detachable manual view is required.
+function CameraController:trackActor(actor_id)
+    local session=self.input_session
+    if not self.is_active or not session or not CameraFocus.is_current(session.camera_handle) then
+        return false, "camera focus lost"
+    end
+    if type(Net.track_with_player_camera)~="function" or actor_id==nil then
+        return false, "native actor tracking unavailable"
+    end
+    local ok,result
+    if actor_id==self.player_id then
+        -- The default native tracking call selects the viewer. Unlike a
+        -- coordinate move, this replaces a previously tracked remote actor.
+        local unlocked,err=unlock_tracking(self)
+        if not unlocked then return false,err end
+        ok,result=pcall(Net.track_with_player_camera,self.player_id)
+    else
+        ok,result=pcall(Net.track_with_player_camera,self.player_id,actor_id)
+    end
+    if not ok or result==false then return false,result end
+    self._tracked_actor=actor_id
+    self._tracking_area=camera_area(self)
+    self.pending_position=nil
+    self.pending_seconds=0
+    self._last_manual_direction=nil
+    return true
+end
+
+-- Release native tracking explicitly before pinning a manual view.
+-- A position-only command can update the camera briefly while the
+-- native actor-follow lock remains active and overrides manual panning.
+function CameraController:stopTracking(p)
+    if not self._tracked_actor and not p then return true end
+    local session=self.input_session
+    if not self.is_active or not session or not CameraFocus.is_current(session.camera_handle) then
+        return false,"camera focus lost"
+    end
+    p=p or self:getPosition()
+    if type(p)~="table" or type(p.x)~="number"
+        or type(p.y)~="number" or type(p.z)~="number" then
+        return false,"tracking return position unavailable"
+    end
+    local unlocked,err=unlock_tracking(self)
+    if not unlocked then return false,err end
+    return self:moveTo(p.x,p.y,p.z,0)
+end
+
+-- Return from a delegated tracking menu without releasing the survey lease.
+-- The normal survey follows coordinates only. Pin its final selected
+-- position directly; do not unlock or reenable native tracking on this
+-- handoff. Legacy native-tracking callers still get a best-effort unlock.
+function CameraController:resumeManualAt(p)
+    local session=self.input_session
+    if not self.is_active or self.mode~=CameraMode.PlayerControlled
+        or not session or not session:is_current()
+        or not CameraFocus.is_current(session.camera_handle) then
+        return false,"manual camera focus lost"
+    end
+    if type(p)~="table" or type(p.x)~="number"
+        or type(p.y)~="number" or type(p.z)~="number" then
+        return false,"tracking return position unavailable"
+    end
+    local moved,err
+    if self._tracked_actor then
+        moved,err=self:stopTracking(p)
+    else
+        moved,err=self:moveTo(p.x,p.y,p.z,0)
+    end
+    if not moved then return false,err end
+    self.settle_remaining=self.activation_settle_seconds
+    session:guard_input(self.settle_remaining)
+    self.input:begin_camera_guard(self.settle_remaining,session.state.owner)
     return true
 end
 
@@ -662,22 +823,32 @@ function CameraController:slideTo(x, y, z, duration)
         not CameraFocus.is_current(self.input_session.camera_handle)) then
         return false, "camera focus lost"
     end
+    if self._tracked_actor then
+        local unlocked,err=unlock_tracking(self)
+        if not unlocked then return false,err end
+    end
     local target={x=x,y=y,z=z or self.current_position.z or 100}
     local seconds=math.max(0,tonumber(duration) or 0)
     local ok,err=pcall(Net.slide_player_camera,self.player_id,target.x,target.y,target.z,seconds)
     if not ok then return false,err end
+    self._tracked_actor=nil
+    self._tracking_area=nil
     self.pending_position=seconds>0 and target or nil
     self.pending_seconds=seconds
     if seconds==0 then self.current_position=target end
     return true
 end
 
--- Optional presentation-only hook. The same tick/direction that drove the
--- camera drives the overlay. It neither consumes input nor schedules movement.
+-- Optional non-yielding frame hook. In manual view it drives presentation;
+-- the explicitly delegated menu may use the still-current camera lease to
+-- follow a target without enabling manual movement or additional listeners.
 local function update_view(self, dt, direction)
     local view=self._view_update
     if not view or self.mode~=CameraMode.PlayerControlled or not self.is_active
-        or self.input_session~=view.session or not view.session:is_current() then return end
+        or self.input_session~=view.session
+        or not CameraFocus.is_current(view.session.camera_handle) then return end
+    local child=self._focus_child
+    if not view.session:is_current() and not (child and child.parent==view.session and child:is_current()) then return end
     local ok,err=pcall(view.callback,dt,direction)
     if not ok then
         log("free camera presentation failed",{player_id=self.player_id,error=tostring(err)})
@@ -696,6 +867,16 @@ function CameraController:tick(delta_time, event_token)
     if self.exit_remaining>0 then
         self.exit_remaining=math.max(0,self.exit_remaining-dt)
         if self.exit_remaining==0 then self:clear_exit_guard() end
+    end
+    -- If a delegated menu loses focus to anything except its returning
+    -- parent, abandon the survey without restoring over the new owner.
+    local child=self._focus_child
+    if self.is_active and self._shoulder_action and self.input_session and
+        ((child and child:is_alive() and not child:is_current())
+        or not CameraFocus.is_current(self.input_session.camera_handle)) then
+        self.input_session.survey_preempted=true
+        self:deactivate(true)
+        return
     end
     if self.settle_remaining>0 then
         self._last_manual_direction=nil

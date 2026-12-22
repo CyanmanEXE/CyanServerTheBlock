@@ -2669,6 +2669,7 @@ function Mission:on_tick(elapsed)
     self.emote_timer = self.emote_timer - elapsed
     for id, player_session in pairs(self.player_sessions) do
         FreeCamera.poll_waiting(self, player_session, id)
+        FreeCamera.update_hint(self,id,FreeCamera.can_activate(self,player_session,id),elapsed)
         if self.emote_timer <= 0 then
             player_session:emote_state()
             self.emote_timer = 1
@@ -2911,6 +2912,8 @@ function Mission:handle_player_transfer(player_id)
 end
 
 function Mission:handle_player_disconnect(player_id)
+    FreeCamera.remove_hint(self,player_id)
+    FreeCamera.close(player_id,self,true)
     if self.commander_id and not self.versus_result then self:set_versus_result("aborted") end
     if self.commander_id then versus_api().restore(self,player_id,true) end
     if player_id==self.commander_id then

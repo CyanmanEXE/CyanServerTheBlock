@@ -20,7 +20,7 @@ DEBUGLIB TEST markers use the same candidate rules when they wake.
 
 ## Waiting-player camera
 
-`on_tick(elapsed)` checks phase readiness before polling completed liberators for a fresh L input. The [free-camera policy](../free_camera/index.md) keeps completed-turn movement captures intact. Shared panel-unlock cinematics suspend surveys, the enemy phase closes every survey before taking control, and terminal outcomes prevent new surveys.
+`on_tick(elapsed)` checks phase readiness before polling completed liberators for a fresh L input and updating each liberator’s eligibility hint. Detachment removes its owned hint and survey. The [free-camera policy](../free_camera/index.md) keeps completed-turn movement captures intact. Shared panel-unlock cinematics suspend surveys, the enemy phase closes every survey before taking control, and terminal outcomes prevent new surveys.
 
 ## Source-declared functions
 
@@ -68,20 +68,20 @@ DEBUGLIB TEST markers use the same candidate rules when they wake.
 | 2510 | `defer_start(id)` |
 | 2581 | `finish_intro()` |
 | 2628 | `Mission:on_tick(elapsed)` |
-| 2701 | `Mission:handle_tile_interaction(player_id, x, y, z, button)` |
-| 2734 | `Mission:handle_object_interaction(player_id, object_id, button)` |
-| 2854 | `Mission:handle_actor_interaction(player_id,actor_id,button)` |
-| 2862 | `Mission:handle_player_avatar_change(player_id)` |
-| 2875 | `Mission:handle_player_transfer(player_id)` |
-| 2913 | `Mission:handle_player_disconnect(player_id)` |
-| 2968 | `Mission:get_players()` |
-| 2976 | `Mission:set_versus_result(result)` |
-| 2985 | `Mission:prepare_versus_cleanup()` |
-| 3002 | `Mission:get_spawn_position()` |
-| 3006 | `Mission:get_next_spawn_from_object(object_id)` |
-| 3018 | `Mission:get_panel_at(x, y, z)` |
-| 3033 | `Mission:remove_panel(panel)` |
-| 3062 | `Mission:get_enemy_at(x, y, z)` |
+| 2702 | `Mission:handle_tile_interaction(player_id, x, y, z, button)` |
+| 2735 | `Mission:handle_object_interaction(player_id, object_id, button)` |
+| 2855 | `Mission:handle_actor_interaction(player_id,actor_id,button)` |
+| 2863 | `Mission:handle_player_avatar_change(player_id)` |
+| 2876 | `Mission:handle_player_transfer(player_id)` |
+| 2914 | `Mission:handle_player_disconnect(player_id)` |
+| 2971 | `Mission:get_players()` |
+| 2979 | `Mission:set_versus_result(result)` |
+| 2988 | `Mission:prepare_versus_cleanup()` |
+| 3005 | `Mission:get_spawn_position()` |
+| 3009 | `Mission:get_next_spawn_from_object(object_id)` |
+| 3021 | `Mission:get_panel_at(x, y, z)` |
+| 3036 | `Mission:remove_panel(panel)` |
+| 3065 | `Mission:get_enemy_at(x, y, z)` |
 
 ## 🔗 Dependencies and runtime integration
 
@@ -91,4 +91,4 @@ No literal Net event subscriptions detected.
 
 Net API references: `clone_area`, `create_bot`, `create_object`, `exclude_object_for_player`, `get_area_custom_properties`, `get_area_custom_property`, `get_area_name`, `get_height`, `get_layer_count`, `get_object_by_id`, `get_object_by_name`, `get_player_area`, `get_player_name`, `get_player_position`, `get_tileset`, `include_object_for_player`, `is_player`, `is_player_in_widget`, `list_bots`, `list_objects`, `move_player_camera`, `remove_area`, `remove_bot`, `remove_object`, `set_background`, `set_bot_name`, `set_object_data`, `set_player_emote`, `set_song`, `slide_player_camera`, `unlock_player_camera`
 
-> Static source scan: 3073 lines, SHA-256 prefix `ef1bcc6caf3cf05c`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 3076 lines, SHA-256 prefix `ca3118f63ffedabd`. Named declarations include internal helpers; they are not necessarily public exports.
