@@ -4,6 +4,8 @@
 
 Menu titles are caller-authored by default. Set `counter=true` in the menu spec, layout or slice configuration to explicitly append the scroll position. The liberation theme does not implicitly enable this counter.
 
+Vertical lists may opt into `spec.selection_memory` with a caller-owned table. See [remember selection](../README.md#remember-selection-across-closed-menus).
+
 ## Source-declared functions
 
 | Line | Signature |
@@ -29,24 +31,24 @@ Menu titles are caller-authored by default. Set `counter=true` in the menu spec,
 | 223 | `navigate_vertical(st,direction)` |
 | 234 | `confirm(st)` |
 | 271 | `MenuAPI.open(player_id, spec)` |
-| 476 | `MenuAPI.close(player_id,opts)` |
-| 495 | `MenuAPI.close_all(player_id,opts)` |
-| 516 | `MenuAPI.is_open(player_id)` |
-| 517 | `MenuAPI.get_state(player_id)` |
-| 518 | `MenuAPI.get_stack(player_id)` |
-| 522 | `MenuAPI.guard_inputs(player_id,expected)` |
-| 528 | `MenuAPI.refresh(player_id)` |
-| 535 | `MenuAPI.set_rows(player_id, rows, preserve_selection)` |
-| 565 | `MenuAPI.scroll_rows(player_id,delta)` |
-| 573 | `MenuAPI.set_profile(player_id, profile)` |
-| 583 | `MenuAPI.scroll_profile(player_id, delta)` |
-| 594 | `MenuAPI.set_title(player_id, title)` |
-| 601 | `MenuAPI.handle_cancel(player_id)` |
-| 694 | `MenuAPI.select(player_id, spec)` |
-| 705 | `finish(value)` |
-| 732 | `MenuAPI.open_number(player_id,spec,on_done)` |
-| 736 | `MenuAPI.select_number(player_id,spec)` |
-| 739 | `done(value)` |
+| 493 | `MenuAPI.close(player_id,opts)` |
+| 512 | `MenuAPI.close_all(player_id,opts)` |
+| 533 | `MenuAPI.is_open(player_id)` |
+| 534 | `MenuAPI.get_state(player_id)` |
+| 535 | `MenuAPI.get_stack(player_id)` |
+| 539 | `MenuAPI.guard_inputs(player_id,expected)` |
+| 545 | `MenuAPI.refresh(player_id)` |
+| 552 | `MenuAPI.set_rows(player_id, rows, preserve_selection)` |
+| 586 | `MenuAPI.scroll_rows(player_id,delta)` |
+| 594 | `MenuAPI.set_profile(player_id, profile)` |
+| 604 | `MenuAPI.scroll_profile(player_id, delta)` |
+| 615 | `MenuAPI.set_title(player_id, title)` |
+| 622 | `MenuAPI.handle_cancel(player_id)` |
+| 715 | `MenuAPI.select(player_id, spec)` |
+| 726 | `finish(value)` |
+| 753 | `MenuAPI.open_number(player_id,spec,on_done)` |
+| 757 | `MenuAPI.select_number(player_id,spec)` |
+| 760 | `done(value)` |
 
 ## 🔗 Dependencies and runtime integration
 
@@ -56,7 +58,7 @@ Net event subscriptions: `tick`, `player_area_transfer`, `player_disconnect`
 
 Net API references: `is_player`, `on`, `play_sound_for_player`
 
-> Static source scan: 747 lines, SHA-256 prefix `a522e6aa9a050286`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 768 lines, SHA-256 prefix `1aa0c1bf5d723cc1`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
 
 ## Modal layers
 

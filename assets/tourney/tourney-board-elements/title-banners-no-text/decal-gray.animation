@@ -1,0 +1,11 @@
+imagePath="decal-gray.png"
+
+animation state="BAR"
+frame duration="0.1" x="0" y="0" w="1" h="10" originx="0" originy="0" flipx="0"
+
+animation state="TIP_RIGHT"
+frame duration="0.1" x="2" y="0" w="6" h="10" originx="0" originy="0" flipx="0"
+
+animation state="TIP_LEFT"
+frame duration="0.1" x="8" y="0" w="6" h="10" originx="0" originy="0" flipx="0"
+

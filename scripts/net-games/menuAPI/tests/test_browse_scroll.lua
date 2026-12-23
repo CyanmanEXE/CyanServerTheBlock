@@ -266,3 +266,58 @@ config.pvp_hp=1400;tick(.3)
 assert(st.top_index>=1 and st.cursor==0 and promise.state=='pending')
 press('Cancel');assert(promise.state=='fulfilled' and action_count==0 and not Menu.is_open(p));empty()
 print('PASS: read-only browse, mixed count policies and overrides, cursor and viewport progress, fixed default and proportional opt-in, screen fit, live refresh, highlights, tournament rules, input and cleanup')
+
+
+-- Caller-owned bookmarks use stable row IDs, not visible positions. They
+-- do not store callbacks or trigger actions during restoration.
+do
+    local memory={}
+    local rows={}
+    for i=1,12 do rows[i]={id="bookmark"..i,text="Row "..i} end
+    local activated,moved=0,0
+    local function reopen(list,visible,extra)
+        local spec={type="option_menu",title="Restore",rows=list,visible_rows=visible,
+            selection_memory=memory,silent=true,cursor=1,
+            on_move=function() moved=moved+1 end,on_select=function() activated=activated+1 end}
+        for k,v in pairs(extra or {}) do spec[k]=v end
+        return open(spec)
+    end
+    local state=reopen(rows,4)
+    for i=1,7 do press("UI Down") end
+    assert(state.rows[state.cursor].id=="bookmark8" and state.top_index==5)
+    close()
+    local shifted={{id="insert",text="Inserted"}}
+    for _,row in ipairs(rows) do shifted[#shifted+1]=row end
+    local before=moved
+    state=reopen(shifted,4)
+    assert(state.cursor==9 and state.top_index==6 and moved==before and activated==0)
+    -- A live update must preserve the same visible anchor, not jump to start.
+    Menu.set_rows(p,rows,true);tick()
+    assert(state.cursor==8 and state.top_index==5)
+    close()
+    -- Removed/disabled ID: nearest remaining selectable row, never disabled.
+    rows[8].enabled=false
+    state=reopen(rows,2)
+    assert(state.cursor==9 and state.top_index==8)
+    local bookmark=memory.bookmark
+    Menu.close_all(p,{reason="area_changed"});tick();empty()
+    assert(memory.bookmark==bookmark,"forced close overwrote the last normal bookmark")
+    rows[8].enabled=nil
+    state=reopen(rows,4)
+    assert(state.cursor==8)
+    close()
+    local other=assert(Menu.open("other-player",{type="option_menu",rows=rows,selection_memory=memory,silent=true}))
+    assert(other.cursor==1 and other.top_index==1,"bookmark leaked between players")
+    Menu.close_all("other-player",{reason="disconnect"});tick();empty()
+    -- Browse-only pages can be remembered even when no cursor exists.
+    for _,row in ipairs(rows) do row.selectable=false end
+    memory={}
+    state=reopen(rows,4,{scroll_navigation="browse"})
+    for i=1,5 do press("UI Down") end
+    assert(state.cursor==0 and state.top_index==6)
+    close()
+    state=reopen(rows,4,{scroll_navigation="browse"})
+    assert(state.cursor==0 and state.top_index==6)
+    close()
+end
+print("PASS: selection memory handles reordered/disabled rows, live refresh, forced teardown, player isolation and passive browse")

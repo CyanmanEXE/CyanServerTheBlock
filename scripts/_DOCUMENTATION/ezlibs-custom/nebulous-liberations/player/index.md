@@ -26,9 +26,7 @@ hint. It does not issue a duplicate per-player request. On failure the
 battle resolver is cleared and settled as a missing/cancelled result.
 The activity session and final effect payload remain unchanged.
 
-## Mission action menus
-
-`Player:select_mission_option` uses `OptionMenu.select` backed by MenuAPI. Vertical navigation clears competing direction edges, and changed glyphs are replaced on a redraw. Native question/quiz/message calls stay native and use the existing single pending textbox resolver.
+`Player:select_mission_option(options, title, selection_memory)` optionally forwards the MenuAPI bookmark for a stable ordered list. Ordinary panel action prompts omit the bookmark and start fresh.
 
 ## Source-declared functions
 
@@ -48,7 +46,7 @@ The activity session and final effect payload remain unchanged.
 | 134 | `Player:question_with_mug(question)` |
 | 138 | `Player:quiz(a, b, c, texture_path, animation_path)` |
 | 147 | `Player:quiz_with_mug(a, b, c)` |
-| 153 | `Player:select_mission_option(options, title)` |
+| 153 | `Player:select_mission_option(options, title, selection_memory)` |
 | 158 | `Player:is_battling()` |
 | 165 | `create_default_results(cancelled)` |
 | 176 | `Player:initiate_encounter(asset_path, data, prepare_data)` |
@@ -70,4 +68,4 @@ No literal Net event subscriptions detected.
 
 Net API references: `get_area_custom_property`, `get_area_name`, `get_object_by_id`, `get_object_by_name`, `get_player_area`, `get_player_mugshot`, `get_player_position`, `get_spawn_position`, `is_player`, `list_areas`, `list_objects`, `message_player`, `question_player`, `quiz_player`, `transfer_player`
 
-> Static source scan: 566 lines, SHA-256 prefix `6d04c8964d589154`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 566 lines, SHA-256 prefix `5d79fb6e91ef52d4`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

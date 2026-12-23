@@ -41,6 +41,7 @@ Net:on("player_disconnect", function(event)
 
     -- Invalidate first. Do not call native sprite cleanup after the player object is gone.
     TournamentUI.invalidate_player_visual_jobs(event.player_id)
+    TournamentUI.cancel_player_prewarm(event.player_id)
     TournamentManager.handle_player_disconnect(event.player_id)
 end)
 

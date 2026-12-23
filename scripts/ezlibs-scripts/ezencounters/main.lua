@@ -387,8 +387,22 @@ Net:on("battle_results", function(event)
             and (encounter_data.persistent_health == true
                 or encounter_info.persistent_health == true
                 or (area_table and area_table.persistent_health == true))
+        -- External callers can bind a reward to their exact active activity.
+        -- A late native result after departure/rollback cannot mint prizes.
+        local deny_external = false
+        if context.external then
+            if options.activity_session then
+                local session = options.activity_session
+                deny_external = not EzLobby.owns(player_id, session.lobby_id,
+                    session.activity, "player", "active")
+            end
+            if options.require_native_victory == true then
+                deny_external = deny_external or tonumber(event.reason) ~= 1
+                    or event.cancelled == true or event.fled == true or event.escape == true
+            end
+        end
         local reward_options = {
-            disable_rewards = no_results or options.disable_rewards == true,
+            disable_rewards = no_results or options.disable_rewards == true or deny_external,
             disable_health_rewards = options.disable_health_rewards == true
                 or not persistent_health,
             persistent_health = persistent_health,
@@ -438,7 +452,23 @@ Net:on("battle_results", function(event)
     })
 end)
 
-ezencounters.handle_player_transfer = ezencounters.clear_last_position
+-- The native result arrives before battle_exit. If a battle exits without
+-- results, discard its opt-in context so the next encounter cannot use it.
+-- In PvP this happens independently for each participant.
+Net:on("battle_exit", function(event)
+    local context = external_battles[event.player_id]
+    if context and context.options.clear_on_exit == true then
+        ezencounters.clear_external_battle(event.player_id, context.token)
+    end
+end)
+
+ezencounters.handle_player_transfer = function(player_id)
+    local context = external_battles[player_id]
+    if context and context.options.clear_on_exit == true then
+        ezencounters.clear_external_battle(player_id, context.token)
+    end
+    ezencounters.clear_last_position(player_id)
+end
 
 ezencounters.handle_player_disconnect = function (player_id)
     encounter_finished_callbacks[player_id] = nil

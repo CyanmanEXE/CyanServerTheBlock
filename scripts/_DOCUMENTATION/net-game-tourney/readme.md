@@ -333,7 +333,13 @@ The implementation supports aliases so existing maps can use alternate property 
 |---|---|---|
 | Queue/tournament name | `Tournament Name`, `Name` | Existing queue name, then `WCity Tournament` |
 | Background theme | `Board Background`, `Tournament Background`, `board_theme` | Existing theme, then `red_orange_bn4` |
-| Board title | `Board Title`, `board_title` | Existing title; may remain `nil` |
+| Board title | `Board Title`, `board_title` | Custom title text; default Free Tournament |
+| Board grid | `Board Grid` | `match`, `none`, or a BN4 theme key |
+| Bracket | `Board Bracket` | `blue_moon`, `red_sun` |
+| Topper | `Board Topper` | `bn4`, `bn45` |
+| Mug frame | `Board Mug Frame` | `animated`, `simple` |
+| Path overlay | `Board Path Overlay` | `blue_moon`, `plain`, `none` |
+| Custom banner color | `Board Banner Color` | `#D64484` or any six-digit RGB hex |
 | Title banner | `Tournament Title`, `Tournament Title Banner`, `Title Banner` | Existing key; UI has its own default |
 | NPC pool key | `Tournament NPC Pool`, `NPC Pool` | Existing key, then `default` |
 | PvP mode | `Tournament PVP Mode`, `PVP Mode` | Existing mode, then `auto` |
@@ -345,6 +351,9 @@ The implementation supports aliases so existing maps can use alternate property 
 | Schedule start second | `Tournament Start Second`, `Start Second` | Existing value, then configured default |
 | Registration lead time | `Registration Lead Seconds`, `Tournament Registration Seconds`, `Registration Seconds` | Existing value, then configured default |
 | Battle timeout | `Tournament Battle Timeout Seconds`, `Battle Timeout Seconds`, `Match Timeout Seconds` | Existing value, then configured default |
+| Battle rewards | `Tournament Battle Rewards` | Boolean; explicit opt-in, false when absent |
+| Money per match-winning battle | `Tournament Battle Reward Money` | Non-negative whole amount; default 0 |
+| BugFrags per match-winning battle | `Tournament Battle Reward BugFrags` | Non-negative whole amount; default 0 |
 | Winner money | `Tournament Money Reward`, `Money Reward`, `Winner Money` | Existing value or `0`; floored and clamped to non-negative |
 | Winner GP | `Tournament GP Reward`, `GP Reward`, `Winner GP` | Existing value or `0`; floored and clamped to non-negative |
 | GP stakes | `Tournament GP Stakes`, `Deduct Opposing Team GP`, `GP Stakes` | Boolean conversion with existing value or `false` |
@@ -406,7 +415,7 @@ The file has many local helpers for queue indexing/removal, busy participant pru
 
 The manager has separate code paths for adding a player to a queue, adding a waiting spectator, spectating an active tournament, creating a tournament from a queue, and starting a queued tournament. Confirmed participant and spectator registration switch different-activity parties and independent waiting queues after admission checks. Active or launching sessions cannot be replaced. Battle dispatch checks the current reservation, including after asynchronous UI closure. See [Party API](../PARTY_API.md). It also has `grant_winner_rewards` and `finish_queue_tournament` helpers.
 
-The reward-related config names visible in the source are `winner_money_reward`, `winner_gp_reward`, and `deduct_opposing_team_gp`. Do not assume a Tiled property alone guarantees a reward: the manager's completion path and player-state checks determine when the reward is actually applied.
+Champion prize configuration uses `winner_money_reward`, `winner_gp_reward`, and `deduct_opposing_team_gp`. Match-winning battle prizes are a separate server-owned `battle_rewards` configuration (disabled by default). Before every fight, the match rules check which human participant could clinch the match by winning that fight. Only an actual native victory for an eligible human can earn the prize through ezencounters. A human who loses the final fight but wins the match on aggregate receives no in-battle prize. Earlier NPC battles suppress the results scene. See the [battle rewards guide](BATTLE_REWARDS.md) for board properties, packet delivery, persistence, and cleanup.
 
 ---
 
@@ -443,13 +452,13 @@ Public methods include `close_board_for_player`, `show_board_to_all`, and `hide_
 
 ### 7.2 PvP flow
 
-`run_player_vs_player(tournament, match)` handles a player-versus-player match. Supporting helpers wait for players to be ready, close board UI before a battle, capture/restore HP state, optionally force PvP HP, and wait for the battle outcome with a timeout. The flow checks whether player IDs still correspond to players and whether they are already battling before attempting battle initiation.
+`run_player_vs_player(tournament, match, reward_candidates)` handles a player-versus-player match. Supporting helpers wait for players to be ready, close board UI before a battle, capture/restore HP state, optionally force PvP HP, and wait for the battle outcome with a timeout. The flow checks whether player IDs still correspond to players and whether they are already battling before attempting battle initiation.
 
 The runtime entry point observed in this module is `Async.initiate_pvp(...)`. It is not a Lua standard-library function. Battle completion is also integrated with the top-level `battle_results` event path in `main.lua`/manager; do not treat the initiation call alone as the tournament's complete result-handling contract.
 
 ### 7.3 Player-versus-NPC flow
 
-`run_player_vs_npc(tournament, player, npc)` coordinates a player against an NPC participant. The code uses `Async.initiate_encounter(...)`, the same shared temporary HP override and restoration helpers as PvP, and tournament battle state. Numeric Battle HP is applied before every encounter, including repeat fights. An NPC’s own HP is unchanged. Original human HP and max HP are restored on completion or failed initiation; if an encounter timed out but remains live, restoration occurs on its actual completion callback. The exact encounter argument structure is defined by the call sites in this module and the engine API; this README does not infer an external API contract beyond those call sites.
+`run_player_vs_npc(tournament, player, npc, reward_candidates)` coordinates a player against an NPC participant. The code uses `Async.initiate_encounter(...)`, the same shared temporary HP override and restoration helpers as PvP, and tournament battle state. Numeric Battle HP is applied before every encounter, including repeat fights. An NPC’s own HP is unchanged. Original human HP and max HP are restored on completion or failed initiation; if an encounter timed out but remains live, restoration occurs on its actual completion callback. The exact encounter argument structure is defined by the call sites in this module and the engine API; this README does not infer an external API contract beyond those call sites.
 
 ### 7.4 NPC-versus-NPC result handling
 
@@ -534,7 +543,8 @@ Public UI methods include:
 | `show_champion_indicator(player_id, tournament_data)` | Displays the champion indicator. |
 | `fade_to_black(seconds)` / `fade_from_black(seconds)` | Uses player camera fade calls. |
 | `acquire_tournament_music(area_id)` / `release_tournament_music(area_id)` | Manages tournament announcement music relative to the area's current song. |
-| `prewarm_player(player_id)` | Prepares/provides relevant UI assets for a joining player. |
+| `prewarm_player(player_id)` | Provides player-specific board resources on join, then prewarms sprite allocations off screen after one second, including all title banners and progress layers. |
+| `cancel_player_prewarm(player_id)` | Invalidates pending prewarm work on disconnect. |
 
 ### 8.4 Centered winner transitions and cleanup
 
@@ -543,6 +553,23 @@ Each spectator owns a separate pair of portrait/frame transforms for each partic
 At zero compression the portrait and frame meet at the same center. Moving a compressed participant changes its unscaled slot coordinate without losing compression, and restoring the sprites returns them to their normal full-size positions at the destination. The horizontal position, width, layering, progress overlays and winner reveal sequence are unchanged. Animation-state changes preserve the pivot; animated frames should use consistent visual centers within each state for the most exact result. If metadata cannot be measured, a raw PNG's height or the existing 26-virtual-pixel bracket slot supplies a fallback pivot.
 
 The per-viewer transforms are discarded on board cleanup. Visual jobs check both the existing epoch and the specific layer instances to avoid stale updates after a board rebuild. A newly opened board that is already full-size does not replay an unnecessary unsquash.
+
+### Title banner and progress-bar asset prewarm
+
+The same configured asset pairs are used by join provisioning, off-screen prewarm and visible drawing. The targeted manifest includes 45 texture/animation pairs: 15 backgrounds, seven grids, four authored banners, seven Japanese wordmarks, the grayscale custom banner and decals, the simple frame, three base progress tiers and six overlay tiers. Additional configured overlay themes are enumerated automatically. Both PNG and animation are requested for each pair; shared animation paths are deduplicated at the join stage. After the existing one-second tournament settle interval, every pair is drawn off-screen and retained in the existing Net Games sprite cache for reuse.
+
+The authored animation path is preferred. When it is missing, a same-stem `.anim` or `.animation` sibling may be selected only if the server's asset registry confirms that it exists. The actual animation state key is resolved through the existing Boom parser, preserving authored case for title, both directions of progress and eliminated states. Missing or invalid assets are logged rather than drawing a whole unanimated atlas. Board/background/mugshot behavior is unchanged. Live progress records retain their actual animation/state pair for elimination; duplicate viewer rendering does not add extra records.
+
+Check `scripts/_DEBUGGING/net-game-tourney/_ASSETS.log` for `Tournament banner/progress join provision` and `Tournament banner/progress sprite prewarm`. These report provisioned paths/pairs and off-screen warmed pairs. Missing registration, invalid state and native draw failures include the affected paths.
+
+Validation from server root:
+
+```sh
+lua scripts/net-game-tourney/tests/test_asset_prewarm.lua
+lua scripts/net-game-tourney/tests/test_asset_prewarm.lua --assets
+```
+
+The second command requires the installed tournament artwork and validates real PNG signatures, registered filenames and animation states via the parser, with mocked engine transport. On a cold-cache client check each title choice, progress in both directions, overlay and elimination.
 
 Regression fixture: `scripts/net-game-tourney/tests/test_centered_squash.lua` (run from the server root with Lua). It exercises unequal sprite scales/origins, shared pivot geometry, movement while collapsed, repeated restoration, battle-frame state changes, viewer isolation and stale-job cancellation.
 
@@ -563,9 +590,9 @@ Each entry in `tournament_npcs.NPC_LIST` contains:
 
 ```lua
 {
-    id = "/server/assets/tourney/npc-navis-testing/<npc>/<npc>1.zip",
+    id = "/server/assets/tourney/npc-navis/<npc>/<npc>1.zip",
     name = "...",
-    mugshot = "/server/assets/tourney/npc-navis-testing/<npc>/mug.png",
+    mugshot = "/server/assets/tourney/npc-navis/<npc>/mug.png",
     weight = number,
 }
 ```
@@ -599,7 +626,7 @@ The root for bracket assets is:
 
 ### 10.1 Background themes
 
-The `bracket_background_path` table maps these keys to `gradient.png` and `grid.png` within a theme directory:
+The `bracket_background_path` and `grid_paths` tables map these keys to independent `gradient.png` and `grid.png` files under `/server/assets/tourney/bgs/<theme>/`:
 
 - `blue_bn4`
 - `green_bn4`
@@ -609,7 +636,7 @@ The `bracket_background_path` table maps these keys to `gradient.png` and `grid.
 - `green_blue_white_bn4`
 - `red_orange_bn4`
 
-The manager's fallback theme is `red_orange_bn4`.
+The manager's fallback theme is `red_orange_bn4`. The eight additional backgrounds use keys matching their PNG filename without the extension: `blue-bg`, `green-bg`, `orange-bg`, `purple-bg`, `blue-checkered-bg`, `green-checkered-bg`, `silver-checkered-bg`, and `yellow-checkered-bg`. These use `bgs/bg.anim`. Grid `match` uses the existing paired theme grid when present, otherwise no grid; `none` always disables the grid. Grid textures use the shared `bgs/grid.anim` and its authored `idle_ui` state.
 
 ### 10.2 Other configured assets
 
@@ -618,17 +645,20 @@ The manager's fallback theme is `red_orange_bn4`.
 | Progress bar tiers | `progress-bar-base/bottom-tier.png`, `middle-tier.png`, `top-tier.png`, each with a corresponding `.anim` path |
 | Blue Moon overlays | `progress-bar-overlays/blue-moon/` tier textures; the animation paths are assigned in the constants table |
 | Bracket images | `bracket-bm.png`, `bracket-rs.png` |
-| Default animations | `bracket.anim`, `gradient.anim`, `grid.anim`, `mug.anim` |
-| Mug frame | `mini-mug-frame.png`, `mini-mug-frame.anim`; states `INACTIVE`, `ACTIVE`, `MOVING` |
+| Default animations | `bracket.anim`, `mug.anim`; backgrounds and grids use `/server/assets/tourney/bgs/gradient.anim` and `grid.anim` |
+| Mug frame | `mini-mug-frame.png`, `mini-mug-frame.animation`; states `INACTIVE`, `ACTIVE`, `MOVING` |
 | Crown | `crown.png`, `crown.anim` |
-| Champion topper | `champion-topper-bn4.png`, `champion-topper-bn45.png` and their `.anim` files |
+| Champion topper | `champion-topper-bn4.png`, `champion-topper-bn45.png` and `champion-topper-bn4.anim` / `champion-topper-bn45-centered.animation` |
 | Title banner | `title-banners-bn4/title-banner.anim`; default state `TITLE`; default key `free-tourney` |
-| Title banner keys | `free-tourney`, `den-battle`, `eagle`, `red-sun` |
+| Title banner keys | `free-tourney`, `den-battle`, `eagle`, `red-sun`, `custom`, and `jp-<theme-directory>` |
+| Custom banner | `title-banners-no-text/banner-gray.png/.animation`, `decal-gray.png/.animation`; tinted using color mode 2 and Displayer 9/3-slice |
+| Plain overlay variant | `progress-bar-overlays/none/` tier textures and `*-tier-separated.animation` |
+| Simple mug frame | `frame-static.png`, `frame-static.animation` (derived from preserved `frame.png`) |
 | Tournament music | `/server/assets/tourney/music/bbn4_tournament_announcement.ogg` |
 | Cheer sound | `/server/assets/tourney/sfx/cheer.ogg` |
-| NPC root | `/server/assets/tourney/npc-navis-testing/` |
-| Fallback mug | `/server/assets/tourney/npc-navis-testing/mug.png` |
-| Last-resort mug | `/server/assets/tourney/npc-navis-testing/gutsman/mug.png` |
+| NPC root | `/server/assets/tourney/npc-navis/` |
+| Fallback mug | `/server/assets/tourney/npc-navis/question/mug.png` |
+| Last-resort mug | `/server/assets/tourney/npc-navis/gutsman/mug.png` |
 
 `sepia_properties` is `{ color_mode = 2, r = 202, g = 180, b = 155, a = 102 }` and is used by the UI's visual treatment for eliminated participants.
 

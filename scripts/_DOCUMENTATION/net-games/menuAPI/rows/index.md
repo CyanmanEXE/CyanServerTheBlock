@@ -2,6 +2,8 @@
 
 [🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../net-games/menuAPI/rows.lua)
 
+`capture(state)` and `restore(state, bookmark)` preserve the row ID and viewport anchor; restore finds the closest valid focus if the previous row is gone. MenuAPI owns the bookmark lifecycle. See [remember selection](../README.md#remember-selection-across-closed-menus).
+
 ## Source-declared functions
 
 | Line | Signature |
@@ -15,15 +17,17 @@
 | 48 | `first_in_page(st,direction)` |
 | 58 | `ensure_visible(st)` |
 | 76 | `initial(st,requested)` |
-| 91 | `layout_ready(st)` |
-| 102 | `browse(st,direction)` |
-| 132 | `scroll(st,delta)` |
-| 143 | `counted(st,row)` |
-| 150 | `scroll_metrics(st,visible)` |
-| 168 | `scroll_progress(st,metrics)` |
-| 179 | `counter(st,metrics)` |
-| 193 | `append_cancel(rows)` |
-| 199 | `adjust(row,delta)` |
+| 93 | `capture(st)` |
+| 99 | `restore(st,bookmark)` |
+| 122 | `layout_ready(st)` |
+| 138 | `browse(st,direction)` |
+| 168 | `scroll(st,delta)` |
+| 179 | `counted(st,row)` |
+| 186 | `scroll_metrics(st,visible)` |
+| 204 | `scroll_progress(st,metrics)` |
+| 215 | `counter(st,metrics)` |
+| 229 | `append_cancel(rows)` |
+| 235 | `adjust(row,delta)` |
 
 ## 🔗 Dependencies and runtime integration
 
@@ -33,4 +37,4 @@ No literal Net event subscriptions detected.
 
 No direct Net API references detected.
 
-> Static source scan: 217 lines, SHA-256 prefix `e441f2b3c16695cd`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 253 lines, SHA-256 prefix `4e025409aae853b8`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

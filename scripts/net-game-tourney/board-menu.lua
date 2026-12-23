@@ -37,6 +37,7 @@ Net:on('tick',function(e)
 end)
 -- opts.parent is the exact active board-menu state for a nested prompt.
 -- opts.on_horizontal handles only current adjustable rows.
+-- opts.selection_memory is a caller-owned MenuAPI bookmark for reopen.
 function M.select(pid,build,valid,on_action,opts)
     opts=opts or {}
     return Async.create_promise(function(resolve)
@@ -71,6 +72,7 @@ function M.select(pid,build,valid,on_action,opts)
             end
         end
         s.root=Menu.open(pid,{type='option_menu',theme='liberation',title=rows.title or 'Tournament board',rows=rows,
+            selection_memory=opts.selection_memory,
             replace_changed_glyphs=true,visible_rows=rows.visible_rows or 9,anchor='center',scrollbar=true,auto_cancel=true,close_on_select=false,
             scroll_navigation=rows.scroll_navigation,scrollbar_rows=rows.scrollbar_rows,
             input_policy=rows.input_policy,

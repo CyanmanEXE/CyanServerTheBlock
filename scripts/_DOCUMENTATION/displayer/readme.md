@@ -76,11 +76,11 @@ The library uses the server's `Net` API to provision and draw per-player sprites
 
 The exact argument schema for engine functions is not inferred beyond the call sites. Consult the server's engine API for authoritative contracts.
 
-`font-system.lua` imports `async` from `scripts/utils/async` and calls `Async.sleep(...)` in asynchronous behavior. The `async` helper and global `Async` API are distinct names in this project; neither is part of Lua 5.2. Most display operations themselves are direct wrapper calls rather than user-facing `await` operations.
+Font provisioning uses the existing `Net.provide_asset_for_player` and sprite APIs with a short, tick-driven warm-up, following the tournament asset prewarm pattern. It does not depend on `Async.sleep` or a separate wait per font. Animated text and other displays still use the existing animation engine.
 
 ### Event/lifecycle behavior visible in code
 
-- The font system provides font assets and allocates them for players through explicit setup/allocation methods and player-related lifecycle hooks.
+- FontSystem owns the single font provisioning hook on `player_join`. It requests every registered texture/animation, allows one second to settle, reasserts the required paths and allocates/warm-draws the 24 font sprites off screen. It does not request or allocate fonts on `player_request`. Glyphs created during the initial settle interval retain their logical IDs and updated properties until their font is available. Disconnect cancels pending warm-ups and clears all caches.
 - Timer system tracks time through its update path and emits timer/countdown events; timer displays consume the timer system's current values/events.
 - Nameplates and scrolling lists keep their own per-player state and expose cleanup/setup methods internally.
 - Animated drawing and sprite effects use the project's `boom` and `AnimationEngine` dependencies in addition to `Net` drawing calls.
@@ -102,7 +102,7 @@ Displayer.Font.allocateAllFontsForPlayer(player_id)
 
 - `drawGlyph` returns a glyph instance ID or `nil` according to its implementation path.
 - `updateGlyph` applies the supplied property updates to an existing glyph.
-- `eraseGlyph` removes a glyph instance; `allocateAllFontsForPlayer` explicitly allocates the font assets for a player.
+- `eraseGlyph` removes a glyph instance; `allocateAllFontsForPlayer` requests every font for a connected player and allocates resources whose settle deadlines have elapsed. It returns a completion boolean and counts, not an Async promise. Repeated calls cannot bypass the initial settle interval and do not resend successfully confirmed assets; callers can retry failed resources.
 - `getGlyphDimensions` returns width and height at scale 1.
 
 ### Glyph options
@@ -119,6 +119,47 @@ The builder defaults visible in `Displayer.Builder.glyph()` are:
 | `color_mode` | `0` | Passed to sprite color handling |
 
 The font system defines its supported font/state assets in `FONTS`, and builds glyph metrics/state lookup tables from those definitions. Use font names actually present in `font-system.lua`; do not treat a font list in old documentation as proof that a font exists in a different server version.
+
+### Font asset manifest and connection startup
+
+All ordinary families have separate texture and animation files under `/server/assets/net-games/fonts/`. Each normal and black variant has its own PNG and animation.
+
+| Standard | Black variant |
+|---|---|
+| THICK | THICK_BLACK |
+| THIN | THIN_BLACK |
+| SMALL | SMALL_BLACK |
+| WIDE | WIDE_BLACK |
+| TINY | TINY_BLACK |
+| BATTLE | BATTLE_BLACK |
+| GRADIENT | GRADIENT_BLACK |
+| GRADIENT_GOLD | GRADIENT_GOLD_BLACK |
+| GRADIENT_ORANGE | GRADIENT_ORANGE_BLACK |
+| GRADIENT_GREEN | GRADIENT_GREEN_BLACK |
+| GRADIENT_TALL | GRADIENT_TALL_BLACK |
+
+The two standalone shimmer variants stay in `/server/assets/net-games/fonts/`: SHIMMER uses `fonts_shimmer.png`, SHIMMER_BLACK uses `fonts_black_shimmer.png`, and both use `fonts_shimmer.animation`.
+
+In total, the registry requests **24 textures and 23 unique animation files (47 paths)** per connection. It does not request either combined multi-font atlas. Existing world HP numeral bot assets remain mission-specific and are handled by the liberation preloader, not by this glyph registry.
+
+1. On `player_join`, initialize fresh font state and request all 47 paths through `Net.provide_asset_for_player`. When `Net.has_asset(path)` is available, check the server registry before provisioning.
+2. Allow a single one-second interval for the client to receive/process the assets. The normal Net tick drives this deadline, not a per-font sleep. The definition of ready is a server-side elapsed-time heuristic, not an engine-level client acknowledgement. The area-wide jukebox preload is not required for fonts.
+3. After the settle interval, reassert each unique texture and animation path, allocate the font sprites with a valid authored glyph state, and draw each off-screen briefly, using the same principle as tournament prewarm. Remove the temporary off-screen instances after 0.25 seconds but retain the sprite allocations. Successful paths are requested at most once in each phase.
+4. If a menu, typewriter, marquee or nameplate opens earlier, its glyph IDs and current properties are retained; draw them once their font is allocated. Updating or erasing a pending glyph works normally, and a closed menu will never reappear because of prewarming. This does not lock player input or impose delays on subsequent menu openings.
+5. Missing/failed resources are logged with exact paths to `scripts/_DEBUGGING/displayer/_FONT.log`; unaffected fonts still load. A bounded retry handles temporary failures. A resource that was only just provided on retry must settle before allocation. Verify/install missing server files and restart if the registry has not refreshed.
+6. Disconnect cancels pending requests and erases/deallocates any native visuals, clearing the connection state even when native teardown fails.
+
+The join log reports `Player font assets requested; waiting for prewarm`. On completion it reports `Player fonts warmed and allocated` with 24 allocated fonts, 47 requested paths and 47 confirmed paths. `Player font prewarm incomplete` describes incomplete setup and remaining retry work. These counts verify the server-side calls, not the client's actual texture loading.
+
+**Validation** (run from the server root using Lua):
+
+```sh
+lua scripts/displayer/tests/test_font_join.lua
+lua scripts/displayer/tests/test_font_join.lua --assets
+```
+
+The first command runs mocked transport tests for the real font registry and text renderer, including early dialogue, delayed allocation, hidden warm-up, updates/cancellation, retries and reconnects. The second checks that every expected PNG and animation exists, verifies PNG signatures, and exercises the actual animation parser and glyph states. It requires the installed font asset folder. A clean-cache client connection is still the final verification of on-screen loading.
+
 
 <a id="part-4"></a>
 ## 📝 Part 4 — Text, Markup, Layout, and Text Boxes

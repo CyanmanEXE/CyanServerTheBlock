@@ -135,6 +135,7 @@ function H.open(pid,opts,done)
     return Menu.open(pid,{
         type="option_menu",title=opts.edit_only and "Versus Rules" or "Liberation Setup",rows=rows(),
         visible_rows=4,auto_cancel=false,close_on_select=false,input_policy="settings",
+        selection_memory=opts.selection_memory,
         vertical_navigation_priority=true,replace_changed_glyphs=true,
         layout={anchor="bottom_right",balance_cursor_padding=true,counter=false,
             width_samples={"Liberator Max HP:","Reset Map Defaults"},

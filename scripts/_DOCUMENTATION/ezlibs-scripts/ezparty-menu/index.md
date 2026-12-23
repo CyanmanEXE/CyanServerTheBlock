@@ -2,6 +2,8 @@
 
 [🏠 Documentation home](../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../ezlibs-scripts/ezparty-menu.lua)
 
+`overview(pid, build, valid, opts)` and `select(pid, candidates, opts)` optionally forward `opts.selection_memory` to MenuAPI. The party browser stays open for live actions; joining or creating deliberately refreshes it around the new membership. Stacked children already preserve their parents.
+
 ## Source-declared functions
 
 | Line | Signature |
@@ -27,16 +29,16 @@
 | 179 | `abort()` |
 | 183 | `build()` |
 | 210 | `refresh(reset)` |
-| 281 | `M.overview(pid,build,valid)` |
-| 286 | `finish(v)` |
-| 291 | `abort()` |
-| 323 | `M.select(pid,candidates,opts)` |
-| 330 | `finish(v)` |
-| 336 | `current_items()` |
-| 337 | `rows()` |
-| 344 | `choices(id)` |
-| 361 | `abort()` |
-| 375 | `refresh(reset_cursor)` |
+| 281 | `M.overview(pid,build,valid,opts)` |
+| 287 | `finish(v)` |
+| 292 | `abort()` |
+| 324 | `M.select(pid,candidates,opts)` |
+| 331 | `finish(v)` |
+| 337 | `current_items()` |
+| 338 | `rows()` |
+| 345 | `choices(id)` |
+| 362 | `abort()` |
+| 376 | `refresh(reset_cursor)` |
 
 ## 🔗 Dependencies and runtime integration
 
@@ -46,4 +48,4 @@ Net event subscriptions: `tick`
 
 Net API references: `on`
 
-> Static source scan: 454 lines, SHA-256 prefix `71d672503c33ab2a`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 456 lines, SHA-256 prefix `74de4c7f2020e60b`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

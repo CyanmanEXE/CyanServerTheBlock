@@ -2,6 +2,7 @@
 local Constants = require("scripts/net-game-tourney/tournament-constants")
 local MatchRules = require("scripts/net-game-tourney/match-rules")
 local NPCs = require("scripts/net-game-tourney/tournament-npcs")
+local BattleRewards = require("scripts/net-game-tourney/battle-rewards")
 local M = {PVP_HP_MIN=100,PVP_HP_MAX=3000,PVP_HP_STEP=100,PVP_HP_DEFAULT=1000}
 
 local function option(value, label)
@@ -15,6 +16,27 @@ local hp_choices={option(false,"Current HP")}
 for n=M.PVP_HP_MIN,M.PVP_HP_MAX,M.PVP_HP_STEP do hp_choices[#hp_choices+1]=option(n,n.." HP") end
 local first_to={}
 for n=2,5 do first_to[#first_to+1]=option(n,n.." wins") end
+local grids={option("match","Match background"),option("none","No grid")}
+for _,v in ipairs(Constants.grid_choices) do grids[#grids+1]=v end
+local banners={option("free-tourney","Free Tourney"),option("den-battle","Den Battle"),
+    option("eagle","Eagle"),option("red-sun","Red Sun"),option("custom","Custom title")}
+local colors={option("#D64484","Pink"),option("#EF5436","Red"),option("#F3A33C","Orange"),
+    option("#E7DC45","Gold"),option("#60DE76","Green"),option("#4DD8DB","Cyan"),
+    option("#5299F0","Blue"),option("#AB77EF","Purple"),option("#E5E5E5","Silver"),
+    option("#FFFFFF","White")}
+function M.normalize_title(value)
+    if type(value)~="string" then return nil end
+    value=value:gsub("^%s+",""):gsub("%s+$","")
+    if #value==0 or #value>Constants.custom_banner.max_title_length or value:find("[^ -~]") then return nil end
+    -- Displayer supports ordinary ASCII glyphs; prohibit markup/control delimiters.
+    if value:find("[<>%{%}]") then return nil end
+    return value
+end
+function M.normalize_color(value)
+    if type(value)~="string" then return nil end
+    local digits=value:match("^#?(%x%x%x%x%x%x)$")
+    return digits and ("#"..digits:upper()) or nil
+end
 local fields = {
     {key="match_format",label="Match format",choices={
         option("single","Single battle"),option("best_of","Best of"),option("first_to","First to wins"),
@@ -30,19 +52,32 @@ local fields = {
     {key="force_pvp_hp", label="Force PvP HP", hidden=true, choices={
         option(true,"1000 HP"), option(false,"Current HP"),
     }},
-    {key="theme", label="Bracket color", choices={
-        option("red_orange_bn4","Red orange"), option("blue_bn4","Blue"),
-        option("green_bn4","Green"), option("pink_yellow_bn4","Pink yellow"),
-        option("pink_bn4","Pink"), option("lemon_lime_bn4","Lemon lime"),
-        option("green_blue_white_bn4","Green blue"),
-    }},
-    {key="title_banner_key", label="Title banner", choices={
-        option("free-tourney","Free Tourney"), option("den-battle","Den Battle"),
-        option("eagle","Eagle"), option("red-sun","Red Sun"),
-    }},
+    {key="theme", label="Background", choices=Constants.background_choices, wrap=true},
+    {key="grid_key", label="Grid", choices=grids, wrap=true},
+    {key="bracket_style", label="Bracket", choices={option("blue_moon","Blue Moon"),option("red_sun","Red Sun")},wrap=true},
+    {key="topper_style", label="Topper", choices={option("bn4","BN4"),option("bn45","BN4.5")},wrap=true},
+    {key="frame_style", label="Mug frame", choices={option("animated","Animated"),option("simple","Simple")},wrap=true},
+    {key="overlay_style", label="Path overlay", choices={option("blue_moon","Blue Moon"),option("plain","Plain"),option("none","No overlay")},wrap=true},
+    {key="title_banner_key", label="Title banner", choices=banners, wrap=true},
+    {key="banner_color", label="Banner color", choices=colors, wrap=true, prompt=true},
+    {key="title", label="Title text", prompt=true},
+    {key="title_font",label="Title font",choices={option("THICK","Thick"),option("THIN","Thin"),option("SMALL","Small"),option("WIDE","Wide"),option("TINY","Tiny"),option("SHIMMER","Shimmer")},wrap=true},
+    {key="title_color",label="Text color",choices=colors,wrap=true,prompt=true},
+    {key="bracket_color",label="Bracket color",choices=colors,wrap=true,prompt=true},
+    {key="progress_color",label="Progress color",choices=colors,wrap=true,prompt=true},
+
     {key="allowed_npc_ids",label="NPC opponents"},
 }
 
+local battle_keys={match_format=true,best_of=true,first_to=true,pvp_hp=true,battle_timeout_seconds=true,force_pvp_hp=true,allowed_npc_ids=true}
+function M.section_keys(section)
+    local keys={}
+    for _,field in ipairs(fields) do
+        if (section=="battle" and battle_keys[field.key]) or (section=="visual" and not battle_keys[field.key]) then keys[#keys+1]=field.key end
+    end
+    return keys
+end
+function M.is_color(key) return key=="banner_color" or key=="title_color" or key=="bracket_color" or key=="progress_color" end
 function M.field(key)
     for _,field in ipairs(fields) do
         if field.key==key then return field end
@@ -54,6 +89,8 @@ function M.validate(key,value)
     local field=M.field(key)
     if not field then return false,"Unknown or server-controlled setting." end
     if value==nil then return true end
+    if key=="title" then return M.normalize_title(value)~=nil,"Enter 1–30 printable characters." end
+    if M.is_color(key) then return M.normalize_color(value)~=nil,"Enter a six-digit RGB hex color." end
     if key=="allowed_npc_ids" then
         local pool,err=NPCs.get_allowed_pool(value); return pool~=nil,err
     end
@@ -72,6 +109,8 @@ function M.resolve(queue, overrides)
         if value==nil or (key~="allowed_npc_ids" and not M.validate(key,value)) then value=queue[key] end
         config[key]=value
     end
+    -- Server-owned; never read a lobby/host override for prize values.
+    config.battle_rewards=BattleRewards.normalize(queue.battle_rewards)
     config.series_best_of=MatchRules.odd_best_of(config.best_of)
     config.match_format=config.match_format or (config.series_best_of==1 and "single" or "best_of")
     config.first_to=config.first_to or 3
@@ -92,12 +131,25 @@ function M.resolve(queue, overrides)
     config.theme=Constants.bracket_background_path[config.theme] and config.theme or "red_orange_bn4"
     local banner=tostring(config.title_banner_key or ""):lower()
     banner=banner:gsub("^%s+",""):gsub("%s+$",""):gsub("[_%s]+","-")
-    config.title_banner_key=Constants.title_banner_paths[banner] and banner or Constants.title_banner_default
+    config.title_banner_key=Constants.is_banner(banner) and banner or
+        (M.normalize_title(config.title) and "custom" or Constants.title_banner_default)
+    if config.grid_key~="match" and config.grid_key~="none" and not Constants.grid_paths[config.grid_key] then config.grid_key="match" end
+    for key,default in pairs({bracket_style="blue_moon",topper_style="bn4",frame_style="animated",overlay_style="blue_moon"}) do
+        if not M.validate(key,config[key]) or config[key]==nil then config[key]=default end
+    end
+    config.title=M.normalize_title(config.title) or Constants.custom_banner.default_title
+    config.banner_color=M.normalize_color(config.banner_color) or Constants.custom_banner.default_color
+    for _,key in ipairs({"title_color","bracket_color","progress_color"}) do config[key]=M.normalize_color(config[key]) or "#FFFFFF" end
+    if not config.title_font or not M.validate("title_font",config.title_font) then config.title_font="THICK" end
     return config
 end
 
 function M.label(key,value)
     local field=M.field(key)
+    if key=="title" then
+        local v=tostring(value or "")
+        return #v>16 and v:sub(1,13).."..." or v
+    end
     if key=="allowed_npc_ids" then return tostring(#value).."/"..#NPCs.NPC_LIST end
     if field then
         for _,choice in ipairs(field.choices or {}) do
@@ -126,7 +178,7 @@ function M.step(config,key,delta)
         or (key=="first_to" and config.match_format~="first_to") then return false end
     local choices=field.choices
     local current=field_value(config,key)
-    local wrap=key=="match_format" or key=="theme" or key=="title_banner_key"
+    local wrap=key=="match_format" or field.wrap==true
     for i,choice in ipairs(choices) do
         if choice.value==current then
             local next_i=wrap and ((i-1+delta)%#choices+1) or math.max(1,math.min(#choices,i+delta))
@@ -149,15 +201,15 @@ function M.step(config,key,delta)
     return true,choices[delta>0 and 1 or #choices].value
 end
 
-function M.rows(config,editable)
-    local rows={title=editable and "Tournament settings" or "Tournament rules",fit_all_rows=false,visible_rows=6,
+function M.rows(config,editable,section)
+    local rows={title=section=="visual" and "Board Visuals" or (editable and "Battle Settings" or "Tournament rules"),fit_all_rows=false,visible_rows=6,
         scroll_navigation=editable and "selectable" or "browse",scrollbar_rows="all",scrollbar_position="viewport",scrollbar_thumb="fixed"}
     if editable then
         rows.input_policy="settings"
         -- Reserve both conditional labels and the longest possible values
         -- so changing mode, colors or banners won't shift the arrow columns.
         rows.width_samples={"Match format","Wins required","Timeout / battle","NPC opponents","Reset defaults","8 battles; tie +1"}
-        rows.right_width_samples={"First to wins","Single battle","Current HP",#NPCs.NPC_LIST.."/"..#NPCs.NPC_LIST}
+        rows.right_width_samples={"First to wins","Single battle","Current HP","WWWWWWWWWWWWWWWW", "#FFFFFF",#NPCs.NPC_LIST.."/"..#NPCs.NPC_LIST}
         for _,field in ipairs(fields) do
             if not field.hidden then
                 for _,choice in ipairs(field.choices or {}) do
@@ -168,8 +220,9 @@ function M.rows(config,editable)
     end
     for _,field in ipairs(fields) do
         local key=field.key
-        if not field.hidden and (key~="best_of" or config.match_format=="best_of")
-            and (key~="first_to" or config.match_format=="first_to") then
+        if (not section or (section=="battle" and battle_keys[key]) or (section=="visual" and not battle_keys[key])) and not field.hidden and (key~="best_of" or config.match_format=="best_of")
+            and (key~="first_to" or config.match_format=="first_to")
+            and ((key~="title" and key~="title_font" and key~="title_color" and key~="banner_color") or config.title_banner_key=="custom") then
             local label=M.label(key,field_value(config,key))
             local row={id=key,text=field.label,selectable=editable}
             if editable and field.choices then
@@ -178,11 +231,23 @@ function M.rows(config,editable)
                 row.value=label
                 row.adjust={kind="choice",choices=choices}
             else row.right=label end
+            if M.is_color(key) then
+                local hex=M.normalize_color(config[key])
+                if hex then row.right_tint={r=tonumber(hex:sub(2,3),16),g=tonumber(hex:sub(4,5),16),b=tonumber(hex:sub(6,7),16),color_mode=2} end
+            end
             rows[#rows+1]=row
         end
     end
+    if section~="visual" then
+    local rewards=BattleRewards.normalize(config.battle_rewards)
+    rows[#rows+1]={id="battle_rewards",text="Battle rewards",right=rewards and "On" or "Off",selectable=false}
+    if rewards then
+        if rewards.money>0 then rows[#rows+1]={id="battle_reward_money",text="Money / match",right=tostring(rewards.money),selectable=false} end
+        if rewards.bugfrags>0 then rows[#rows+1]={id="battle_reward_bugfrags",text="BugFrags / match",right=tostring(rewards.bugfrags),selectable=false} end
+    end
     if config.match_format=="best_of" and config.best_of>1 then
         rows[#rows+1]={id="series_info",text=(config.best_of-1).." battles; tie +1",selectable=false}
+    end
     end
     if editable then
         rows[#rows+1]={id="reset",text="Reset defaults"}

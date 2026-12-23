@@ -404,6 +404,18 @@ function MenuAPI.open(player_id, spec)
         Dynamic.prepare(st)
     end
     Rows.initial(st,spec.cursor)
+    -- Caller-owned, interaction-scoped selection memory. Never retain a
+    -- process-wide map of player selections or resurrect a prior menu session.
+    if def.vertical and type(spec.selection_memory)=="table" then
+        st.selection_memory=spec.selection_memory
+        local saved=st.selection_memory.bookmark
+        if st.selection_memory.player_id==player_id and type(saved)=="table" then
+            Rows.restore(st,saved)
+            -- Dynamic menus may fit fewer rows than requested; restore again
+            -- once the renderer has measured the actual viewport.
+            st._selection_restore=saved
+        end
+    end
 
     local stack = stack_for(player_id, true)
     local previous=stack[#stack]
@@ -425,6 +437,11 @@ function MenuAPI.open(player_id, spec)
     session:on_close(function()
         if st._disposed then return end
         st._disposed=true
+        local reason=st.close_reason
+        if st.selection_memory and (reason=="select" or reason=="cancel" or reason=="closed") then
+            st.selection_memory.player_id=player_id
+            st.selection_memory.bookmark=Rows.capture(st)
+        end
         cleanup(st)
         local current=stacks[player_id]
         if current then
@@ -535,11 +552,15 @@ end
 function MenuAPI.set_rows(player_id, rows, preserve_selection)
     local st = active(player_id)
     if not st then return false end
+    local bookmark = preserve_selection and st.selection_memory and Rows.capture(st)
     local old_id = st.rows[st.cursor] and st.rows[st.cursor].id
     local top_id = st.rows[st.top_index] and st.rows[st.top_index].id
     st.rows = normalize_rows(rows)
     if st.auto_cancel then Rows.append_cancel(st.rows) end
+    st._selection_restore=nil
     if not preserve_selection then Rows.initial(st)
+    elseif bookmark then
+        Rows.restore(st,bookmark)
     elseif st.scroll_navigation=="browse" then
         -- Preserve where a reader was looking even if there was no cursor.
         st.cursor=0

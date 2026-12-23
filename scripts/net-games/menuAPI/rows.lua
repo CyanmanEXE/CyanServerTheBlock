@@ -88,7 +88,43 @@ local function initial(st,requested)
     ensure_visible(st)
 end
 
+-- A bookmark describes only row identity and viewport, never input or callbacks.
+-- Use row IDs rather than labels or absolute indices for live/reordered lists.
+local function capture(st)
+    local row=st.rows[st.cursor]
+    local top=st.rows[st.top_index]
+    return {row_id=row and row.id, cursor=st.cursor, top_id=top and top.id, top_index=st.top_index}
+end
+
+local function restore(st,bookmark)
+    local n=#st.rows
+    local top=math.max(1,math.min(n,tonumber(bookmark.top_index) or 1))
+    local cursor=0
+    for i,row in ipairs(st.rows) do
+        if bookmark.top_id~=nil and row.id==bookmark.top_id then top=i end
+        if bookmark.row_id~=nil and row.id==bookmark.row_id and row_selectable(row) then cursor=i end
+    end
+    -- If the focused item disappeared or became disabled, find the closest
+    -- selectable row to its former index. A passive browse page stays passive.
+    if cursor==0 and (st.scroll_navigation~="browse" or (bookmark.cursor or 0)>0) and n>0 then
+        local old=math.max(1,math.min(n,tonumber(bookmark.cursor) or 1))
+        for distance=0,n-1 do
+            local after,before=old+distance,old-distance
+            if after<=n and row_selectable(st.rows[after]) then cursor=after;break end
+            if before>=1 and row_selectable(st.rows[before]) then cursor=before;break end
+        end
+    end
+    st._browse_initial_focus=nil
+    st.cursor,st.top_index=cursor,top
+    ensure_visible(st)
+end
+
 local function layout_ready(st)
+    if st._selection_restore then
+        local bookmark=st._selection_restore
+        st._selection_restore=nil
+        restore(st,bookmark)
+    end
     if st._browse_initial_focus then
         st._browse_initial_focus=nil
         st.cursor=first_in_page(st,1)
@@ -214,4 +250,4 @@ local function adjust(row,delta)
 end
 return {append_cancel=append_cancel,adjust=adjust,normalize=normalize_rows,selectable=row_selectable,
     first=first_selectable,next=next_selectable,ensure_visible=ensure_visible,initial=initial,browse=browse,
-    scroll=scroll,layout_ready=layout_ready,first_in_page=first_in_page,scroll_metrics=scroll_metrics,scroll_progress=scroll_progress,counter=counter}
+    scroll=scroll,layout_ready=layout_ready,capture=capture,restore=restore,first_in_page=first_in_page,scroll_metrics=scroll_metrics,scroll_progress=scroll_progress,counter=counter}

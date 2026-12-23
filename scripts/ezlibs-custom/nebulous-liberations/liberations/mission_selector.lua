@@ -225,7 +225,19 @@ function Selector.register(plugin)
                     out[#out+1]={id="parties",text="Browse / manage parties"}
                     return out
                 end
+                -- Bookmarks belong to this Prog interaction and current party
+                -- identity. Changing party/scope deliberately starts fresh.
+                local menu_party_id,menu_mission_scope,overview_memory,mission_memory
+                local function sync_memory(party)
+                    local key=party and party.id or false
+                    local scope=party and party.mission_area_id or false
+                    if key~=menu_party_id or scope~=menu_mission_scope then
+                        menu_party_id,menu_mission_scope=key,scope
+                        overview_memory,mission_memory={},{}
+                    end
+                end
                 local function select_mission(party,solo)
+                    sync_memory(party)
                     local rows,by_id={},{}
                     for _,entry in ipairs(Selector.available_missions()) do
                         if not party or not party.mission_area_id or party.mission_area_id==entry.id then
@@ -239,16 +251,17 @@ function Selector.register(plugin)
                         type="profile_list",profile_layout="inline",anchor="center",
                         title=solo and "Liberations - Solo" or MENU_TITLE,
                         visible_rows=5,scrollbar=true,counter=false,auto_cancel=true,layout=MENU_LAYOUT,
-                        rows=rows,profile=mission_profile(),vertical_navigation_priority=true,replace_changed_glyphs=true,
+                        rows=rows,selection_memory=mission_memory,profile=mission_profile(),vertical_navigation_priority=true,replace_changed_glyphs=true,
                     }))
                     return choice,by_id[choice]
                 end
                 local mission
                 while valid() do
                     local party=current_party()
+                    sync_memory(party)
                     local action
                     if party then
-                        action=await(PartyMenu.overview(player_id,party_rows,valid))
+                        action=await(PartyMenu.overview(player_id,party_rows,valid,{selection_memory=overview_memory}))
                         if not valid() or not action then return end
                     end
                     if action=="parties" then

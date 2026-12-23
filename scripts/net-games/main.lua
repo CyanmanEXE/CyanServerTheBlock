@@ -125,7 +125,7 @@ end
 -- ===========================================================
 -- ASSET PROVISION
 -- ===========================================================
--- FontSystem owns the font player_request provisioning hook.
+-- FontSystem owns the player_join font provisioning hook.
 
 -- ===========================================================
 -- PLAYER MOVEMENT FUNCTIONS

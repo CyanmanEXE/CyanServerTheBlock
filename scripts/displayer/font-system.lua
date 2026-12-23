@@ -13,7 +13,6 @@ FontSystem.__index = FontSystem
 
 -- Load boom for parsing .animation files
 local boom = require("scripts/boom/main")
-local async = require("scripts/utils/async")  -- assume Async.sleep is available
 
 -- --------------------------------------------------------------------
 -- Global font definitions (paths with "/server/" prefix)
@@ -24,58 +23,58 @@ local async = require("scripts/utils/async")  -- assume Async.sleep is available
 local FONTS = {
     -- Light variants: one pixel-exact PNG and animation per family.
     THICK = {
-        texture_path = "/server/assets/net-games/fonts/separated/fonts_thick.png",
-        anim_path    = "/server/assets/net-games/fonts/separated/fonts_thick.animation",
+        texture_path = "/server/assets/net-games/fonts/fonts_thick.png",
+        anim_path    = "/server/assets/net-games/fonts/fonts_thick.animation",
         prefix = "THICK"
     },
     THIN = {
-        texture_path = "/server/assets/net-games/fonts/separated/fonts_thin.png",
-        anim_path    = "/server/assets/net-games/fonts/separated/fonts_thin.animation",
+        texture_path = "/server/assets/net-games/fonts/fonts_thin.png",
+        anim_path    = "/server/assets/net-games/fonts/fonts_thin.animation",
         prefix = "THIN"
     },
     SMALL = {
-        texture_path = "/server/assets/net-games/fonts/separated/fonts_small.png",
-        anim_path    = "/server/assets/net-games/fonts/separated/fonts_small.animation",
+        texture_path = "/server/assets/net-games/fonts/fonts_small.png",
+        anim_path    = "/server/assets/net-games/fonts/fonts_small.animation",
         prefix = "SMALL"
     },
     WIDE = {
-        texture_path = "/server/assets/net-games/fonts/separated/fonts_wide.png",
-        anim_path    = "/server/assets/net-games/fonts/separated/fonts_wide.animation",
+        texture_path = "/server/assets/net-games/fonts/fonts_wide.png",
+        anim_path    = "/server/assets/net-games/fonts/fonts_wide.animation",
         prefix = "WIDE"
     },
     TINY = {
-        texture_path = "/server/assets/net-games/fonts/separated/fonts_tiny.png",
-        anim_path    = "/server/assets/net-games/fonts/separated/fonts_tiny.animation",
+        texture_path = "/server/assets/net-games/fonts/fonts_tiny.png",
+        anim_path    = "/server/assets/net-games/fonts/fonts_tiny.animation",
         prefix = "TINY"
     },
     BATTLE = {
-        texture_path = "/server/assets/net-games/fonts/separated/fonts_battle.png",
-        anim_path    = "/server/assets/net-games/fonts/separated/fonts_battle.animation",
+        texture_path = "/server/assets/net-games/fonts/fonts_battle.png",
+        anim_path    = "/server/assets/net-games/fonts/fonts_battle.animation",
         prefix = "BATTLE"
     },
     GRADIENT = {
-        texture_path = "/server/assets/net-games/fonts/separated/fonts_gradient.png",
-        anim_path    = "/server/assets/net-games/fonts/separated/fonts_gradient.animation",
+        texture_path = "/server/assets/net-games/fonts/fonts_gradient.png",
+        anim_path    = "/server/assets/net-games/fonts/fonts_gradient.animation",
         prefix = "GRADIENT"
     },
     GRADIENT_GOLD = {
-        texture_path = "/server/assets/net-games/fonts/separated/fonts_gradient_gold.png",
-        anim_path    = "/server/assets/net-games/fonts/separated/fonts_gradient_gold.animation",
+        texture_path = "/server/assets/net-games/fonts/fonts_gradient_gold.png",
+        anim_path    = "/server/assets/net-games/fonts/fonts_gradient_gold.animation",
         prefix = "GRADIENT_GOLD"
     },
     GRADIENT_ORANGE = {
-        texture_path = "/server/assets/net-games/fonts/separated/fonts_gradient_orange.png",
-        anim_path    = "/server/assets/net-games/fonts/separated/fonts_gradient_orange.animation",
+        texture_path = "/server/assets/net-games/fonts/fonts_gradient_orange.png",
+        anim_path    = "/server/assets/net-games/fonts/fonts_gradient_orange.animation",
         prefix = "GRADIENT_ORANGE"
     },
     GRADIENT_GREEN = {
-        texture_path = "/server/assets/net-games/fonts/separated/fonts_gradient_green.png",
-        anim_path    = "/server/assets/net-games/fonts/separated/fonts_gradient_green.animation",
+        texture_path = "/server/assets/net-games/fonts/fonts_gradient_green.png",
+        anim_path    = "/server/assets/net-games/fonts/fonts_gradient_green.animation",
         prefix = "GRADIENT_GREEN"
     },
     GRADIENT_TALL = {
-        texture_path = "/server/assets/net-games/fonts/separated/fonts_gradient_tall.png",
-        anim_path    = "/server/assets/net-games/fonts/separated/fonts_gradient_tall.animation",
+        texture_path = "/server/assets/net-games/fonts/fonts_gradient_tall.png",
+        anim_path    = "/server/assets/net-games/fonts/fonts_gradient_tall.animation",
         prefix = "GRADIENT_TALL"
     },
     SHIMMER = {
@@ -86,58 +85,58 @@ local FONTS = {
 
     -- Dark variants: one pixel-exact PNG and animation per family.
     THICK_BLACK = {
-        texture_path = "/server/assets/net-games/fonts/separated/fonts_thick_black.png",
-        anim_path    = "/server/assets/net-games/fonts/separated/fonts_thick_black.animation",
+        texture_path = "/server/assets/net-games/fonts/fonts_thick_black.png",
+        anim_path    = "/server/assets/net-games/fonts/fonts_thick_black.animation",
         prefix = "THICK"
     },
     THIN_BLACK = {
-        texture_path = "/server/assets/net-games/fonts/separated/fonts_thin_black.png",
-        anim_path    = "/server/assets/net-games/fonts/separated/fonts_thin_black.animation",
+        texture_path = "/server/assets/net-games/fonts/fonts_thin_black.png",
+        anim_path    = "/server/assets/net-games/fonts/fonts_thin_black.animation",
         prefix = "THIN"
     },
     SMALL_BLACK = {
-        texture_path = "/server/assets/net-games/fonts/separated/fonts_small_black.png",
-        anim_path    = "/server/assets/net-games/fonts/separated/fonts_small_black.animation",
+        texture_path = "/server/assets/net-games/fonts/fonts_small_black.png",
+        anim_path    = "/server/assets/net-games/fonts/fonts_small_black.animation",
         prefix = "SMALL"
     },
     WIDE_BLACK = {
-        texture_path = "/server/assets/net-games/fonts/separated/fonts_wide_black.png",
-        anim_path    = "/server/assets/net-games/fonts/separated/fonts_wide_black.animation",
+        texture_path = "/server/assets/net-games/fonts/fonts_wide_black.png",
+        anim_path    = "/server/assets/net-games/fonts/fonts_wide_black.animation",
         prefix = "WIDE"
     },
     TINY_BLACK = {
-        texture_path = "/server/assets/net-games/fonts/separated/fonts_tiny_black.png",
-        anim_path    = "/server/assets/net-games/fonts/separated/fonts_tiny_black.animation",
+        texture_path = "/server/assets/net-games/fonts/fonts_tiny_black.png",
+        anim_path    = "/server/assets/net-games/fonts/fonts_tiny_black.animation",
         prefix = "TINY"
     },
     BATTLE_BLACK = {
-        texture_path = "/server/assets/net-games/fonts/separated/fonts_battle_black.png",
-        anim_path    = "/server/assets/net-games/fonts/separated/fonts_battle_black.animation",
+        texture_path = "/server/assets/net-games/fonts/fonts_battle_black.png",
+        anim_path    = "/server/assets/net-games/fonts/fonts_battle_black.animation",
         prefix = "BATTLE"
     },
     GRADIENT_BLACK = {
-        texture_path = "/server/assets/net-games/fonts/separated/fonts_gradient_black.png",
-        anim_path    = "/server/assets/net-games/fonts/separated/fonts_gradient_black.animation",
+        texture_path = "/server/assets/net-games/fonts/fonts_gradient_black.png",
+        anim_path    = "/server/assets/net-games/fonts/fonts_gradient_black.animation",
         prefix = "GRADIENT"
     },
     GRADIENT_GOLD_BLACK = {
-        texture_path = "/server/assets/net-games/fonts/separated/fonts_gradient_gold_black.png",
-        anim_path    = "/server/assets/net-games/fonts/separated/fonts_gradient_gold_black.animation",
+        texture_path = "/server/assets/net-games/fonts/fonts_gradient_gold_black.png",
+        anim_path    = "/server/assets/net-games/fonts/fonts_gradient_gold_black.animation",
         prefix = "GRADIENT_GOLD"
     },
     GRADIENT_ORANGE_BLACK = {
-        texture_path = "/server/assets/net-games/fonts/separated/fonts_gradient_orange_black.png",
-        anim_path    = "/server/assets/net-games/fonts/separated/fonts_gradient_orange_black.animation",
+        texture_path = "/server/assets/net-games/fonts/fonts_gradient_orange_black.png",
+        anim_path    = "/server/assets/net-games/fonts/fonts_gradient_orange_black.animation",
         prefix = "GRADIENT_ORANGE"
     },
     GRADIENT_GREEN_BLACK = {
-        texture_path = "/server/assets/net-games/fonts/separated/fonts_gradient_green_black.png",
-        anim_path    = "/server/assets/net-games/fonts/separated/fonts_gradient_green_black.animation",
+        texture_path = "/server/assets/net-games/fonts/fonts_gradient_green_black.png",
+        anim_path    = "/server/assets/net-games/fonts/fonts_gradient_green_black.animation",
         prefix = "GRADIENT_GREEN"
     },
     GRADIENT_TALL_BLACK = {
-        texture_path = "/server/assets/net-games/fonts/separated/fonts_gradient_tall_black.png",
-        anim_path    = "/server/assets/net-games/fonts/separated/fonts_gradient_tall_black.animation",
+        texture_path = "/server/assets/net-games/fonts/fonts_gradient_tall_black.png",
+        anim_path    = "/server/assets/net-games/fonts/fonts_gradient_tall_black.animation",
         prefix = "GRADIENT_TALL"
     },
     SHIMMER_BLACK = {
@@ -147,9 +146,11 @@ local FONTS = {
     },
 }
 
--- Load the fonts used by NPC dialogue, menus, and nameplates before the
--- less frequently used families. The remaining families are still available
--- through the same FontSystem API.
+-- Request dialogue/menu fonts first, then the other registered families.
+-- Match the working tournament asset prewarm: request on join, settle for
+-- one second, then allocate and touch the actual sprites off screen.
+local FONT_SETTLE_SECONDS = 1.0
+local FONT_TOUCH_SECONDS = 0.25
 local PRIORITY_FONTS = {
     "THIN_BLACK", "SMALL_BLACK", "TINY_BLACK", "THICK", "THICK_BLACK", "THIN", "SMALL", "WIDE_BLACK"
 }
@@ -364,85 +365,138 @@ end
 -- --------------------------------------------------------------------
 -- Per‑player asset management
 -- --------------------------------------------------------------------
----@param player_id string
-function FontSystem:setupPlayer(player_id)
+-- State is created only for joined players (or an explicit live UI setup).
+-- A repeated request must not discard allocated sprites or glyph instances.
+local function init_player_state(self, player_id)
     self.player_assets = self.player_assets or {}
     self.player_instances = self.player_instances or {}
     self.next_instance_id = self.next_instance_id or {}
     self.player_provided_paths = self.player_provided_paths or {}
-    self.player_generation = self.player_generation or {}
+    self.player_confirmed_paths = self.player_confirmed_paths or {}
+    self.pending_warmups = self.pending_warmups or {}
+    self.player_touches = self.player_touches or {}
+    self.player_retry_budget = self.player_retry_budget or {}
 
-    -- A repeated request must not lose allocated sprite IDs or glyph tracking.
     if self.player_assets[player_id] then return end
-
-    self.player_generation[player_id] = (self.player_generation[player_id] or 0) + 1
     self.player_assets[player_id] = {}
     self.player_instances[player_id] = {}
     self.next_instance_id[player_id] = 1
     self.player_provided_paths[player_id] = {}
-
-    -- On a cold first connection, put THIN_BLACK and other frequently used
-    -- fonts on the wire first. Sprite allocation is idempotent per font.
-    for _, font_name in ipairs(PRIORITY_FONTS) do
-        self:ensureAssetAllocated(player_id, font_name)
-    end
-
-    -- Preserve existing eager provisioning for the other font families.
-    self:provideAllFontAssets(player_id)
-    Log:info_data("Priority NPC fonts allocated", {
-        player_id = player_id, font_count = #PRIORITY_FONTS,
-        generation = self.player_generation[player_id],
-    })
+    self.player_confirmed_paths[player_id] = {}
+    self.player_retry_budget[player_id] = 1
 end
 
--- Each font's resources are provided once per player connection. This avoids
--- resending all the separated font resources during initial setup and draws.
+---@param player_id string
+function FontSystem:setupPlayer(player_id)
+    if not player_id then return false end
+    init_player_state(self, player_id)
+    return self:allocateAllFontsForPlayer(player_id)
+end
+
+local function request_font_path(player_id, font_name, path, phase)
+    local registered = true
+    if type(Net.has_asset) == "function" then
+        local checked, exists = pcall(Net.has_asset, path)
+        if checked and exists == false then registered = false end
+    end
+    local ok, result
+    if registered then
+        ok, result = pcall(Net.provide_asset_for_player, player_id, path)
+    else
+        ok, result = false, "Asset not registered; verify the file and restart the server"
+    end
+    if ok and result ~= false then return true end
+    Log:error_data("Font asset provision failed", {
+        player_id = player_id, font = font_name, path = path,
+        phase = phase, error = tostring(result),
+    })
+    return false
+end
+
+-- Each accepted path has a deadline, not an assumed client acknowledgement.
+-- All 47 paths are sent together; the one-second interval is NOT per font.
 function FontSystem:provideFontAssets(player_id, font_name)
     local font_def = FONTS[font_name]
     if not font_def then error("Unknown font: " .. tostring(font_name)) end
-    self.player_provided_paths = self.player_provided_paths or {}
-    local provided = self.player_provided_paths[player_id]
-    if not provided then
-        provided = {}
-        self.player_provided_paths[player_id] = provided
-    end
-    for _, asset_path in ipairs({font_def.texture_path, font_def.anim_path}) do
-        if not provided[asset_path] then
-            Net.provide_asset_for_player(player_id, asset_path)
-            provided[asset_path] = true
+    local provided = self.player_provided_paths and self.player_provided_paths[player_id]
+    if not provided then return false end
+    local accepted = true
+    for _, path in ipairs({font_def.texture_path, font_def.anim_path}) do
+        if not provided[path] then
+            if request_font_path(player_id, font_name, path, "request") then
+                local due = self.clock + FONT_SETTLE_SECONDS
+                provided[path] = due
+                local pending = self.pending_warmups[player_id]
+                self.pending_warmups[player_id] = pending and math.min(pending, due) or due
+            else
+                accepted = false
+            end
         end
     end
+    return accepted
 end
 
-function FontSystem:provideAllFontAssets(player_id)
-    for _, font_name in ipairs(ordered_font_names()) do
-        self:provideFontAssets(player_id, font_name)
+-- The tournament UI provides both resources again just before allocating its
+-- prewarm sprites. Reassert each unique resource once after the settle window;
+-- successful paths remain cached for subsequent menu opens.
+local function confirm_font_paths(self, player_id, font_name)
+    local font_def = FONTS[font_name]
+    local provided = self.player_provided_paths[player_id]
+    local confirmed = self.player_confirmed_paths[player_id]
+    for _, path in ipairs({font_def.texture_path, font_def.anim_path}) do
+        if not provided[path] or provided[path] > self.clock then return false end
     end
+    local ready = true
+    for _, path in ipairs({font_def.texture_path, font_def.anim_path}) do
+        if not confirmed[path] then
+            if request_font_path(player_id, font_name, path, "preallocate") then
+                confirmed[path] = true
+            else
+                -- A failed confirmation is retryable and must settle again
+                -- after re-requesting the affected resource.
+                provided[path] = nil
+                ready = false
+            end
+        end
+    end
+    return ready
+end
+
+-- Request the entire manifest before allocating any sprite. Shared resources
+-- (SHIMMER and SHIMMER_BLACK use one animation) are deduplicated by path.
+function FontSystem:provideAllFontAssets(player_id)
+    local ready = {}
+    for _, font_name in ipairs(ordered_font_names()) do
+        ready[font_name] = self:provideFontAssets(player_id, font_name)
+    end
+    return ready
 end
 
 ---@param player_id string
 function FontSystem:cleanupPlayer(player_id)
     Log:debug_data("Font assets cleanup", {player_id = player_id})
-    self.player_generation = self.player_generation or {}
-    self.player_generation[player_id] = (self.player_generation[player_id] or 0) + 1
-    if self._allocation_in_progress then self._allocation_in_progress[player_id] = nil end
+    local instances = self.player_instances and self.player_instances[player_id]
+    local assets = self.player_assets and self.player_assets[player_id]
+    local touches = self.player_touches and self.player_touches[player_id]
+    -- Clear Lua state first, even if the engine has already removed the
+    -- disconnected client and rejects an erase/deallocation request.
+    if self.player_instances then self.player_instances[player_id] = nil end
+    if self.player_assets then self.player_assets[player_id] = nil end
+    if self.next_instance_id then self.next_instance_id[player_id] = nil end
     if self.player_provided_paths then self.player_provided_paths[player_id] = nil end
-    if not self.player_instances or not self.player_instances[player_id] then return end
+    if self.player_confirmed_paths then self.player_confirmed_paths[player_id] = nil end
+    if self.pending_warmups then self.pending_warmups[player_id] = nil end
+    if self.player_touches then self.player_touches[player_id] = nil end
+    if self.player_retry_budget then self.player_retry_budget[player_id] = nil end
 
-    for instance_id, _ in pairs(self.player_instances[player_id]) do
-        Net.player_erase_sprite(player_id, instance_id)
+    for instance_id, inst in pairs(instances or {}) do
+        if inst.rendered then pcall(Net.player_erase_sprite, player_id, instance_id) end
     end
-    self.player_instances[player_id] = nil
-
-    if self.player_assets and self.player_assets[player_id] then
-        for font_name, sprite_id in pairs(self.player_assets[player_id]) do
-            Net.player_dealloc_sprite(player_id, sprite_id)
-        end
-        self.player_assets[player_id] = nil
+    for instance_id in pairs(touches or {}) do
+        pcall(Net.player_erase_sprite, player_id, instance_id)
     end
-
-    if self.next_instance_id then
-        self.next_instance_id[player_id] = nil
+    for _, sprite_id in pairs(assets or {}) do
+        pcall(Net.player_dealloc_sprite, player_id, sprite_id)
     end
 end
 
@@ -466,7 +520,8 @@ function FontSystem:ensureAssetAllocated(player_id, font_name)
         error("Unknown font: " .. tostring(font_name))
     end
 
-    self:provideFontAssets(player_id, font_name)
+    if not self:provideFontAssets(player_id, font_name) then return nil end
+    if not confirm_font_paths(self, player_id, font_name) then return nil end
 
     local sprite_id = "font_" .. font_name .. "_" .. player_id
     -- Individual font animations contain glyph states, not an IDLE state.
@@ -477,15 +532,40 @@ function FontSystem:ensureAssetAllocated(player_id, font_name)
         initial_state = font_def.prefix .. "_0"
     end
     if not states[initial_state] then
-        error("No initial glyph state for font " .. tostring(font_name))
+        Log:error_data("Font has no initial glyph state", {
+            player_id = player_id, font = font_name, path = font_def.anim_path,
+        })
+        return nil
     end
-    Net.player_alloc_sprite(player_id, sprite_id, {
+    local ok, result = pcall(Net.player_alloc_sprite, player_id, sprite_id, {
         texture_path = font_def.texture_path,
         anim_path    = font_def.anim_path,  -- full path
         anim_state   = initial_state
     })
+    if not ok or result == false then
+        Log:error_data("Font sprite allocation failed", {
+            player_id = player_id, font = font_name, path = font_def.anim_path,
+            error = tostring(result),
+        })
+        return nil
+    end
 
     self.player_assets[player_id][font_name] = sprite_id
+    local touch_id = "__font_prewarm_" .. font_name .. "_" .. player_id
+    local touched, touch_result = pcall(Net.player_draw_sprite, player_id, sprite_id, {
+        id = touch_id, x = -2000, y = -2000, z = 0, sx = 2, sy = 2,
+        anim_state = initial_state, ro = 0, ox = 0, oy = 0,
+        a = 255, r = 255, g = 255, b = 255, color_mode = 0, opacity = 255,
+    })
+    if touched and touch_result ~= false then
+        local touches = self.player_touches[player_id] or {}
+        self.player_touches[player_id] = touches
+        touches[touch_id] = self.clock + FONT_TOUCH_SECONDS
+    else
+        Log:error_data("Font sprite prewarm draw failed", {
+            player_id = player_id, font = font_name, error = tostring(touch_result),
+        })
+    end
     return sprite_id
 end
 
@@ -518,6 +598,31 @@ end
 ---@field instance_id? string
 ---@field char? string   -- new character to change to (used in updates)
 
+-- Shared renderer for immediate glyphs and the latest queued state.
+local function render_glyph(self, player_id, instance_id, inst)
+    local assets = self.player_assets and self.player_assets[player_id]
+    local sprite_id = assets and assets[inst.font]
+    if not sprite_id then return false end
+    local p = inst.props
+    local draw = {
+        id = instance_id, x = p.x, y = p.y, z = p.z,
+        sx = p.scale, sy = p.scale, anim_state = p.state,
+        r = p.r or 255, g = p.g or 255, b = p.b or 255,
+        opacity = p.opacity or 255, a = p.a or 255,
+        ro = p.ro or 0, color_mode = p.color_mode or 0,
+        ox = p.ox, oy = p.oy,
+    }
+    local ok, result = pcall(Net.player_draw_sprite, player_id, sprite_id, draw)
+    if ok and result ~= false then
+        inst.rendered = true
+        return true
+    end
+    Log:error_data("Font glyph draw failed", {
+        player_id = player_id, font = inst.font, id = instance_id, error = tostring(result),
+    })
+    return false
+end
+
 -- Draw a single glyph.
 ---@param player_id string
 ---@param font_name string
@@ -537,62 +642,28 @@ function FontSystem:drawGlyph(player_id, font_name, char, x, y, options)
         return nil
     end
 
-    local sprite_id = self:ensureAssetAllocated(player_id, font_name)
-    if not sprite_id then
-        -- Player may have disconnected; fail silently.
-        return nil
-    end
+    if not self.player_assets or not self.player_assets[player_id] then return nil end
     local instance_id = options.instance_id or self:nextInstanceId(player_id, "glyph")
-
-    -- Scale virtual coordinates to screen space
-    local screen_x = x * 2
-    local screen_y = y * 2
-
-    -- Build draw table with explicit defaults
-    local draw = {
-        id = instance_id,
-        x = screen_x,
-        y = screen_y,
-        z = z,
-        sx = scale,
-        sy = scale,
-        anim_state = state,
-        r = options.r or 255,
-        g = options.g or 255,
-        b = options.b or 255,
-        opacity = options.opacity or 255,
-        a = options.a or 255,
-        ro = options.ro or 0,
-        color_mode = options.color_mode or 0,
-    }
-    if options.ox then draw.ox = options.ox end
-    if options.oy then draw.oy = options.oy end
-
-    Net.player_draw_sprite(player_id, sprite_id, draw)
-
-    -- Store all properties for later updates (store scaled screen_x, screen_y)
-    if not self.player_instances then self.player_instances = {} end
-    if not self.player_instances[player_id] then
-        self.player_instances[player_id] = {}
-    end
-    self.player_instances[player_id][instance_id] = {
-        font = font_name,
-        char = char,
+    local inst = {
+        font = font_name, char = char, rendered = false,
         props = {
-            x = screen_x, y = screen_y, z = z,
-            scale = scale,
-            state = state,
-            r = draw.r,
-            g = draw.g,
-            b = draw.b,
-            opacity = draw.opacity,
-            a = draw.a,
-            ro = draw.ro,
-            color_mode = draw.color_mode,
-            ox = draw.ox,
-            oy = draw.oy,
-        }
+            x = x * 2, y = y * 2, z = z, scale = scale, state = state,
+            r = options.r or 255, g = options.g or 255, b = options.b or 255,
+            opacity = options.opacity or 255, a = options.a or 255,
+            ro = options.ro or 0, color_mode = options.color_mode or 0,
+            ox = options.ox, oy = options.oy,
+        },
     }
+    -- Reserve a real logical glyph ID even before its backing sprite is
+    -- ready: MenuAPI, typewriter, marquee and nameplate callers can update
+    -- or cancel it normally, without a second UI/session being created.
+    local previous = self.player_instances[player_id][instance_id]
+    self.player_instances[player_id][instance_id] = inst
+    if self:ensureAssetAllocated(player_id, font_name) then
+        render_glyph(self, player_id, instance_id, inst)
+    elseif previous and previous.rendered then
+        pcall(Net.player_erase_sprite, player_id, instance_id)
+    end
 
     return instance_id
 end
@@ -636,45 +707,19 @@ function FontSystem:updateGlyph(player_id, instance_id, updates)
         inst.props[k] = v
     end
 
-    -- Safety check: player assets may have been cleaned up if disconnected
-    if not self.player_assets[player_id] then
-        return
-    end
-    local sprite_id = self.player_assets[player_id][inst.font]
-    if not sprite_id then
-        return
-    end
-
-    -- Rebuild draw table from stored props
-    local draw = {
-        id = instance_id,
-        x = inst.props.x,
-        y = inst.props.y,
-        z = inst.props.z,
-        sx = inst.props.scale,
-        sy = inst.props.scale,
-        anim_state = inst.props.state,
-        r = inst.props.r or 255,
-        g = inst.props.g or 255,
-        b = inst.props.b or 255,
-        opacity = inst.props.opacity or 255,
-        a = inst.props.a or 255,
-        ro = inst.props.ro or 0,
-        color_mode = inst.props.color_mode or 0,
-    }
-    if inst.props.ox then draw.ox = inst.props.ox end
-    if inst.props.oy then draw.oy = inst.props.oy end
-
-    Net.player_draw_sprite(player_id, sprite_id, draw)
+    -- Pending glyphs retain the latest properties until the warmup finishes.
+    render_glyph(self, player_id, instance_id, inst)
 end
 
--- Erase a glyph instance.
+-- Erase a glyph instance, including one which has never reached the client.
 ---@param player_id string
 ---@param instance_id string
 function FontSystem:eraseGlyph(player_id, instance_id)
-    Net.player_erase_sprite(player_id, instance_id)
-    if self.player_instances and self.player_instances[player_id] then
-        self.player_instances[player_id][instance_id] = nil
+    local instances = self.player_instances and self.player_instances[player_id]
+    local inst = instances and instances[instance_id]
+    if instances then instances[instance_id] = nil end
+    if not inst or inst.rendered then
+        Net.player_erase_sprite(player_id, instance_id)
     end
 end
 
@@ -691,95 +736,120 @@ function FontSystem:eraseGlyphsByPrefix(player_id, prefix)
 end
 
 -- --------------------------------------------------------------------
--- Asynchronous font allocation (one font every 0.5 seconds)
+-- Request all resources now, allocate only after their settle deadlines.
 -- --------------------------------------------------------------------
 function FontSystem:allocateAllFontsForPlayer(player_id)
-    self._allocation_in_progress = self._allocation_in_progress or {}
-    local generation = self.player_generation and self.player_generation[player_id]
-    if not generation or not self.player_assets or not self.player_assets[player_id] then
-        return nil
+    if not player_id then return false end
+    if not self.player_assets or not self.player_assets[player_id] then
+        if type(Net.is_player) ~= "function" or not Net.is_player(player_id) then return false end
+        init_player_state(self, player_id)
     end
-    if self._allocation_in_progress[player_id] == generation then
-        return nil -- another caller is already warming this connection's fonts
-    end
-    self._allocation_in_progress[player_id] = generation
-    Log:debug_data("Font asset allocation requested", {
-        player_id = player_id, generation = generation,
-    })
 
-    return async.run(function()
-        local ok, err = pcall(function()
-            -- Priority fonts are already ready. Warm the other fonts in a
-            -- deterministic order, without competing background passes.
-            local names = ordered_font_names()
-            for _, font_name in ipairs(names) do
-                if not self.player_assets or not self.player_assets[player_id]
-                    or self.player_generation[player_id] ~= generation then
-                    return
-                end
-                self:ensureAssetAllocated(player_id, font_name)
-                -- Keep nonessential allocations spaced out to avoid flooding
-                -- the client. Priority fonts don't incur a startup wait.
-                if not self._priority_font_set then
-                    self._priority_font_set = {}
-                    for _, critical in ipairs(PRIORITY_FONTS) do
-                        self._priority_font_set[critical] = true
-                    end
-                end
-                if not self._priority_font_set[font_name] and font_name ~= names[#names] then
-                    async.await(Async.sleep(1))
-                end
+    local ready = self:provideAllFontAssets(player_id)
+    local names = ordered_font_names()
+    local allocated = 0
+    for _, font_name in ipairs(names) do
+        if ready[font_name] and self:ensureAssetAllocated(player_id, font_name) then
+            allocated = allocated + 1
+        end
+    end
+
+    local queued = 0
+    for id, inst in pairs(self.player_instances[player_id]) do
+        if not inst.rendered then
+            if not render_glyph(self, player_id, id, inst) then queued = queued + 1 end
+        end
+    end
+    local paths, confirmed = 0, 0
+    for _ in pairs(self.player_provided_paths[player_id]) do paths = paths + 1 end
+    for _ in pairs(self.player_confirmed_paths[player_id]) do confirmed = confirmed + 1 end
+    return allocated == #names, {
+        player_id = player_id, font_count = #names,
+        allocated_fonts = allocated, requested_paths = paths,
+        confirmed_paths = confirmed, queued_glyphs = queued,
+        warming = self.pending_warmups[player_id] ~= nil,
+    }
+end
+
+local function log_warmup_result(self, player_id, phase)
+    local ok, complete, data = pcall(self.allocateAllFontsForPlayer, self, player_id)
+    if not ok then
+        Log:error_data("Font prewarm failed", {player_id = player_id, phase = phase, error = tostring(complete)})
+    elseif complete then
+        Log:info_data("Player fonts warmed and allocated", data)
+    elseif data and data.warming then
+        Log:info_data("Player font assets requested; waiting for prewarm", data)
+    elseif data then
+        -- One bounded automatic retry for transient server-side
+        -- provision/confirmation/allocation errors; no perpetual log loop
+        -- if a font is actually missing. UI requests can still retry later.
+        if (self.player_retry_budget[player_id] or 0) > 0 then
+            self.player_retry_budget[player_id] = self.player_retry_budget[player_id] - 1
+            self.pending_warmups[player_id] = self.clock + FONT_SETTLE_SECONDS
+            data.retry_scheduled = true
+        end
+        Log:error_data("Player font prewarm incomplete", data)
+    end
+end
+
+function FontSystem:tick(dt)
+    dt = tonumber(dt) or 0
+    if dt < 0 or dt ~= dt or dt == math.huge then dt = 0 end
+    self.clock = self.clock + dt
+    -- Snapshot due players; callbacks may schedule a fresh deadline for a
+    -- resource that previously failed. No work for already warmed players.
+    local due = {}
+    for player_id, deadline in pairs(self.pending_warmups or {}) do
+        if self.clock >= deadline then due[#due+1] = player_id end
+    end
+    for _, player_id in ipairs(due) do
+        self.pending_warmups[player_id] = nil
+        if self.player_assets[player_id] then
+            if type(Net.is_player) == "function" and not Net.is_player(player_id) then
+                self:cleanupPlayer(player_id)
+            else
+                log_warmup_result(self, player_id, "settled")
             end
-        end)
-        if self._allocation_in_progress[player_id] == generation then
-            self._allocation_in_progress[player_id] = nil
         end
-        if not ok then
-            Log:error_data("Font allocation failed", {
-                player_id = player_id, generation = generation, error = tostring(err),
-            })
+    end
+    for player_id, touches in pairs(self.player_touches or {}) do
+        for id, deadline in pairs(touches) do
+            if self.clock >= deadline then
+                pcall(Net.player_erase_sprite, player_id, id)
+                touches[id] = nil
+            end
         end
-    end)
+        if next(touches) == nil then self.player_touches[player_id] = nil end
+    end
 end
 
 -- --------------------------------------------------------------------
 -- Initialization and event hooks
 -- --------------------------------------------------------------------
 function FontSystem:init()
+    if self._initialized then return self end
+    self._initialized = true
+    self.clock = 0
     self:loadAllFonts()
 
-    Net:on("player_request", function(event)
-        local ok, err = pcall(function()
-            local player_id = event.player_id
-            self:setupPlayer(player_id)
-
-            -- Start asynchronous font allocation (one every 0.5 sec)
-            self:allocateAllFontsForPlayer(player_id)
-        end)
-        if not ok then
-            print("Error in player_request handler:", err)
-        end
-    end)
-
+    -- Mirror TournamentUI.prewarm_player: provide on joined connection,
+    -- allow network/client processing time, then allocate/draw off screen.
+    -- Unlike the old per-font Async.sleep loop, this uses one tick deadline
+    -- per connection, with cancellation and queued early glyphs.
     Net:on("player_join", function(event)
         local player_id = event and event.player_id
-        if player_id and (not self.player_assets or not self.player_assets[player_id]) then
-            local ok, err = pcall(function() self:setupPlayer(player_id) end)
-            if not ok then
-                Log:error_data("Player join font setup failed", {
-                    player_id = player_id, error = tostring(err),
-                })
-            end
-        end
+        if not player_id then return end
+        init_player_state(self, player_id)
+        log_warmup_result(self, player_id, "join")
+    end)
+
+    Net:on("tick", function(event)
+        self:tick(event and event.delta_time)
     end)
 
     Net:on("player_disconnect", function(event)
-        local ok, err = pcall(function()
-            self:cleanupPlayer(event.player_id)
-        end)
-        if not ok then
-            print("Error in player_disconnect handler:", err)
-        end
+        local player_id = event and event.player_id
+        if player_id then self:cleanupPlayer(player_id) end
     end)
 
     return self

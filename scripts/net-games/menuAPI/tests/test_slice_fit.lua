@@ -298,7 +298,7 @@ assert(config.pvp_hp==old_hp+100 and config.force_pvp_hp)
 -- Field defaults don't leave the menu.
 press('Confirm');assert(config.pvp_hp==1000 and Menu.get_state(p)==st)
 focus_field(st,"title_banner_key");press('UI Left')
-assert(config.title_banner_key=="red-sun")
+assert(config.title_banner_key=="jp-green-blue-white-bn4")
 press('UI Right');assert(config.title_banner_key=="free-tourney")
 focus_field(st,"battle_timeout_seconds");press('UI Left')
 assert(config.battle_timeout_seconds==300)
@@ -338,6 +338,70 @@ local retry=Board.select(p,function() return Host.rows(config,true) end,function
 assert(Menu.get_state(p));close();assert(retry.state=="fulfilled")
 config=Host.resolve(queue_defaults,{})
 print('PASS: tournament inline settings, font/arrow alignment, axis isolation, live values, per-field default, NPC child + focus restoration, and cleanup')
+
+-- Real board adapter, real input and renderer: a native text prompt closes
+-- the menu completely; a new root must restore the exact field + viewport.
+do
+    local memory={}
+    local custom=Host.resolve(queue_defaults,{title_banner_key="custom"})
+    local function reopen()
+        return Board.select(p,function() return Host.rows(custom,true) end,
+            function() return true end,nil,{selection_memory=memory})
+    end
+    local pending=reopen()
+    local original=assert(Menu.get_state(p))
+    focus_field(original,"title")
+    local old_top=original.top_index
+    assert(old_top>1)
+    arm();raw("Confirm",1);tick()
+    assert(pending.state=="fulfilled" and not Menu.is_open(p))
+    assert(memory.bookmark.row_id=="title" and memory.bookmark.top_index==old_top)
+    custom.title="New title"
+    pending=reopen()
+    local restored=assert(Menu.get_state(p))
+    assert(restored~=original and restored.rows[restored.cursor].id=="title")
+    assert(restored.top_index==old_top and field(restored,"title").right=="New title")
+    raw("Confirm",2);arm()
+    assert(pending.state=="pending","held confirm reopened prompt")
+    raw("Confirm",3);tick();arm()
+    press("Confirm")
+    assert(pending.state=="fulfilled" and not Menu.is_open(p))
+    -- Canceled native input is the same continuation, with unchanged values.
+    pending=reopen()
+    restored=assert(Menu.get_state(p))
+    assert(restored.rows[restored.cursor].id=="title" and restored.top_index==old_top)
+    focus_field(restored,"banner_color");arm();press("Confirm")
+    assert(pending.state=="fulfilled" and memory.bookmark.row_id=="banner_color")
+    pending=reopen();restored=assert(Menu.get_state(p))
+    assert(restored.rows[restored.cursor].id=="banner_color")
+    close()
+    pending=Board.select(p,function() return Host.rows(custom,true) end,function() return true end)
+    restored=assert(Menu.get_state(p))
+    assert(restored.rows[restored.cursor].id=="match_format" and restored.top_index==1)
+    close()
+end
+-- Promise wrapper and zero-based facade must forward the SAME table.
+do
+    local memory={}
+    local spec={type="option_menu",title="Select",rows={{id="a",text="A"},{id="b",text="B"}},
+        selection_memory=memory,silent=true,auto_cancel=false}
+    local pending=Menu.select(p,spec)
+    arm();press("UI Down");press("Confirm")
+    assert(pending.state=="fulfilled" and memory.bookmark.row_id=="b")
+    pending=Menu.select(p,spec)
+    assert(Menu.get_state(p).cursor==2)
+    close()
+    local legacy=require("scripts/net-games/menuAPI/option_menu")
+    memory={}
+    local opts={selection_memory=memory,max_visible=2}
+    pending=legacy.select(p,{"One","Two","Three"},"Legacy",opts)
+    arm();press("UI Down");press("Confirm")
+    assert(pending.state=="fulfilled" and memory.bookmark.row_id=="2")
+    pending=legacy.select(p,{"One","Two","Three"},"Legacy",opts)
+    assert(Menu.get_state(p).cursor==2)
+    close()
+end
+print("PASS: settings reopen restores title/color, viewport and input guard; fresh visits reset")
 
 -- Real board-menu inline action does not close or reset the NPC list.
 local npcpool=require('scripts/net-game-tourney/tournament-npcs')

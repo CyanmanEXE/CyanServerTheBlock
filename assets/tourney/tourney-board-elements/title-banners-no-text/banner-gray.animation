@@ -1,0 +1,29 @@
+imagePath="banner-gray.png"
+
+animation state="CORNER_UL"
+frame duration="0.1" x="0" y="0" w="1" h="1" originx="0" originy="0" flipx="0"
+
+animation state="EDGE_UC"
+frame duration="0.1" x="1" y="0" w="1" h="1" originx="0" originy="0" flipx="0"
+
+animation state="CORNER_UR"
+frame duration="0.1" x="2" y="0" w="1" h="1" originx="0" originy="0" flipx="0"
+
+animation state="EDGE_CL"
+frame duration="0.1" x="0" y="1" w="1" h="22" originx="0" originy="0" flipx="0"
+
+animation state="CENTER"
+frame duration="0.1" x="1" y="1" w="1" h="22" originx="0" originy="0" flipx="0"
+
+animation state="EDGE_RC"
+frame duration="0.1" x="2" y="1" w="1" h="22" originx="0" originy="0" flipx="0"
+
+animation state="CORNER_LL"
+frame duration="0.1" x="0" y="23" w="1" h="1" originx="0" originy="0" flipx="0"
+
+animation state="EDGE_LC"
+frame duration="0.1" x="1" y="23" w="1" h="1" originx="0" originy="0" flipx="0"
+
+animation state="CORNER_LR"
+frame duration="0.1" x="2" y="23" w="1" h="1" originx="0" originy="0" flipx="0"
+

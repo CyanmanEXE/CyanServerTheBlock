@@ -13,7 +13,7 @@ local HPIndicators = {}
 -- state is applied. Use pixel-exact 6x10 crops of Displayer's THICK numeral
 -- frames so an unanimated HP bot can never expose the whole font atlas.
 -- Each bot still uses Net Games' normal map-element bot/animation flow.
-local DIGIT_ASSET_ROOT = "/server/assets/net-games/fonts/separated/hp-digits/"
+local DIGIT_ASSET_ROOT = "/server/assets/net-games/fonts/hp-digits/"
 local DIGIT_ASSETS = {}
 for digit = 0, 9 do
     local text = tostring(digit)

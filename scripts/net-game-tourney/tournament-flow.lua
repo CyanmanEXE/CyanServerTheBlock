@@ -20,6 +20,7 @@ end
 local BATTLE_TIMEOUT_SECONDS = 10 * 60
 local HostSettings = require("scripts/net-game-tourney/host-settings")
 local MatchRules = require("scripts/net-game-tourney/match-rules")
+local BattleRewards = require("scripts/net-game-tourney/battle-rewards")
 local FADE_SECONDS = 0.3
 
 local presentation_state = {}
@@ -380,12 +381,13 @@ local function restore_if_not_switched(tournament,pid,hp)
     restore_hp(pid,hp)
 end
 
-local function run_player_vs_player(tournament, match)
+local function run_player_vs_player(tournament, match, reward_candidates)
     return async(function()
         local p1 = match.player1.id
         local p2 = match.player2.id
 
         local session=battle_session(tournament)
+        local reward_scope=BattleRewards.scope(tournament.config.battle_rewards,session)
         if match.player1.disconnected then return p2,p1 end
         if match.player2.disconnected then return p1,p2 end
         if not await(EzLobby.wait_for_battle({p1,p2},session,tournament.config.battle_timeout_seconds or BATTLE_TIMEOUT_SECONDS)) then
@@ -421,14 +423,17 @@ local function run_player_vs_player(tournament, match)
                 hp2=apply_battle_hp(p2,hp)
                 pcall(PlayerControl.acquire_capture,p1,"net-game-tourney/tournament-flow")
                 pcall(PlayerControl.acquire_capture,p2,"net-game-tourney/tournament-flow")
+                reward_scope.prepare(reward_candidates)
             end,
         })
         if not ok then
+            reward_scope.clear()
             cleanup()
             print("[Flow] Could not initiate PvP: "..tostring(battle_promise))
             if blocked==p2 then return p1,p2 end
             return p2,p1
         end
+        if not battle_promise or not battle_promise.and_then then reward_scope.clear() end
         if battle_promise and battle_promise.and_then then
             battle_promise.and_then(function()
                 cleanup()
@@ -441,6 +446,7 @@ local function run_player_vs_player(tournament, match)
         ))
 
         if timeout.timed_out then
+            reward_scope.clear()
             local winner_id, loser_id
             if math.random(1, 2) == 1 then
                 winner_id, loser_id = p1, p2
@@ -459,6 +465,7 @@ local function run_player_vs_player(tournament, match)
         end
 
         cleanup()
+        if type(timeout.value)~="table" or timeout.value.cancelled or timeout.value.missing_battle_results then reward_scope.clear() end
 
         local result = timeout.value
         if result and result.ran then
@@ -477,11 +484,12 @@ local function run_player_vs_player(tournament, match)
     end)
 end
 
-local function run_player_vs_npc(tournament, player, npc)
+local function run_player_vs_npc(tournament, player, npc, reward_candidates)
     return async(function()
         local player_id = player.id
 
         local session=battle_session(tournament)
+        local reward_scope=BattleRewards.scope(tournament.config.battle_rewards,session)
         if player.disconnected or not await(EzLobby.wait_for_battle({player_id},session,tournament.config.battle_timeout_seconds or BATTLE_TIMEOUT_SECONDS)) then
             return npc.id,player_id
         end
@@ -498,18 +506,29 @@ local function run_player_vs_npc(tournament, player, npc)
             end
         end
 
-        local ok,battle_promise=EzLobby.initiate_encounter(player_id,npc.id,nil,{
+        -- This payload controls presentation, not grants. The NPC package
+        -- consumes no_results when it builds the battle. Default to hidden,
+        -- and enable the result screen only for a possible match-winning victory
+        -- with successful reward registration.
+        local battle_data={no_results=true,no_battle_rewards=true}
+        local ok,battle_promise=EzLobby.initiate_encounter(player_id,npc.id,battle_data,{
             session=session,prepare=function()
                 prepared=true
                 original_hp=apply_battle_hp(player_id,tournament_battle_hp(tournament))
                 pcall(PlayerControl.acquire_capture,player_id,"net-game-tourney/tournament-flow")
+                if reward_scope.prepare(reward_candidates) then
+                    battle_data.no_results=false
+                    battle_data.no_battle_rewards=false
+                end
             end,
         })
         if not ok then
+            reward_scope.clear()
             cleanup()
             print("[Flow] Could not initiate NPC encounter: "..tostring(battle_promise))
             return npc.id,player_id
         end
+        if not battle_promise or not battle_promise.and_then then reward_scope.clear() end
         if battle_promise and battle_promise.and_then then
             battle_promise.and_then(function()
                 cleanup()
@@ -522,6 +541,7 @@ local function run_player_vs_npc(tournament, player, npc)
         ))
 
         if timeout.timed_out then
+            reward_scope.clear()
             print(string.format(
                 "[Flow] PvE timeout: %s vs %s; NPC advances",
                 tostring(player.name),
@@ -531,6 +551,7 @@ local function run_player_vs_npc(tournament, player, npc)
         end
 
         cleanup()
+        if type(timeout.value)~="table" or timeout.value.cancelled or timeout.value.missing_battle_results then reward_scope.clear() end
 
         if stats_says_player_won_encounter(timeout.value) then
             return player.id, npc.id
@@ -585,13 +606,16 @@ function TournamentFlow.start_player_battle(tournament_id, round, match_index, m
             if match.completed then break end
 
             local winner_id, loser_id
+            -- Recalculate after every recorded battle. A scheduled last
+            -- initial fight may only tie the series, not win it.
+            local reward_candidates=BattleRewards.eligible_players(match)
 
             if match.player1.type == "player" and match.player2.type == "player" then
-                winner_id, loser_id = await(run_player_vs_player(tournament, match))
+                winner_id, loser_id = await(run_player_vs_player(tournament, match, reward_candidates))
             elseif match.player1.type == "player" and match.player2.type ~= "player" then
-                winner_id, loser_id = await(run_player_vs_npc(tournament, match.player1, match.player2))
+                winner_id, loser_id = await(run_player_vs_npc(tournament, match.player1, match.player2, reward_candidates))
             elseif match.player2.type == "player" and match.player1.type ~= "player" then
-                winner_id, loser_id = await(run_player_vs_npc(tournament, match.player2, match.player1))
+                winner_id, loser_id = await(run_player_vs_npc(tournament, match.player2, match.player1, reward_candidates))
             else
                 -- Should not reach here; handled by resolve_npc_battle
                 return

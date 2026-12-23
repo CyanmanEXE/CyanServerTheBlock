@@ -151,8 +151,8 @@ Constants.AbilityIDs = {
 -- Mission asset paths for preloading; MenuAPI provides its own UI assets on demand.
 Constants.PreloadAssets = {
     -- Shared THICK font remains available for other mission UI consumers.
-    "/server/assets/net-games/fonts/separated/fonts_thick.png",
-    "/server/assets/net-games/fonts/separated/fonts_thick.animation",
+    "/server/assets/net-games/fonts/fonts_thick.png",
+    "/server/assets/net-games/fonts/fonts_thick.animation",
     "/server/assets/ezlibs-custom/nebulous-liberations/tiles/attack indicator.png",
     "/server/assets/ezlibs-custom/nebulous-liberations/tiles/attack indicator.tsx",
     "/server/assets/ezlibs-custom/nebulous-liberations/tiles/Liberation Collision.png",
@@ -187,7 +187,7 @@ Constants.PreloadAssets = {
 -- HP world bots need only one numeral each, not the full 64x128 THICK atlas.
 -- These 6x10 images are pixel-exact crops of the THICK frames and retain
 -- matching THICK_0 .. THICK_9 animation state names.
-local HP_DIGIT_ASSET_ROOT = "/server/assets/net-games/fonts/separated/hp-digits/"
+local HP_DIGIT_ASSET_ROOT = "/server/assets/net-games/fonts/hp-digits/"
 for digit = 0, 9 do
     local base = HP_DIGIT_ASSET_ROOT .. "fonts_thick_digit_" .. tostring(digit)
     Constants.PreloadAssets[#Constants.PreloadAssets + 1] = base .. ".png"

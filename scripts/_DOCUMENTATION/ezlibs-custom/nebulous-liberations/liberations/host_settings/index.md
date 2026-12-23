@@ -17,6 +17,7 @@ Map values are resolved from the mission's corresponding Versus HP properties, t
 | `parent` | Exact active MenuAPI state for a live lobby edit; omit for root setup |
 | `is_current` | Validity predicate (area/party revision or exact waiting lobby) |
 | `defaults` | Optional read-only result from `defaults(mission)` |
+| `selection_memory` | Optional caller-owned MenuAPI bookmark for a closed/reopened setup list; the stacked digit editor already retains its parent |
 
 Completion receives `(settings, reason)` after close; settings are nil unless confirmed and still valid. Only `mode` and optional numeric `boss_hp` and `liberator_hp` are returned, never the presentation labels or HP increment. PvE hides the versus-only fields and shows Ready Check instead of Choose Teams; it returns no HP overrides. The caller owns admission, publication and launch. In a live team lobby, only the host can open this editor. Applying changed HP uses ActivityAPI.set_settings and requires every member to ready again; unchanged settings or Cancel retain previous readiness.
 

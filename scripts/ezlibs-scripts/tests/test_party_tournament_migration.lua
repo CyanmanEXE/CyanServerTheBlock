@@ -1,5 +1,5 @@
 -- Real manager, EzLobby, core, state and flow. Mock only runtime/UI.
-local started, choices, check_rows
+local started, choices, check_rows, observe_memory
 local textbox_calls=0
 local P=require("scripts/activityAPI/party")
 local area={A="hub",B="hub",C="hub",D="hub"}
@@ -37,6 +37,7 @@ local function find(rows,id)
 end
 package.loaded["scripts/net-game-tourney/board-menu"]={
     select=function(pid,build,valid,on_action,opts)
+        if observe_memory then observe_memory(build(),opts) end
         while valid() do
         local rows=build()
         if check_rows then check_rows(pid,rows) end
@@ -185,9 +186,44 @@ assert(not started and lobby().state=="open")
 interact("B","settings","allowed_npc_ids","npc:"..ids[7],"cancel","cancel","cancel")
 assert(#config().allowed_npc_ids==7)
 assert(set("B","theme","blue_bn4")); assert(set("B","battle_timeout_seconds",300))
+assert(not set("A","grid_key","pink_bn4")); assert(not set("B","grid_key","invalid"))
+assert(set("B","grid_key","pink_bn4")); assert(set("B","bracket_style","red_sun"))
+assert(set("B","topper_style","bn45")); assert(set("B","frame_style","simple")); assert(set("B","overlay_style","plain"))
+assert(set("B","title_banner_key","custom"))
+assert(not set("B","title",string.rep("X",31))); assert(not set("B","banner_color","nope"))
+local prompt_values={"Custom Cup","43AAEF","nope",false}
+Async.prompt_player=function(pid,limit,default)
+    assert(pid=="B" and (limit==30 or limit==7) and type(default)=="string")
+    local v=table.remove(prompt_values,1)
+    return v or nil
+end
+local board_memory,settings_memory,settings_opens,board_opens=nil,nil,0,0
+observe_memory=function(rows,opts)
+    assert(opts and type(opts.selection_memory)=="table")
+    if rows.title:match("^Tournament lobby") then
+        board_memory=board_memory or opts.selection_memory
+        assert(board_memory==opts.selection_memory)
+        board_opens=board_opens+1
+    else
+        settings_memory=settings_memory or opts.selection_memory
+        assert(settings_memory==opts.selection_memory and settings_memory~=board_memory)
+        settings_opens=settings_opens+1
+        if settings_opens==4 then assert(rows.title=="Invalid banner color") end
+    end
+end
+interact("B","settings","title","banner_color","banner_color","title","cancel","cancel")
+observe_memory=nil
+assert(settings_opens==5 and board_opens==2)
+
+assert(config().title=="Custom Cup" and config().banner_color=="#43AAEF")
+assert(config().grid_key=="pink_bn4" and config().theme=="blue_bn4")
+assert(#prompt_values==0)
+print("PASS: host-only visual settings, custom title and hex prompt, canceled edit and independent grid")
 interact("B","start"); assert(started)
 local t=assert(State.get_tournament(started)); assert(#t.participants==8 and t.spectators.C)
 assert(t.config.best_of==5 and t.config.force_pvp_hp==true and t.config.pvp_hp==1700 and t.config.theme=="blue_bn4" and t.config.battle_timeout_seconds==300)
+assert(t.config.title=="Custom Cup" and t.config.banner_color=="#43AAEF" and t.config.grid_key=="pink_bn4")
+assert(t.config.bracket_style=="red_sun" and t.config.topper_style=="bn45" and t.config.frame_style=="simple" and t.config.overlay_style=="plain")
 assert(lobby().state=="active" and not set("B","best_of",9))
 local eligible={}; for i=1,7 do eligible[ids[i]]=true end
 for _,p in ipairs(t.participants) do if p.type=="npc" then assert(eligible[p.id]); eligible[p.id]=nil end end

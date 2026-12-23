@@ -1,0 +1,9 @@
+animation state="INACTIVE"
+frame duration="0.1" x="0" y="0" w="22" h="26" originx="0" originy="0" flipx="0"
+
+animation state="ACTIVE"
+frame duration="0.1" x="22" y="0" w="22" h="26" originx="0" originy="0" flipx="0"
+
+animation state="MOVING"
+frame duration="0.16" x="22" y="0" w="22" h="26" originx="0" originy="0"
+frame duration="0.16" x="44" y="0" w="22" h="26" originx="0" originy="0"

@@ -6,6 +6,8 @@ local ui_positions = require("scripts/net-game-tourney/ui-pos")
 local games = require("scripts/net-games/main")
 local Displayer = require("scripts/displayer/displayer")
 local boom = require("scripts/boom/main")
+local AssetLog = require("scripts/logger/logger").register_subsystem(
+    "net-game-tourney", "ASSETS", {console=false, maxBufferSize=1})
 
 local async = function(fn)
     local co = coroutine.create(fn)
@@ -18,8 +20,11 @@ end
 
 local tracked_visual_ids = {}
 local tracked_text_ids = {}
+local tracked_slice_ids = {}
 local mugshot_layers = {}
 local animation_metrics = {}
+local target_animation_states = {}
+local player_prewarm_tokens = {}
 local player_visual_epoch = {}
 local tournament_area_music = {}
 
@@ -56,10 +61,70 @@ local function safe_has_asset(path)
 end
 
 local function safe_provide(player_id, path)
-    if not player_id or not path or path == "" then return end
-    if not Net.provide_asset_for_player then return end
-    if not safe_has_asset(path) then return end
-    pcall(Net.provide_asset_for_player, player_id, path)
+    if not player_id or not path or path == "" then return false end
+    if not Net.provide_asset_for_player then return false end
+    if not safe_has_asset(path) then return false end
+    local ok, result = pcall(Net.provide_asset_for_player, player_id, path)
+    return ok and result ~= false
+end
+
+-- Use the authored path first. Older board assets use .anim, while some
+-- newer assets use .animation. Only select a sibling actually registered
+-- by this server; never guess that a missing file exists.
+local function resolve_target_animation(path)
+    if not path or path == "" then return nil end
+    if safe_has_asset(path) then return path end
+    local alternate
+    if path:match("%.anim$") then
+        alternate = path:gsub("%.anim$", ".animation")
+    elseif path:match("%.animation$") then
+        alternate = path:gsub("%.animation$", ".anim")
+    end
+    if alternate and type(Net.has_asset) == "function" and safe_has_asset(alternate) then return alternate end
+    return nil
+end
+
+-- Boom preserves the case of state names; resolve the actual authored
+-- key instead of blindly converting TITLE/L1_MOVE/etc to lowercase.
+local function resolve_target_state(animation, wanted)
+    if not animation or not wanted then return nil end
+    local states = target_animation_states[animation]
+    if not states then
+        local ok, data = pcall(boom.load, animation:gsub("^/server/", ""))
+        if not ok or not data or type(data.states) ~= "table" then return nil end
+        states = data.states
+        target_animation_states[animation] = states
+    end
+    if states[wanted] then return wanted end
+    for name in pairs(states) do
+        if name:lower() == wanted:lower() then return name end
+    end
+    return nil
+end
+
+-- Provision both parts independently, even if one is missing. A join
+-- manifest deduplicates shared animations, and failures remain retryable.
+local function provide_target_pair(player_id, texture, configured_anim, phase, seen)
+    local animation = resolve_target_animation(configured_anim)
+    local function provide(path)
+        if path and seen and seen[path] then return true end
+        if path and safe_provide(player_id, path) then
+            if seen then seen[path] = true end
+            return true
+        end
+        return false
+    end
+    local texture_ok = provide(texture)
+    local animation_ok = provide(animation)
+    if not texture_ok or not animation_ok then
+        AssetLog:error_data("Tournament banner/progress asset unavailable", {
+            player_id=player_id, phase=phase, texture=texture,
+            animation=animation or configured_anim,
+            texture_provided=texture_ok, animation_provided=animation_ok,
+        })
+        return nil
+    end
+    return animation
 end
 
 local function visual_id(tournament_id, base_id)
@@ -86,7 +151,7 @@ local function draw_ui(player_id, id, texture, animation, state, x, y, z, sx, sy
     if animation and animation ~= "" and not safe_has_asset(animation) then return false end
 
     -- Ensure state is lowercase for animation compatibility
-    local final_state = state and state:lower() or ""
+    local final_state = resolve_target_state(animation,state) or (state and state:lower() or "")
 
     local ok = pcall(
         games.add_ui_element,
@@ -129,6 +194,33 @@ local function draw_ui(player_id, id, texture, animation, state, x, y, z, sx, sy
     end
 
     return false
+end
+
+-- For these animated sheets, do not silently substitute the full PNG
+-- when the configured animation/state cannot be used.
+local function draw_target_ui(player_id, id, texture, configured_anim, wanted, x, y, z, sx, sy, warm)
+    if not player_id or not Net.is_player(player_id) then return false end
+    local animation = provide_target_pair(player_id, texture, configured_anim,
+        warm and "offscreen-prewarm" or "visible-draw")
+    if not animation then return false end
+    local state = resolve_target_state(animation, wanted)
+    if not state then
+        AssetLog:error_data("Tournament banner/progress animation state unavailable", {
+            player_id=player_id, id=id, path=animation, state=wanted,
+        })
+        return false
+    end
+    local ok, result = pcall(games.add_ui_element, id, player_id, texture,
+        animation, state, x or 0, y or 0, z or 0, sx, sy)
+    if not ok or result == false then
+        AssetLog:error_data("Tournament banner/progress sprite draw failed", {
+            player_id=player_id, id=id, texture=texture, animation=animation,
+            state=state, error=tostring(result),
+        })
+        return false
+    end
+    if not warm then remember_visual_id(player_id, id) end
+    return true, animation, state
 end
 
 local function remove_ui(player_id, id)
@@ -177,7 +269,7 @@ local function normalize_title_banner(value)
     key = key:gsub("%s+$", "")
     key = key:gsub("[_%s]+", "-")
 
-    if constants.title_banner_paths and constants.title_banner_paths[key] then
+    if constants.is_banner(key) then
         return key
     end
 
@@ -291,8 +383,9 @@ local function add_mugshot(player_id, tournament_data, participant, index, pos)
     local frame_id = visual_id(tournament_data.id, "MUG_FRAME_" .. tostring(index))
     local mug_id = visual_id(tournament_data.id, "MUG_" .. tostring(index))
 
-    add_mugshot_layer(player_id, frame_id, constants.mug_frame_texture_path,
-        constants.mug_frame_anim_path, "ACTIVE", pos, (pos.z or 3) + 1, 2.0)
+    local simple=tournament_data.config.frame_style=="simple"
+    add_mugshot_layer(player_id, frame_id, simple and constants.static_frame_texture or constants.mug_frame_texture_path,
+        simple and constants.static_frame_anim or constants.mug_frame_anim_path, "ACTIVE", pos, (pos.z or 3) + 1, 2.0)
     add_mugshot_layer(player_id, mug_id, texture, constants.default_mug_anim,
         "UI", pos, pos.z or 3, 1.0)
 
@@ -306,77 +399,111 @@ local function add_mugshot(player_id, tournament_data, participant, index, pos)
 end
 
 local function setup_background(player_id, tournament_data)
-    local theme = tournament_data.config.theme or "red_orange_bn4"
-    local background = constants.bracket_background_path[theme]
+    local config=tournament_data.config
+    local background=constants.bracket_background_path[config.theme or "red_orange_bn4"]
         or constants.bracket_background_path.red_orange_bn4
-
-    local bg_pos = ui_positions.ui_element_positions.background
-    local grid_pos = ui_positions.ui_element_positions.grid
-
-    draw_ui(
-        player_id,
-        visual_id(tournament_data.id, "BOARD_BG"),
-        background.gradient_texture,
-        constants.default_background_anim_path_bn4,
-        "BG",
-        bg_pos.x,
-        bg_pos.y,
-        bg_pos.z
-    )
-
-    draw_ui(
-        player_id,
-        visual_id(tournament_data.id, "BOARD_GRID"),
-        background.grid_texture,
-        constants.default_grid_anim_path_bn4,
-        "UI",
-        grid_pos.x,
-        grid_pos.y,
-        grid_pos.z
-    )
+    local bg_pos=ui_positions.ui_element_positions.background
+    local grid_pos=ui_positions.ui_element_positions.grid
+    local ok=draw_target_ui(player_id,visual_id(tournament_data.id,"BOARD_BG"),
+        background.gradient_texture,background.anim,"BG",bg_pos.x,bg_pos.y,bg_pos.z)
+    if not ok and background~=constants.bracket_background_path.red_orange_bn4 then
+        local default=constants.bracket_background_path.red_orange_bn4
+        draw_target_ui(player_id,visual_id(tournament_data.id,"BOARD_BG"),
+            default.gradient_texture,default.anim,"BG",bg_pos.x,bg_pos.y,bg_pos.z)
+    end
+    local grid=constants.grid_for(config)
+    if grid then
+        draw_target_ui(player_id,visual_id(tournament_data.id,"BOARD_GRID"),
+            grid.texture,grid.anim,grid.state,grid_pos.x,grid_pos.y,grid_pos.z)
+    end
 end
 
-local function setup_title(player_id, tournament_data)
-    local banner_pos = ui_positions.ui_element_positions.title_banner
-    local title_key = normalize_title_banner(tournament_data.config.title_banner_key)
-    local texture = constants.title_banner_paths and constants.title_banner_paths[title_key]
+local function remember_slice(player_id,id)
+    tracked_slice_ids[player_id]=tracked_slice_ids[player_id] or {}
+    tracked_slice_ids[player_id][id]=true
+end
 
-    if texture then
-        draw_ui(
-            player_id,
-            visual_id(tournament_data.id, "TITLE_BANNER"),
-            texture,
-            constants.title_banner_anim_path,
-            constants.title_banner_state or "TITLE",
-            banner_pos.x,
-            banner_pos.y,
-            banner_pos.z
-        )
+local function rgb(hex)
+    local v=type(hex)=="string" and hex:match("^#?(%x%x%x%x%x%x)$") or "FFFFFF"
+    return tonumber(v:sub(1,2),16),tonumber(v:sub(3,4),16),tonumber(v:sub(5,6),16)
+end
+local function gray(path) return (path:gsub("%.png$","-gray.png")) end
+local function tint_ui(pid,id,hex)
+    local r,g,b=rgb(hex)
+    pcall(games.update_ui_element,id,pid,{r=r,g=g,b=b,a=255,color_mode=2})
+end
+local function banner_color(config)
+    local v=type(config.banner_color)=="string" and config.banner_color:match("^#?(%x%x%x%x%x%x)$")
+    v=v or constants.custom_banner.default_color:sub(2)
+    return tonumber(v:sub(1,2),16),tonumber(v:sub(3,4),16),tonumber(v:sub(5,6),16)
+end
+
+local function custom_title(player_id,tournament_data,key)
+    local config=tournament_data.config
+    local art=constants.custom_banner
+    local banner_pos=ui_positions.ui_element_positions.title_banner
+    local x,y,z=banner_pos.x,banner_pos.y,banner_pos.z
+    if not (Displayer.SlicedSprite and Displayer.Builder and Displayer.Text) then return false end
+    if not provide_target_pair(player_id,art.texture,art.anim,"custom-banner")
+        or not provide_target_pair(player_id,art.decal_texture,art.decal_anim,"custom-decal") then return false end
+    local r,g,b=banner_color(config)
+    local tint={scale=2,z=z,r=r,g=g,b=b,a=255,color_mode=2}
+    local banner_id=visual_id(tournament_data.id,"CUSTOM_BANNER")
+    local ok=Displayer.SlicedSprite.draw9(player_id,banner_id,x*2,y*2,480,48,
+        Displayer.Builder.sliceStyle9(art.texture,art.anim),tint)
+    if not ok then return false end
+    remember_slice(player_id,banner_id)
+    local title,scale,width
+    local font=config.title_font or "THICK"
+    do
+        title=type(config.title)=="string" and config.title or art.default_title
+        title=title:gsub("[^ -~]",""):gsub("[<>%{%}]",""):sub(1,art.max_title_length)
+        if title=="" then title=art.default_title end
+        local layout=require("scripts/displayer/text-layout")
+        scale=2.5
+        width=layout.measureLine(title,{font=font,scale=scale})
+        while width>192 and scale>1.25 do
+            scale=math.max(1.25,scale-0.125)
+            width=layout.measureLine(title,{font=font,scale=scale})
+        end
     end
-
-    local title_text = tournament_data.config.title
-    if title_text and title_text ~= "" and Displayer and Displayer.Text and Displayer.Text.draw then
-        local title_id = visual_id(tournament_data.id, "TITLE_BANNER_TEXT")
-
-        pcall(
-            Displayer.Text.draw,
-            player_id,
-            title_id,
-            title_text,
-            0,
-            6,
-            {
-                mode = "static",
-                width = 240,
-                halign = "center",
-                font = "THICK",
-                scale = 2.0,
-                z = 5,
-            }
-        )
-
-        remember_text_id(player_id, title_id)
+    -- The grey decal carries the inner tip at native size, and stretches only
+    -- the rectangular center to meet the title gap on each side.
+    local extent=math.floor((240-math.min(width,224))/2-4)
+    if extent>=10 then
+        local left=Displayer.Builder.sliceStyle3(art.decal_texture,art.decal_anim,{"BAR","BAR","TIP_RIGHT"},"horizontal")
+        local right=Displayer.Builder.sliceStyle3(art.decal_texture,art.decal_anim,{"TIP_LEFT","BAR","BAR"},"horizontal")
+        for _,entry in ipairs({{"L",left,x},{"R",right,x+240-extent}}) do
+            local id=visual_id(tournament_data.id,"CUSTOM_DECAL_"..entry[1])
+            if Displayer.SlicedSprite.draw3(player_id,id,entry[3]*2,(y+7)*2,extent*2,20,entry[2],
+                {scale=2,z=z+1,r=r,g=g,b=b,a=255,color_mode=2}) then remember_slice(player_id,id) end
+        end
     end
+    do
+        local title_id=visual_id(tournament_data.id,"TITLE_BANNER_TEXT")
+        -- Use the selected recolorable font and independent text tint.
+        local tr,tg,tb=rgb(config.title_color)
+        local fs=require("scripts/displayer/font-system")
+        local height=0
+        for i=1,#title do local _,h=fs:getGlyphDimensions(font,title:sub(i,i)); height=math.max(height,h) end
+        local text_y=y+(24-height*scale/2)/2
+        Displayer.Text.draw(player_id,title_id,title,x,text_y,
+            {mode="static",width=240,halign="center",font=font,scale=scale,z=z+3,r=tr,g=tg,b=tb,a=255,color_mode=2})
+        remember_text_id(player_id,title_id)
+    end
+    return true
+end
+
+local function setup_title(player_id,tournament_data)
+    local pos=ui_positions.ui_element_positions.title_banner
+    local key=normalize_title_banner(tournament_data.config.title_banner_key)
+    if key=="custom" then
+        if custom_title(player_id,tournament_data,key) then return end
+        key=constants.title_banner_default
+    end
+    local texture=constants.title_banner_paths[key]
+    if texture then draw_target_ui(player_id,visual_id(tournament_data.id,"TITLE_BANNER"),texture,
+        constants.title_banner_anim_path,constants.title_banner_state,pos.x,pos.y,pos.z) end
 end
 
 local function setup_bracket(player_id, tournament_data)
@@ -388,7 +515,7 @@ local function setup_bracket(player_id, tournament_data)
     draw_ui(
         player_id,
         visual_id(tournament_data.id, "TOURNEY_TREE"),
-        constants.bracket_bm_bn4,
+        gray(tournament_data.config.bracket_style=="red_sun" and constants.bracket_rs_bn4 or constants.bracket_bm_bn4),
         constants.default_bracket_anim_path_bn4,
         "UI",
         tree_pos.x,
@@ -396,14 +523,15 @@ local function setup_bracket(player_id, tournament_data)
         tree_pos.z
     )
 
+    tint_ui(player_id,visual_id(tournament_data.id,"TOURNEY_TREE"),tournament_data.config.bracket_color)
     draw_ui(
         player_id,
         visual_id(tournament_data.id, "CHAMPION_TOPPER"),
-        constants.champion_topper_bn4,
-        constants.champion_topper_bn4_anim,
+        tournament_data.config.topper_style=="bn45" and constants.champion_topper_bn45 or constants.champion_topper_bn4,
+        tournament_data.config.topper_style=="bn45" and constants.champion_topper_bn45_anim or constants.champion_topper_bn4_anim,
         "UI",
-        topper_pos.x,
-        topper_pos.y,
+        tournament_data.config.topper_style=="bn45" and 73 or topper_pos.x,
+        tournament_data.config.topper_style=="bn45" and 27 or topper_pos.y,
         topper_pos.z
     )
 
@@ -455,38 +583,32 @@ local function draw_progress_bar(player_id, tournament_data, round, match_index,
     local base_positions = ui_positions.get_progress_bar_positions(tier_name)
     local overlay_positions = ui_positions.progress_bar_overlays[tier_key]
     local base_def = constants.progress_bar_path[tier_key]
-    local overlay_def = constants.progress_bar_overlay
-        and constants.progress_bar_overlay.blue_moon
-        and constants.progress_bar_overlay.blue_moon[tier_key]
+    local overlays=constants.progress_bar_overlay[tournament_data.config.overlay_style or "blue_moon"]
+    local overlay_def=overlays and overlays[tier_key]
 
     local base_pos = base_positions[index]
     if not base_pos or not base_def then return nil end
 
     local base_id = visual_id(tournament_data.id, prefix .. tostring(index))
     local state = winner_is_player1 and base_left or base_right
-    state = state:lower()  -- ensure lowercase for animation
-
-    draw_ui(
-        player_id,
-        base_id,
-        base_def.texture,
-        base_def.anim,
-        state,
-        base_pos.x,
-        base_pos.y,
-        base_pos.z,
-        2.0,
-        2.0
+    local base_ok, actual_anim, actual_state = draw_target_ui(
+        player_id, base_id, gray(base_def.texture), base_def.anim, state,
+        base_pos.x, base_pos.y, base_pos.z, 2.0, 2.0
     )
+    if not base_ok then return nil end
+    tint_ui(player_id,base_id,tournament_data.config.progress_color)
 
-    -- Store this bar for the winner so we can later change it to ELIM when they lose
-    if not tournament_data.ui_state.bar_ids then
-        tournament_data.ui_state.bar_ids = {}
+    -- Remember the real animation/state pair for elimination. One logical
+    -- bar may be drawn for many viewers or rebuilt; keep its record unique.
+    tournament_data.ui_state.bar_ids = tournament_data.ui_state.bar_ids or {}
+    local bars = tournament_data.ui_state.bar_ids[match.winner.id] or {}
+    tournament_data.ui_state.bar_ids[match.winner.id] = bars
+    local stored
+    for _, entry in ipairs(bars) do
+        if entry.id == base_id then stored = entry; break end
     end
-    if not tournament_data.ui_state.bar_ids[match.winner.id] then
-        tournament_data.ui_state.bar_ids[match.winner.id] = {}
-    end
-    table.insert(tournament_data.ui_state.bar_ids[match.winner.id], { id = base_id, state = state })
+    if not stored then stored = {id=base_id}; bars[#bars+1] = stored end
+    stored.state, stored.animation = actual_state, actual_anim
 
     if not with_overlay or not overlay_def or not overlay_positions or not overlay_positions[index] then
         return nil
@@ -495,22 +617,12 @@ local function draw_progress_bar(player_id, tournament_data, round, match_index,
     local overlay_pos = overlay_positions[index]
     local overlay_id = visual_id(tournament_data.id, prefix .. tostring(index) .. "_OVERLAY")
     local overlay_state = winner_is_player1 and overlay_left or overlay_right
-    overlay_state = overlay_state:lower()
-
-    draw_ui(
-        player_id,
-        overlay_id,
-        overlay_def.texture,
-        overlay_def.anim,
-        overlay_state,
-        overlay_pos.x,
-        overlay_pos.y,
-        overlay_pos.z,
-        2.0,
-        2.0
+    local overlay_ok = draw_target_ui(
+        player_id, overlay_id, gray(overlay_def.texture), overlay_def.anim, overlay_state,
+        overlay_pos.x, overlay_pos.y, overlay_pos.z, 2.0, 2.0
     )
-
-    return overlay_id
+    if overlay_ok then tint_ui(player_id,overlay_id,tournament_data.config.bracket_color) end
+    return overlay_ok and overlay_id or nil
 end
 
 function TournamentUI.eliminate_participant_bars(player_id, tournament_data, participant_id)
@@ -521,10 +633,15 @@ function TournamentUI.eliminate_participant_bars(player_id, tournament_data, par
     if not bars then return end
 
     for _, entry in ipairs(bars) do
-        -- Replace "_move" with "_elim" (case-insensitive) and ensure lowercase
-        local elim_state = entry.state:gsub("_move$", "_elim")
-        elim_state = elim_state:lower()
-        pcall(games.update_ui_element, entry.id, player_id, { animation_state = elim_state })
+        local wanted = entry.state:lower():gsub("_move$", "_elim")
+        local elim_state = resolve_target_state(entry.animation, wanted)
+        if elim_state then
+            pcall(games.update_ui_element, entry.id, player_id, { animation_state = elim_state })
+        else
+            AssetLog:error_data("Tournament progress elimination state unavailable", {
+                player_id=player_id, id=entry.id, path=entry.animation, state=wanted,
+            })
+        end
     end
 end
 
@@ -591,8 +708,14 @@ function TournamentUI.cleanup_ui_elements(player_id)
     if not player_id or not Net.is_player(player_id) then
         tracked_visual_ids[player_id] = nil
         tracked_text_ids[player_id] = nil
+        tracked_slice_ids[player_id] = nil
         return
     end
+
+    for id in pairs(tracked_slice_ids[player_id] or {}) do
+        pcall(Displayer.SlicedSprite.erase,player_id,id)
+    end
+    tracked_slice_ids[player_id]={}
 
     local ids = {}
     for id in pairs(tracked_visual_ids[player_id] or {}) do
@@ -725,7 +848,7 @@ function TournamentUI.update_battling_frames(player_id, tournament_data)
         local layer = get_mugshot_layer(player_id, id)
         if layer then
             layer.center = animation_center_y(layer.animation, state) or layer.full_center
-            apply_mugshot_layer(player_id, id, layer, { animation_state = state })
+            apply_mugshot_layer(player_id, id, layer, { animation_state = resolve_target_state(layer.animation,state) or state })
         end
     end
 end
@@ -794,16 +917,51 @@ function TournamentUI.release_tournament_music(area_id)
     end
 end
 
+local function targeted_prewarm_entries()
+    local entries = {}
+    for key, texture in pairs(constants.title_banner_paths or {}) do
+        entries[#entries+1] = {id="__tourney_pre_title_"..key, texture=texture,
+            anim=constants.title_banner_anim_path, state=constants.title_banner_state or "TITLE"}
+    end
+    for key, bg in pairs(constants.bracket_background_path) do
+        entries[#entries+1]={id="__tourney_pre_bg_"..key,texture=bg.gradient_texture,anim=bg.anim,state="BG"}
+    end
+    for key,grid in pairs(constants.grid_paths) do
+        entries[#entries+1]={id="__tourney_pre_grid_"..key,texture=grid.texture,anim=grid.anim,state=grid.state}
+    end
+    for _,key in ipairs({"bracket_bm_bn4","bracket_rs_bn4"}) do
+        entries[#entries+1]={id="__tourney_pre_"..key,texture=gray(constants[key]),anim=constants.default_bracket_anim_path_bn4,state="UI"}
+    end
+    local custom=constants.custom_banner
+    entries[#entries+1]={id="__tourney_pre_custom",texture=custom.texture,anim=custom.anim,state="CENTER"}
+    entries[#entries+1]={id="__tourney_pre_decal",texture=custom.decal_texture,anim=custom.decal_anim,state="BAR"}
+    entries[#entries+1]={id="__tourney_pre_static_frame",texture=constants.static_frame_texture,anim=constants.static_frame_anim,state="ACTIVE"}
+    for round=1,3 do
+        local _, tier_key, base_left, _, overlay_left = progress_info(round)
+        local base = constants.progress_bar_path and constants.progress_bar_path[tier_key]
+        if base then
+            entries[#entries+1] = {id="__tourney_pre_path_"..tier_key,
+                texture=gray(base.texture), anim=base.anim, state=base_left}
+        end
+        for theme, tiers in pairs(constants.progress_bar_overlay or {}) do
+            local overlay = tiers[tier_key]
+            if overlay then
+                entries[#entries+1] = {id="__tourney_pre_overlay_"..theme.."_"..tier_key,
+                    texture=gray(overlay.texture), anim=overlay.anim, state=overlay_left}
+            end
+        end
+    end
+    table.sort(entries, function(a,b) return a.id < b.id end)
+    return entries
+end
+
+function TournamentUI.cancel_player_prewarm(player_id)
+    player_prewarm_tokens[player_id] = nil
+end
+
 function TournamentUI.prewarm_player(player_id)
     if not player_id or not Net.is_player(player_id) then return end
 
-    for _, bg in pairs(constants.bracket_background_path or {}) do
-        safe_provide(player_id, bg.gradient_texture)
-        safe_provide(player_id, bg.grid_texture)
-    end
-
-    safe_provide(player_id, constants.default_background_anim_path_bn4)
-    safe_provide(player_id, constants.default_grid_anim_path_bn4)
     safe_provide(player_id, constants.default_bracket_anim_path_bn4)
     safe_provide(player_id, constants.default_mug_anim)
     safe_provide(player_id, constants.mug_frame_texture_path)
@@ -816,7 +974,6 @@ function TournamentUI.prewarm_player(player_id)
     safe_provide(player_id, constants.champion_topper_bn45_anim)
     safe_provide(player_id, constants.crown_texture_path)
     safe_provide(player_id, constants.crown_anim_path)
-    safe_provide(player_id, constants.title_banner_anim_path)
     safe_provide(player_id, constants.tournament_music)
     safe_provide(player_id, constants.bar_move_sfx)
     safe_provide(player_id, constants.mug_bleep_sfx)
@@ -824,24 +981,25 @@ function TournamentUI.prewarm_player(player_id)
     -- Pre-warm the cheer sound effect for champion crowning
     safe_provide(player_id, constants.cheer_sfx)
 
-    for _, texture in pairs(constants.title_banner_paths or {}) do
-        safe_provide(player_id, texture)
-    end
-
-    for _, def in pairs(constants.progress_bar_path or {}) do
-        safe_provide(player_id, def.texture)
-        safe_provide(player_id, def.anim)
-    end
-
-    for _, theme in pairs(constants.progress_bar_overlay or {}) do
-        for _, def in pairs(theme or {}) do
-            safe_provide(player_id, def.texture)
-            safe_provide(player_id, def.anim)
+    local targets = targeted_prewarm_entries()
+    local seen, supplied = {}, 0
+    for _, entry in ipairs(targets) do
+        if provide_target_pair(player_id, entry.texture, entry.anim, "player-join", seen) then
+            supplied = supplied + 1
         end
     end
+    local paths = 0
+    for _ in pairs(seen) do paths = paths + 1 end
+    AssetLog:info_data("Tournament banner/progress join provision", {
+        player_id=player_id, pairs=#targets, provided_pairs=supplied, provided_paths=paths,
+    })
 
+    local token = {}
+    player_prewarm_tokens[player_id] = token
     async(function()
         await(Async.sleep(1.0))
+        if player_prewarm_tokens[player_id] ~= token then return end
+        player_prewarm_tokens[player_id] = nil
         if not Net.is_player(player_id) then return end
 
         local function touch(id, texture, anim, state)
@@ -854,18 +1012,13 @@ function TournamentUI.prewarm_player(player_id)
                 player_id,
                 texture,
                 anim or "",
-                state,
+                resolve_target_state(anim,state) or state,
                 -1000,
                 -1000,
                 0,
                 2.0,
                 2.0
             )
-        end
-
-        for key, bg in pairs(constants.bracket_background_path or {}) do
-            touch("__tourney_pre_bg_" .. tostring(key), bg.gradient_texture, constants.default_background_anim_path_bn4, "BG")
-            touch("__tourney_pre_grid_" .. tostring(key), bg.grid_texture, constants.default_grid_anim_path_bn4, "UI")
         end
 
         touch("__tourney_pre_bracket_bm", constants.bracket_bm_bn4, constants.default_bracket_anim_path_bn4, "UI")
@@ -875,24 +1028,18 @@ function TournamentUI.prewarm_player(player_id)
         touch("__tourney_pre_crown", constants.crown_texture_path, constants.crown_anim_path, "INACTIVE")
         touch("__tourney_pre_mug_frame", constants.mug_frame_texture_path, constants.mug_frame_anim_path, "ACTIVE")
 
-        if constants.progress_bar_path then
-            touch("__tourney_pre_path_bottom", constants.progress_bar_path.bottom_tier.texture, constants.progress_bar_path.bottom_tier.anim, "l1_move")
-            touch("__tourney_pre_path_middle", constants.progress_bar_path.middle_tier.texture, constants.progress_bar_path.middle_tier.anim, "l2_move")
-            touch("__tourney_pre_path_top", constants.progress_bar_path.top_tier.texture, constants.progress_bar_path.top_tier.anim, "l3_move")
+        -- Every configured title banner, all base tiers and all overlay
+        -- themes receive the same actual offscreen sprite prewarm.
+        local warmed = 0
+        for _, entry in ipairs(targets) do
+            if draw_target_ui(player_id, entry.id, entry.texture, entry.anim,
+                entry.state, -1000, -1000, 0, 2, 2, true) then
+                warmed = warmed + 1
+            end
         end
-
-        local blue = constants.progress_bar_overlay and constants.progress_bar_overlay.blue_moon
-        if blue then
-            touch("__tourney_pre_overlay_bottom", blue.bottom_tier.texture, blue.bottom_tier.anim, "l1_move")
-            touch("__tourney_pre_overlay_middle", blue.middle_tier.texture, blue.middle_tier.anim, "l2_move")
-            touch("__tourney_pre_overlay_top", blue.top_tier.texture, blue.top_tier.anim, "l3_move")
-        end
-
-        local default_title = constants.title_banner_paths
-            and constants.title_banner_paths[constants.title_banner_default or "free-tourney"]
-        if default_title then
-            touch("__tourney_pre_title_banner", default_title, constants.title_banner_anim_path, constants.title_banner_state or "TITLE")
-        end
+        AssetLog:info_data("Tournament banner/progress sprite prewarm", {
+            player_id=player_id, warmed_pairs=warmed, expected_pairs=#targets,
+        })
     end)
 end
 

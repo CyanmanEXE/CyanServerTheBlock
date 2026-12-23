@@ -278,7 +278,8 @@ end
 
 -- Live read-only roster + selectable actions, used by the mission Prog.
 -- build returns rows with optional .title; only freshly enabled IDs resolve.
-function M.overview(pid,build,valid)
+function M.overview(pid,build,valid,opts)
+    opts=opts or {}
     local Menu=require('scripts/net-games/menuAPI/main')
     return Async.create_promise(function(resolve)
         if sessions[pid] or Menu.is_open(pid) or not valid() then resolve(nil);return end
@@ -303,7 +304,7 @@ function M.overview(pid,build,valid)
         end
         local rows=build();last=signature(rows)
         root=Menu.open(pid,{type='option_menu',theme='liberation',title=rows.title or 'Your party',
-            rows=rows,anchor='center',visible_rows=9,counter=false,scrollbar=true,
+            rows=rows,anchor='center',visible_rows=9,counter=false,scrollbar=true,selection_memory=opts.selection_memory,
             auto_cancel=true,close_on_select=false,replace_changed_glyphs=true,vertical_navigation_priority=true,
             layout={fixed_width=180,row_advance=14,row_scale=1.25},
             on_confirm=function(row)
@@ -392,6 +393,7 @@ function M.select(pid,candidates,opts)
         local initial,title=rows(); last=signature(initial,title)
         root=Menu.open(pid,{type='option_menu',theme='liberation',title=title,
             rows=initial,visible_rows=4,anchor=opts.anchor or 'center',scrollbar=true,counter=false,auto_cancel=true,
+            selection_memory=opts.selection_memory,
             hide_on_suspend=false,row_tint=opts.default_color,layout={row_advance=opts.row_advance or 15,fixed_width=opts.width or 180},
             close_on_select=false,replace_changed_glyphs=true,vertical_navigation_priority=true,
             on_confirm=function(row,_,st)

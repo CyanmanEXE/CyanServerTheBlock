@@ -77,6 +77,61 @@ Update `enabled` on the active menu's normalized rows and call
 a matching ID. The renderer and UISafe own allocation, tint updates, scrolling
 and cleanup; do not draw or erase these sprites manually.
 
+## Remember selection across closed menus
+
+By default a newly opened menu starts at its initial cursor. A pushed child
+menu already preserves its parent's selection and viewport automatically.
+For a workflow that **closes** a list before opening a native textbox or
+another independent menu, opt into `selection_memory`:
+
+```lua
+local memory = {} -- one per player, per logical menu/interaction
+local function open_settings()
+    return MenuAPI.select(player_id, {
+        type = "option_menu",
+        title = "Settings",
+        rows = build_settings_rows(), -- stable, unique row.id values
+        selection_memory = memory,
+        visible_rows = 4,
+        input_policy = "settings",
+    })
+end
+
+-- From an existing async coroutine:
+local field = Async.await(open_settings())
+if field == "title" then
+    local title = Async.await(Async.prompt_player(player_id, 30, current_title))
+    if title and title ~= "" then save_title(title) end
+    -- Revalidate the activity/host scope before reopening.
+    if still_current() then
+        field = Async.await(open_settings())
+    end
+end
+```
+
+- `MenuAPI.open` and `MenuAPI.select` accept the same caller-owned table
+  for vertical list menus (scroll list, compact, profile, option and settings).
+  `OptionMenu.select` accepts `config.selection_memory` for fixed-order
+  legacy lists; its IDs are generated from indices.
+- The table is updated on ordinary Select, Cancel or explicit Close before
+  the close callback/promise resolves. Reuse the **same table**, not a copy.
+  An empty or omitted table starts normally; an existing bookmark overrides
+  the initial `cursor`. Replace the table to reset it.
+- Row IDs restore the selection and first visible row, even if labels,
+  values or row order changed. A removed or disabled selection falls back
+  to the nearest selectable row; a previously passive browse viewport can
+  remain cursor-free. The offset is clamped to the actual fitted viewport.
+  Live `set_rows(..., true)` on opt-in lists also preserves this anchor;
+  passing false resets the current list normally.
+- No input state, callbacks, UI allocations, or activity state are restored.
+  New menu sessions retain all normal entry/held-button safeguards.
+  A bookmark is ignored by another player, and forced closes (area change,
+  disconnect, invalid scope, draw error or close-all) do not overwrite it.
+- Give each distinct list its own table; discard it on interaction end or
+  scope change. Do not share it across unrelated players, lobbies, targets,
+  or new gameplay choices. Confirm prompts and display-only windows do not
+  use this row bookmark. No global selection cache is maintained.
+
 ## 🎮 Managed controller ownership (November 2026)
 
 MenuAPI opens a `PlayerControl` session for the root menu and a child session for each pushed menu. Only the top session polls the shared InputController. A foreign focus owner cannot be displaced or reclaimed from the server tick. Each closed menu removes its own UI through `session:on_close`, including on player disconnect.

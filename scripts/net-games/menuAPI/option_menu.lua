@@ -42,6 +42,7 @@ function OptionMenu.select(player_id, options, title, config)
         local state=MenuAPI.open(player_id,{
             type='option_menu',title=title or 'Select an option',rows=rows(),
             visible_rows=config.max_visible or #labels,
+            selection_memory=config.selection_memory,
             silent=true,close_on_select=true,
             vertical_navigation_priority=config.vertical_navigation_priority==true,
             replace_changed_glyphs=config.replace_changed_glyphs==true,

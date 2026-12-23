@@ -9,6 +9,7 @@ local State = require("scripts/net-game-tourney/tournament-state")
 local EzLobby = require("scripts/activityAPI/lobby")
 local MatchRules = require("scripts/net-game-tourney/match-rules")
 local HostSettings = require("scripts/net-game-tourney/host-settings")
+local BattleRewards = require("scripts/net-game-tourney/battle-rewards")
 
 local async = function(fn)
     local co = coroutine.create(fn)
@@ -97,6 +98,18 @@ local function apply_board_properties(queue, object)
         or props["Title Banner"]
         or queue.title_banner_key
 
+    queue.grid_key = props["Board Grid"] or queue.grid_key
+    queue.bracket_style = props["Board Bracket"] or queue.bracket_style
+    queue.topper_style = props["Board Topper"] or queue.topper_style
+    queue.frame_style = props["Board Mug Frame"] or queue.frame_style
+    queue.overlay_style = props["Board Path Overlay"] or queue.overlay_style
+    queue.banner_color = props["Board Banner Color"] or queue.banner_color
+    queue.title_font = props["Board Title Font"] or queue.title_font
+    queue.title_color = props["Board Title Color"] or queue.title_color
+    queue.bracket_color = props["Board Bracket Color"] or queue.bracket_color
+    queue.progress_color = props["Board Progress Color"] or queue.progress_color
+
+
     queue.npc_pool_key = props["Tournament NPC Pool"]
         or props["NPC Pool"]
         or queue.npc_pool_key
@@ -145,6 +158,14 @@ local function apply_board_properties(queue, object)
         or props["Battle Timeout Seconds"]
         or props["Match Timeout Seconds"]
     ) or queue.battle_timeout_seconds or SETTINGS.battle_timeout_seconds
+
+    -- Explicit opt-in on the authored board; missing/removed properties reset
+    -- to off, rather than preserving a previous enabled queue.
+    queue.battle_rewards = BattleRewards.normalize({
+        enabled = to_bool_or(props["Tournament Battle Rewards"], false),
+        money = props["Tournament Battle Reward Money"],
+        bugfrags = props["Tournament Battle Reward BugFrags"],
+    })
 
     queue.winner_money_reward = math.max(0, math.floor(tonumber(
         props["Tournament Money Reward"]
@@ -325,6 +346,8 @@ function TournamentManager.set_host_setting(area_id, object_id, pid, key, value,
         if value==nil then settings.force_pvp_hp=nil
         else settings.force_pvp_hp=value~=false end
     else
+        if key=="title" and value~=nil then value=HostSettings.normalize_title(value) end
+        if HostSettings.is_color(key) and value~=nil then value=HostSettings.normalize_color(value) end
         settings[key]=value
         -- Inline settings have an independent format row, so even Best of 1
         -- stays within that format. Existing API calls still choose the
@@ -445,7 +468,18 @@ local function create_tournament_from_queue(queue, automatic)
         lobby_id = roster.id,
         name = queue.name,
         theme = rules.theme,
-        title = queue.title,
+        title = rules.title,
+        grid_key = rules.grid_key,
+        bracket_style = rules.bracket_style,
+        topper_style = rules.topper_style,
+        frame_style = rules.frame_style,
+        overlay_style = rules.overlay_style,
+        banner_color = rules.banner_color,
+        title_font = rules.title_font,
+        title_color = rules.title_color,
+        bracket_color = rules.bracket_color,
+        progress_color = rules.progress_color,
+
         title_banner_key = rules.title_banner_key,
         type = "scheduled",
         board_id = queue.board_id,
@@ -457,6 +491,7 @@ local function create_tournament_from_queue(queue, automatic)
         first_to = rules.first_to,
         allowed_npc_ids = rules.allowed_npc_ids,
         battle_timeout_seconds = rules.battle_timeout_seconds,
+        battle_rewards = BattleRewards.normalize(rules.battle_rewards),
         winner_money_reward = queue.winner_money_reward or 0,
         winner_gp_reward = queue.winner_gp_reward or 0,
         deduct_opposing_team_gp = queue.deduct_opposing_team_gp == true,
@@ -741,7 +776,8 @@ function TournamentManager.handle_board_interaction(player_id, board_object, are
             end
             if queue.status=="waiting" then
                 local editable=can_edit_settings(queue,player_id)
-                action("settings",editable and "Settings" or "View Rules")
+                action("settings",editable and "Battle Settings" or "View Rules")
+                if editable then action("visuals","Board Visuals") end
                 local rules=effective_settings(queue,lobby)
                 out[#out].right=rules.match_format=="single" and "Single"
                     or (rules.match_format=="first_to" and "FT"..rules.first_to or "BO"..rules.best_of)
@@ -752,7 +788,12 @@ function TournamentManager.handle_board_interaction(player_id, board_object, are
             end
             return out
         end
-        local function open_settings()
+        -- These bookmarks live only as long as this board interaction.
+        local board_memory={}
+        local visual_memory,battle_memory={},{}
+        local function open_settings(section)
+            local settings_memory=section=="visual" and visual_memory or battle_memory
+            local prompt_notice
             local function waiting()
                 local lobby=lobby_for(queue)
                 return still_current() and queue.status=="waiting" and lobby and lobby.state=="open"
@@ -794,33 +835,61 @@ function TournamentManager.handle_board_interaction(player_id, board_object, are
                     return true
                 end,{parent=parent})
             end
-            await(BoardMenu.select(player_id,function()
-                return HostSettings.rows(effective_settings(queue,lobby_for(queue)),host)
-            end,valid,host and function(row,st)
-                if not editable() then return true end
-                if row.id=="reset" then
-                    local ok,err=TournamentManager.reset_host_settings(area_id,board_object.id,player_id)
-                    if not ok then error_message=err or "Could not reset settings." end
-                    return true
-                elseif row.id=="allowed_npc_ids" then
-                    open_npcs(st)
-                    return true
-                elseif row.adjust then
-                    -- A resets just the field; B/Back leaves applied settings intact.
-                    apply(row.id,nil,true)
-                    return true
+            while valid() do
+                local chosen=await(BoardMenu.select(player_id,function()
+                    local settings_rows=HostSettings.rows(effective_settings(queue,lobby_for(queue)),host,section)
+                    if prompt_notice then settings_rows.title=prompt_notice end
+                    return settings_rows
+                end,valid,host and function(row,st)
+                    if not editable() then return true end
+                    if row.id=="reset" then
+                        local ok,err=true,nil
+                        local lobby=lobby_for(queue)
+                        for _,key in ipairs(HostSettings.section_keys(section)) do lobby.settings[key]=nil end
+                        ok,err=EzLobby.set_settings(lobby.id,player_id,lobby.settings)
+                        if not ok then error_message=err or "Could not reset settings." end
+                        return true
+                    elseif row.id=="allowed_npc_ids" then
+                        open_npcs(st)
+                        return true
+                    elseif row.id=="title" or HostSettings.is_color(row.id) then
+                        -- Close MenuAPI before a native text prompt. The awaiting
+                        -- board coroutine owns the prompt, never a tick callback.
+                        return false
+                    elseif row.adjust then
+                        -- A resets just the field; B/Back leaves applied settings intact.
+                        apply(row.id,nil,true)
+                        return true
+                    end
+                    return false
+                end or nil,{selection_memory=settings_memory,on_horizontal=host and function(row,delta)
+                    if not editable() then return end
+                    local changed,value=HostSettings.step(effective_settings(queue,lobby_for(queue)),row.id,delta)
+                    if changed then apply(row.id,value,true) end
+                end or nil}))
+                if not host or not editable() or (chosen~="title" and not HostSettings.is_color(chosen)) then break end
+                local current=effective_settings(queue,lobby_for(queue))
+                local cap=chosen=="title" and 30 or 7
+                local input=await(Async.prompt_player(player_id,cap,current[chosen]))
+                if not editable() then break end
+                prompt_notice=nil
+                if input~=nil and input~="" then
+                    local accepted=HostSettings.validate(chosen,input)
+                    if accepted then
+                        apply(chosen,input)
+                        if error_message then break end
+                    else
+                        -- Invalid text is not a reason to exit settings; reopen
+                        -- the same field so the host can correct it immediately.
+                        prompt_notice=chosen=="title" and "Invalid title text" or "Invalid RGB color"
+                    end
                 end
-                return false
-            end or nil,{on_horizontal=host and function(row,delta)
-                if not editable() then return end
-                local changed,value=HostSettings.step(effective_settings(queue,lobby_for(queue)),row.id,delta)
-                if changed then apply(row.id,value,true) end
-            end or nil}))
+            end
             if error_message then return false,error_message end
             return true
         end
         while still_current() do
-            local choice=await(BoardMenu.select(player_id,rows,still_current))
+            local choice=await(BoardMenu.select(player_id,rows,still_current,nil,{selection_memory=board_memory}))
             if not still_current() or not choice or choice=="cancel" or choice=="stay" then break end
             local allowed=false
             for _,r in ipairs(rows()) do if r.id==choice and r.enabled~=false and r.selectable~=false then allowed=true end end
@@ -834,7 +903,8 @@ function TournamentManager.handle_board_interaction(player_id, board_object, are
                 elseif choice=="spectate" then
                     ok,err=spectate_active_tournament(queue,player_id)
                     if ok then break end
-                elseif choice=="settings" then ok,err=open_settings()
+                elseif choice=="settings" then ok,err=open_settings("battle")
+                elseif choice=="visuals" then ok,err=open_settings("visual")
                 elseif choice=="kick_member" then
                     await(PartyMenu.kick_menu(player_id,{kind="lobby",id=expected_lobby,valid=can_kick_members}))
                     ok=true -- cancellation or a stale selection is not an error

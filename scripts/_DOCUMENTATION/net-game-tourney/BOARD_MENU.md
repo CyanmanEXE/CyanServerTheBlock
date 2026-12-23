@@ -10,7 +10,7 @@ On a hosted board, the current waiting host can choose **Kick member**, select a
 
 ## UI-only feedback and activity switching
 
-Tournament registration, withdrawal, spectating, schedule countdown and bracket progression use the existing interface; there are no native tournament textboxes. Admission or start failures appear as nonselectable status rows in the lobby (for example, Need 1 more NPC.), and the player can retry or open Settings without dismissing a message box. The live schedule countdown replaces unsolicited registration/five-minute announcements. Champion indication, cheer and configured money rewards are retained; no separate prize textbox opens.
+Tournament registration, withdrawal, spectating, schedule countdown and bracket progression use the existing interface; there are no native tournament message textboxes; the explicit custom title and hex-color text-entry prompts are the only native inputs. Admission or start failures appear as nonselectable status rows in the lobby (for example, Need 1 more NPC.), and the player can retry or open Settings without dismissing a message box. The live schedule countdown replaces unsolicited registration/five-minute announcements. Champion indication, cheer and configured money rewards are retained; no separate prize textbox opens.
 
 Registering, Spectate Next and Spectate replace an unrelated party tag and any independent waiting registration in another activity only after valid admission. Other party members retain their seats; empty nonpersistent parties/lobbies are cleaned up. Tournament board queues themselves remain persistent for future tournaments. Same-activity queue changes still require explicit withdrawal; launching/active games and linked ready checks are protected. Spectators reserve an activity seat too; waiting spectators can stop spectating explicitly. Active matches and active spectators remain reserved until their tournament cleanup. Scheduled starts use the live EzLobby roster. Tournament participant and spectator membership has no duplicate index; bracket records track gameplay only. The shared battle wrappers check the exact reservation before applying tournament HP/input settings and before invoking PvP/PvE, so stale bracket entries cannot start a battle in another activity.
 
@@ -18,9 +18,9 @@ Registering, Spectate Next and Spectate replace an unrelated party tag and any i
 
 On a board with `Board Type = hosted`, the first registered player is the host. Register and select **Settings** to open one adjustable menu, starting with Match format. Use Up/Down to focus a row and Left/Right to change its value directly; no separate value-selection screens are needed. Changes take effect immediately on the waiting lobby and are visible in other players' rule views.
 
-- Match format, bracket color and title banner wrap through their supported choices.
+- Match format and all categorical board appearance fields wrap through their supported choices.
 - Best of, Wins required, Battle HP and Timeout / battle use bounded ordered choices. Battle HP changes by 100 and includes Current HP below 100 HP. The visible series-count field follows the selected format; Best of 1 remains a valid single-battle series.
-- Press A on an adjustable value to restore that field's board default. The **Reset defaults** action restores all board defaults, including the NPC pool. **NPC opponents** opens the only settings submenu.
+- Press A on an adjustable value to restore that field's board default, except Banner color (enter a custom RGB hex value). Press A on Title text to enter a new custom title. The **Reset defaults** action restores all board defaults, including the NPC pool. **NPC opponents** opens the only settings submenu.
 - Press B or select Back to return to the lobby, keeping the already applied settings. Select **Start** when ready.
 
 The settings menu uses MenuAPI's settings input policy: physical-axis isolation, vertical navigation priority, guarded A/B presses and the shared delayed repeat cadence. A diagonal or held horizontal component cannot change the next row when navigating vertically.
@@ -45,10 +45,23 @@ its player-capacity count.
 | Timeout / battle | 1, 2, 3, 5, 10, 15, 20 or 30 minutes per actual battle |
 | Battle HP | Current HP, or 100–3000 HP in steps of 100 (temporarily force every human fighter to the chosen amount) |
 | NPC opponents | Toggle individual registered NPCs, Allow all, Allow none, or Board default |
-| Bracket color | Red orange, Blue, Green, Pink yellow, Pink, Lemon lime, Green blue |
-| Title banner | Free Tourney, Den Battle, Eagle, Red Sun |
+| Background | Seven BN4 gradients and eight original solid/checkered backgrounds |
+| Grid | Match background, No grid, or any of the seven independently animated BN4 grids |
+| Bracket | Blue Moon, Red Sun |
+| Topper | BN4, BN4.5 |
+| Mug frame | Animated, Simple |
+| Path overlay | Blue Moon, Plain, No overlay |
+| Title banner | Four authored banners, Custom title, seven Japanese banner wordmarks |
+| Banner color | Color presets; press A for a custom six-digit RGB hex value (custom/JP banner only) |
+| Title text | Press A to type a 1–30 character custom title (Custom title only) |
 
-Authored map settings are defaults. Even authored best-of values normalize to the preceding odd number; authored HP defaults use the same supported 100-step range. Reward amounts, GP stakes, schedule and player cap remain server-controlled. Existing timeout result policies are unchanged; a PvP timeout may still use the existing random-battle-result fallback. Battle HP applies to every human fighter in both PvP and player-versus-NPC encounters. NPC health is unchanged. The original current and maximum HP are restored after each completed battle or failed initiation; when a battle times out but is still running, restoration waits for the actual battle-completion callback. Current HP mode does not force or restore HP. The existing pvp_hp/force_pvp_hp API and Tiled property names are retained. Each fight gets the configured timeout, including any decider. The tournament orphan cleanup limit scales to the three-round maximum battle budget.
+Authored map settings are defaults. Even authored best-of values normalize to the preceding odd number; authored HP defaults use the same supported 100-step range. Reward amounts, GP stakes, schedule and player cap remain server-controlled. The settings/rules menu displays whether battle rewards are enabled and the configured Money/BugFrags per match-winning battle as read-only rows. See [Tournament battle rewards](BATTLE_REWARDS.md) for the board settings; the default is disabled, including skipping the native results scene after each NPC battle. Existing timeout result policies are unchanged; a PvP timeout may still use the existing random-battle-result fallback. Battle HP applies to every human fighter in both PvP and player-versus-NPC encounters. NPC health is unchanged. The original current and maximum HP are restored after each completed battle or failed initiation; when a battle times out but is still running, restoration waits for the actual battle-completion callback. Current HP mode does not force or restore HP. The existing pvp_hp/force_pvp_hp API and Tiled property names are retained. Each fight gets the configured timeout, including any decider. The tournament orphan cleanup limit scales to the three-round maximum battle budget.
+
+## Board appearance
+
+The background and grid animate independently; matching the background selects its paired grid if present, otherwise no grid. All existing named themes remain available. The board uses an authored banner unchanged for the four standard titles. The custom title uses one bright grayscale 9-slice 240×24 virtual-pixel base, a pair of stretchable 3-slice decals, and centered Displayer text. The text scales down only if needed to fit. Japanese banners use their existing wordmark art on the same tinted base. Banner colors can be selected with Left/Right or entered as RRGGBB or #RRGGBB using A. A canceled prompt does not change the lobby. Host authority is rechecked after typing, and the settings menu is reopened only if the waiting lobby is still valid. The reopened menu restores the edited Title text or Banner color row and its prior scroll position, including when input is canceled. Invalid input keeps the old value and reopens at the same field with an explanatory header. Returning to the lobby restores Settings/View Rules or the prior action; a new settings visit begins at its initial row. **Reset defaults** restores all visual fields and title text.
+
+All selected art is included in the launch snapshot; it is not a per-viewer preference. The join-prewarm manifest supplies the individual textures and animations, not the original combined progress atlases.
 
 ## Selecting NPC opponents
 

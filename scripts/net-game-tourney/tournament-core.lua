@@ -2,6 +2,7 @@
 local TournamentCore = {}
 local State = require("scripts/net-game-tourney/tournament-state")
 local EzLobby = require("scripts/activityAPI/lobby")
+local BattleRewards = require("scripts/net-game-tourney/battle-rewards")
 
 -- -------------------------------------------------------------------------
 -- Helpers (no state)
@@ -22,6 +23,7 @@ local function normalize_config(config)
     config.pvp_mode = config.pvp_mode or "auto"
     config.battle_timeout_seconds = tonumber(config.battle_timeout_seconds) or (10 * 60)
     config.npc_only = config.npc_only == true
+    config.battle_rewards = BattleRewards.normalize(config.battle_rewards)
     config.winner_money_reward = math.max(0, math.floor(tonumber(config.winner_money_reward) or 0))
     config.winner_gp_reward = math.max(0, math.floor(tonumber(config.winner_gp_reward) or 0))
     config.deduct_opposing_team_gp = config.deduct_opposing_team_gp == true

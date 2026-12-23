@@ -54,7 +54,6 @@ function Displayer:init()
 
     Net:on("player_join", function(event)
         CoreLog:debug_data("Displayer player joined", {player_id = event.player_id})
-        fontSystem:allocateAllFontsForPlayer(event.player_id)
     end)
     CoreLog:info("Displayer initialized")
     return self

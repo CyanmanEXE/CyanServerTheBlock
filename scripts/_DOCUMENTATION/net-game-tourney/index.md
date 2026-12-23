@@ -7,6 +7,7 @@
 | Guide | Reference |
 |---|---|
 | `BOARD_MENU` | [Read](BOARD_MENU.md) |
+| `BATTLE_REWARDS` | [Read](BATTLE_REWARDS.md) |
 | `readme` | [Read](readme.md) |
 
 ## 🗂️ Components

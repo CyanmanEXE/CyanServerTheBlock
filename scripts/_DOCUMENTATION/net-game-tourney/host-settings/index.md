@@ -10,29 +10,35 @@
 - `step(config,key,delta)` — returns `changed,value` for one Left (-1) or Right (+1) step. Categorical choices wrap; ordered choices clamp, including Current HP (`false`) and HP increments of 100. Numeric map defaults between presets step to the nearest value in the requested direction. The caller must check `changed` and send the typed value to the manager; no lobby mutation happens here.
 - `npc_rows(config,player_count)` — live NPC toggles plus allow all/none/default actions and additional needed count. `npcs_needed(config,player_count)` returns the shortage shared with launch validation. The Battle HP row uses the existing pvp_hp key and applies to all human fighters. NPC rows use catalog mugshots, the bracket UI animation state, quarter-size scale and EZParty text alignment.
 
+Read-only reward rows display the amount of Money or BugFrags per match-winning native victory, not per individual battle.
+
 Use the [manager API](../tournament-manager/index.md) for mutations; this module only validates and renders data. See [board menu](../BOARD_MENU.md).
 
 ## Source-declared functions
 
 | Line | Signature |
 |---:|---|
-| 7 | `option(value, label)` |
-| 46 | `M.field(key)` |
-| 53 | `M.validate(key,value)` |
-| 66 | `M.resolve(queue, overrides)` |
-| 99 | `M.label(key,value)` |
-| 114 | `field_value(config,key)` |
-| 122 | `M.step(config,key,delta)` |
-| 152 | `M.rows(config,editable)` |
-| 196 | `M.npcs_needed(config,player_count)` |
-| 200 | `M.npc_rows(config,player_count)` |
+| 8 | `option(value, label)` |
+| 47 | `M.field(key)` |
+| 54 | `M.validate(key,value)` |
+| 67 | `M.resolve(queue, overrides)` |
+| 102 | `M.label(key,value)` |
+| 117 | `field_value(config,key)` |
+| 125 | `M.step(config,key,delta)` |
+| 155 | `M.rows(config,editable)` |
+| 205 | `M.npcs_needed(config,player_count)` |
+| 209 | `M.npc_rows(config,player_count)` |
 
 ## 🔗 Dependencies and runtime integration
 
-Literal imports: `scripts/net-game-tourney/tournament-constants`, `scripts/net-game-tourney/match-rules`, `scripts/net-game-tourney/tournament-npcs`
+Literal imports: `scripts/net-game-tourney/tournament-constants`, `scripts/net-game-tourney/match-rules`, `scripts/net-game-tourney/tournament-npcs`, `scripts/net-game-tourney/battle-rewards`
 
 Net event subscriptions: None
 
 Net API references: None
 
-> Static source scan: 228 lines, SHA-256 prefix `13258fb2af7bedb5`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 237 lines, SHA-256 prefix `84c2feefc0929979`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+
+## Board appearance
+
+See [Board menu — board appearance](../BOARD_MENU.md#board-appearance) for the editable background, independent grid, bracket, topper, frame, path overlay, banner color, and title keys. Title and color input are validated before committing to the waiting lobby.

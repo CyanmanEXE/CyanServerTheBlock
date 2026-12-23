@@ -45,6 +45,20 @@ function M.winning_side(match)
     end
 end
 
+-- Predict whether a native victory in the next battle would also win
+-- the match. Best-of can require a tie-break; first-to can finish early.
+-- Never mutate the actual bracket score to perform this check.
+function M.can_clinch(match, side)
+    if not match or match.completed or (side~=1 and side~=2) then return false end
+    local wins=match.wins or {p1=0,p2=0}
+    local preview={best_of=match.best_of,match_format=match.match_format,
+        wins={p1=wins.p1,p2=wins.p2}}
+    if M.winning_side(preview) then return false end
+    local key=side==1 and "p1" or "p2"
+    preview.wins[key]=preview.wins[key]+1
+    return M.winning_side(preview)==side
+end
+
 -- Three sequential rounds; matches within a round run in parallel.
 -- Keep the original 30-minute floor, plus headroom for board animations
 -- and inter-battle delays. Per-battle timeout itself resets on each fight.

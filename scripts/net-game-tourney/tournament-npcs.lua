@@ -1,7 +1,7 @@
 -- tournament-npcs.lua
 local tournament_npcs = {}
 
-local npc_path = "/server/assets/tourney/npc-navis-testing/"
+local npc_path = "/server/assets/tourney/npc-navis/"
 
 tournament_npcs.NPC_LIST = {
     {id = npc_path .. "airman/airman1.zip", name = "AirMan", mugshot = npc_path .. "airman/mug.png", weight = 50},
