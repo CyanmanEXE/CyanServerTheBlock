@@ -470,7 +470,6 @@ local function create_tournament_from_queue(queue, automatic)
         theme = rules.theme,
         title = rules.title,
         grid_key = rules.grid_key,
-        bracket_style = rules.bracket_style,
         topper_style = rules.topper_style,
         frame_style = rules.frame_style,
         overlay_style = rules.overlay_style,
@@ -777,10 +776,10 @@ function TournamentManager.handle_board_interaction(player_id, board_object, are
             if queue.status=="waiting" then
                 local editable=can_edit_settings(queue,player_id)
                 action("settings",editable and "Battle Settings" or "View Rules")
-                if editable then action("visuals","Board Visuals") end
                 local rules=effective_settings(queue,lobby)
                 out[#out].right=rules.match_format=="single" and "Single"
                     or (rules.match_format=="first_to" and "FT"..rules.first_to or "BO"..rules.best_of)
+                if editable then action("visuals","Board Visuals") end
             end
             action("cancel","Cancel")
             if queue.status~="running" and SETTINGS.scheduled_enabled and is_scheduled_based(queue.board_type) then

@@ -23,7 +23,9 @@ local banners={option("free-tourney","Free Tourney"),option("den-battle","Den Ba
 local colors={option("#D64484","Pink"),option("#EF5436","Red"),option("#F3A33C","Orange"),
     option("#E7DC45","Gold"),option("#60DE76","Green"),option("#4DD8DB","Cyan"),
     option("#5299F0","Blue"),option("#AB77EF","Purple"),option("#E5E5E5","Silver"),
-    option("#FFFFFF","White")}
+    option("#FFFFFF","White"),option(Constants.default_bracket_color,"Deep Purple"),
+    option(Constants.bracket_default("red_sun"),"Charcoal")}
+
 function M.normalize_title(value)
     if type(value)~="string" then return nil end
     value=value:gsub("^%s+",""):gsub("%s+$","")
@@ -54,10 +56,8 @@ local fields = {
     }},
     {key="theme", label="Background", choices=Constants.background_choices, wrap=true},
     {key="grid_key", label="Grid", choices=grids, wrap=true},
-    {key="bracket_style", label="Bracket", choices={option("blue_moon","Blue Moon"),option("red_sun","Red Sun")},wrap=true},
     {key="topper_style", label="Topper", choices={option("bn4","BN4"),option("bn45","BN4.5")},wrap=true},
     {key="frame_style", label="Mug frame", choices={option("animated","Animated"),option("simple","Simple")},wrap=true},
-    {key="overlay_style", label="Path overlay", choices={option("blue_moon","Blue Moon"),option("plain","Plain"),option("none","No overlay")},wrap=true},
     {key="title_banner_key", label="Title banner", choices=banners, wrap=true},
     {key="banner_color", label="Banner color", choices=colors, wrap=true, prompt=true},
     {key="title", label="Title text", prompt=true},
@@ -65,6 +65,7 @@ local fields = {
     {key="title_color",label="Text color",choices=colors,wrap=true,prompt=true},
     {key="bracket_color",label="Bracket color",choices=colors,wrap=true,prompt=true},
     {key="progress_color",label="Progress color",choices=colors,wrap=true,prompt=true},
+    {key="overlay_style",label="Reveal animation",choices={option("mask","Enabled"),option("none","Disabled")},wrap=true},
 
     {key="allowed_npc_ids",label="NPC opponents"},
 }
@@ -90,7 +91,9 @@ function M.validate(key,value)
     if not field then return false,"Unknown or server-controlled setting." end
     if value==nil then return true end
     if key=="title" then return M.normalize_title(value)~=nil,"Enter 1–30 printable characters." end
-    if M.is_color(key) then return M.normalize_color(value)~=nil,"Enter a six-digit RGB hex color." end
+    if M.is_color(key) then
+        return M.normalize_color(value)~=nil,"Enter a six-digit RGB hex color."
+    end
     if key=="allowed_npc_ids" then
         local pool,err=NPCs.get_allowed_pool(value); return pool~=nil,err
     end
@@ -134,12 +137,17 @@ function M.resolve(queue, overrides)
     config.title_banner_key=Constants.is_banner(banner) and banner or
         (M.normalize_title(config.title) and "custom" or Constants.title_banner_default)
     if config.grid_key~="match" and config.grid_key~="none" and not Constants.grid_paths[config.grid_key] then config.grid_key="match" end
-    for key,default in pairs({bracket_style="blue_moon",topper_style="bn4",frame_style="animated",overlay_style="blue_moon"}) do
+    for key,default in pairs({topper_style="bn4",frame_style="animated"}) do
         if not M.validate(key,config[key]) or config[key]==nil then config[key]=default end
     end
     config.title=M.normalize_title(config.title) or Constants.custom_banner.default_title
     config.banner_color=M.normalize_color(config.banner_color) or Constants.custom_banner.default_color
-    for _,key in ipairs({"title_color","bracket_color","progress_color"}) do config[key]=M.normalize_color(config[key]) or "#FFFFFF" end
+    config.title_color=M.normalize_color(config.title_color) or "#FFFFFF"
+    config.bracket_color=M.normalize_color(config.bracket_color) or Constants.bracket_default(queue.bracket_style)
+    config.progress_color=M.normalize_color(config.progress_color) or Constants.default_progress_color
+    -- Legacy blue_moon/plain board properties both mean enabled;
+    -- the canonical reveal has no independent color or style.
+    config.overlay_style=config.overlay_style=="none" and "none" or "mask"
     if not config.title_font or not M.validate("title_font",config.title_font) then config.title_font="THICK" end
     return config
 end
@@ -151,11 +159,15 @@ function M.label(key,value)
         return #v>16 and v:sub(1,13).."..." or v
     end
     if key=="allowed_npc_ids" then return tostring(#value).."/"..#NPCs.NPC_LIST end
+    -- Store the actual normalized RGB, but show readable preset names
+    -- and a tinted "Custom" label for other valid values.
+    if M.is_color(key) then value=M.normalize_color(value) end
     if field then
         for _,choice in ipairs(field.choices or {}) do
             if choice.value==value then return choice.label end
         end
     end
+    if M.is_color(key) then return "Custom" end
     if key=="battle_timeout_seconds" then return tostring(value).."s" end
     if key=="title_banner_key" and value==nil then return "Free Tourney" end
     return tostring(value)
@@ -209,7 +221,7 @@ function M.rows(config,editable,section)
         -- Reserve both conditional labels and the longest possible values
         -- so changing mode, colors or banners won't shift the arrow columns.
         rows.width_samples={"Match format","Wins required","Timeout / battle","NPC opponents","Reset defaults","8 battles; tie +1"}
-        rows.right_width_samples={"First to wins","Single battle","Current HP","WWWWWWWWWWWWWWWW", "#FFFFFF",#NPCs.NPC_LIST.."/"..#NPCs.NPC_LIST}
+        rows.right_width_samples={"First to wins","Single battle","Current HP","WWWWWWWWWWWWWWWW","Custom",#NPCs.NPC_LIST.."/"..#NPCs.NPC_LIST}
         for _,field in ipairs(fields) do
             if not field.hidden then
                 for _,choice in ipairs(field.choices or {}) do

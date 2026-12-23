@@ -48,9 +48,9 @@ Before each fight, potential match-winning human participants are recalculated u
 | 846 | `TournamentFlow.spawn_progress_bar_for_match(tournament_id, round, match_index)` |
 | 872 | `TournamentFlow.remove_progress_bar_overlays(overlays)` |
 | 884 | `TournamentFlow.process_round_one_by_one(tournament_id, round)` |
-| 951 | `TournamentFlow.announce_champion(tournament_id)` |
-| 971 | `TournamentFlow.run_tournament(tournament_id)` |
-| 1037 | `TournamentFlow.handle_player_disconnect(player_id)` |
+| 959 | `TournamentFlow.announce_champion(tournament_id)` |
+| 979 | `TournamentFlow.run_tournament(tournament_id)` |
+| 1045 | `TournamentFlow.handle_player_disconnect(player_id)` |
 
 ## 🔗 Dependencies and runtime integration
 
@@ -60,4 +60,8 @@ Net event subscriptions: None
 
 Net API references: `get_area_custom_property`, `get_player_area`, `get_player_health`, `get_player_max_health`, `is_player`, `is_player_battling`, `play_sound_for_player`, `set_player_health`, `set_player_max_health`
 
-> Static source scan: 1046 lines, SHA-256 prefix `2aa28051061769a0`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 1054 lines, SHA-256 prefix `f5978d70ada5ae0d`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+
+## Reveal timing
+
+After spawning the masked progress path and squashing/moving the winning mugshot, the flow waits for the per-tier reveal duration before removing the temporary mask. The final tier requires a longer wait. The fill continues looping until elimination.

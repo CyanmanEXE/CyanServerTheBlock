@@ -923,8 +923,16 @@ function TournamentFlow.process_round_one_by_one(tournament_id, round)
                         match_index
                     ))
 
-                    -- 4. Keep both overlay and squashed mug visible for a moment
-                    await(Async.sleep(0.6))
+                    -- 4. Keep the mask until the last (fully transparent)
+                    -- reveal frame has arrived. The final tier is longer.
+                    -- Do not count the squash time; it may finish early for
+                    -- viewers whose mugshot is already squashed.
+                    local hold=0.6
+                    if constants.reveal_enabled(tournament.config) then
+                        local reveal=constants.progress_reveal_seconds[round] or 0
+                        hold=math.max(hold,reveal-0.3+0.1)
+                    end
+                    await(Async.sleep(hold))
                     -- 5. Remove the overlay
                     TournamentFlow.remove_progress_bar_overlays(overlays)
 

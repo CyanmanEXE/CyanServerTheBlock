@@ -335,11 +335,15 @@ The implementation supports aliases so existing maps can use alternate property 
 | Background theme | `Board Background`, `Tournament Background`, `board_theme` | Existing theme, then `red_orange_bn4` |
 | Board title | `Board Title`, `board_title` | Custom title text; default Free Tournament |
 | Board grid | `Board Grid` | `match`, `none`, or a BN4 theme key |
-| Bracket | `Board Bracket` | `blue_moon`, `red_sun` |
+| Bracket color | `Board Bracket Color` | Six-digit RGB; default #390094 (or #292929 when legacy Board Bracket is red_sun) |
+| Bracket default style | `Board Bracket` | Legacy default only; no separate texture selection |
+| Progress fill color | `Board Progress Color` | Six-digit RGB; default #FFFFFF |
 | Topper | `Board Topper` | `bn4`, `bn45` |
 | Mug frame | `Board Mug Frame` | `animated`, `simple` |
-| Path overlay | `Board Path Overlay` | `blue_moon`, `plain`, `none` |
+| Reveal animation | `Board Path Overlay` | mask (default), none; legacy blue_moon/plain mean mask |
 | Custom banner color | `Board Banner Color` | `#D64484` or any six-digit RGB hex |
+| Custom title font | `Board Title Font` | THICK, THIN, SMALL, WIDE, TINY, SHIMMER |
+| Custom title color | `Board Title Color` | Six-digit RGB; default #FFFFFF |
 | Title banner | `Tournament Title`, `Tournament Title Banner`, `Title Banner` | Existing key; UI has its own default |
 | NPC pool key | `Tournament NPC Pool`, `NPC Pool` | Existing key, then `default` |
 | PvP mode | `Tournament PVP Mode`, `PVP Mode` | Existing mode, then `auto` |
@@ -375,7 +379,7 @@ The scheduled path calculates a period and candidate start times using `schedule
 
 ### 6.4 Hosted settings and launch
 
-On a hosted board, the current waiting host may choose single battle, best-of (1, 3, 5, 7, 9), or first-to wins (2–5); select per-battle timeout (60–1800 seconds from supported presets), current or forced Battle HP (100–3000 in increments of 100, applied to human PvP and PvE fighters), eligible NPC IDs, bracket theme and title banner. The [board menu guide](BOARD_MENU.md) lists each choice. Other players see the rules read-only. Money/GP rewards, GP stakes, scheduler and bracket capacity are not editable.
+On a hosted board, the current waiting host may choose single battle, best-of (1, 3, 5, 7, 9), or first-to wins (2–5); select per-battle timeout (60–1800 seconds from supported presets), current or forced Battle HP (100–3000 in increments of 100, applied to human PvP and PvE fighters), eligible NPC IDs, board appearance through a separate Board Visuals menu, including separate bracket and fill colors; the outline and concealment always inherit the bracket RGB. The [board menu guide](BOARD_MENU.md) lists each choice. Other players see the rules read-only. Money/GP rewards, GP stakes, scheduler and bracket capacity are not editable.
 
 Code should use the manager API rather than mutate the board queue or call EzLobby settings directly:
 
@@ -389,7 +393,7 @@ local board = Manager.get_queue(area_id, board_id)
 print(board.effective_settings.best_of) -- merged defaults and overrides
 ```
 
-Both mutation APIs verify the board, open lobby, host, area and availability; setting values are validated by `host-settings.lua`. Use `reset_host_settings` to clear every override. Each call returns `true` or `false, reason`. No setting changes are accepted once the tournament launches. Setting pvp_hp to a number enables the battle HP override for all human fighters (PvP and NPC encounters), false retains current HP without restoration, and nil restores the board default. The existing field and Tiled property names are unchanged. Setting best_of or first_to selects its corresponding format (best_of=1 selects single battle) unless the optional final `keep_format=true` parameter is used by the inline settings screen to retain the separately selected format. Hosts edit all scalar rules directly with Left/Right; the NPC selector is the only settings child menu. See [Tournament board menu](BOARD_MENU.md) for controls. Set allowed_npc_ids to an array of exact catalog IDs, an empty array to disallow NPCs, or nil to restore the full default pool. Overrides survive host transfer, and an empty waiting group starts fresh on its next first registration.
+Both mutation APIs verify the board, open lobby, host, area and availability; setting values are validated by `host-settings.lua`. Use `reset_host_settings` to clear every override. Each call returns `true` or `false, reason`. No setting changes are accepted once the tournament launches. Setting pvp_hp to a number enables the battle HP override for all human fighters (PvP and NPC encounters), false retains current HP without restoration, and nil restores the board default. The existing field and Tiled property names are unchanged. Setting best_of or first_to selects its corresponding format (best_of=1 selects single battle) unless the optional final `keep_format=true` parameter is used by the inline settings screen to retain the separately selected format. Hosts edit scalar rules directly with Left/Right in Battle Settings or Board Visuals; each Reset defaults action resets only its own section. A on a color row opens a validated RGB prompt. Menu labels use named presets or Custom instead of raw hex. The NPC selector is the only settings child menu. See [Tournament board menu](BOARD_MENU.md) for controls. Set allowed_npc_ids to an array of exact catalog IDs, an empty array to disallow NPCs, or nil to restore the full default pool. Overrides survive host transfer, and an empty waiting group starts fresh on its next first registration.
 
 The launch config is built from the frozen EzLobby launch roster's settings, not the latest menu selection or mutable Tiled properties. See [Host settings API](host-settings/index.md).
 
@@ -520,7 +524,7 @@ The renderer can create/update:
 - bracket tree image/animation;
 - title banner;
 - participant mugshots and mug frames;
-- progress bars and optional overlays;
+- per-tier animated fill and separate outline, plus the optional temporary concealment mask;
 - eliminated-participant bars/tints;
 - revealed elimination paths;
 - champion topper/crown/indicator;
@@ -537,7 +541,7 @@ Public UI methods include:
 | `tint_loser(player_id, tournament_data, participant_id)` | Applies the loser/elimination tint. |
 | `squash_mugshot(...)` / `unsquash_mugshot(...)` | Compresses or restores the portrait and frame vertically around their shared frame center. |
 | `move_participant(player_id, tournament_data, participant_id, to_pos)` | Moves the participant to a new bracket slot, preserving its current compression and shared pivot. |
-| `add_progress_bar_with_overlay(...)` | Adds a progress bar and overlay for a match. |
+| `add_progress_bar_with_overlay(...)` | Draws the fill and outline, plus an optional bracket-colored concealment mask. Returns the temporary mask ID or nil. |
 | `remove_progress_bar_overlay(player_id, overlay_id)` | Removes a temporary overlay. |
 | `update_battling_frames(player_id, tournament_data)` | Updates frame state for currently battling participants. |
 | `show_champion_indicator(player_id, tournament_data)` | Displays the champion indicator. |
@@ -550,13 +554,13 @@ Public UI methods include:
 
 Each spectator owns a separate pair of portrait/frame transforms for each participant. The full-size slot coordinates from `ui-pos.lua` remain unchanged. The UI reads the vertical bounds and origin of the animation frames through `boom.load`; the frame's full-size visual center becomes the shared vertical pivot for both sprites. The portrait remains at scale 1 and the frame at scale 2 when fully expanded. Both are multiplied by the same compression fraction through five 0.05-second steps; each scale change is submitted together with the corrected virtual Y coordinate.
 
-At zero compression the portrait and frame meet at the same center. Moving a compressed participant changes its unscaled slot coordinate without losing compression, and restoring the sprites returns them to their normal full-size positions at the destination. The horizontal position, width, layering, progress overlays and winner reveal sequence are unchanged. Animation-state changes preserve the pivot; animated frames should use consistent visual centers within each state for the most exact result. If metadata cannot be measured, a raw PNG's height or the existing 26-virtual-pixel bracket slot supplies a fallback pivot.
+At zero compression the portrait and frame meet at the same center. Moving a compressed participant changes its unscaled slot coordinate without losing compression, and restoring the sprites returns them to their normal full-size positions at the destination. The horizontal position, width and mugshot layering are unchanged. The reveal keeps its concealing mask until the last transparent frame, with a longer wait for the final tier. Animation-state changes preserve the pivot; animated frames should use consistent visual centers within each state for the most exact result. If metadata cannot be measured, a raw PNG's height or the existing 26-virtual-pixel bracket slot supplies a fallback pivot.
 
 The per-viewer transforms are discarded on board cleanup. Visual jobs check both the existing epoch and the specific layer instances to avoid stale updates after a board rebuild. A newly opened board that is already full-size does not replay an unnecessary unsquash.
 
 ### Title banner and progress-bar asset prewarm
 
-The same configured asset pairs are used by join provisioning, off-screen prewarm and visible drawing. The targeted manifest includes 45 texture/animation pairs: 15 backgrounds, seven grids, four authored banners, seven Japanese wordmarks, the grayscale custom banner and decals, the simple frame, three base progress tiers and six overlay tiers. Additional configured overlay themes are enumerated automatically. Both PNG and animation are requested for each pair; shared animation paths are deduplicated at the join stage. After the existing one-second tournament settle interval, every pair is drawn off-screen and retained in the existing Net Games sprite cache for reuse.
+The same configured asset pairs are used by join provisioning, off-screen prewarm and visible drawing. The targeted manifest contains 39 texture/animation pairs: 15 backgrounds, seven grids, four authored banners, the custom banner and decals, the simple frame, one canonical bracket, three fill atlases, three outline atlases and three concealment atlases. Both PNG and animation are requested for each pair; shared animation paths are deduplicated at the join stage. After the existing one-second tournament settle interval, every pair is drawn off-screen and retained in the existing Net Games sprite cache for reuse.
 
 The authored animation path is preferred. When it is missing, a same-stem `.anim` or `.animation` sibling may be selected only if the server's asset registry confirms that it exists. The actual animation state key is resolved through the existing Boom parser, preserving authored case for title, both directions of progress and eliminated states. Missing or invalid assets are logged rather than drawing a whole unanimated atlas. Board/background/mugshot behavior is unchanged. Live progress records retain their actual animation/state pair for elimination; duplicate viewer rendering does not add extra records.
 
@@ -642,17 +646,16 @@ The manager's fallback theme is `red_orange_bn4`. The eight additional backgroun
 
 | Constant | Path/value |
 |---|---|
-| Progress bar tiers | `progress-bar-base/bottom-tier.png`, `middle-tier.png`, `top-tier.png`, each with a corresponding `.anim` path |
-| Blue Moon overlays | `progress-bar-overlays/blue-moon/` tier textures; the animation paths are assigned in the constants table |
-| Bracket images | `bracket-bm.png`, `bracket-rs.png` |
-| Default animations | `bracket.anim`, `mug.anim`; backgrounds and grids use `/server/assets/tourney/bgs/gradient.anim` and `grid.anim` |
+| Progress tiers | `paths/{bottom,middle,top}-fill.png` and `-outline.png`; share the matching `-layers.animation` per tier |
+| Concealment masks | `paths/{bottom,middle,top}-conceal.png` and `-conceal.animation` |
+| Bracket | `paths/bracket.png`, `paths/bracket.animation` |
+| Other animations | `mug.anim`; backgrounds and grids use `/server/assets/tourney/bgs/gradient.anim` and `grid.anim` |
 | Mug frame | `mini-mug-frame.png`, `mini-mug-frame.animation`; states `INACTIVE`, `ACTIVE`, `MOVING` |
 | Crown | `crown.png`, `crown.anim` |
 | Champion topper | `champion-topper-bn4.png`, `champion-topper-bn45.png` and `champion-topper-bn4.anim` / `champion-topper-bn45-centered.animation` |
 | Title banner | `title-banners-bn4/title-banner.anim`; default state `TITLE`; default key `free-tourney` |
-| Title banner keys | `free-tourney`, `den-battle`, `eagle`, `red-sun`, `custom`, and `jp-<theme-directory>` |
+| Title banner keys | `free-tourney`, `den-battle`, `eagle`, `red-sun`, `custom` |
 | Custom banner | `title-banners-no-text/banner-gray.png/.animation`, `decal-gray.png/.animation`; tinted using color mode 2 and Displayer 9/3-slice |
-| Plain overlay variant | `progress-bar-overlays/none/` tier textures and `*-tier-separated.animation` |
 | Simple mug frame | `frame-static.png`, `frame-static.animation` (derived from preserved `frame.png`) |
 | Tournament music | `/server/assets/tourney/music/bbn4_tournament_announcement.ogg` |
 | Cheer sound | `/server/assets/tourney/sfx/cheer.ogg` |
@@ -661,6 +664,10 @@ The manager's fallback theme is `red_orange_bn4`. The eight additional backgroun
 | Last-resort mug | `/server/assets/tourney/npc-navis/gutsman/mug.png` |
 
 `sepia_properties` is `{ color_mode = 2, r = 202, g = 180, b = 155, a = 102 }` and is used by the UI's visual treatment for eliminated participants.
+
+#### Path color roles
+
+The bracket and concealment mask must use exactly the same effective RGB; both use pure-white source pixels with binary alpha. The separate outline also uses pure white and always inherits exactly the same bracket tint. An independent outline color is not a supported setting; the obsolete Board Outline Color map property is ignored. The fill alone uses the five moving brightness levels and the existing darker static elimination shade. All three tiers use the same configured colors. The fill and rim are disjoint at the original progress depth, with the mask above them and the portraits above the mask. The mask covers the whole path initially, reveals the fill and outline together, and holds transparent at the end. Its visible durations are 0.9, 0.9 and 1.4 seconds. Only the fill changes state on elimination; the static-shaped outline retains its color. Rebuilding a completed round draws both roles without a temporary mask. The original colored artwork is retained on disk as source material, not used by the runtime manifest.
 
 A configured path is not proof that the corresponding file is present in a deployed server asset directory. Verify the actual asset package if an image or animation is missing.
 

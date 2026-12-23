@@ -120,8 +120,8 @@ assert(not set("A","best_of",5,2))
 local other=assert(L.create("footbomb")); assert(not L.join(other.id,"A",{switch_activity=false}))
 interact("A","settings",
     {id="best_of",delta=1},{id="pvp_hp",delta=1,count=15},
-    {id="battle_timeout_seconds",delta=-1},{id="theme",delta=1},
-    {id="title_banner_key",delta=1,count=2},"cancel","cancel")
+    {id="battle_timeout_seconds",delta=-1},"cancel",
+    "visuals",{id="theme",delta=1},{id="title_banner_key",delta=1,count=2},"cancel","cancel")
 assert(config().best_of==5 and config().force_pvp_hp==true and config().pvp_hp==1500 and config().battle_timeout_seconds==300)
 assert(config().theme=="blue_bn4" and config().title_banner_key=="eagle")
 -- A rescan must not overwrite the active lobby overrides.
@@ -161,7 +161,7 @@ assert(not set("A","best_of",9))
 local switched=assert(P.create("A",{activity="nebulous-liberations",mission_area_id="mission_b"}))
 assert(not L.get_for_player("A") and P.get(switched.id))
 assert(lobby().host_id=="B" and config().best_of==5)
-interact("B","settings","theme","cancel","cancel")
+interact("B","visuals","theme","cancel","cancel")
 assert(config().theme=="red_orange_bn4" and config().best_of==5)
 interact("B","settings","reset","cancel","cancel")
 assert(config().best_of==3 and config().theme=="red_orange_bn4")
@@ -187,8 +187,33 @@ interact("B","settings","allowed_npc_ids","npc:"..ids[7],"cancel","cancel","canc
 assert(#config().allowed_npc_ids==7)
 assert(set("B","theme","blue_bn4")); assert(set("B","battle_timeout_seconds",300))
 assert(not set("A","grid_key","pink_bn4")); assert(not set("B","grid_key","invalid"))
-assert(set("B","grid_key","pink_bn4")); assert(set("B","bracket_style","red_sun"))
-assert(set("B","topper_style","bn45")); assert(set("B","frame_style","simple")); assert(set("B","overlay_style","plain"))
+assert(set("B","grid_key","pink_bn4")); assert(set("B","bracket_color","#292929"))
+assert(set("B","progress_color","5299F0"))
+assert(config().outline_color==nil)
+assert(not set("A","outline_color","#FFFFFF")); assert(not set("B","outline_color","#390094"))
+assert(not set("B","outline_color","linked"))
+local HostSettings=require("scripts/net-game-tourney/host-settings")
+local constants=require("scripts/net-game-tourney/tournament-constants")
+assert(HostSettings.field("outline_color")==nil and not HostSettings.validate("outline_color",nil))
+assert(HostSettings.label("bracket_color",constants.default_bracket_color)=="Deep Purple")
+assert(HostSettings.label("bracket_color","#292929")=="Charcoal")
+assert(HostSettings.label("bracket_color","390094")=="Deep Purple")
+assert(HostSettings.label("bracket_color","#123ABC")=="Custom")
+assert(HostSettings.label("progress_color","#5299F0")=="Blue")
+local default_config=HostSettings.resolve({board_type="hosted",outline_color="#FFFFFF"},{outline_color="#FF0000"})
+assert(default_config.outline_color==nil)
+local row=find(HostSettings.rows(config(),true,"visual"),"bracket_color")
+assert(row.value=="Charcoal" and row.right_tint.r==41)
+assert(not find(HostSettings.rows(config(),true,"visual"),"outline_color"))
+assert(HostSettings.step(config(),"bracket_color",1))
+print("PASS: named color presets, custom color label, removed outline control and stale override ignored")
+-- Visual reset must not reset battle settings.
+interact("B","visuals","reset","cancel","cancel")
+assert(config().best_of==5 and config().pvp_hp==1700 and config().outline_color==nil)
+assert(set("B","grid_key","pink_bn4")); assert(set("B","theme","blue_bn4"))
+assert(set("B","bracket_color","#292929")); assert(set("B","progress_color","#5299F0"))
+assert(not set("B","outline_color","390094"))
+assert(set("B","topper_style","bn45")); assert(set("B","frame_style","simple")); assert(set("B","overlay_style","mask"))
 assert(set("B","title_banner_key","custom"))
 assert(not set("B","title",string.rep("X",31))); assert(not set("B","banner_color","nope"))
 local prompt_values={"Custom Cup","43AAEF","nope",false}
@@ -208,10 +233,10 @@ observe_memory=function(rows,opts)
         settings_memory=settings_memory or opts.selection_memory
         assert(settings_memory==opts.selection_memory and settings_memory~=board_memory)
         settings_opens=settings_opens+1
-        if settings_opens==4 then assert(rows.title=="Invalid banner color") end
+        if settings_opens==4 then assert(rows.title=="Invalid RGB color") end
     end
 end
-interact("B","settings","title","banner_color","banner_color","title","cancel","cancel")
+interact("B","visuals","title","banner_color","banner_color","title","cancel","cancel")
 observe_memory=nil
 assert(settings_opens==5 and board_opens==2)
 
@@ -223,7 +248,8 @@ interact("B","start"); assert(started)
 local t=assert(State.get_tournament(started)); assert(#t.participants==8 and t.spectators.C)
 assert(t.config.best_of==5 and t.config.force_pvp_hp==true and t.config.pvp_hp==1700 and t.config.theme=="blue_bn4" and t.config.battle_timeout_seconds==300)
 assert(t.config.title=="Custom Cup" and t.config.banner_color=="#43AAEF" and t.config.grid_key=="pink_bn4")
-assert(t.config.bracket_style=="red_sun" and t.config.topper_style=="bn45" and t.config.frame_style=="simple" and t.config.overlay_style=="plain")
+assert(t.config.bracket_color=="#292929" and t.config.progress_color=="#5299F0" and t.config.outline_color==nil)
+assert(t.config.topper_style=="bn45" and t.config.frame_style=="simple" and t.config.overlay_style=="mask")
 assert(lobby().state=="active" and not set("B","best_of",9))
 local eligible={}; for i=1,7 do eligible[ids[i]]=true end
 for _,p in ipairs(t.participants) do if p.type=="npc" then assert(eligible[p.id]); eligible[p.id]=nil end end

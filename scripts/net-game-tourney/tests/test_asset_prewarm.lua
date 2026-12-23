@@ -55,22 +55,34 @@ end
 for key,texture in pairs(C.title_banner_paths) do add("__tourney_pre_title_"..key,texture,C.title_banner_anim_path,{Title={}}) end
 for key,bg in pairs(C.bracket_background_path) do add("__tourney_pre_bg_"..key,bg.gradient_texture,bg.anim,{BG={}}) end
 for key,grid in pairs(C.grid_paths) do add("__tourney_pre_grid_"..key,grid.texture,grid.anim,{[grid.state]={}}) end
-for key,texture in pairs(C.japanese_title_paths) do add("__tourney_pre_title_"..key,texture,C.title_banner_anim_path,{Title={}}) end
+add("__tourney_pre_bracket",C.bracket_texture,C.default_bracket_anim_path_bn4,{UI={}})
 add("__tourney_pre_custom",C.custom_banner.texture,C.custom_banner.anim,{CENTER={}})
 add("__tourney_pre_decal",C.custom_banner.decal_texture,C.custom_banner.decal_anim,{BAR={}})
 add("__tourney_pre_static_frame",C.static_frame_texture,C.static_frame_anim,{ACTIVE={}})
 for i,key in ipairs({"bottom_tier","middle_tier","top_tier"}) do
     local base=C.progress_bar_path[key]
     add("__tourney_pre_path_"..key,base.texture,base.anim,mockstates(i,false))
-    for theme,tiers in pairs(C.progress_bar_overlay) do
-        local def=tiers[key]
-        add("__tourney_pre_overlay_"..theme.."_"..key,def.texture,def.anim,mockstates(i,true))
+    add("__tourney_pre_outline_"..key,base.outline_texture,base.anim,mockstates(i,false))
+    local def=C.progress_bar_overlay[key]
+    add("__tourney_pre_overlay_"..key,def.texture,def.anim,mockstates(i,true))
+end
+if real_assets then
+    for i,key in ipairs({"bottom_tier","middle_tier","top_tier"}) do
+        local overlay=C.progress_bar_overlay[key]
+        local data=assert(real_boom.load(overlay.anim:gsub("^/server/","")))
+        for _,side in ipairs({"L","R"}) do
+            local frames=data.states[side..i.."_MOVE"].framelist
+            local time=0
+            for n=1,#frames-1 do time=time+frames[n].duration end
+            assert(math.abs(time-C.progress_reveal_seconds[i])<0.0001)
+            assert(frames[#frames].duration>=10,"Reveal must hold instead of cycling back")
+        end
     end
 end
 local actual_paths={}
 for _,entry in ipairs(expected) do actual_paths[entry.texture]=true; actual_paths[entry.anim]=true end
 local function count(t) local n=0; for _ in pairs(t) do n=n+1 end; return n end
-assert(#expected==45)
+assert(#expected==39, "Unexpected number of selectable asset pairs: "..#expected)
 local active,provided,sprites,updates,logs,errors={}, {}, {}, {}, {}, {}
 local hidden_paths={}
 Net={
@@ -111,6 +123,7 @@ package.loaded["scripts/displayer/displayer"]={
         erase=function(pid,id) slices[id]=nil end},
     Text={draw=function(pid,id,t,x,y,o) texts[id]={title=t,style=o} end,removeStatic=function(pid,id) texts[id]=nil end}}
 package.loaded["scripts/displayer/text-layout"]={measureLine=function(t,o) return #t*6*o.scale/2 end}
+package.loaded["scripts/displayer/font-system"]={getGlyphDimensions=function() return 6,8 end}
 package.loaded["scripts/boom/main"]={load=function(path)
     local exact="/server/"..path
     if state_files[exact] then return {states=state_files[exact]} end
@@ -131,6 +144,7 @@ package.loaded["scripts/net-games/main"]={
         if target_texture[sprite.texture] and props.animation_state then
             assert(state_files[sprite.anim][props.animation_state],"Invalid elimination state")
         end
+        for key,value in pairs(props) do sprite[key]=value end
         updates[#updates+1]={id=id,props=props}
     end,
     remove_ui_element=function(id,player) if sprites[player] then sprites[player][id]=nil end end,
@@ -147,7 +161,7 @@ for _,entry in ipairs(expected) do
     local sprite=assert(sprites.A[entry.id],"Missing prewarm "..entry.id)
     assert(sprite.texture==entry.texture and sprite.anim==entry.anim and sprite.x<0 and sprite.y<0)
 end
-print("PASS: all 45 selectable style pairs provided and prewarmed")
+print("PASS: all "..#expected.." selectable asset pairs provided and prewarmed")
 
 -- Exercise actual live drawing for all banners, opposite-side victories in
 -- all tiers, overlays and elimination states. No raw texture fallback.
@@ -173,34 +187,73 @@ t.config.title_banner_key="custom"; t.config.title="A Custom Tournament"; t.conf
 assert(UI.show_board("A",t)); local box=assert(slices[UI.visual_id(t.id,"CUSTOM_BANNER")]); assert(box.w==480 and box.h==48 and box.opts.b==255)
 assert(texts[UI.visual_id(t.id,"TITLE_BANNER_TEXT")].title==t.config.title)
 assert(slices[UI.visual_id(t.id,"CUSTOM_DECAL_L")] and slices[UI.visual_id(t.id,"CUSTOM_DECAL_R")])
-for key,texture in pairs(C.japanese_title_paths) do
-    t.config.title_banner_key=key; assert(UI.show_board("A",t))
-    assert(sprites.A[UI.visual_id(t.id,"BANNER_WORDMARK")].texture==texture)
-    assert(not texts[UI.visual_id(t.id,"TITLE_BANNER_TEXT")])
-end
 t.config.title_banner_key="free-tourney"; assert(UI.show_board("A",t)); assert(not next(slices))
-for _,style in ipairs({"blue_moon","plain"}) do
-t.config.overlay_style=style
-for i,key in ipairs({"bottom_tier","middle_tier","top_tier"}) do
-    for side=1,2 do
-        t.matches["round"..i][1]={completed=true,winner=side==1 and a or b,player1=a,player2=b}
-        local overlay=assert(UI.add_progress_bar_with_overlay("A",t,i,1))
-        assert(sprites.A[overlay].texture==C.progress_bar_overlay[style][key].texture)
-        local base=sprites.A[UI.visual_id(t.id,"TIER"..i.."_"..side)]
-        assert(base.texture==C.progress_bar_path[key].texture)
-        UI.eliminate_participant_bars("A",t,(side==1 and a or b).id)
-        assert(updates[#updates].props.animation_state:lower():match("_elim$"))
+local function check_tint(sprite,hex)
+    assert(sprite and sprite.color_mode==2 and sprite.a==255)
+    assert(sprite.r==tonumber(hex:sub(2,3),16) and sprite.g==tonumber(hex:sub(4,5),16) and sprite.b==tonumber(hex:sub(6,7),16))
+end
+t.config.progress_color="#FF44AA"
+for _,bracket in ipairs({"#336699","#292929","#390094","#F3A33C"}) do
+    t.config.bracket_color=bracket
+    t.config.outline_color="#408060" -- obsolete data must have no effect
+    t.config.overlay_style="mask"
+    assert(UI.show_board("A",t))
+    local tree=sprites.A[UI.visual_id(t.id,"TOURNEY_TREE")]
+    assert(tree.texture==C.bracket_texture)
+    check_tint(tree,t.config.bracket_color)
+    for i,key in ipairs({"bottom_tier","middle_tier","top_tier"}) do
+        for side=1,2 do
+            t.matches["round"..i][1]={completed=true,winner=side==1 and a or b,player1=a,player2=b}
+            local overlay=assert(UI.add_progress_bar_with_overlay("A",t,i,1))
+            local id=UI.visual_id(t.id,"TIER"..i.."_"..side)
+            local mask=assert(sprites.A[overlay])
+            local fill=assert(sprites.A[id])
+            local rim=assert(sprites.A[id.."_OUTLINE"])
+            assert(mask.texture==C.progress_bar_overlay[key].texture)
+            assert(fill.texture==C.progress_bar_path[key].texture)
+            assert(rim.texture==C.progress_bar_path[key].outline_texture)
+            check_tint(mask,t.config.bracket_color)
+            check_tint(fill,t.config.progress_color)
+            check_tint(rim,t.config.bracket_color)
+            assert(fill.x==rim.x and fill.y==rim.y and fill.z==rim.z and mask.z>fill.z)
+            assert(fill.state:sub(1,1):lower()==(side==1 and "l" or "r"))
+            UI.remove_progress_bar_overlay("A",overlay)
+            assert(not sprites.A[overlay] and sprites.A[id] and sprites.A[id.."_OUTLINE"])
+            UI.eliminate_participant_bars("A",t,(side==1 and a or b).id)
+            assert(fill.animation_state:lower():match("_elim$") and not rim.animation_state)
+            check_tint(rim,t.config.bracket_color)
+        end
     end
 end
+-- Late-joining/rebuilt board restores completed paths without temporary masks.
+t.revealed_rounds={true,true,true}
+t.participants={}
+UI.show_board("A",t)
+for i=1,3 do
+    local id=UI.visual_id(t.id,"TIER"..i.."_2")
+    assert(sprites.A[id] and sprites.A[id.."_OUTLINE"] and not sprites.A[id.."_OVERLAY"])
 end
-print("PASS: independent backgrounds/grids, custom & JP title variants and cleanup, left/right progress animation, overlays and elimination resolve authored states")
+-- Disabled reveal still draws both layers; missing outline removes partial path.
+t.config.overlay_style="none"
+t.matches.round1[1].winner=a
+assert(not UI.add_progress_bar_with_overlay("A",t,1,1))
+local id=UI.visual_id(t.id,"TIER1_1")
+assert(sprites.A[id] and sprites.A[id.."_OUTLINE"] and not sprites.A[id.."_OVERLAY"])
+hidden_paths[C.progress_bar_path.bottom_tier.outline_texture]=true
+t.config.overlay_style="mask"
+assert(not UI.add_progress_bar_with_overlay("A",t,1,1))
+assert(not sprites.A[id] and not sprites.A[id.."_OUTLINE"] and not sprites.A[id.."_OVERLAY"])
+hidden_paths[C.progress_bar_path.bottom_tier.outline_texture]=nil
+UI.cleanup("A")
+assert(not sprites.A[id] and not sprites.A[id.."_OUTLINE"])
+print("PASS: tree, cover and outline permanently identical tint, all tiers and mirrored sides, elimination, rebuild, disabled reveal and partial failure cleanup")
 
 -- Missing animation must not hide the failure or stop the other assets.
 active.B=true
 local blocked=resolved[C.progress_bar_path.top_tier.texture]
 hidden_paths[blocked]=true
 UI.prewarm_player("B"); finish_jobs()
-assert(logs[#logs].data.warmed_pairs==#expected-1)
+assert(logs[#logs].data.warmed_pairs==#expected-2)
 assert(provided.B[C.progress_bar_path.top_tier.texture])
 assert(not sprites.B.__tourney_pre_path_top_tier)
 -- Check another known title key, since keys preserve hyphens.

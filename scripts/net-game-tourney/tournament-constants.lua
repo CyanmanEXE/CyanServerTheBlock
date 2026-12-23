@@ -10,42 +10,17 @@ local constants = {
     background_choices = {},
     grid_choices = {},
 
-    progress_bar_path = {
-        bottom_tier = {
-            texture = ui_element_paths .. "progress-bar-base/bottom-tier.png",
-            anim = ui_element_paths .. "progress-bar-base/bottom-tier.anim",
-        },
-        middle_tier = {
-            texture = ui_element_paths .. "progress-bar-base/middle-tier.png",
-            anim = ui_element_paths .. "progress-bar-base/middle-tier.anim",
-        },
-        top_tier = {
-            texture = ui_element_paths .. "progress-bar-base/top-tier.png",
-            anim = ui_element_paths .. "progress-bar-base/top-tier.anim",
-        },
-    },
+    -- The canonical tree and the concealing mask are both pure-white
+    -- binary shapes. Their effective RGB must always match.
+    bracket_texture = ui_element_paths .. "paths/bracket.png",
+    default_bracket_anim_path_bn4 = ui_element_paths .. "paths/bracket.animation",
+    default_bracket_color = "#390094",
+    default_progress_color = "#FFFFFF",
+    progress_bar_path = {},
+    progress_bar_overlay = {},
+    -- First frame completely covered; last frame holds fully transparent.
+    progress_reveal_seconds = {0.9, 0.9, 1.4},
 
-    progress_bar_overlay = {
-        blue_moon = {
-            bottom_tier = {
-                texture = ui_element_paths .. "progress-bar-overlays/blue-moon/bottom-tier.png",
-                anim = ui_element_paths .. "progress-bar-overlays/bottom-tier.anim",
-            },
-            middle_tier = {
-                texture = ui_element_paths .. "progress-bar-overlays/blue-moon/middle-tier.png",
-                anim = ui_element_paths .. "progress-bar-overlays/middle-tier.anim",
-            },
-            top_tier = {
-                texture = ui_element_paths .. "progress-bar-overlays/blue-moon/top-tier.png",
-                anim = ui_element_paths .. "progress-bar-overlays/top-tier.anim",
-            },
-        },
-    },
-
-    bracket_bm_bn4 = ui_element_paths .. "bracket-bm.png",
-    bracket_rs_bn4 = ui_element_paths .. "bracket-rs.png",
-
-    default_bracket_anim_path_bn4 = ui_element_paths .. "bracket.anim",
     default_background_anim_path_bn4 = "/server/assets/tourney/bgs/gradient.anim",
     default_grid_anim_path_bn4 = "/server/assets/tourney/bgs/grid.anim",
     default_mug_anim = ui_element_paths .. "mug.anim",
@@ -130,11 +105,40 @@ for _, name in ipairs({
     constants.bracket_background_path[key]={gradient_texture=bg_root..key..".png",anim=bg_root.."bg.anim"}
     constants.background_choices[#constants.background_choices+1]={value=key,label=label}
 end
-constants.progress_bar_overlay.plain={}
-for _, tier in ipairs({"bottom","middle","top"}) do
-    constants.progress_bar_overlay.plain[tier.."_tier"]={
-        texture=ui_element_paths.."progress-bar-overlays/none/"..tier.."-tier.png",
-        anim=ui_element_paths.."progress-bar-overlays/none/"..tier.."-tier-separated.animation"}
+local path_root = ui_element_paths .. "paths/"
+for _, tier in ipairs({"bottom", "middle", "top"}) do
+    local key = tier .. "_tier"
+    constants.progress_bar_path[key] = {
+        texture = path_root .. tier .. "-fill.png",
+        outline_texture = path_root .. tier .. "-outline.png",
+        anim = path_root .. tier .. "-layers.animation",
+    }
+    constants.progress_bar_overlay[key] = {
+        texture = path_root .. tier .. "-conceal.png",
+        anim = path_root .. tier .. "-conceal.animation",
+    }
+end
+
+-- These are settings migrations, not alternate texture selections.
+-- Existing Tiled Board Bracket values choose an initial RGB only;
+-- Board Path Overlay's two historical enabled styles now use one mask.
+function constants.bracket_default(style)
+    if type(style) == "string" and style:lower() == "red_sun" then
+        return "#292929"
+    end
+    return constants.default_bracket_color
+end
+
+function constants.reveal_enabled(config)
+    return config.overlay_style ~= "none"
+end
+
+function constants.bracket_color(config)
+    local value = config.bracket_color
+    if type(value) == "string" and value:match("^#?%x%x%x%x%x%x$") then
+        return value
+    end
+    return constants.bracket_default(config.bracket_style)
 end
 
 function constants.is_banner(key)

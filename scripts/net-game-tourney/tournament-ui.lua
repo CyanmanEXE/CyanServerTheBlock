@@ -427,11 +427,23 @@ local function rgb(hex)
     local v=type(hex)=="string" and hex:match("^#?(%x%x%x%x%x%x)$") or "FFFFFF"
     return tonumber(v:sub(1,2),16),tonumber(v:sub(3,4),16),tonumber(v:sub(5,6),16)
 end
-local function gray(path) return (path:gsub("%.png$","-gray.png")) end
-local function tint_ui(pid,id,hex)
+-- Keep all tintable path roles pure-white except the animated fill's
+-- brightness ramp. Drawing each role separately lets one RGB setting
+-- affect the fill without altering its structural outline or mask.
+-- The tree, mask and outline always share the same resolved bracket RGB.
+local function draw_colored_target(pid,id,texture,animation,state,x,y,z,sx,sy,hex)
+    local ok,actual_anim,actual_state=draw_target_ui(pid,id,texture,animation,state,x,y,z,sx,sy)
+    if not ok then return false end
     local r,g,b=rgb(hex)
-    pcall(games.update_ui_element,id,pid,{r=r,g=g,b=b,a=255,color_mode=2})
+    local tinted,result=pcall(games.update_ui_element,id,pid,{r=r,g=g,b=b,a=255,color_mode=2})
+    if not tinted or result==false then
+        AssetLog:error_data("Tournament path tint failed",{player_id=pid,id=id,error=tostring(result)})
+        remove_ui(pid,id)
+        return false
+    end
+    return true,actual_anim,actual_state
 end
+
 local function banner_color(config)
     local v=type(config.banner_color)=="string" and config.banner_color:match("^#?(%x%x%x%x%x%x)$")
     v=v or constants.custom_banner.default_color:sub(2)
@@ -512,18 +524,10 @@ local function setup_bracket(player_id, tournament_data)
     local crown1_pos = ui_positions.ui_element_positions.crown_1
     local crown2_pos = ui_positions.ui_element_positions.crown_2
 
-    draw_ui(
-        player_id,
-        visual_id(tournament_data.id, "TOURNEY_TREE"),
-        gray(tournament_data.config.bracket_style=="red_sun" and constants.bracket_rs_bn4 or constants.bracket_bm_bn4),
-        constants.default_bracket_anim_path_bn4,
-        "UI",
-        tree_pos.x,
-        tree_pos.y,
-        tree_pos.z
-    )
-
-    tint_ui(player_id,visual_id(tournament_data.id,"TOURNEY_TREE"),tournament_data.config.bracket_color)
+    draw_colored_target(player_id,visual_id(tournament_data.id,"TOURNEY_TREE"),
+        constants.bracket_texture,constants.default_bracket_anim_path_bn4,"UI",
+        tree_pos.x,tree_pos.y,tree_pos.z,2,2,
+        constants.bracket_color(tournament_data.config))
     draw_ui(
         player_id,
         visual_id(tournament_data.id, "CHAMPION_TOPPER"),
@@ -583,20 +587,44 @@ local function draw_progress_bar(player_id, tournament_data, round, match_index,
     local base_positions = ui_positions.get_progress_bar_positions(tier_name)
     local overlay_positions = ui_positions.progress_bar_overlays[tier_key]
     local base_def = constants.progress_bar_path[tier_key]
-    local overlays=constants.progress_bar_overlay[tournament_data.config.overlay_style or "blue_moon"]
-    local overlay_def=overlays and overlays[tier_key]
+    local overlay_def = constants.progress_bar_overlay[tier_key]
 
     local base_pos = base_positions[index]
     if not base_pos or not base_def then return nil end
 
+    local config=tournament_data.config
     local base_id = visual_id(tournament_data.id, prefix .. tostring(index))
+    local outline_id=base_id.."_OUTLINE"
+    local overlay_id=base_id.."_OVERLAY"
     local state = winner_is_player1 and base_left or base_right
-    local base_ok, actual_anim, actual_state = draw_target_ui(
-        player_id, base_id, gray(base_def.texture), base_def.anim, state,
-        base_pos.x, base_pos.y, base_pos.z, 2.0, 2.0
-    )
-    if not base_ok then return nil end
-    tint_ui(player_id,base_id,tournament_data.config.progress_color)
+    local bracket_color=constants.bracket_color(config)
+
+    -- Create the upper concealment layer first. Its opaque pixels are
+    -- exactly on the bracket, and have the identical effective RGB.
+    -- The moving fill and static-shaped rim are at the same depth:
+    -- their alpha masks are disjoint, so neither can cover the other.
+    local overlay_ok=false
+    local overlay_pos=overlay_positions and overlay_positions[index]
+    if with_overlay and constants.reveal_enabled(config) and overlay_def and overlay_pos then
+        local overlay_state=winner_is_player1 and overlay_left or overlay_right
+        overlay_ok=draw_colored_target(player_id,overlay_id,overlay_def.texture,overlay_def.anim,overlay_state,
+            overlay_pos.x,overlay_pos.y,overlay_pos.z,2,2,bracket_color)
+    elseif tracked_visual_ids[player_id] and tracked_visual_ids[player_id][overlay_id] then
+        remove_ui(player_id,overlay_id)
+    end
+
+    local outline_ok=draw_colored_target(player_id,outline_id,base_def.outline_texture,base_def.anim,state,
+        base_pos.x,base_pos.y,base_pos.z,2,2,bracket_color)
+    local base_ok,actual_anim,actual_state=draw_colored_target(player_id,base_id,base_def.texture,base_def.anim,state,
+        base_pos.x,base_pos.y,base_pos.z,2,2,config.progress_color or constants.default_progress_color)
+    if not outline_ok or not base_ok then
+        -- Do not leave a partially-drawn path or an orphaned mask if a
+        -- required resource failed to load. Later board rebuilds retry.
+        remove_ui(player_id,outline_id)
+        remove_ui(player_id,base_id)
+        if overlay_ok then remove_ui(player_id,overlay_id) end
+        return nil
+    end
 
     -- Remember the real animation/state pair for elimination. One logical
     -- bar may be drawn for many viewers or rebuilt; keep its record unique.
@@ -610,18 +638,8 @@ local function draw_progress_bar(player_id, tournament_data, round, match_index,
     if not stored then stored = {id=base_id}; bars[#bars+1] = stored end
     stored.state, stored.animation = actual_state, actual_anim
 
-    if not with_overlay or not overlay_def or not overlay_positions or not overlay_positions[index] then
-        return nil
-    end
-
-    local overlay_pos = overlay_positions[index]
-    local overlay_id = visual_id(tournament_data.id, prefix .. tostring(index) .. "_OVERLAY")
-    local overlay_state = winner_is_player1 and overlay_left or overlay_right
-    local overlay_ok = draw_target_ui(
-        player_id, overlay_id, gray(overlay_def.texture), overlay_def.anim, overlay_state,
-        overlay_pos.x, overlay_pos.y, overlay_pos.z, 2.0, 2.0
-    )
-    if overlay_ok then tint_ui(player_id,overlay_id,tournament_data.config.bracket_color) end
+    -- The outline silhouette is identical in MOVE and ELIM states;
+    -- elimination only switches the fill to the existing static shade.
     return overlay_ok and overlay_id or nil
 end
 
@@ -929,9 +947,8 @@ local function targeted_prewarm_entries()
     for key,grid in pairs(constants.grid_paths) do
         entries[#entries+1]={id="__tourney_pre_grid_"..key,texture=grid.texture,anim=grid.anim,state=grid.state}
     end
-    for _,key in ipairs({"bracket_bm_bn4","bracket_rs_bn4"}) do
-        entries[#entries+1]={id="__tourney_pre_"..key,texture=gray(constants[key]),anim=constants.default_bracket_anim_path_bn4,state="UI"}
-    end
+    entries[#entries+1]={id="__tourney_pre_bracket",texture=constants.bracket_texture,
+        anim=constants.default_bracket_anim_path_bn4,state="UI"}
     local custom=constants.custom_banner
     entries[#entries+1]={id="__tourney_pre_custom",texture=custom.texture,anim=custom.anim,state="CENTER"}
     entries[#entries+1]={id="__tourney_pre_decal",texture=custom.decal_texture,anim=custom.decal_anim,state="BAR"}
@@ -940,15 +957,15 @@ local function targeted_prewarm_entries()
         local _, tier_key, base_left, _, overlay_left = progress_info(round)
         local base = constants.progress_bar_path and constants.progress_bar_path[tier_key]
         if base then
-            entries[#entries+1] = {id="__tourney_pre_path_"..tier_key,
-                texture=gray(base.texture), anim=base.anim, state=base_left}
+            entries[#entries+1]={id="__tourney_pre_path_"..tier_key,
+                texture=base.texture,anim=base.anim,state=base_left}
+            entries[#entries+1]={id="__tourney_pre_outline_"..tier_key,
+                texture=base.outline_texture,anim=base.anim,state=base_left}
         end
-        for theme, tiers in pairs(constants.progress_bar_overlay or {}) do
-            local overlay = tiers[tier_key]
-            if overlay then
-                entries[#entries+1] = {id="__tourney_pre_overlay_"..theme.."_"..tier_key,
-                    texture=gray(overlay.texture), anim=overlay.anim, state=overlay_left}
-            end
+        local overlay=constants.progress_bar_overlay[tier_key]
+        if overlay then
+            entries[#entries+1]={id="__tourney_pre_overlay_"..tier_key,
+                texture=overlay.texture,anim=overlay.anim,state=overlay_left}
         end
     end
     table.sort(entries, function(a,b) return a.id < b.id end)
@@ -962,12 +979,9 @@ end
 function TournamentUI.prewarm_player(player_id)
     if not player_id or not Net.is_player(player_id) then return end
 
-    safe_provide(player_id, constants.default_bracket_anim_path_bn4)
     safe_provide(player_id, constants.default_mug_anim)
     safe_provide(player_id, constants.mug_frame_texture_path)
     safe_provide(player_id, constants.mug_frame_anim_path)
-    safe_provide(player_id, constants.bracket_bm_bn4)
-    safe_provide(player_id, constants.bracket_rs_bn4)
     safe_provide(player_id, constants.champion_topper_bn4)
     safe_provide(player_id, constants.champion_topper_bn4_anim)
     safe_provide(player_id, constants.champion_topper_bn45)
@@ -1021,8 +1035,6 @@ function TournamentUI.prewarm_player(player_id)
             )
         end
 
-        touch("__tourney_pre_bracket_bm", constants.bracket_bm_bn4, constants.default_bracket_anim_path_bn4, "UI")
-        touch("__tourney_pre_bracket_rs", constants.bracket_rs_bn4, constants.default_bracket_anim_path_bn4, "UI")
         touch("__tourney_pre_topper_bn4", constants.champion_topper_bn4, constants.champion_topper_bn4_anim, "UI")
         touch("__tourney_pre_topper_bn45", constants.champion_topper_bn45, constants.champion_topper_bn45_anim, "UI")
         touch("__tourney_pre_crown", constants.crown_texture_path, constants.crown_anim_path, "INACTIVE")

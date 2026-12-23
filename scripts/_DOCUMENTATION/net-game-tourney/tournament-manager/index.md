@@ -4,7 +4,7 @@
 
 ## Host settings API
 
-`set_host_setting(area_id, object_id, pid, key, value, keep_format)` validates host, board, waiting state and setting. Keys include match_format (single/best_of/first_to), best_of (1,3,5,7,9), first_to (2–5), pvp_hp (100–3000 in 100 steps, false for current HP), force_pvp_hp (boolean), allowed_npc_ids (array of exact catalog IDs), battle_timeout_seconds, theme, grid_key, bracket_style, topper_style, frame_style, overlay_style, title_banner_key, banner_color and title. See [board appearance](../BOARD_MENU.md#board-appearance) for values. Setting a count normally selects its match format. The inline host menu passes optional `keep_format=true` to adjust the count independently of its separate Match format row; omitted or false retains the existing API behavior. Setting pvp_hp enables forcing for human fighters in PvP and NPC encounters; false disables it; nil restores board default. Nil on other keys clears the override. `reset_host_settings(area_id, object_id, pid)` clears all overrides. Returns true or false/reason.
+`set_host_setting(area_id, object_id, pid, key, value, keep_format)` validates host, board, waiting state and setting. Keys include match_format (single/best_of/first_to), best_of (1,3,5,7,9), first_to (2–5), pvp_hp (100–3000 in 100 steps, false for current HP), force_pvp_hp (boolean), allowed_npc_ids (array of exact catalog IDs), battle_timeout_seconds, theme, grid_key, topper_style, frame_style, overlay_style (mask/none), title_banner_key, banner_color, title, title_font, title_color, bracket_color and progress_color (RGB hex). See [board appearance](../BOARD_MENU.md#board-appearance) for values. Setting a count normally selects its match format. The inline host menu passes optional `keep_format=true` to adjust the count independently of its separate Match format row; omitted or false retains the existing API behavior. Setting pvp_hp enables forcing for human fighters in PvP and NPC encounters; false disables it; nil restores board default. Nil on other keys clears the override. `reset_host_settings(area_id, object_id, pid)` clears all overrides. Returns true or false/reason.
 
 `get_queue(area_id, object_id).effective_settings` returns resolved rules; `lobby.settings` holds overrides. Launch validates the NPC pool before taking the roster and uses only selected NPCs, without duplicates. If insufficient, reports the number of additional NPCs needed, matching the live selector. Settings become immutable in the launch config. See [board menu](../BOARD_MENU.md).
 
@@ -18,55 +18,55 @@
 | 63 | `is_scheduled_based(board_type)` |
 | 69 | `should_auto_start_on_full(board_type)` |
 | 76 | `apply_board_properties(queue, object)` |
-| 201 | `get_or_create_queue(area_id, object_id, object)` |
-| 231 | `get_queue_schedule_period(queue)` |
-| 237 | `get_queue_schedule_times(queue, now)` |
-| 286 | `seconds_until_next_scheduled_tournament(queue)` |
-| 292 | `tournament_registration_is_open(queue)` |
-| 303 | `format_duration(seconds)` |
-| 315 | `lobby_for(queue)` |
-| 319 | `effective_settings(queue, lobby)` |
-| 324 | `can_edit_settings(queue, pid)` |
-| 332 | `TournamentManager.set_host_setting(area_id, object_id, pid, key, value, keep_format)` |
-| 358 | `TournamentManager.reset_host_settings(area_id, object_id, pid)` |
-| 364 | `waiting_registration(pid,role)` |
-| 370 | `remove_registration(pid,role)` |
-| 375 | `remove_player_from_queue(pid)` |
-| 376 | `remove_waiting_spectator(pid)` |
-| 377 | `prune_busy_queue_participants(queue)` |
-| 381 | `grant_winner_rewards(tournament, champion)` |
-| 407 | `finish_queue_tournament(queue_key, tournament_id, champion, error_reason)` |
-| 433 | `create_tournament_from_queue(queue, automatic)` |
-| 455 | `failed(message,tournament_id)` |
-| 547 | `start_queue_tournament(queue, automatic)` |
-| 566 | `add_player_to_queue(queue,player_id)` |
-| 590 | `add_waiting_spectator(queue,player_id)` |
-| 595 | `run_scheduled_start(queue)` |
-| 611 | `update_scheduler()` |
-| 650 | `scan_tournament_boards()` |
-| 667 | `spectate_active_tournament(queue, player_id)` |
-| 700 | `TournamentManager.handle_board_interaction(player_id, board_object, area_id)` |
-| 705 | `current_interaction()` |
-| 708 | `done()` |
-| 719 | `still_current()` |
-| 726 | `can_kick_members()` |
-| 731 | `append_notice(out, message)` |
-| 742 | `rows()` |
-| 751 | `action(id,text)` |
-| 782 | `open_settings()` |
-| 785 | `waiting()` |
-| 789 | `editable()` |
-| 793 | `valid()` |
-| 797 | `apply(key,value,keep_format)` |
-| 803 | `open_npcs(parent)` |
-| 913 | `TournamentManager.handle_player_disconnect(player_id)` |
-| 919 | `TournamentManager.cleanup_orphaned_tournaments()` |
-| 928 | `TournamentManager.cleanup_expired_queues()` |
-| 935 | `TournamentManager.handle_battle_result(player_id, battle_data)` |
-| 941 | `TournamentManager.configure(values)` |
-| 947 | `TournamentManager.scan_tournament_boards()` |
-| 951 | `TournamentManager.get_queue(area_id, object_id)` |
-| 961 | `TournamentManager.init()` |
+| 206 | `get_or_create_queue(area_id, object_id, object)` |
+| 236 | `get_queue_schedule_period(queue)` |
+| 242 | `get_queue_schedule_times(queue, now)` |
+| 291 | `seconds_until_next_scheduled_tournament(queue)` |
+| 297 | `tournament_registration_is_open(queue)` |
+| 308 | `format_duration(seconds)` |
+| 320 | `lobby_for(queue)` |
+| 324 | `effective_settings(queue, lobby)` |
+| 329 | `can_edit_settings(queue, pid)` |
+| 337 | `TournamentManager.set_host_setting(area_id, object_id, pid, key, value, keep_format)` |
+| 363 | `TournamentManager.reset_host_settings(area_id, object_id, pid)` |
+| 369 | `waiting_registration(pid,role)` |
+| 375 | `remove_registration(pid,role)` |
+| 380 | `remove_player_from_queue(pid)` |
+| 381 | `remove_waiting_spectator(pid)` |
+| 382 | `prune_busy_queue_participants(queue)` |
+| 386 | `grant_winner_rewards(tournament, champion)` |
+| 412 | `finish_queue_tournament(queue_key, tournament_id, champion, error_reason)` |
+| 438 | `create_tournament_from_queue(queue, automatic)` |
+| 460 | `failed(message,tournament_id)` |
+| 556 | `start_queue_tournament(queue, automatic)` |
+| 575 | `add_player_to_queue(queue,player_id)` |
+| 599 | `add_waiting_spectator(queue,player_id)` |
+| 604 | `run_scheduled_start(queue)` |
+| 620 | `update_scheduler()` |
+| 659 | `scan_tournament_boards()` |
+| 676 | `spectate_active_tournament(queue, player_id)` |
+| 709 | `TournamentManager.handle_board_interaction(player_id, board_object, area_id)` |
+| 714 | `current_interaction()` |
+| 717 | `done()` |
+| 728 | `still_current()` |
+| 735 | `can_kick_members()` |
+| 740 | `append_notice(out, message)` |
+| 751 | `rows()` |
+| 760 | `action(id,text)` |
+| 793 | `open_settings(section)` |
+| 796 | `waiting()` |
+| 800 | `editable()` |
+| 804 | `valid()` |
+| 808 | `apply(key,value,keep_format)` |
+| 814 | `open_npcs(parent)` |
+| 928 | `TournamentManager.handle_player_disconnect(player_id)` |
+| 934 | `TournamentManager.cleanup_orphaned_tournaments()` |
+| 943 | `TournamentManager.cleanup_expired_queues()` |
+| 950 | `TournamentManager.handle_battle_result(player_id, battle_data)` |
+| 956 | `TournamentManager.configure(values)` |
+| 962 | `TournamentManager.scan_tournament_boards()` |
+| 966 | `TournamentManager.get_queue(area_id, object_id)` |
+| 976 | `TournamentManager.init()` |
 
 ## 🔗 Dependencies and runtime integration
 
@@ -76,4 +76,4 @@ Net event subscriptions: `tick`
 
 Net API references: `get_object_by_id`, `get_player_area`, `get_player_money`, `get_player_mugshot`, `get_player_name`, `is_player`, `list_areas`, `list_objects`, `on`, `set_player_money`
 
-> Static source scan: 974 lines, SHA-256 prefix `c9dde0ac3d522a65`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 989 lines, SHA-256 prefix `78014cb7090b4208`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
