@@ -90,3 +90,24 @@ assert(not NP.is_attached('p','gold') and next(drawn)==nil)
 -- Transfer/forced session closure and disconnect leave no animation draws.
 open(true); current:close(); tick(0.3); assert(next(drawn)==nil)
 print('PASS: actual textbox fold, gold tint, text/mugshot visibility, input handoff, interrupted opening, forced cleanup, same-ID replacement, ordinary dialogue')
+
+-- Overlay-only dialogue has no control session and must be explicitly retired
+-- during a full-screen takeover. Its own visual cleanup must still run.
+local exclusive=false
+package.loaded['scripts/player-interface/main'].is_screen_exclusive=function() return exclusive end
+assert(Dialogue.start('p',{'OVERLAY'},{
+    input_mode='overlay_only',
+    ui={box_id='overlay',backdrop={x=1,y=209,width=478,height=104,animate=true}},
+    on_complete=function() error("an interrupted dialogue must not finish") end
+}))
+assert(Dialogue.is_active('p') and not current and next(drawn))
+exclusive=true
+assert(Dialogue.force_close('p','tournament_board'))
+assert(not Dialogue.is_active('p') and next(drawn)==nil)
+assert(not Dialogue.start('p',{'Blocked'},{input_mode='overlay_only'}))
+tick(0.3);assert(next(drawn)==nil)
+exclusive=false
+open(false); assert(Dialogue.is_active('p'))
+Dialogue.force_close('p','test');tick(0.3)
+assert(not current and not Dialogue.is_active('p') and next(drawn)==nil and finishes==2)
+print('PASS: immediate overlay-only interruption, no completion callback, exclusive screen rejects new overlay, later dialogue works')

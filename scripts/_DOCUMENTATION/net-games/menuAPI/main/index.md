@@ -31,24 +31,24 @@ Vertical lists may opt into `spec.selection_memory` with a caller-owned table. S
 | 223 | `navigate_vertical(st,direction)` |
 | 234 | `confirm(st)` |
 | 271 | `MenuAPI.open(player_id, spec)` |
-| 493 | `MenuAPI.close(player_id,opts)` |
-| 512 | `MenuAPI.close_all(player_id,opts)` |
-| 533 | `MenuAPI.is_open(player_id)` |
-| 534 | `MenuAPI.get_state(player_id)` |
-| 535 | `MenuAPI.get_stack(player_id)` |
-| 539 | `MenuAPI.guard_inputs(player_id,expected)` |
-| 545 | `MenuAPI.refresh(player_id)` |
-| 552 | `MenuAPI.set_rows(player_id, rows, preserve_selection)` |
-| 586 | `MenuAPI.scroll_rows(player_id,delta)` |
-| 594 | `MenuAPI.set_profile(player_id, profile)` |
-| 604 | `MenuAPI.scroll_profile(player_id, delta)` |
-| 615 | `MenuAPI.set_title(player_id, title)` |
-| 622 | `MenuAPI.handle_cancel(player_id)` |
-| 715 | `MenuAPI.select(player_id, spec)` |
-| 726 | `finish(value)` |
-| 753 | `MenuAPI.open_number(player_id,spec,on_done)` |
-| 757 | `MenuAPI.select_number(player_id,spec)` |
-| 760 | `done(value)` |
+| 494 | `MenuAPI.close(player_id,opts)` |
+| 513 | `MenuAPI.close_all(player_id,opts)` |
+| 534 | `MenuAPI.is_open(player_id)` |
+| 535 | `MenuAPI.get_state(player_id)` |
+| 536 | `MenuAPI.get_stack(player_id)` |
+| 540 | `MenuAPI.guard_inputs(player_id,expected)` |
+| 546 | `MenuAPI.refresh(player_id)` |
+| 553 | `MenuAPI.set_rows(player_id, rows, preserve_selection)` |
+| 587 | `MenuAPI.scroll_rows(player_id,delta)` |
+| 595 | `MenuAPI.set_profile(player_id, profile)` |
+| 605 | `MenuAPI.scroll_profile(player_id, delta)` |
+| 616 | `MenuAPI.set_title(player_id, title)` |
+| 623 | `MenuAPI.handle_cancel(player_id)` |
+| 716 | `MenuAPI.select(player_id, spec)` |
+| 727 | `finish(value)` |
+| 754 | `MenuAPI.open_number(player_id,spec,on_done)` |
+| 758 | `MenuAPI.select_number(player_id,spec)` |
+| 761 | `done(value)` |
 
 ## 🔗 Dependencies and runtime integration
 
@@ -58,7 +58,7 @@ Net event subscriptions: `tick`, `player_area_transfer`, `player_disconnect`
 
 Net API references: `is_player`, `on`, `play_sound_for_player`
 
-> Static source scan: 768 lines, SHA-256 prefix `1aa0c1bf5d723cc1`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 769 lines, SHA-256 prefix `0cc4735baee43dbc`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
 
 ## Modal layers
 

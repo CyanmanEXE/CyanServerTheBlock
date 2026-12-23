@@ -28,6 +28,7 @@ local function lifecycle(kind,message,data)
     end
 end
 local states, pending, named_resources = {}, {}, {}
+local screen_takeovers = {}
 local serial = 0
 local Session = {}
 Session.__index = Session
@@ -463,10 +464,11 @@ local function restore_camera(lease)
     end
     return ok
 end
-function Session:close()
+function Session:close(reason)
     if self.closed then return true end
     if self.closing then return false,"session already closing" end
     self.closing=true
+    self.close_reason=reason or self.close_reason
     local state=self.state
     state.closing_depth=(state.closing_depth or 0)+1
     -- Snapshot children: their cleanup callbacks may themselves close scopes.
@@ -478,7 +480,7 @@ function Session:close()
             p=p.parent
         end
     end
-    for i=#children,1,-1 do if not children[i].closed then children[i]:close() end end
+    for i=#children,1,-1 do if not children[i].closed then children[i]:close(self.close_reason) end end
     self.closed=true
     for i=#state.stack,1,-1 do
         if state.stack[i]==self then table.remove(state.stack,i);break end
@@ -510,6 +512,11 @@ end
 function M.begin(pid,options)
     options=options or {}
     if not pid then return nil,"player_id required" end
+    if screen_takeovers[pid] and options._takeover_token~=screen_takeovers[pid] then
+        return nil,"exclusive screen transition"
+    end
+    local existing=states[pid] and top(states[pid])
+    if existing and existing.exclusive_screen then return nil,"exclusive screen is active" end
     M.retry_cleanup(pid)
     local profile=profiles[options.profile or "menu"]
     if not profile then return nil,"unknown profile "..tostring(options.profile) end
@@ -554,6 +561,7 @@ function M.begin(pid,options)
     serial=serial+1
     local s=setmetatable({id=serial,player_id=pid,label=options.owner or "anonymous",
         state=state,parent=parent,focus=focus,native=options.native==true,
+        profile=options.profile or "menu", exclusive_screen=options.exclusive_screen==true,
         closed=false,closing=false,pressed={},repeated={},released={},
         close_callbacks={},error_callbacks={},suspend_callbacks={},resume_callbacks={},
         first_repeat_delay=options.first_repeat_delay,repeat_delay=options.repeat_delay},Session)
@@ -592,6 +600,62 @@ function M.begin(pid,options)
     if s.camera_handle then lifecycle("camera","camera lease acquired",{player_id=pid,
         owner=s.label,session_id=s.id}) end
     return s
+end
+
+-- A full-screen presentation may replace ordinary UI, never another activity,
+-- native widget, or server-directed cinematic. The outgoing root owns all
+-- descendants; use its real close handlers rather than erasing global sprites.
+local replaceable_profiles={menu=true,desktop=true,settings_menu=true,music_menu=true,free_camera=true}
+function M.is_screen_exclusive(pid)
+    local state=states[pid]
+    local active=state and top(state)
+    return screen_takeovers[pid]~=nil or (active and active.exclusive_screen==true) or false
+end
+
+function M.begin_screen_takeover(pid,owner,reason)
+    if not pid or M.is_screen_exclusive(pid) then return nil,"exclusive screen is already active" end
+    if Net.is_player_battling and Net.is_player_battling(pid) then return nil,"player is battling" end
+    if Net.is_player_in_widget and Net.is_player_in_widget(pid) then return nil,"native widget is active" end
+    local state=states[pid]
+    local root=state and state.stack[1]
+    if not state then
+        local ctrl=InputAPI.get_controller(pid)
+        if ctrl and ctrl:get_input_owner()~=nil then return nil,"input belongs to another system" end
+    end
+    if state then
+        if (state.closing_depth or 0)>0 then return nil,"a control session is closing" end
+        for _,session in ipairs(state.stack) do
+            if session.native or not replaceable_profiles[session.profile] then
+                return nil,"non-interruptible control session: "..tostring(session.label)
+            end
+        end
+        local input_owner=state.ctrl:get_input_owner()
+        if input_owner and not state.ctrl:has_input_control(state.owner) then
+            return nil,"input belongs to another system"
+        end
+    end
+    -- Bridge the old and new native capture lifetimes. No frame is unlocked
+    -- between a menu's cleanup and the new presentation's capture.
+    local token={}
+    screen_takeovers[pid]=token
+    local bridge,err=Suppression.acquire_input_lock(pid,tostring(owner)..":handoff")
+    if not bridge then screen_takeovers[pid]=nil; return nil,err end
+    local hud_bridge,hud_err=Suppression.acquire_engine_hud(pid,tostring(owner)..":handoff")
+    if not hud_bridge then
+        screen_takeovers[pid]=nil
+        release_or_queue(pid,bridge,"failed screen takeover handoff")
+        return nil,hud_err
+    end
+    local ok,session,why=pcall(function()
+        if root then root:close(reason or "screen_takeover") end
+        return M.begin(pid,{owner=owner,profile="cinematic",focus=true,hud="hidden",
+            exclusive_screen=true,_takeover_token=token})
+    end)
+    screen_takeovers[pid]=nil
+    release_or_queue(pid,hud_bridge,"screen takeover HUD handoff")
+    release_or_queue(pid,bridge,"screen takeover handoff")
+    if not ok then return nil,session end
+    return session,why
 end
 
 -- These methods call only OpenNetBattle camera APIs used elsewhere in this

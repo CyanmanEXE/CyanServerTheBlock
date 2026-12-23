@@ -6,6 +6,7 @@ require("scripts/net-games/main")
 
 local TournamentManager = require("scripts/net-game-tourney/tournament-manager")
 local TournamentUI = require("scripts/net-game-tourney/tournament-ui")
+local TournamentFlow = require("scripts/net-game-tourney/tournament-flow")
 
 TournamentManager.init()
 
@@ -45,13 +46,26 @@ Net:on("player_disconnect", function(event)
     TournamentManager.handle_player_disconnect(event.player_id)
 end)
 
+Net:on("player_area_transfer",function(event)
+    if event and event.player_id then
+        TournamentFlow.interrupt_board_for_player(event.player_id,"area_changed")
+    end
+end)
+
 local orphan_cleanup_timer = 0
 local queue_cleanup_timer = 0
+local presentation_cleanup_timer = 0
 
 Net:on("tick", function(event)
     local delta = tonumber(event and event.delta_time or 0) or 0
     orphan_cleanup_timer = orphan_cleanup_timer + delta
     queue_cleanup_timer = queue_cleanup_timer + delta
+    presentation_cleanup_timer = presentation_cleanup_timer + delta
+
+    if presentation_cleanup_timer >= 0.5 then
+        presentation_cleanup_timer = 0
+        TournamentFlow.cleanup_stale_presentations()
+    end
 
     if orphan_cleanup_timer >= 30 then
         TournamentManager.cleanup_orphaned_tournaments()

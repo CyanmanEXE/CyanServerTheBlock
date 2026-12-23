@@ -251,6 +251,9 @@ function Dialogue.prompt_menu(player_id, opts)
 end
 
 function Dialogue.start(player_id, script, opts)
+    if PlayerControl.is_screen_exclusive and PlayerControl.is_screen_exclusive(player_id) then
+        return nil,"exclusive screen is active"
+    end
     attach_tick()
     DebugLog:info_data("Dialogue start requested", {
         player_id = player_id,
@@ -427,6 +430,22 @@ function Dialogue.start(player_id, script, opts)
         reused = not not can_reuse, input_mode = o.input_mode,
     })
     return box_id
+end
+
+-- Immediate interruption is not a successful conversation. Remove the
+-- overlay, animations and textbox without executing gameplay completion.
+function Dialogue.force_close(player_id,reason)
+    local inst=Dialogue.instances[player_id]
+    if not inst then return false end
+    Dialogue.instances[player_id]=nil
+    inst.finished=true
+    inst.close_reason=reason or "interrupted"
+    if inst.backdrop_id then pcall(erase_backdrop,player_id) end
+    pcall(Displayer.Text.closeTextBox,player_id,inst.box_id)
+    if inst.control_session and inst.control_session:is_alive() then
+        inst.control_session:close(inst.close_reason)
+    end
+    return true
 end
 
 function Dialogue.close(player_id)

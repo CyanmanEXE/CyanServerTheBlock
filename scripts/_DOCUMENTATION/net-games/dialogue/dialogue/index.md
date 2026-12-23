@@ -2,6 +2,10 @@
 
 [🏠 Documentation home](../../../index.md) · [⬆ Parent folder](../index.md) · [Source](../../../../net-games/dialogue/dialogue.lua)
 
+## Forced presentation handoff
+
+`force_close(player_id, reason)` immediately retires only that player's dialogue backdrop, textbox, nameplate and owned control session, without invoking the ordinary completion callback. This includes overlay-only dialogue (which has no input session). `start` rejects new dialogue while PlayerInterface reports an exclusive full-screen session. Normal dialogue closing remains animated.
+
 ## Source-declared functions
 
 | Line | Signature |
@@ -21,7 +25,8 @@
 | 245 | `Dialogue.prompt_yesno(player_id, opts)` |
 | 249 | `Dialogue.prompt_menu(player_id, opts)` |
 | 253 | `Dialogue.start(player_id, script, opts)` |
-| 432 | `Dialogue.close(player_id)` |
+| 437 | `Dialogue.force_close(player_id,reason)` |
+| 451 | `Dialogue.close(player_id)` |
 
 ## 🔗 Dependencies and runtime integration
 
@@ -31,4 +36,4 @@ Net event subscriptions: `tick`, `player_disconnect`
 
 Net API references: `on`
 
-> Static source scan: 450 lines, SHA-256 prefix `2eeb025bd514aafc`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 469 lines, SHA-256 prefix `b4eea50cced137ea`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

@@ -434,9 +434,10 @@ function MenuAPI.open(player_id, spec)
     -- retained lock from an earlier MenuAPI close can now be released.
     if not previous then release_retained_input(player_id) end
     session:poll({}) -- Select destructive polling, not callback delivery.
-    session:on_close(function()
+    session:on_close(function(closed_session)
         if st._disposed then return end
         st._disposed=true
+        st.close_reason=st.close_reason or (closed_session and closed_session.close_reason)
         local reason=st.close_reason
         if st.selection_memory and (reason=="select" or reason=="cancel" or reason=="closed") then
             st.selection_memory.player_id=player_id

@@ -24,6 +24,17 @@ local BattleRewards = require("scripts/net-game-tourney/battle-rewards")
 local FADE_SECONDS = 0.3
 
 local presentation_state = {}
+local retained_board_capture = {}
+local BOARD_OWNER="net-game-tourney/board-presentation"
+local function presentation_log(message,pid,detail)
+    local ok,logger=pcall(require,"scripts/logger/logger")
+    if not ok or type(logger.register_subsystem)~="function" then return end
+    local registered,stream=pcall(logger.register_subsystem,"net-game-tourney","PRESENTATION",
+        {console=false,maxBufferSize=1})
+    if registered and stream and stream.info_data then
+        pcall(stream.info_data,stream,message,{player_id=pid,detail=tostring(detail or "")})
+    end
+end
 
 local function viewer_owns(tournament,pid)
     if not tournament or not Net.is_player(pid) then return false end
@@ -79,87 +90,174 @@ local function participant_for_player(tournament, player_id)
     return nil
 end
 
+-- Each presentation has a unique lifetime. Closing it invalidates pending
+-- fade/squash jobs before removing visuals, and only its session owns the HUD.
+local function finalize_presentation(player_id,state)
+    if presentation_state[player_id]~=state then return end
+    presentation_state[player_id]=nil
+    state.phase="closed"
+    TournamentUI.invalidate_player_visual_jobs(player_id)
+    pcall(TournamentUI.cleanup_ui_elements,player_id)
+    if state.music_area then
+        pcall(TournamentUI.release_tournament_music,state.music_area)
+        state.music_area=nil
+    end
+    if state.fade_owned and Net.is_player(player_id) then
+        TournamentUI.fade_from_black(player_id,FADE_SECONDS)
+    end
+    state.fade_owned=false
+end
+
+local function board_valid(player_id,tournament,state)
+    return presentation_state[player_id]==state and state.control:is_alive()
+        and viewer_owns(tournament,player_id)
+        and Net.get_player_area(player_id)==state.area_id
+        and TournamentUI.visual_job_is_valid(player_id,state.visual_epoch)
+end
+
+local function can_present(player_id)
+    -- Native widgets cannot be dismissed through the custom UI APIs.
+    return not (Net.is_player_battling and Net.is_player_battling(player_id))
+        and not (Net.is_player_in_widget and Net.is_player_in_widget(player_id))
+end
+
+local function close_interrupted_ui(player_id)
+    -- Only reference initialized modules, so the flow does not introduce a
+    -- circular dependency or allocate an unused UI subsystem on startup.
+    local dialogue=package.loaded["scripts/net-games/dialogue/dialogue"]
+    if type(dialogue)=="table" and dialogue.force_close then dialogue.force_close(player_id,"tournament_board") end
+    local menus=package.loaded["scripts/net-games/menuAPI/main"]
+    if type(menus)=="table" and menus.close_all then
+        -- Sessions are already closed. Flush deferred close promises and
+        -- release any deliberate keep_locked menu lease under the new capture.
+        menus.close_all(player_id,{reason="tournament_board"})
+    end
+end
+
+local function release_retained_board(player_id)
+    if retained_board_capture[player_id] then
+        retained_board_capture[player_id]=nil
+        pcall(PlayerControl.release_capture,player_id,BOARD_OWNER..":retained")
+    end
+end
+
 local function open_board_for_player(player_id, tournament)
     return async(function()
         if not viewer_owns(tournament,player_id) then return false end
-
-        local existing = presentation_state[player_id]
-        if existing and existing.tournament_id == tournament.id then
-            TournamentUI.show_board(player_id, tournament)
-            return true
-        end
-
+        local existing=presentation_state[player_id]
         if existing then
-            await(TournamentFlow.close_board_for_player(player_id, false))
+            if existing.tournament_id==tournament.id and existing.phase=="visible"
+                and board_valid(player_id,tournament,existing) then
+                return true -- duplicate open must not redraw or reset the current board
+            elseif existing.phase=="opening" and existing.tournament_id==tournament.id then
+                return false
+            end
+            await(TournamentFlow.close_board_for_player(player_id,false))
         end
-
-        if not viewer_owns(tournament,player_id) then return false end
-        local area_id = Net.get_player_area(player_id)
-        local music_area = TournamentUI.acquire_tournament_music(area_id)
-        local visual_epoch = TournamentUI.get_visual_epoch(player_id)
-
-        presentation_state[player_id] = {
-            tournament_id = tournament.id,
-            music_area = music_area,
-            visual_epoch = visual_epoch,
-        }
-
-        pcall(PlayerControl.acquire_capture, player_id, "net-game-tourney/tournament-flow")
-        pcall(PlayerControl.suppress_hud, player_id, "net-game-tourney/tournament-flow")
-
-        TournamentUI.fade_to_black(player_id, FADE_SECONDS)
-        await(Async.sleep(FADE_SECONDS))
-
-        if not viewer_owns(tournament,player_id) or not TournamentUI.visual_job_is_valid(player_id, visual_epoch) then
+        if not viewer_owns(tournament,player_id) or not can_present(player_id) then
             return false
         end
 
-        TournamentUI.show_board(player_id, tournament)
-        TournamentUI.fade_from_black(player_id, FADE_SECONDS)
+        local control,err=PlayerControl.begin_screen_takeover(player_id,BOARD_OWNER,"tournament_board")
+        if not control then
+            presentation_log("Board presentation skipped",player_id,err)
+            return false
+        end
+        local state={tournament_id=tournament.id,control=control,phase="opening",
+            area_id=Net.get_player_area(player_id)}
+        TournamentUI.invalidate_player_visual_jobs(player_id)
+        state.visual_epoch=TournamentUI.get_visual_epoch(player_id)
+        presentation_state[player_id]=state
+        control:on_close(function() finalize_presentation(player_id,state) end)
+        release_retained_board(player_id)
+
+        -- Previous UI on_close callbacks may attempt to open their next screen.
+        -- The exclusive board session is already active, so they cannot.
+        local ok,why=pcall(close_interrupted_ui,player_id)
+        if not ok or not board_valid(player_id,tournament,state) or not can_present(player_id) then
+            control:close("board_handoff_failed")
+            presentation_log("Board UI handoff aborted",player_id,why)
+            return false
+        end
+        local music_ok,music_area=pcall(TournamentUI.acquire_tournament_music,state.area_id)
+        if music_ok then state.music_area=music_area end
+
+        state.fade_owned=true
+        TournamentUI.fade_to_black(player_id,FADE_SECONDS)
         await(Async.sleep(FADE_SECONDS))
-        return TournamentUI.visual_job_is_valid(player_id, visual_epoch)
+        if state.phase~="opening" or not board_valid(player_id,tournament,state) or not can_present(player_id) then
+            -- A close job owns the fade if it has already begun closing.
+            if state.phase=="opening" then control:close("board_open_cancelled") end
+            return false
+        end
+
+        local draw_ok,draw_result=pcall(TournamentUI.show_board,player_id,tournament)
+        if not draw_ok or draw_result==false then
+            control:close("board_draw_failed")
+            presentation_log("Board presentation draw failed",player_id,draw_result)
+            return false
+        end
+        state.phase="visible"
+        TournamentUI.fade_from_black(player_id,FADE_SECONDS)
+        state.fade_owned=false
+        await(Async.sleep(FADE_SECONDS))
+        local valid=state.phase=="visible" and board_valid(player_id,tournament,state)
+        if not valid and state.phase=="visible" then control:close("board_open_cancelled") end
+        return valid
     end)
 end
 
 function TournamentFlow.close_board_for_player(player_id, keep_locked)
-    return async(function()
-        local state = presentation_state[player_id]
-        if not state then
-            if Net.is_player(player_id) and not keep_locked then
-                pcall(PlayerControl.release_capture, player_id, "net-game-tourney/tournament-flow")
-            end
-            return true
-        end
-
-        presentation_state[player_id] = nil
-
-        if not Net.is_player(player_id) then
-            TournamentUI.release_tournament_music(state.music_area)
-            return true
-        end
-
-        TournamentUI.fade_to_black(player_id, FADE_SECONDS)
-        await(Async.sleep(FADE_SECONDS))
-
+    local state=presentation_state[player_id]
+    if not state then
+        if not keep_locked then release_retained_board(player_id) end
+        return async(function() return true end)
+    end
+    if state.close_job then return state.close_job end
+    state.phase="closing"
+    TournamentUI.invalidate_player_visual_jobs(player_id)
+    local job=async(function()
         if Net.is_player(player_id) then
-            TournamentUI.cleanup_ui_elements(player_id)
-
-            pcall(PlayerControl.restore_hud, player_id, "net-game-tourney/tournament-flow")
-
-            TournamentUI.release_tournament_music(state.music_area)
-            TournamentUI.fade_from_black(player_id, FADE_SECONDS)
-
-            if keep_locked then
-                pcall(PlayerControl.acquire_capture, player_id, "net-game-tourney/tournament-flow")
-            else
-                pcall(PlayerControl.release_capture, player_id, "net-game-tourney/tournament-flow")
-            end
-        else
-            TournamentUI.release_tournament_music(state.music_area)
+            state.fade_owned=true
+            TournamentUI.fade_to_black(player_id,FADE_SECONDS)
+            await(Async.sleep(FADE_SECONDS))
         end
-
+        -- A disconnect or transfer may already have disposed this exact state.
+        if presentation_state[player_id]~=state then return true end
+        if keep_locked and Net.is_player(player_id) then
+            local ok=pcall(PlayerControl.acquire_capture,player_id,BOARD_OWNER..":retained")
+            if ok then retained_board_capture[player_id]=true end
+        else release_retained_board(player_id) end
+        state.control:close("board_closed")
         return true
     end)
+    state.close_job=job
+    return job
+end
+
+-- Network transfer/disconnect aborts animations immediately. The original
+-- owner's close handler releases only the presentation lease and its sprites.
+function TournamentFlow.interrupt_board_for_player(player_id,reason)
+    local state=presentation_state[player_id]
+    if state then
+        if state.control:is_alive() then state.control:close(reason or "board_interrupted")
+        else finalize_presentation(player_id,state) end
+    end
+    release_retained_board(player_id)
+end
+
+function TournamentFlow.cleanup_stale_presentations()
+    local stale={}
+    for pid,state in pairs(presentation_state) do
+        local tournament=State.get_tournament(state.tournament_id)
+        if not viewer_owns(tournament,pid) or not state.control:is_alive()
+            or Net.get_player_area(pid)~=state.area_id then
+            stale[#stale+1]=pid
+        end
+    end
+    for _,pid in ipairs(stale) do
+        TournamentFlow.interrupt_board_for_player(pid,"board_owner_lost")
+    end
 end
 
 function TournamentFlow.show_board_to_all(tournament_id)
@@ -182,9 +280,8 @@ end
 
 function TournamentFlow.hide_board_from_all(tournament_id, keep_locked)
     return async(function()
-        local tournament = State.get_tournament(tournament_id)
-        if not tournament then return false end
-
+        -- The presentation registry is authoritative for teardown even if
+        -- the tournament record has already been deleted.
         local jobs = {}
         for player_id, state in pairs(presentation_state) do
             if state.tournament_id == tournament_id then
@@ -714,7 +811,7 @@ local function current_viewer_jobs(tournament, fn)
 
     for_each_viewer(tournament, function(player_id)
         local state = presentation_state[player_id]
-        if state and state.tournament_id == tournament.id then
+        if state and state.phase=="visible" and state.tournament_id == tournament.id then
             jobs[#jobs + 1] = fn(player_id, state)
         end
     end)
@@ -788,7 +885,7 @@ function TournamentFlow.greyscale_specific_loser(tournament_id, round, match_ind
 
         for_each_viewer(tournament, function(player_id)
             local state = presentation_state[player_id]
-            if state and state.tournament_id == tournament.id then
+            if state and state.phase=="visible" and state.tournament_id == tournament.id then
                 TournamentUI.tint_loser(player_id, tournament, match.loser.id)
             end
         end)
@@ -831,7 +928,7 @@ function TournamentFlow.move_winner_for_match(tournament_id, round, match_index)
 
         for_each_viewer(tournament, function(player_id)
             local state = presentation_state[player_id]
-            if state and state.tournament_id == tournament.id then
+            if state and state.phase=="visible" and state.tournament_id == tournament.id then
                 TournamentUI.move_participant(
                     player_id,
                     tournament,
@@ -852,7 +949,7 @@ function TournamentFlow.spawn_progress_bar_for_match(tournament_id, round, match
         for_each_viewer(tournament, function(player_id)
             pcall(Net.play_sound_for_player, player_id, "/server/assets/tourney/sfx/bar-move.ogg")
             local state = presentation_state[player_id]
-            if state and state.tournament_id == tournament.id then
+            if state and state.phase=="visible" and state.tournament_id == tournament.id then
                 local overlay_id = TournamentUI.add_progress_bar_with_overlay(
                     player_id,
                     tournament,
@@ -860,7 +957,7 @@ function TournamentFlow.spawn_progress_bar_for_match(tournament_id, round, match
                     match_index
                 )
                 if overlay_id then
-                    overlays[player_id] = overlay_id
+                    overlays[player_id] = {id=overlay_id,epoch=state.visual_epoch}
                 end
             end
         end)
@@ -870,9 +967,11 @@ function TournamentFlow.spawn_progress_bar_for_match(tournament_id, round, match
 end
 
 function TournamentFlow.remove_progress_bar_overlays(overlays)
-    for player_id, overlay_id in pairs(overlays or {}) do
-        if Net.is_player(player_id) then
-            TournamentUI.remove_progress_bar_overlay(player_id, overlay_id)
+    for player_id, overlay in pairs(overlays or {}) do
+        local state=presentation_state[player_id]
+        if state and state.phase=="visible" and state.visual_epoch==overlay.epoch
+            and TournamentUI.visual_job_is_valid(player_id,overlay.epoch) then
+            TournamentUI.remove_progress_bar_overlay(player_id,overlay.id)
         end
     end
 end
@@ -968,7 +1067,7 @@ function TournamentFlow.announce_champion(tournament_id)
 
         for_each_viewer(tournament, function(player_id)
             local state = presentation_state[player_id]
-            if state and state.tournament_id == tournament.id then
+            if state and state.phase=="visible" and state.tournament_id == tournament.id then
                 TournamentUI.show_champion_indicator(player_id, tournament)
                 pcall(Net.play_sound_for_player, player_id, "/server/assets/tourney/sfx/cheer.ogg")
             end
@@ -1043,12 +1142,7 @@ function TournamentFlow.run_tournament(tournament_id)
 end
 
 function TournamentFlow.handle_player_disconnect(player_id)
-    local state = presentation_state[player_id]
-    presentation_state[player_id] = nil
-
-    if state then
-        TournamentUI.release_tournament_music(state.music_area)
-    end
+    TournamentFlow.interrupt_board_for_player(player_id,"disconnect")
 end
 
 return TournamentFlow

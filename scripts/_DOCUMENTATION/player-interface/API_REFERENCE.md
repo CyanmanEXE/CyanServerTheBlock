@@ -32,6 +32,8 @@ controller ownership manually.
 | Method | Arguments | Result / ownership |
 |---|---|---|
 | `begin` | `player_id, options` | `Session` or `nil,err`; close with `:close()` |
+| `begin_screen_takeover` | `player_id,owner,reason` | Exclusive full-screen session; safely closes replaceable UI or returns nil,err |
+| `is_screen_exclusive` | `player_id` | Screen transition or exclusive screen active? |
 | `begin_capture_scope` | `player_id,owner,options` | Input lock + optional HUD, `scope:close()` |
 | `acquire_capture` / `release_capture` | `player_id,owner` | Reference-counted named input lock |
 | `has_capture` | `player_id,owner` | Named capture held? |
@@ -53,11 +55,17 @@ Profiles declared in source: `desktop`, `menu`, `music_menu`,
 `:set_repeat_delays(first,interval)`, `:on_close(fn)`, `:on_error(fn)`,
 `:on_suspend(fn)`, `:on_resume(fn)`, `:yield_to_native_ui()`,
 `:resume_buttons()`, `:suspend_buttons()`, `:child(opts)`, `:camera()`,
-`:close()`.
+`:close(reason?)`. An explicit reason is propagated to descendants before their close callbacks.
 
 `session:camera()` is available for a scripted/exclusive camera session and
 returns an object with `:move_to(x,y,z)`, `:slide_to(x,y,z,duration)`, and
 `:follow_player()`.
+
+### Exclusive screen handoff
+
+Use `PlayerInterface.begin_screen_takeover(player_id, owner, reason)` for a full-screen presentation which must interrupt existing ordinary custom UI. It closes the entire replaceable UI root (desktop, menu, settings, music menu, or free camera) through its own close handlers. A reference-counted bridge keeps native capture and the hidden HUD in place through the handoff. The new session claims logical input, rejects new root or child sessions during the presentation, and restores its own resources on close. Dispose only the returned session; never call disconnect-style `cleanup_player` for this use case.
+
+Native widgets, native-yielded sessions, active battles, unrelated minigames, scripted cinematics and foreign logical input owners are not interrupted. For unowned dialogue overlays, use Dialogue.force_close after acquiring the exclusive session. MenuAPI.close_all after takeover flushes deferred cancellation notifications and releases any retained MenuAPI input lease. Low-level static HUD labels owned by other modules are not globally erased.
 
 ## Player camera
 

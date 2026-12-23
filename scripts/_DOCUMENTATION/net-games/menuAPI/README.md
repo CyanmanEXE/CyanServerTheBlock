@@ -134,7 +134,7 @@ end
 
 ## 🎮 Managed controller ownership (November 2026)
 
-MenuAPI opens a `PlayerControl` session for the root menu and a child session for each pushed menu. Only the top session polls the shared InputController. A foreign focus owner cannot be displaced or reclaimed from the server tick. Each closed menu removes its own UI through `session:on_close`, including on player disconnect.
+MenuAPI opens a `PlayerControl` session for the root menu and a child session for each pushed menu. Only the top session polls the shared InputController. A foreign focus owner cannot be displaced or reclaimed from the server tick. Each closed menu removes its own UI through `session:on_close`, including on player disconnect. When PlayerControl closes the UI root for an exclusive tournament board, each menu inherits the interruption reason (`tournament_board`), retires its own sprites/glyphs, and resolves an awaited selection as nil. A callback cannot reopen a managed menu while the exclusive session is alive. Normal menu selection and cancellation are unchanged.
 
 `MenuAPI.open(player_id, spec)` returns `nil, reason` when another unrelated PlayerControl root is active. For a menu opened intentionally from an already managed parent, pass `spec.parent_session=parent_session`. Native input settling is applied by `session:guard_input(...)`.
 
