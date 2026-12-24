@@ -29,6 +29,11 @@ assert(ok,success)
 assert(success and templates==0 and failed==0, "mission preload failed")
 for _,path in ipairs(Constants.PreloadAssets) do assert(requested[path], path) end
 assert(requested["/server/assets/net-games/meters/liberation-order-points/base-guage-3slice.png"])
-assert(requested["/server/assets/net-games/fonts/hp-digits/fonts_thick_digit_0.png"])
+for _,prefix in ipairs({"fonts_gradient_digit_", "fonts_gradient_red_digit_"}) do
+    for i=0,9 do
+        local path = "/server/assets/net-games/fonts/hp-digits/"..prefix..i
+        assert(requested[path..".png"] and requested[path..".animation"], path)
+    end
+end
 assert(requested["/server/assets/ezlibs-custom/nebulous-liberations/tiles/attack indicator.png"])
 print("PASS: mission preloader succeeds without legacy menu assets; mission tiles, gauge, HP digits and effects retained")

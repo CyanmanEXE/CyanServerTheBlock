@@ -9,30 +9,33 @@ local GuardEffect = require("scripts/ezlibs-custom/nebulous-liberations/liberati
 
 local HPIndicators = {}
 
--- World bots can briefly display their entire texture before an animation
--- state is applied. Use pixel-exact 6x10 crops of Displayer's THICK numeral
--- frames so an unanimated HP bot can never expose the whole font atlas.
--- Each bot still uses Net Games' normal map-element bot/animation flow.
-local DIGIT_ASSET_ROOT = "/server/assets/net-games/fonts/hp-digits/"
-local DIGIT_ASSETS = {}
-for digit = 0, 9 do
-    local text = tostring(digit)
-    local prefix = DIGIT_ASSET_ROOT .. "fonts_thick_digit_" .. text
-    DIGIT_ASSETS[text] = {
-        texture = prefix .. ".png",
-        animation = prefix .. ".animation",
-        -- OpenNetBattle bots may select a directional IDLE state after
-        -- spawning, turning, or moving. All eight IDLE states show this exact
-        -- digit; its original THICK_<digit> state remains in the asset.
-        state = "IDLE_D",
-    }
+local DIGIT_ASSETS = require("scripts/ezlibs-custom/nebulous-liberations/liberations/constants").HPDigits
+local CELL_WIDTH = 8 -- seven pixels of artwork plus one pixel of spacing
+local DIGIT_HEIGHT = 11
+local HALF_HEIGHT = math.ceil(DIGIT_HEIGHT / 2)
+
+local function hp_digits(target)
+    local maximum = target.max_health
+    if target.hp == 0 or (maximum and maximum > 0 and target.hp * 4 < maximum) then
+        return DIGIT_ASSETS.red
+    end
+    return DIGIT_ASSETS.white
 end
-local DIGIT_WIDTH = 6
-local DIGIT_HEIGHT = 10
+
+local function provide_digits(provide, recipient)
+    for _, path in ipairs(DIGIT_ASSETS.paths) do
+        local ok, result = pcall(provide, recipient, path)
+        if not ok or result == false then
+            print("[Liberations][HPIndicators] Failed to provide " .. path
+                .. " to " .. tostring(recipient) .. ": " .. tostring(result))
+        end
+    end
+end
+
 local ACTOR_Z_LIFT = 3
--- The damage line is 12 screen pixels above the 10px HP digits, with
+-- The damage line is 12 screen pixels above the 11px HP digits, with
 -- a further +1 world Z layer (projection compensated).
-local DAMAGE_VERTICAL_OFFSET = DIGIT_HEIGHT + 12
+local DAMAGE_VERTICAL_OFFSET = HALF_HEIGHT + 12
 local DAMAGE_Z_LIFT = ACTOR_Z_LIFT + 1
 local DAMAGE_SECONDS = .8
 local instances_by_area = {}
@@ -41,40 +44,6 @@ local instances_by_player = {}
 
 local function safe_id(value)
     return tostring(value):gsub("[^%w_-]", "_")
-end
-
-local function map_offset(horizontal_offset, vertical_offset, z_lift)
-    -- Lift the indicator in Z while compensating X/Y so the projected screen
-    -- position stays anchored to the actor's feet. This matches the projection
-    -- used by Net Games' cosmetic world-bot implementation.
-    local z_correction = (tonumber(z_lift) or 0) / 2
-    local x = ((2 * -vertical_offset + horizontal_offset) / 64) + z_correction
-    local y = ((2 * -vertical_offset - horizontal_offset) / 64) + z_correction
-    return x, y
-end
-
-local function round_fraction(value, denominator)
-    local int_part = math.floor(value)
-    local decimal = value - int_part
-    local n = math.floor(decimal * denominator + 0.5)
-    return int_part, n / denominator
-end
-
-local function fix_offsets(x, y)
-    local x_int, x_dec = round_fraction(x, 32)
-    local y_int, y_dec = round_fraction(y, 32)
-    local diff = math.abs(x_dec - y_dec)
-    if diff < 1 then
-        local diff_adj = math.floor(diff * 16 + 0.5) / 16
-        if x_dec >= y_dec then
-            y_dec = x_dec - diff_adj
-        else
-            y_dec = x_dec + diff_adj
-        end
-        if y_dec < 0 then y_dec = 0 end
-        if y_dec >= 1 then y_dec = 1 - (1 / 32) end
-    end
-    return x_int + x_dec, y_int + y_dec
 end
 
 local function target_key(target_type, target_id)
@@ -88,24 +57,18 @@ local function get_target_position(target)
         tonumber(position.z) or 0
 end
 
-local function get_digit_layout(hp, index, digit_count)
-    local hp_text = tostring(math.max(0, math.floor(tonumber(hp) or 0)))
-    local text_width = digit_count * DIGIT_WIDTH
-    local horizontal_offset = -text_width / 2 + ((index - 1) * DIGIT_WIDTH)
-    return hp_text:sub(index, index), horizontal_offset
-end
-
 local function get_digit_position(target, index, digit_count, vertical_offset, z_lift)
     local x, y, z = get_target_position(target)
-    local _, horizontal_offset = get_digit_layout(target.hp, index, digit_count)
-    -- Snap the common vertical anchor only once for the whole HP value.
-    -- Rounding each digit's combined X/Y offset independently changes x+y,
-    -- which shifts its projected screen Y and produces uneven baselines.
     z_lift = z_lift or ACTOR_Z_LIFT
-    local base_x, base_y = map_offset(0, vertical_offset or DIGIT_HEIGHT, z_lift)
-    base_x, base_y = fix_offsets(base_x, base_y)
-    local digit_x, digit_y = map_offset(horizontal_offset, 0, 0)
-    return x + base_x + digit_x, y + base_y + digit_y, z + z_lift
+    -- Snap the projected row once. On a 64x32 isometric map an even
+    -- horizontal offset maps to whole 1/32 steps along both world axes.
+    -- Each cell advances +4/-4 steps, so x+y stays exact for every bot.
+    local center = math.floor((x - y) * 16 + 0.5) * 2
+    local baseline = math.floor((x + y) * 16 + 0.5)
+    local row_width = digit_count * CELL_WIDTH
+    local left = center - row_width / 2 + (index - 1) * CELL_WIDTH
+    local top = baseline - (vertical_offset or HALF_HEIGHT) + z_lift * 16
+    return (top + left / 2) / 32, (top - left / 2) / 32, z + z_lift
 end
 
 local function remove_viewer_digits(viewer_id, target)
@@ -125,6 +88,7 @@ local function render_player_for_viewer(state, viewer_id, target)
     if state.suppressed_viewers and state.suppressed_viewers[viewer_id] then return end
 
     local hp_text = tostring(math.max(0, math.floor(tonumber(target.hp) or 0)))
+    local digits = hp_digits(target)
     local names = {}
     target.elements[viewer_id] = names
 
@@ -136,9 +100,9 @@ local function render_player_for_viewer(state, viewer_id, target)
             NetGames.add_map_element,
             name,
             viewer_id,
-            DIGIT_ASSETS[digit].texture,
-            DIGIT_ASSETS[digit].animation,
-            DIGIT_ASSETS[digit].state,
+            digits[digit].texture,
+            digits[digit].animation,
+            digits[digit].state,
             x, y, z,
             true
         )
@@ -163,6 +127,7 @@ local function render_enemy_for_viewer(state, viewer_id, target)
     remove_viewer_digits(viewer_id, target)
     if state.suppressed_viewers and state.suppressed_viewers[viewer_id] then return end
     local hp_text = tostring(math.max(0, math.floor(tonumber(target.hp) or 0)))
+    local digits = hp_digits(target)
     local names = {}
     target.elements[viewer_id] = names
 
@@ -174,9 +139,9 @@ local function render_enemy_for_viewer(state, viewer_id, target)
             NetGames.add_map_element,
             name,
             viewer_id,
-            DIGIT_ASSETS[digit].texture,
-            DIGIT_ASSETS[digit].animation,
-            DIGIT_ASSETS[digit].state,
+            digits[digit].texture,
+            digits[digit].animation,
+            digits[digit].state,
             x, y, z,
             true
         )
@@ -221,7 +186,7 @@ local function render_target(state, target)
     end
 end
 
-local function add_target(instance, target_type, target_id, hp, position)
+local function add_target(instance, target_type, target_id, hp, position, maximum)
     local state = instance and instance.hp_indicator_state
     if not state then return end
 
@@ -242,6 +207,7 @@ local function add_target(instance, target_type, target_id, hp, position)
         target.hp = math.max(0, math.floor(tonumber(hp) or target.hp or 0))
         if position then target.position = position end
     end
+    target.max_health = tonumber(maximum)
     render_target(state, target)
 end
 
@@ -258,30 +224,11 @@ function HPIndicators.register(instance)
     -- Preload every possible HP numeral into the mission area and each viewer.
     -- Do this before creating the first HP bot; later HP changes can use any
     -- digit without triggering a fresh per-player asset download.
-    for digit = 0, 9 do
-        local asset = DIGIT_ASSETS[tostring(digit)]
-        local ok_texture, texture_result = pcall(Net.provide_asset, instance.area_id, asset.texture)
-        local ok_animation, animation_result = pcall(Net.provide_asset, instance.area_id, asset.animation)
-        if not ok_texture or texture_result == false or not ok_animation or animation_result == false then
-            print("[Liberations][HPIndicators] Area digit font provisioning failed for "
-                .. tostring(digit) .. ": "
-                .. tostring(not ok_texture and texture_result or not ok_animation and animation_result or false))
-        end
-    end
-
+    provide_digits(Net.provide_asset, instance.area_id)
     for _, player in ipairs(instance.get_players and instance:get_players() or instance.players or {}) do
         state.viewers[player.id] = true
         instances_by_player[player.id] = instance
-        for digit = 0, 9 do
-            local asset = DIGIT_ASSETS[tostring(digit)]
-            local ok_texture, texture_result = pcall(Net.provide_asset_for_player, player.id, asset.texture)
-            local ok_animation, animation_result = pcall(Net.provide_asset_for_player, player.id, asset.animation)
-            if not ok_texture or texture_result == false or not ok_animation or animation_result == false then
-                print("[Liberations][HPIndicators] Player digit font provisioning failed for "
-                    .. tostring(player.id) .. " digit " .. tostring(digit) .. ": "
-                    .. tostring(not ok_texture and texture_result or not ok_animation and animation_result or false))
-            end
-        end
+        provide_digits(Net.provide_asset_for_player, player.id)
     end
 
     for _, player in ipairs(instance.players or {}) do
@@ -293,7 +240,8 @@ function HPIndicators.register(instance)
             position = { x = player.x, y = player.y, z = player.z }
         end
         local session = instance.player_sessions and instance.player_sessions[player.id]
-        add_target(instance, "player", player.id, session and session.health or 0, position)
+        add_target(instance, "player", player.id, session and session.health or 0, position,
+            session and session.max_health)
     end
 
     for _, enemy in ipairs(instance.enemies or {}) do
@@ -301,16 +249,19 @@ function HPIndicators.register(instance)
     end
 end
 
+-- Keep the same tile center as EnemyTemplates and enemy warp destinations.
+local function enemy_origin(enemy)
+    return {
+        x = (tonumber(enemy.x) or 0) + 0.5,
+        y = (tonumber(enemy.y) or 0) + 0.5,
+        z = tonumber(enemy.z) or 0,
+    }
+end
+
 function HPIndicators.add_enemy(instance, enemy)
     if not instance or not enemy or not instance.hp_indicator_state then return end
     instances_by_enemy[enemy] = instance
-    add_target(instance, "enemy", enemy.id, enemy.health, {
-        -- Enemy bot placement uses enemy.x + 0.5 / enemy.y + 0.5, but the
-        -- requested HP anchor is the bot's world origin, not tile center.
-        x = (tonumber(enemy.x) or 0) + 0.5,
-        y = (tonumber(enemy.y) or 0) + 0.6,
-        z = tonumber(enemy.z) or 0,
-    })
+    add_target(instance, "enemy", enemy.id, enemy.health, enemy_origin(enemy), enemy.max_health)
     local target = instance.hp_indicator_state.targets[target_key("enemy", enemy.id)]
     if target then target.object = enemy end
 end
@@ -327,8 +278,10 @@ function HPIndicators.update_player_hp(instance, player_id, hp)
     local target = state and state.targets[target_key("player", player_id)]
     if not target then return end
     local value = math.max(0, math.floor(tonumber(hp) or 0))
-    if target.hp == value then return end
-    target.hp = value
+    local session = instance.player_sessions and instance.player_sessions[player_id]
+    local maximum = tonumber(session and session.max_health)
+    if target.hp == value and target.max_health == maximum then return end
+    target.hp, target.max_health = value, maximum
     render_target(state, target)
 end
 
@@ -341,8 +294,9 @@ function HPIndicators.update_enemy_hp(instance, enemy)
         return
     end
     local value = math.max(0, math.floor(tonumber(enemy.health) or 0))
-    if target.hp == value then return end
-    target.hp = value
+    local maximum = tonumber(enemy.max_health)
+    if target.hp == value and target.max_health == maximum then return end
+    target.hp, target.max_health = value, maximum
     render_target(state, target)
 end
 
@@ -376,7 +330,7 @@ function HPIndicators.show_damage(instance,target_type,target_id,amount,position
     state.damage[key]=entry
     local text=tostring(entry.hp)
     for i=1,#text do
-        local asset=DIGIT_ASSETS[text:sub(i,i)]
+        local asset=DIGIT_ASSETS.red[text:sub(i,i)]
         if not asset then clear_damage(state,key,entry);return false end
         local dx,dy,dz=get_digit_position(entry,i,#text,DAMAGE_VERTICAL_OFFSET,DAMAGE_Z_LIFT)
         local ok,id=pcall(Net.create_bot,{
@@ -461,11 +415,7 @@ function HPIndicators.show_enemy(instance, enemy)
     local state = instance and instance.hp_indicator_state
     local target = state and enemy and state.targets[target_key("enemy", enemy.id)]
     if not target then return end
-    target.position = {
-        x = (tonumber(enemy.x) or 0) + 0.5,
-        y = (tonumber(enemy.y) or 0) + 0.6,
-        z = tonumber(enemy.z) or 0,
-    }
+    target.position = enemy_origin(enemy)
     target.hidden = false
     render_target(state, target)
 end
@@ -474,11 +424,7 @@ function HPIndicators.update_enemy_position(instance, enemy)
     local state = instance and instance.hp_indicator_state
     local target = state and enemy and state.targets[target_key("enemy", enemy.id)]
     if not target then return end
-    target.position = {
-        x = (tonumber(enemy.x) or 0) + 0.5,
-        y = (tonumber(enemy.y) or 0) + 0.6,
-        z = tonumber(enemy.z) or 0,
-    }
+    target.position = enemy_origin(enemy)
     if target.hidden then return end
     for viewer_id, names in pairs(target.elements) do
         for index, name in ipairs(names) do

@@ -18,7 +18,7 @@ Install its contents under `assets/ezlibs-custom/nebulous-liberations/`.
 ## Guard and temporary damage assets
 
 - `bots/effects/barrier.png` and `bots/effects/barrier.animation`: the shared active/vanishing Guard effect. The animation uses four 50×49 cells, consistent origins, and the same supplied flicker cadence. Include both in the mission preload.
-- `assets/net-games/fonts/hp-digits/fonts_thick_digit_0.png` through `fonts_thick_digit_9.png`, plus matching animations: existing separated 6×10 current-HP glyphs, reused for temporary damage displays.
+- `assets/net-games/fonts/hp-digits/` contains `fonts_gradient_digit_0` through `9` (white) and `fonts_gradient_red_digit_0` through `9` (red). Each numeral has a 7×11 PNG and matching NPC animation with eight idle directions.
 
 ## Engine paths and Tiled maps
 

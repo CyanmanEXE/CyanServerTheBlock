@@ -12,7 +12,7 @@ mock(prefix.."liberations/loot",{})
 mock(prefix.."liberations/enemy_helpers",{})
 mock(prefix.."utils/paralyze_effect",{})
 mock(prefix.."utils/recover_effect",{})
-mock(prefix.."liberations/constants",{})
+
 mock("scripts/libs/emotes",{})
 local sync_fails,assets_fail,fail_digit=false,false,false
 mock("scripts/ezlibs-scripts/ezmemory",{set_player_health_state=function() return not sync_fails end})
@@ -24,7 +24,10 @@ mock("scripts/net-games/main",{
         private[viewer..name]={x=x,y=y,z=z,texture=texture}
     end,
     remove_map_element=function(name,viewer) private[viewer..name]=nil end,
-    move_map_element=noop,
+    move_map_element=function(name,viewer,x,y,z)
+        local cell=assert(private[viewer..name])
+        cell.x,cell.y,cell.z=x,y,z
+    end,
 })
 mock(prefix.."liberations/preloader",{ensure_paths=function(area,paths)
     assert(paths["/server/assets/ezlibs-custom/nebulous-liberations/bots/effects/barrier.png"])
@@ -85,6 +88,38 @@ for _,id in ipairs({"p","g"}) do
 end
 local p,g=m.player_sessions.p,m.player_sessions.g
 HP.register(m)
+local function check_digits(key,value,red)
+    local prefix=red and "fonts_gradient_red_digit_" or "fonts_gradient_digit_"
+    for i=1,#value do
+        assert(private[key..i].texture:find(prefix..value:sub(i,i)..".png",1,true))
+    end
+    assert(not private[key..(#value+1)])
+end
+local key="glibhp_player_player_p_"
+check_digits(key,"100",false)
+HP.update_player_hp(m,"p",24)
+check_digits(key,"24",true)
+HP.update_player_hp(m,"p",25)
+check_digits(key,"25",false)
+p.max_health=101
+HP.update_player_hp(m,"p",25)
+check_digits(key,"25",true)
+p.max_health=100
+HP.update_player_hp(m,"p",p.health)
+local enemy={id="e",health=99,max_health=400,x=1,y=2,z=0}
+HP.add_enemy(m,enemy)
+check_digits("plibhp_enemy_e_","99",true)
+HP.hide_enemy(m,enemy)
+enemy.health=100
+HP.update_enemy_hp(m,enemy)
+assert(not private.plibhp_enemy_e_1)
+HP.show_enemy(m,enemy)
+check_digits("plibhp_enemy_e_","100",false)
+enemy.max_health=500
+HP.update_enemy_hp(m,enemy)
+check_digits("plibhp_enemy_e_","100",true)
+HP.remove_enemy(m,enemy)
+print("PASS: player and enemy gradients, max HP changes, healing and warp visibility")
 local boss={id="boss",x=6,y=5,z=0,is_boss=true,ow_damage_multiplier=1}
 local function damage(id)
     local entry=m.hp_indicator_state.damage["player_"..id]
@@ -92,6 +127,7 @@ local function damage(id)
     local value=""
     for _,bot in ipairs(entry.bots) do
         assert(bots[bot] and not bots[bot].solid and not bots[bot].warp_in)
+        assert(bots[bot].texture_path:find("fonts_gradient_red_digit_"))
         value=value..assert(bots[bot].texture_path:match("digit_(%d)%.png"))
     end
     return tonumber(value),entry
@@ -148,9 +184,39 @@ local last_digit=bots[first.bots[2]]
 local normal=assert(private["glibhp_player_player_p_1"])
 local function px(a) return (a.x-a.y)*32 end
 local function py(a) return (a.x+a.y)*16-a.z*16 end
-assert(math.abs((px(first_digit)+px(last_digit)+6)/2-px(pos.p))<1e-6)
+assert(math.abs((px(first_digit)+px(last_digit)+8)/2-px(pos.p))<1e-6)
 assert(py(first_digit)==py(last_digit) and py(normal)-py(first_digit)==12)
 assert(first_digit.z-normal.z==1)
+assert(px(last_digit)-px(first_digit)==8)
+local function check_center(first,count,origin)
+    assert(px(first)+count*8/2==px(origin),"row center X")
+    assert(math.abs(py(first)+11/2-py(origin))<=0.5,"row center Y")
+end
+check_center(normal,2,pos.p)
+local sample={id="sample",x=7,y=2,z=1,health=1500,max_health=1500}
+HP.add_enemy(m,sample)
+for _,value in ipairs({1500,1111,888,10,1,0}) do
+    sample.health=value
+    HP.update_enemy_hp(m,sample)
+    local first=private.plibhp_enemy_sample_1
+    check_center(first,#tostring(value),{x=7.5,y=2.5,z=1})
+    for i=1,#tostring(value) do
+        local cell=assert(private["plibhp_enemy_sample_"..i])
+        assert(cell.x*32%1==0 and cell.y*32%1==0)
+        assert(py(cell)==py(first) and px(cell)==px(first)+(i-1)*8)
+    end
+end
+sample.health=1500
+HP.update_enemy_hp(m,sample)
+sample.x,sample.y,sample.z=4,8,2
+HP.update_enemy_position(m,sample)
+check_center(private.plibhp_enemy_sample_1,4,{x=4.5,y=8.5,z=2})
+HP.hide_enemy(m,sample)
+sample.x,sample.y=3,6
+HP.show_enemy(m,sample)
+check_center(private.plibhp_enemy_sample_1,4,{x=3.5,y=6.5,z=2})
+HP.remove_enemy(m,sample)
+print("PASS: fixed eight-pixel cells, exact common baseline and centered HP after movement and warp")
 advance(.3)
 assert(p:hurt(5,{})==5 and damage("p")==5)
 local _,second=damage("p")
@@ -208,6 +274,7 @@ areas.g="other";callbacks.player_area_transfer({player_id="g"})
 assert(not bots[barrier] and not m.hp_indicator_state.damage.player_g)
 areas.g="arena"
 assert(p:hurt(100,{})==60 and p.health==0 and damage("p")==60)
+check_digits(key,"0",true)
 Guard.prepare_attack(m,boss,{g},.5)
 HP.destroy(m)
 assert(not next(bots) and not next(private) and not m.guard_effects)

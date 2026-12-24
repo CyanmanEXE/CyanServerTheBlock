@@ -184,14 +184,21 @@ Constants.PreloadAssets = {
     "/server/assets/net-games/meters/liberation-order-points/point-total-3slice.animation",
 }
 
--- HP world bots need only one numeral each, not the full 64x128 THICK atlas.
--- These 6x10 images are pixel-exact crops of the THICK frames and retain
--- matching THICK_0 .. THICK_9 animation state names.
-local HP_DIGIT_ASSET_ROOT = "/server/assets/net-games/fonts/hp-digits/"
-for digit = 0, 9 do
-    local base = HP_DIGIT_ASSET_ROOT .. "fonts_thick_digit_" .. tostring(digit)
-    Constants.PreloadAssets[#Constants.PreloadAssets + 1] = base .. ".png"
-    Constants.PreloadAssets[#Constants.PreloadAssets + 1] = base .. ".animation"
+-- Each numeral is a standalone NPC texture with eight directional idle states.
+Constants.HPDigits = { white = {}, red = {}, paths = {} }
+local root = "/server/assets/net-games/fonts/hp-digits/fonts_gradient_"
+for _, color in ipairs({"white", "red"}) do
+    local prefix = root .. (color == "red" and "red_digit_" or "digit_")
+    for digit = 0, 9 do
+        local key = tostring(digit)
+        local base = prefix .. key
+        local asset = { texture = base .. ".png", animation = base .. ".animation", state = "IDLE_D" }
+        Constants.HPDigits[color][key] = asset
+        for _, path in ipairs({asset.texture, asset.animation}) do
+            table.insert(Constants.HPDigits.paths, path)
+            table.insert(Constants.PreloadAssets, path)
+        end
+    end
 end
 
 return Constants
