@@ -2625,6 +2625,84 @@ function Mission:begin()
 
 end
 
+-- Buffer an exact Shadowstep target only until collision is restored.
+-- Never reserve a panel or capture input while the player is still moving.
+local SHADOW_GRACE_SECONDS = 0.125
+
+local function shadow_available(m, s)
+    local id = s.player.id
+    if not s.ability or s.ability.name ~= "Shadowstep" or not s:is_active()
+        or not m.begin_started or m.updating or m.needs_disposal or m.versus_result
+        or s.completed_turn or s.health <= 0 or id == m.commander_id
+        or Net.is_player_in_widget(id) or PlayerControl.is_free_camera_active(id)
+        or PlayerControl.get_active(id) or PlayerControl.has_capture(id, "liberation:turn") then
+        return false
+    end
+    local camera = PlayerControl.get_camera_controller(id)
+    return not camera or camera.exit_remaining <= 0
+end
+
+local function shadow_target_valid(m, s, panel, confirming)
+    if not panel or not is_adjacent(s.player, panel)
+        or not PanelRegistry.is_shadowstep(panel.visual_gid)
+        or not PanelRegistry.is_liberatable(panel.visual_gid)
+        or m:get_enemy_at(panel.x, panel.y, panel.z) then return false end
+    for _, other in pairs(m.player_sessions) do
+        if other.selection.root_panel == panel and not (confirming and other == s) then return false end
+    end
+    return true
+end
+
+local function buffer_shadow(m, s, panel)
+    local p = s.player
+    if not s.ability or s.ability.name ~= "Shadowstep"
+        or not (p.moved or #s.shadowsteps > 0 or s.shadow_intent) then return false end
+    if s.shadow_intent then
+        -- Duplicate native packets must not restart the deadline.
+        if panel == s.shadow_intent.panel then return true end
+        s.shadow_intent = nil
+    end
+    if not shadow_target_valid(m, s, panel) then return false end
+    if shadow_available(m, s) then
+        s.shadow_intent = {panel=panel, id=panel.id, phase=m.phase, remaining=SHADOW_GRACE_SECONDS,
+            x=math.floor(p.x), y=math.floor(p.y), z=p.z, tx=panel.x, ty=panel.y, gid=panel.visual_gid}
+    end
+    return true
+end
+
+local function shadow_still_valid(m, s, request, confirming)
+    local p, panel = s.player, request.panel
+    if request.phase ~= m.phase or m.updating or m.needs_disposal or s.completed_turn
+        or s.health <= 0 or s.ability.name ~= "Shadowstep"
+        or math.floor(p.x) ~= request.x or math.floor(p.y) ~= request.y or p.z ~= request.z
+        or m:get_panel_at(p.x, p.y, p.z)
+        or m:get_panel_at(request.tx, request.ty, request.z) ~= panel
+        or panel.id ~= request.id or panel.visual_gid ~= request.gid
+        or not shadow_target_valid(m, s, panel, confirming) then return false end
+    if confirming and s.selection.root_panel ~= panel then return false end
+    local ok, pos = pcall(Net.get_player_position, p.id)
+    return ok and pos and math.floor(pos.x) == request.x and math.floor(pos.y) == request.y and pos.z == request.z
+end
+
+local function settle_shadow(m, s, elapsed)
+    local request = s.shadow_intent
+    if not request then return end
+    s.shadow_intent = nil
+    local p, panel = s.player, request.panel
+    request.remaining = request.remaining - elapsed
+    if request.remaining < 0 or not shadow_available(m, s)
+        or not shadow_still_valid(m, s, request, false) then return end
+    if p.moved then
+        s.shadow_intent = request
+        return
+    end
+    -- The original handler still owns all interaction checks and menu capture.
+    local obj = Net.get_object_by_id(m.area_id, request.id)
+    if obj and m:get_panel_at(obj.x, obj.y, obj.z) == panel then
+        m:handle_object_interaction(p.id, request.id, 0, request)
+    end
+end
+
 function Mission:on_tick(elapsed)
     if self.disposed then return end
     if self.commander_id then
@@ -2696,6 +2774,7 @@ function Mission:on_tick(elapsed)
                 end
             end
         end
+        if player_session.shadow_intent then settle_shadow(self, player_session, elapsed) end
     end
 end
 
@@ -2715,6 +2794,14 @@ function Mission:handle_tile_interaction(player_id, x, y, z, button)
     if player_session.completed_turn or Net.is_player_in_widget(player_id)
         or PlayerControl.get_active(player_id)
         or PlayerControl.has_capture(player_id, "liberation:turn") then return end
+    -- An excluded collision object can leave only the tile event. Never
+    -- guess from facing or search nearby tiles when the exact hit is absent.
+    if player_session.ability and player_session.ability.name == "Shadowstep" then
+        local target = self:get_panel_at(x, y, z)
+        if target and z == player_session.player.z and includes(player_session.shadowsteps, target.id)
+            and buffer_shadow(self, player_session, target) then return end
+        player_session.shadow_intent = nil
+    end
     PlayerControl.acquire_capture(player_id, "liberation:turn")
     local quiz_promise = player_session.player:select_mission_option({ "Pass", "Cancel" }, "Panel interaction")
     quiz_promise.and_then(function(response)
@@ -2732,7 +2819,7 @@ function Mission:handle_tile_interaction(player_id, x, y, z, button)
     end)
 end
 
-function Mission:handle_object_interaction(player_id, object_id, button)
+function Mission:handle_object_interaction(player_id, object_id, button, shadow_request)
     if player_id==self.commander_id or self.versus_result then return end
     if button ~= 0 or PlayerControl.is_free_camera_active(player_id) then return end
     local camera = PlayerControl.get_camera_controller(player_id)
@@ -2774,6 +2861,7 @@ function Mission:handle_object_interaction(player_id, object_id, button)
         })
         return
     end
+    if buffer_shadow(self, player_session, panel) then return end
     PlayerControl.acquire_capture(player_id, "liberation:turn")
     local panel_already_selected = false
     for _, ps in pairs(self.player_sessions) do
@@ -2814,6 +2902,11 @@ function Mission:handle_object_interaction(player_id, object_id, button)
         quiz_promise.and_then(function(response)
             if not player_session:is_active() then return end
             if response == 0 then
+                if shadow_request and not shadow_still_valid(self, player_session, shadow_request, true) then
+                    player_session.selection:clear()
+                    PlayerControl.release_capture(player_id, "liberation:turn")
+                    return
+                end
                 liberate_panel(self, player_session)
             elseif response == 1 then
                 player_session.selection:clear()

@@ -52,3 +52,47 @@ widget=true;tile();object();assert(opens==2)
 widget=false;active=true;tile();object();assert(opens==2)
 active=false;object();assert(opens==3);cancel(2)
 print("PASS: real tile/object interaction handlers preserve existing panel selection and turn capture, reject native/managed UI overlap, and reopen after cancellation")
+
+-- Shadowstep grace uses the real movement tick and collision restore.
+local camera=require(prefix.."free_camera")
+camera.poll_waiting=function()end
+camera.update_hint=function()end
+camera.can_activate=function()return false end
+local registry=require(prefix.."panel_registry")
+registry.is_shadowstep=function(gid)return gid==1 end
+Net.get_player_position=function()return player end
+local excluded=false
+Net.exclude_object_for_player=function(_,id)assert(id==1);excluded=true end
+Net.include_object_for_player=function(_,id)assert(id==1);excluded=false end
+m.players={player};m.catalog_spawn_entries={};m.emote_timer=100;m.begin_started=true;m.phase=1
+session.health=100;session.ability.name="Shadowstep";session.shadowsteps={}
+panel.id=1;panel.x=1;panel.y=0
+local current=panel
+m.get_panel_at=function(_,x,y,z) if math.floor(x)==1 and math.floor(y)==0 and z==0 then return current end end
+local function tick(moving,dt) player.moved=moving;m:on_tick(dt or .03) end
+local function tap()
+    tick(true);assert(excluded)
+    m:handle_tile_interaction("P",1,0,0,0)
+    assert(session.shadow_intent and not captured and not active)
+end
+tap();tick(true);object();tick(false)
+assert(not excluded and opens==4 and session.selection.root_panel==panel)
+cancel(2)
+tick(true);object();assert(session.shadow_intent and not captured)
+tick(false);assert(opens==5 and captured);cancel(2)
+tap();tick(true,.09);object();tick(false,.04)
+assert(not session.shadow_intent and not captured and opens==5)
+tap();player.x=1;tick(false);player.x=0;tick(false)
+tap();player.y=1;tick(false);player.y=0
+tap();session.completed_turn=true;tick(false);session.completed_turn=false
+tap();widget=true;tick(false);widget=false
+tap();m.phase=2;tick(false)
+tap();current={id=1,x=1,y=0,z=0,visual_gid=1};tick(false);current=panel
+tap();m.enemies={{x=1,y=0,z=0}};tick(false);m.enemies={}
+tap();session.selection.root_panel=panel;tick(false);session.selection.root_panel=nil
+assert(not session.shadow_intent and not captured and opens==5)
+object();assert(opens==6 and captured and not session.shadow_intent);cancel(2)
+print("PASS: Shadowstep grace, collision restore, duplicate deadline, origin, turn, widget, phase, replacement, occupancy, reservation and immediate stationary input")
+tap();tick(false);assert(opens==7 and captured)
+current=nil;cancel(0);assert(not captured and not session.selection.root_panel)
+print("PASS: confirming a vanished Shadowstep target releases input without starting a battle")
