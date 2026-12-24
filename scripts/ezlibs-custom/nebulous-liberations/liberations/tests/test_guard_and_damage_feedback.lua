@@ -272,7 +272,11 @@ Guard.prepare_attack(m,boss,{g},.5);barrier=m.guard_effects.g.bot
 assert(g:hurt(25,boss)==0)
 areas.g="other";callbacks.player_area_transfer({player_id="g"})
 assert(not bots[barrier] and not m.hp_indicator_state.damage.player_g)
-areas.g="arena"
+assert(not private[key.."1"] and not private[own_view],"transfer left private HP behind")
+HP.update_player_hp(m,"p",45)
+assert(not private[key.."1"],"late update crossed areas")
+areas.g="arena";callbacks.player_area_transfer({player_id="g"})
+check_digits(key,"45",false)
 assert(p:hurt(100,{})==60 and p.health==0 and damage("p")==60)
 check_digits(key,"0",true)
 Guard.prepare_attack(m,boss,{g},.5)

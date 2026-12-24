@@ -7,7 +7,16 @@ local function test(phase, direction, action, expected)
         is_action_repeated=function() return false end,
         is_action_down=function() return false end,
         require_release=function(_,actions) for _,a in ipairs(actions) do blocked[a]=true end end}
-    local rep={selector_input={phase=phase,settle=0,release_ticks={Confirm=2,Cancel=2},control_session={input=function() return ctrl,'owner' end}}}
+    local yes=function() return true end
+    local rep={control={input=function() return ctrl,'owner' end,
+        poll=yes,guard_input=yes,is_alive=yes,is_current=yes,on_suspend=yes,on_resume=yes}}
+    assert(Selector.activate(rep,phase))
+    Selector.poll(rep,.25)
+    -- Simulate the two neutral polls required by a controller without history.
+    local pressed=ctrl.is_action_pressed
+    ctrl.is_action_pressed=function() return false end
+    Selector.poll(rep,.1);Selector.poll(rep,.1)
+    ctrl.is_action_pressed=pressed
     local p,kind,value=Selector.poll(rep,.1)
     assert(p==phase and kind=='navigate' and value==expected)
     assert(blocked.Confirm and blocked.Cancel)

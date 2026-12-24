@@ -136,17 +136,17 @@ up(confirm_direction,"show_direction_selector_ui",function() end)
 local begins,resolves=0,0
 up(confirm_navi,"try_begin_match",function() begins=begins+1 end)
 up(finish_directions,"resolve_round_winner",function() resolves=resolves+1 end)
-local control={is_current=function() return true end,is_alive=function() return true end,guard_input=function() return true end}
+local control={poll=function() return {events={}} end,on_suspend=function() end,on_resume=function() end,input=function() return nil end,is_current=function() return true end,is_alive=function() return true end,guard_input=function() return true end}
 local function rep(pid,slot)
     areas[pid]="field"
-    local r={instance_id="field",area_id="field",slot=slot,bomb_skin_index=2,skin_index=2,control=control,
+    local r={instance_id="field",area_id="field",slot=slot,bomb_skin_index=2,skin_index=2,control=setmetatable({},{__index=control}),
         skin_text_id=pid.."skin",confirm_prompt_text_id=pid.."confirm",back_prompt_text_id=pid.."back",
         bomb_skin_text_id=pid.."ballname",bomb_confirm_prompt_text_id=pid.."ballconfirm",bomb_preview=pid.."preview"}
     State.player_representations[pid]=r
     return r
 end
 local a,b=rep("A",1),rep("B",2)
-local bots={{role="Kicker"},{role="Defender"},round_number=1}
+local bots={{role="Kicker"},{role="Defender"},round_number=1,power_rules={powerups_enabled=false}}
 State.instance_bots.field=bots
 confirm_bomb("A",a)
 assert(a.bomb_selection_confirmed and a.selector_input.phase=="navi")

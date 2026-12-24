@@ -1,3 +1,4 @@
+local Cells=require("scripts/net-games/menuAPI/cells")
 local function copy_table(src)
     local out={}
     for k,v in pairs(src or {}) do out[k]=type(v)=="table" and copy_table(v) or v end
@@ -93,7 +94,8 @@ end
 local function capture(st)
     local row=st.rows[st.cursor]
     local top=st.rows[st.top_index]
-    return {row_id=row and row.id, cursor=st.cursor, top_id=top and top.id, top_index=st.top_index}
+    local item,column=Cells.focus(st)
+    return {cell_id=column and item.id,row_id=row and row.id, cursor=st.cursor, top_id=top and top.id, top_index=st.top_index}
 end
 
 local function restore(st,bookmark)
@@ -104,6 +106,8 @@ local function restore(st,bookmark)
         if bookmark.top_id~=nil and row.id==bookmark.top_id then top=i end
         if bookmark.row_id~=nil and row.id==bookmark.row_id and row_selectable(row) then cursor=i end
     end
+    local i,j=Cells.find(st,bookmark.cell_id)
+    if i then cursor=i;st.cell_column=j end
     -- If the focused item disappeared or became disabled, find the closest
     -- selectable row to its former index. A passive browse page stays passive.
     if cursor==0 and (st.scroll_navigation~="browse" or (bookmark.cursor or 0)>0) and n>0 then

@@ -1,3 +1,4 @@
+local Cells=require("scripts/net-games/menuAPI/cells")
 -- Live recruitment UI. Party and Lobby remain the membership authorities.
 local M={}
 local own_tint={r=18,g=112,b=56,color_mode=2}
@@ -37,18 +38,13 @@ local function member_row(id,leader,online,opts,fallback)
     return row
 end
 function M.roster_rows(party,pid,opts)
-    opts=opts or {}; local cells,rows={},{}
+    opts=opts or {}; local cells={}
     for i,m in ipairs(party and party.members or {}) do
         local id=type(m)=='table' and m.player_id or m
         local online=type(m)~='table' or m.online~=false
         cells[#cells+1]=member_row(id,id==party.leader_id,online,opts,'Offline # '..i)
     end
-    for i=1,#cells,2 do
-        local row=cells[i];row.roster_columns=2
-        row.second_cell=cells[i+1]
-        rows[#rows+1]=row
-    end
-    return rows
+    return Cells.rows(cells,{columns=2,legacy=true})
 end
 -- Waiting lobbies use the same colors, mugshots and two-column layout.
 function M.lobby_roster_rows(lobby,pid,opts)
@@ -82,36 +78,6 @@ function M.rows(candidates,opts)
 end
 local sessions={}
 local member_sessions={}
-local function signature(rows,title)
-    local parts={tostring(title or rows.title)}
-    local function value(v)
-        v=tostring(v);parts[#parts+1]=#v..':'..v
-    end
-    local function cell(r)
-        for _,k in ipairs({'id','text','right','enabled','selectable','roster','roster_columns','icon_texture','icon_anim','icon_state','icon_scale'}) do value(r[k]) end
-        for _,k in ipairs({'tint','right_tint','highlight_tint'}) do
-            local c=r[k] or {};for _,key in ipairs({'r','g','b','opacity','color_mode'}) do value(c[key]) end
-        end
-    end
-    for _,r in ipairs(rows) do cell(r);if r.second_cell then cell(r.second_cell) end end
-    return table.concat(parts,'|')
-end
-local elapsed=0
-Net:on('tick',function(e)
-    elapsed=elapsed+(tonumber(e.delta_time) or 0)
-    if elapsed<0.2 then return end
-    elapsed=0
-    for _,registry in ipairs({member_sessions,sessions}) do
-        for _,s in pairs(registry) do
-            local ok,err=pcall(s.refresh)
-            if not ok then
-                print('[ezparty-menu] Refresh failed: '..tostring(err))
-                if s.abort then s.abort() end
-            end
-        end
-    end
-end)
-
 -- Return an exact waiting roster and only removable seats. No raw names are
 -- ever used as identifiers. Party slots and lobby reservation tokens change
 -- when a member rejoins, protecting the confirmation from stale selections.
@@ -164,7 +130,7 @@ function M.kick_menu(pid,opts)
         end
         if member_sessions[pid] or Menu.get_state(pid)~=opts.parent then settle(nil);return end
         if not M.can_kick(pid,opts) then settle(nil);return end
-        local session={}; local st,done,result,selected,last,notice
+        local session={}; local st,done,result,selected,notice
         local committing,closed_during_commit
         local function finish()
             if done then return end
@@ -179,7 +145,6 @@ function M.kick_menu(pid,opts)
         local function abort()
             if st and Menu.get_state(pid)==st then Menu.close(pid,{reason='scope_changed'}) end
         end
-        session.abort=abort
         local function build()
             local roster,targets=kick_targets(pid,opts)
             if not roster then return nil end
@@ -194,35 +159,28 @@ function M.kick_menu(pid,opts)
                 rows[#rows+1]={id='confirm_kick',text='Kick member'}
             else
                 if notice then rows[#rows+1]={id='notice',text=notice,selectable=false} end
+                local candidates={}
                 for _,t in ipairs(targets) do
                     local row=member_row(t.id,false,t.online,opts,'Offline # '..tostring(t.token))
                     row.roster=nil;row.id=target_key(t);row.selectable=true
                     -- Green is reserved for the host; the cursor identifies selection.
                     row.highlight_tint=opts.highlight_color or highlight
                     if t.role=='spectator' then row.right='Spectator' end
-                    rows[#rows+1]=row
+                    candidates[#candidates+1]=row
                 end
+                if opts.kick_columns==2 then
+                    candidates=Cells.rows(candidates,{columns=2,interactive=true})
+                end
+                for _,candidate in ipairs(candidates) do rows[#rows+1]=candidate end
                 if #targets==0 then rows[#rows+1]={id='empty',text='No other members',selectable=false} end
                 rows[#rows+1]={id='back',text='Back'}
             end
             return rows,title,target
         end
         local function refresh(reset)
-            if done or not st or Menu.get_state(pid)~=st then return end
-            local rows,title=build()
-            if not rows then abort();return end
-            local key=signature(rows,title)
-            if key~=last or reset then
-                Menu.set_title(pid,title);Menu.set_rows(pid,rows,not reset)
-                last=key
-                if reset and Menu.guard_inputs then Menu.guard_inputs(pid,st) end
-            end
+            if st and not done then st.view:refresh(reset) end
         end
-        session.refresh=function()refresh(false)end
-        local rows,title=build()
-        if not rows then finish();return end
-        last=signature(rows,title)
-        st=Menu.open(pid,{type='option_menu',theme='liberation',title=title,rows=rows,
+        st=Menu.live(pid,{build_rows=build,type='option_menu',theme='liberation',title='Kick member',
             visible_rows=4,anchor='center',scrollbar=true,counter=false,auto_cancel=false,
             -- This centered screen must hide even retained grandparent
             -- layers. The browser otherwise occupies the same glyph depth.
@@ -264,8 +222,10 @@ function M.kick_menu(pid,opts)
                 end
                 -- Validate the exact displayed row against the fresh roster.
                 for _,r in ipairs(fresh) do
-                    if r.id==row.id and r.selectable~=false and r.id:sub(1,5)=='kick:' then
-                        selected=r.id;notice=nil;refresh(true);return true
+                    for _,candidate in ipairs(r.cells or {r}) do
+                        if candidate.id==row.id and candidate.selectable~=false and candidate.id:sub(1,5)=='kick:' then
+                            selected=candidate.id;notice=nil;refresh(true);return true
+                        end
                     end
                 end
                 refresh(true);return true
@@ -283,7 +243,7 @@ function M.overview(pid,build,valid,opts)
     local Menu=require('scripts/net-games/menuAPI/main')
     return Async.create_promise(function(resolve)
         if sessions[pid] or Menu.is_open(pid) or not valid() then resolve(nil);return end
-        local s={};local root,done,result,last
+        local s={};local root,done,result
         local function finish(v)
             if done then return end;done=true
             if sessions[pid]==s then sessions[pid]=nil end
@@ -292,19 +252,8 @@ function M.overview(pid,build,valid,opts)
         local function abort()
             if root and Menu.get_state(pid)==root then Menu.close(pid,{reason='scope_changed'}) end
         end
-        s.abort=abort
-        s.refresh=function()
-            if done or not root or Menu.get_state(pid)~=root then return end
-            if not valid() then abort();return end
-            local rows=build();local key=signature(rows)
-            if key~=last then
-                Menu.set_title(pid,rows.title or 'Your party')
-                Menu.set_rows(pid,rows,true);last=key
-            end
-        end
-        local rows=build();last=signature(rows)
-        root=Menu.open(pid,{type='option_menu',theme='liberation',title=rows.title or 'Your party',
-            rows=rows,anchor='center',visible_rows=9,counter=false,scrollbar=true,selection_memory=opts.selection_memory,
+        root=Menu.live(pid,{build_rows=build,is_valid=valid,type='option_menu',theme='liberation',title='Your party',
+            anchor='center',visible_rows=9,counter=false,scrollbar=true,selection_memory=opts.selection_memory,
             auto_cancel=true,close_on_select=false,replace_changed_glyphs=true,vertical_navigation_priority=true,
             layout={fixed_width=180,row_advance=14,row_scale=1.25},
             on_confirm=function(row)
@@ -314,7 +263,7 @@ function M.overview(pid,build,valid,opts)
                         result=current.id;Menu.close(pid,{reason='select'});return true
                     end
                 end
-                s.refresh();return true
+                root.view:refresh();return true
             end,
             on_close=function(reason) finish(reason=='select' and result or nil) end})
         if root and not done then sessions[pid]=s else finish(nil) end
@@ -326,7 +275,7 @@ function M.select(pid,candidates,opts)
     local Menu=require('scripts/net-games/menuAPI/main')
     return Async.create_promise(function(resolve)
         if sessions[pid] or Menu.is_open(pid) or (opts.valid and not opts.valid()) then resolve(nil); return end
-        local root,done,result,last,popup,selected,popup_key,popup_error,closing
+        local root,done,result,popup,selected,popup_error,closing
         local session={}
         local function finish(v)
             if done then return end
@@ -372,27 +321,12 @@ function M.select(pid,candidates,opts)
                 end
             end
         end
-        session.abort=abort
         local function refresh(reset_cursor)
             if closing or done or not root then return end
-            if opts.valid and not opts.valid() then abort();return end
-            if popup and Menu.get_state(pid)==popup then
-                if popup_error then return end
-                local next_rows,title=choices(selected)
-                local key=signature(next_rows,title)
-                if key~=popup_key then
-                    Menu.set_title(pid,title);Menu.set_rows(pid,next_rows,true);popup_key=key
-                end
-                return
-            end
-            if Menu.get_state(pid)~=root then return end
-            local next_rows,title=rows(); local key=signature(next_rows,title)
-            if key~=last then Menu.set_title(pid,title);Menu.set_rows(pid,next_rows,not reset_cursor);last=key end
+            if popup then popup.view:refresh() else root.view:refresh(reset_cursor) end
         end
-        session.refresh=function() refresh(false) end
-        local initial,title=rows(); last=signature(initial,title)
-        root=Menu.open(pid,{type='option_menu',theme='liberation',title=title,
-            rows=initial,visible_rows=4,anchor=opts.anchor or 'center',scrollbar=true,counter=false,auto_cancel=true,
+        root=Menu.live(pid,{build_rows=rows,is_valid=opts.valid,type='option_menu',theme='liberation',
+            visible_rows=4,anchor=opts.anchor or 'center',scrollbar=true,counter=false,auto_cancel=true,
             selection_memory=opts.selection_memory,
             hide_on_suspend=false,row_tint=opts.default_color,layout={row_advance=opts.row_advance or 15,fixed_width=opts.width or 180},
             close_on_select=false,replace_changed_glyphs=true,vertical_navigation_priority=true,
@@ -400,12 +334,20 @@ function M.select(pid,candidates,opts)
                 if opts.valid and not opts.valid() then abort();return true end
                 selected=row.id
                 local child_rows,child_title,roster=choices(selected)
-                popup_error=false;popup_key=signature(child_rows,child_title)
+                popup_error=nil
                 local L=st.scroll_render_layout or st.layout
                 local x=L.x+(opts.popup_offset_x or 30)
                 local y=L.y+(L.row_y or 0)+(st.cursor-st.top_index)*(L.row_advance or 15)+(opts.popup_offset_y or 8)
                 local choice,reset
-                popup=Menu.open(pid,{type='option_menu',theme='liberation',title=child_title,
+                popup=Menu.live(pid,{
+                    is_valid=opts.valid,
+                    build_rows=function()
+                        if popup_error then return popup_error,child_title end
+                        local items,title,present=choices(selected)
+                        if roster and not present then return nil end
+                        return items,title
+                    end,
+                    type='option_menu',theme='liberation',title=child_title,
                     x=x,y=y,z=(L.z or 220)+30,rows=child_rows,row_tint=opts.default_color,
                     visible_rows=roster and 9 or 4,counter=false,scrollbar=roster,auto_cancel=true,
                     layout=roster and {fixed_width=opts.width or 180,row_advance=14,row_scale=1.25} or nil,
@@ -414,7 +356,7 @@ function M.select(pid,candidates,opts)
                         if opts.valid and not opts.valid() then abort();return true end
                         if r.id=='cancel' then return false end
                         if r.id=='__kick_member' then
-                            M.kick_menu(pid,{id=selected,parent=popup,valid=opts.valid,width=opts.width,
+                            M.kick_menu(pid,{id=selected,parent=popup,kick_columns=opts.kick_columns,valid=opts.valid,width=opts.width,
                                 highlight_color=opts.highlight_color,on_return=function()refresh(false)end})
                             return true
                         end
@@ -432,11 +374,11 @@ function M.select(pid,candidates,opts)
                             end
                             if line~='' then errors[#errors+1]={id='error_'..#errors,text=line,enabled=false} end
                             errors[#errors+1]={id='cancel',text='Cancel'}
-                            popup_error=true;Menu.set_rows(pid,errors,false)
+                            popup_error=errors;popup.view:refresh(true)
                             return true
                         end
                         choice='applied';reset=r.id=='join' or r.id=='create'
-                        Menu.close(pid,{reason='select'});return true
+                        if popup then popup.view:close('select') end;return true
                     end,
                     on_select=function(r) choice=r.id end,
                     on_close=function(reason)

@@ -155,6 +155,7 @@ local function geometry(st,inline_mug)
         return bw+4,bw,bh
     end
     local function dimensions(fit)
+        local grid_width=0
         local labels,values,arrow,has_fields,trailing_w=0,0,0,false,0
         local row_x=row_offset(fit)
         local rh=height(L.row_font,row_scale*fit)
@@ -185,7 +186,23 @@ local function geometry(st,inline_mug)
                 x=math.max(x,tonumber(L.row_icon_text_x) or 0,ix+iw+2)
                 rh=math.max(rh,positive(row.icon_height or L.row_icon_height,16)*positive(row.icon_scale or L.row_icon_scale,1)/2+math.abs(row.icon_y_offset or L.row_icon_y_offset or 0))
             end
-            if not row.roster then
+            if row.cells then
+                for _,cell in ipairs(row.cells) do
+                    local _,iw,ih=M.trailing_metrics(cell,fit)
+                    local size=positive(cell.scale,row_scale)*fit
+                    local font=cell.font or L.row_font
+                    local start=math.max(row_x,cell.text_x or 0)
+                    if cell.icon_texture then
+                        local scale=positive(cell.icon_scale,0.5)/2
+                        start=math.max(start,math.max(row_x,cell.icon_x or 0)+positive(cell.icon_width,40)*scale+2)
+                        rh=math.max(rh,positive(cell.icon_height,40)*scale+math.abs(cell.icon_y_offset or 0))
+                    end
+                    rh=math.max(rh,ih,height(font,size))
+                    local value=cell.right~=nil and measure(cell.right,font,size)+3 or 0
+                    local needed=start+measure(cell.text or cell.id,font,size)+value+(iw>0 and iw+3 or 0)+5
+                    grid_width=math.max(grid_width,needed*row.roster_columns)
+                end
+            elseif not row.roster then
                 local _,iw,ih=M.trailing_metrics(row,fit)
                 trailing_w=math.max(trailing_w,iw)
                 rh=math.max(rh,ih)
@@ -221,6 +238,8 @@ local function geometry(st,inline_mug)
         local inset=inline_dimensions(fit)
         local right_pad=L.balance_cursor_padding and row_x or pad
         local w=ceil(math.max(panel_fit.min_w,title_w+2*header.pad_x,row_end+right_pad+inset))
+        -- Cells clip their own labels. Long names must not shrink the whole menu.
+        w=math.max(w,math.min(available,ceil(grid_width+inset)))
         if st.type==4 then
             local lx=math.max(pad,L.line_x or 13)
             local line_scale=positive(L.line_scale,1.5)*fit

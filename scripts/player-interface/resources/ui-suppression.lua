@@ -118,6 +118,21 @@ function M.cleanup_player(pid)
   for _,h in pairs(active) do if h.player_id==pid then list[#list+1]=h end end
   for i=#list,1,-1 do if list[i].kind=="bundle" then M.release_profile(list[i]) else M.release(list[i]) end end
 end
+-- Snapshot exact leases so replacing a pre-existing lock with an unrelated
+-- one is detected even when the total count stays the same.
+function M.input_lock_guard(pid)
+  local allowed={}
+  for id in pairs(input[pid] and input[pid].requests or {}) do allowed[id]=true end
+  return function(child_lock)
+    for id in pairs(input[pid] and input[pid].requests or {}) do
+      if not allowed[id] and active[id]~=child_lock then return false end
+    end
+    return true
+  end
+end
+function M.input_lock_count(pid)
+  return input[pid] and input[pid].count or 0
+end
 function M.get_debug_state(pid)
   local function summary(s)
     local r={}; if s then for id,owner in pairs(s.requests) do r[#r+1]={id=id,owner=owner} end end

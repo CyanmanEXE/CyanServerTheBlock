@@ -1,79 +1,61 @@
--- Custom FootBomb selector surfaces use the same input safeguards as MenuAPI.
--- No listeners, native input locks, or separate InputController ownership.
-local Input = require("scripts/net-games/menuAPI/input")
+-- FootBomb owns the phases and preview graphics. MenuAPI interprets input.
+local Selector = require("scripts/net-games/menuAPI/selector")
 local Config = require("scripts/ezlibs-custom/footbomb/constants").INPUT
 local M = {}
 
-local directions = {
-    bomb = {Left = -1, Right = 1},
-    navi = {Up = -1, Down = 1},
-    direction = {Left = "Left", Up = "Up", Right = "Right"},
+local phases = {
+    bomb = {axis="horizontal"},
+    navi = {axis="vertical"},
+    direction = {directions={Left="Left",Up="Up",Right="Right"}},
 }
 
--- Suspend notifications cover even child menus that open and close between
--- two FootBomb ticks. A raw controller owner is shared by parent and child.
 function M.bind(rep)
-    rep.control:poll({}) -- choose polling, never callback delivery
-    rep.control:on_suspend(function()
-        if rep.selector_input then rep.selector_input.focus_lost = true end
-    end)
+    rep.control:poll({})
     rep.control:on_resume(function()
-        local st = rep.selector_input
-        if st and st.focus_lost then st.focus_lost = not Input.guard(st, Config) end
+        if rep.pending_selector then M.activate(rep,rep.pending_selector) end
     end)
 end
 
-function M.activate(rep, phase)
-    assert(directions[phase], "unknown FootBomb selector")
-    local st = {phase = phase, control_session = rep.control}
-    rep.selector_input = st
-    st.focus_lost = not Input.guard(st, Config)
+function M.activate(rep,phase)
+    local mode=assert(phases[phase],"unknown FootBomb selector")
+    -- A round may advance while this participant has a managed child.
+    -- Arm the new phase only after the match owns focus again.
+    rep.pending_selector=nil
+    if not rep.control:is_current() then
+        if rep.selector_input then rep.selector_input:close() end
+        rep.selector_input=nil
+        if rep.control:is_alive() then rep.pending_selector=phase end
+        return nil,"waiting for match focus"
+    end
+    local handle,err=Selector.open(rep.control,{
+        phase=phase,axis=mode.axis,directions=mode.directions,input=Config,
+    })
+    rep.selector_input=handle
+    return handle,err
 end
 
 function M.deactivate(rep)
-    rep.selector_input = nil
-    -- Only close this selector's exact child, never another activity's menu.
-    local child = rep.selector_confirmation
-    rep.selector_confirmation = nil
+    rep.pending_selector=nil
+    local handle=rep.selector_input
+    rep.selector_input=nil
+    if handle then handle:close() end
+    local child=rep.selector_confirmation
+    rep.selector_confirmation=nil
     if child and child:is_alive() then child:close() end
-    if rep.control and rep.control:is_current() then
-        rep.control:guard_input(0, Input.actions)
-    end
 end
 
-function M.poll(rep, dt)
-    local st = rep.selector_input
-    if not st then return end
-    local ctrl, owner = st.control_session:input()
-    if not ctrl then st.focus_lost = true; return end
-    if st.focus_lost then
-        st.focus_lost = false
-        Input.guard(st, Config)
+function M.poll(rep,dt)
+    if rep.pending_selector and rep.control:is_current() then
+        M.activate(rep,rep.pending_selector)
     end
-    local cancel, accept, direction, pressed = Input.step(st, ctrl, owner, Config, dt)
-    -- A diagonal follows the selector's own axis, never the other axis.
-    if st.phase == "bomb" then
-        if direction == "UpLeft" or direction == "DownLeft" then direction = "Left" end
-        if direction == "UpRight" or direction == "DownRight" then direction = "Right" end
-    elseif st.phase == "navi" then
-        if direction == "UpLeft" or direction == "UpRight" then direction = "Up" end
-        if direction == "DownLeft" or direction == "DownRight" then direction = "Down" end
-    end
-    local value = pressed and directions[st.phase][direction]
-    if value then
-        local allowed = {}
-        for action in pairs(directions[st.phase]) do allowed[action] = true end
-        if st.phase ~= "direction" then
-            allowed.UpLeft, allowed.UpRight, allowed.DownLeft, allowed.DownRight = true, true, true, true
-        end
-        Input.navigation_guard(st, ctrl, owner, allowed)
-        return st.phase, "navigate", value
-    end
-    if cancel then
-        if st.phase == "navi" then return st.phase, "back" end
+    local handle=rep.selector_input
+    if not handle then return end
+    local action,value=handle:poll(dt)
+    if action=="cancel" then
+        if handle.phase=="navi" then return "navi","back" end
         return
     end
-    if accept then return st.phase, "confirm" end
+    if action then return handle.phase,action,value end
 end
 
 -- Use a child MenuAPI session, so a held A that opened this menu cannot

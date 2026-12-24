@@ -7,7 +7,7 @@ local Preloader=require("scripts/ezlibs-custom/nebulous-liberations/liberations/
 local PlayerControl=require("scripts/player-interface/main")
 local FreeCamera=require("scripts/ezlibs-custom/nebulous-liberations/liberations/free_camera")
 local log=require("scripts/logger/logger").register("nebulous-liberations"):register_subsystem("commander")
-local Input=require("scripts/net-games/menuAPI/input")
+local Selector=require("scripts/net-games/menuAPI/selector")
 local INPUT_CONFIG={input_settle_seconds=.20,release_ticks_to_arm=2,allow_released_tap=true}
 local C={}
 local KEY="liberation:commander"
@@ -158,6 +158,7 @@ local function finish_selector(m,dest)
     local st=c and c.selector
     if not st then return end
     c.selector=nil
+    st.input:close()
     if not dest then clear(m) end
     -- The input owner remains the commander root, which is what the next
     -- MenuAPI child expects. Its guarded open snapshots the accepting A.
@@ -180,7 +181,6 @@ function C.prepare(m)
         clear(m)
         -- Do not resolve a promise inside PlayerControl teardown. C.tick
         -- or C.stop resolves the pending selector after ownership is closed.
-        if c.selector then c.selector.focus_lost=true end
         if not c.stopping and not m.versus_result then m.versus_result="aborted" end
     end)
     local ok,error_message=pcall(function()
@@ -302,14 +302,9 @@ local function poll_selector(m,dt)
     local st=c.selector
     if not st then return end
     if not Rules.controlled(m,st.piece) then finish_selector(m,nil);return end
-    local ctrl,owner=st.control_session:input()
-    if not ctrl then st.focus_lost=true;return end
-    if st.focus_lost then
-        st.focus_lost=not Input.guard(st,INPUT_CONFIG)
-    end
-    local cancel,accept,direction,pressed,repeated=Input.step(st,ctrl,owner,INPUT_CONFIG,dt)
-    if cancel then finish_selector(m,nil);return end
-    if not accept and not ((pressed or repeated) and direction) then return end
+    local action,direction=st.input:poll(dt)
+    if action=="cancel" then finish_selector(m,nil);return end
+    if not action then return end
     -- Re-evaluate the legal destinations only when the player acts. A
     -- moving/disconnected occupant can invalidate an earlier preview.
     local moves=Rules.moves(m,st.piece)
@@ -321,18 +316,13 @@ local function poll_selector(m,dt)
         return
     end
     st.dest,st.moves=selected,moves
-    if (pressed or repeated) and direction then
+    if action=="navigate" then
         local next_dest=Rules.navigate(moves,selected,direction)
-        local allowed={}
-        for _,action in ipairs(Input.actions) do
-            if action~="Confirm" and action~="Cancel" then allowed[action]=true end
-        end
-        Input.navigation_guard(st,ctrl,owner,allowed)
         if next_dest then st.dest=next_dest end
         movement_preview(m,st.piece,moves,st.dest)
         return
     end
-    if accept then finish_selector(m,selected) end
+    if action=="confirm" then finish_selector(m,selected) end
 end
 
 -- During a menu or world selector, only this exact command scope may be
@@ -472,10 +462,14 @@ local function choose_destination(m,e,previous)
     -- MenuAPI.select's promise resolves only after closing its child. The
     -- root now owns input again; no menu is drawn in this world-pick phase.
     if not c.root:is_current() then return nil end
-    local st={piece=e,moves=moves,dest=dest,control_session=c.root}
-    if not Input.guard(st,INPUT_CONFIG) then return nil end
+    local input=Selector.open(c.root,{
+        axis="grid",repeat_enabled=true,cancel_first=true,input=INPUT_CONFIG,
+    })
+    if not input then return nil end
+    local st={piece=e,moves=moves,dest=dest,input=input}
     local ok,err=pcall(movement_preview,m,e,moves,dest)
     if not ok then
+        input:close()
         clear(m);log:error_data("Commander movement preview failed",{area=m.area_id,error=tostring(err)})
         return nil
     end
@@ -521,14 +515,35 @@ local function attack_choice(m,e)
             .." ("..#hits.." hit)"}
     end
     rows[#rows+1]={id="back",text="Back"}
-    local choice=select(m,"Aim "..display_name(e),rows,function(id)
+    -- Keep the private cursor and the commander's camera on the same tile.
+    -- The attack runner takes over only after a valid confirmation.
+    local last_id,last_tile,last_plan
+    local function aim(id)
         local plan=plans[tonumber(id) or 0]
+        local pos=e
+        if plan and plan.session then
+            if Rules.target_live(m,plan.session) then
+                local target=plan.session.player
+                pos={x=math.floor(target.x),y=math.floor(target.y),z=math.floor(target.z)}
+            else
+                plan=nil
+            end
+        end
+        local tile=Rules.key(pos.x,pos.y,pos.z)
+        if id==last_id and tile==last_tile and plan==last_plan then return end
         if plan then
             local cells,hits=Rules.preview(m,e,plan)
-            local target=plan.session and plan.session.player
-            local pos=target and {x=math.floor(target.x),y=math.floor(target.y),z=math.floor(target.z)} or e
-            preview(m,pos,cells,hits,e)
-        else preview(m,e) end
+            preview(m,pos,cells,hits)
+        else
+            preview(m,e)
+        end
+        last_id,last_tile,last_plan=id,tile,plan
+    end
+    local choice=select(m,"Aim "..display_name(e),rows,aim,false,function(st,periodic)
+        if periodic then
+            local row=st.rows[st.cursor]
+            if row then aim(row.id) end
+        end
     end)
     local plan=plans[tonumber(choice) or 0]
     if not plan or not running(m) or not Rules.valid_attack(m,e,plan) then return false end

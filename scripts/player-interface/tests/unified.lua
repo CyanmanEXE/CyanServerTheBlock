@@ -34,6 +34,7 @@ assert(type(Players.begin)=='function' and type(Players.get_controller)=='functi
 assert(type(Players.create_controller)=='function' and type(Players.acquire_capture)=='function')
 assert(type(Players.begin_scripted_camera)=='function')
 assert(type(Players.activate_free_camera)=='function')
+Players.enable_overworld_camera()
 for _,pid in ipairs({'p1','p2'}) do emit('player_join',{player_id=pid}) end
 assert(Players.get_input_controller('p1')==Players.get_controller('p1'))
 assert(Players.get_camera_controller('p1')~=nil)

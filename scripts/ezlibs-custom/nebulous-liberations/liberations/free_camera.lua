@@ -2,6 +2,7 @@
 -- Liberation areas, so only a live mission can authorize activation.
 local Players = require("scripts/player-interface/main")
 local Hint=require("scripts/ezlibs-custom/nebulous-liberations/liberations/free_camera_hint")
+local VisualScope=require("scripts/net-games/visual_scope")
 local M = { BUTTON = 1 }
 function M.update_hint(mission,pid,available,dt)
     mission.free_camera_hints=mission.free_camera_hints or {}
@@ -64,9 +65,9 @@ function M.activate_survey(mission, player_id, options)
     local Overlay=require("scripts/ezlibs-custom/nebulous-liberations/liberations/free_camera_overlay")
     local Tracking=require("scripts/ezlibs-custom/nebulous-liberations/liberations/free_camera_tracking")
     local overlay=Overlay.new(mission,player_id)
-    local tracker,scope,baseline_locks
+    local tracker,scope
     local ok,err=Players.activate_free_camera(player_id,Players.CameraMode.PlayerControlled,true,{
-        parent=options.parent,start_position=options.start_position,hud="hidden",
+        parent=options.parent,start_position=options.start_position,hud="hidden",interrupt_on_capture=true,
         on_shoulder_l=function() if tracker then tracker:open() end end,
         on_frame=function(dt,direction)
             if mission.disposed or mission.needs_disposal or mission.party_cleanup_requested
@@ -78,14 +79,6 @@ function M.activate_survey(mission, player_id, options)
                 or (Net.is_player_in_widget and Net.is_player_in_widget(player_id)) then
                 M.close(player_id,mission,true)
                 return
-            end
-            if baseline_locks then
-                local top=Players.get_active(player_id)
-                local expected=baseline_locks+((top and top.parent==scope and top.capture_handle) and 1 or 0)
-                if Players.get_debug_state(player_id).capture.input_lock.count>expected then
-                    M.close(player_id,mission,true)
-                    return
-                end
             end
             if tracker then tracker:update(dt) end
             overlay:update(dt,direction)
@@ -100,14 +93,16 @@ function M.activate_survey(mission, player_id, options)
     end
     mission.free_camera_sessions=mission.free_camera_sessions or {}
     mission.free_camera_sessions[player_id]=scope
-    baseline_locks=Players.get_debug_state(player_id).capture.input_lock.count
-    tracker=Tracking.new(mission,player_id,camera,scope,overlay)
-    scope:on_close(function()
-        tracker:close();overlay:close()
+    local visuals=VisualScope.for_session(scope)
+    visuals:defer(function()
         if mission.free_camera_sessions[player_id]==scope then mission.free_camera_sessions[player_id]=nil end
     end)
-    M.update_hint(mission,player_id,false,0)
-    local opened,why=pcall(overlay.open,overlay)
+    visuals:own(overlay)
+    local opened,why=pcall(function()
+        tracker=visuals:own(Tracking.new(mission,player_id,camera,scope,overlay))
+        M.update_hint(mission,player_id,false,0)
+        return overlay:open()
+    end)
     if not opened or not why then
         Players.deactivate_free_camera(player_id,false)
         return false,opened and "camera overlay unavailable" or why
@@ -130,8 +125,7 @@ function M.can_activate(mission, session, player_id)
     if not camera or camera.exit_remaining>0 then return false end
     local input = Players.get_input_controller(player_id)
     if not input or input:get_input_owner() ~= nil then return false end
-    local state = Players.get_debug_state(player_id)
-    local locks = state.capture.input_lock.count
+    local locks = Players.UISuppression.input_lock_count(player_id)
     if session.completed_turn then
         return locks==1 and Players.has_capture(player_id,"liberation:turn")
             and waiting_for_teammate(mission,session)

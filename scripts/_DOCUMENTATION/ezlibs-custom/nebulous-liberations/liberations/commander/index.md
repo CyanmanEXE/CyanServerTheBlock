@@ -6,7 +6,7 @@ PlayerControl root and MenuAPI child menus; piece list, legal movement, targetin
 
 ## API
 
-`prepare(m)`, `run(m)`, `tick(m, dt)`, `clear(m)`, `close_free_camera(m)`, `stop(m)`, `controlled(m,e)`. Used only by the versus mission lifecycle. The root captures the boss across both teams’ turns; no new Net listener. The mission tick resolves the world selector and handles timeout/ownership loss. The selector revalidates routes before execution; warp uses one transition, smooth follows the BFS steps.
+`prepare(m)`, `run(m)`, `tick(m, dt)`, `clear(m)`, `close_free_camera(m)`, `stop(m)`, `controlled(m,e)`. Used only by the versus mission lifecycle. The root captures the boss across both teams’ turns; no new Net listener. The mission tick resolves the world selector and handles timeout/ownership loss. The [MenuAPI grid selector](../../../../net-games/menuAPI/selector/index.md) accepts all eight directions, allows repeat and prioritizes Cancel. Mission rules revalidate routes before execution. Pieces warp to their destinations.
 
 
 ## Free camera

@@ -212,6 +212,17 @@ Menu.open=function(id,spec)
     menus[id]=st
     return st
 end
+-- Exercise the production live view with the test's simulated menu stack.
+Menu.live=function(id,spec)
+    spec.rows,spec.title=spec.build_rows()
+    if not spec.rows then return nil end
+    local st=Menu.open(id,spec)
+    if not st then return nil end
+    st.player_id,st.cursor=id,1
+    function st.control_session:is_current() return menus[id]==st end
+    st.view=require("scripts/net-games/menuAPI/live").new(Menu,st,spec)
+    return st
+end
 Menu.set_title=function(id,title) assert(menus[id]);menus[id].spec.title=title;return true end
 Menu.set_rows=function(id,rows) assert(menus[id]);menus[id].rows=rows;return true end
 Menu.guard_inputs=function(id,st) assert(menus[id]==st);guarded[id]=(guarded[id] or 0)+1;return true end
@@ -219,6 +230,9 @@ Menu.close=function(id,opts)
     local st=menus[id];if not st then return false end
     st.reason=opts and opts.reason
     return st.control_session:close()
+end
+Menu.open_settings=function(id,spec,done)
+    return require("scripts/net-games/menuAPI/settings").open(Menu,id,spec,done)
 end
 Menu.open_number=function(id,spec,done)
     return require("scripts/net-games/menuAPI/number_editor").open(Menu,id,spec,done)

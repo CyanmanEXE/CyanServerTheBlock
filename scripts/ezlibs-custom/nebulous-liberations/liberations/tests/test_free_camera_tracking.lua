@@ -198,7 +198,7 @@ local function arm() for _=1,5 do tick() end end
 local function hint_text()
     local result={}
     for id,g in pairs(glyphs) do
-        if id:find("liberation_camera_hint_",1,true)==1 and g.pid==p then result[#result+1]=g end
+        if id:find("menu_hint_",1,true)==1 and g.pid==p then result[#result+1]=g end
     end
     table.sort(result,function(a,b)
         if a.y~=b.y then return a.y<b.y end
@@ -242,7 +242,7 @@ local function native_center(x,y,z)
 end
 local function arrow_count()
     local count=0
-    for id in pairs(live) do if id:find("liberation_survey_cursor",1,true) then count=count+1 end end
+    for id in pairs(live) do if id:find("menu_arrows_",1,true) then count=count+1 end end
     return count
 end
 local function no_menu()
@@ -475,7 +475,10 @@ press("UI Up");assert(st.rows[st.cursor].id=="enemy:boss2" and not tracked[p])
 press("UI Up");assert(st.rows[st.cursor].id=="enemy:buffed")
 table.remove(mission.enemies,3)
 before=moves;bots.buffed={x=90,y=90,z=1};tick(.01);assert(moves==before and not tracked[p])
-tick(.35);for _,row in ipairs(st.rows) do assert(row.id~="enemy:buffed") end
+tick(.35);no_menu();assert(camera.is_active and camera.input_session:is_current())
+center(9.5,10.5,1);assert(arrow_count()==4)
+arm();press("Shoulder L");arm();st=assert(Menu.get_state(p))
+for _,row in ipairs(st.rows) do assert(row.id~="enemy:buffed") end
 -- Legacy unnumbered holes are allowed only on single-boss maps.
 mission.boss_definitions={def1};tick(.35)
 local seen_legacy=false

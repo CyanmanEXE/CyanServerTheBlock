@@ -2,6 +2,8 @@
 
 [🏠 Documentation home](../index.md) · [⬆ Parent folder](../index.md)
 
+[Phase 9 audit and reversible cleanup](phase9.md)
+
 ## 📘 Guides
 
 | Guide | Reference |
@@ -19,10 +21,8 @@
 | `avatar_utils` | [Open](avatar_utils/index.md) |
 | `condition` | [Open](condition/index.md) |
 | `direction` | [Open](direction/index.md) |
-| `ezannounce` | [Open](ezannounce/index.md) |
 | `ezbattle_results` | [Open](ezbattle_results/index.md) |
 | `ezbbs` | [Open](ezbbs/index.md) |
-| `ezbottriggers` | [Open](ezbottriggers/index.md) |
 | `ezbus` | [Open](ezbus/index.md) |
 | `ezbuttons` | [Open](ezbuttons/index.md) |
 | `ezcache` | [Open](ezcache/index.md) |
@@ -36,23 +36,16 @@
 | `ezexplosions` | [Open](ezexplosions/index.md) |
 | `ezfarms` | [Open](ezfarms/index.md) |
 | `ezlibs-tiled-schema` | [Open](ezlibs-tiled-schema/index.md) |
-| `ezlobby` | [Open](ezlobby/index.md) |
 | `ezlocks` | [Open](ezlocks/index.md) |
-| `ezlogger` | [Open](ezlogger/index.md) |
-| `ezmail` | [Open](ezmail/index.md) |
-| `ezmapinstance` | [Open](ezmapinstance/index.md) |
 | `ezmemory` | [Open](ezmemory/index.md) |
 | `ezmenus` | [Open](ezmenus/index.md) |
 | `ezmystery` | [Open](ezmystery/index.md) |
 | `eznpcs` | [Open](eznpcs/index.md) |
-| `ezparty` | [Open](ezparty/index.md) |
 | `ezparty-interactions` | [Open](ezparty-interactions/index.md) |
 | `ezparty-menu` | [Open](ezparty-menu/index.md) |
 | `ezpress` | [Open](ezpress/index.md) |
-| `ezpushback` | [Open](ezpushback/index.md) |
 | `ezquests` | [Open](ezquests/index.md) |
 | `ezrushroads` | [Open](ezrushroads/index.md) |
-| `eztriggers` | [Open](eztriggers/index.md) |
 | `ezusers` | [Open](ezusers/index.md) |
 | `ezwarps` | [Open](ezwarps/index.md) |
 | `ezweather` | [Open](ezweather/index.md) |
@@ -64,3 +57,13 @@
 | `sha256` | [Open](sha256/index.md) |
 | `urlencode` | [Open](urlencode/index.md) |
 | `utils` | [Open](utils/index.md) |
+
+
+## Active nested modules
+
+- [Announcement delivery](ezannounce/ezannounce/index.md)
+- [Announcement feed](ezannounce/announcements_feed/index.md)
+- [NPC pushback](eznpcs/ezpushback/index.md)
+- [Bot triggers](eztriggers/ezbottriggers/index.md)
+- [Location triggers](eztriggers/eztriggers/index.md)
+- [Party authority](../../activityAPI/party.lua) and [lobby authority](../../activityAPI/lobby.lua)

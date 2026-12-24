@@ -1,3 +1,4 @@
+local Suppression=require("scripts/player-interface/resources/ui-suppression")
 local PlayerControl = require("scripts/player-interface/control")
 local CameraFocus = require("scripts/player-interface/camera-focus")
 -- camera-controller.lua
@@ -443,6 +444,7 @@ function CameraController:activate(mode, lock_player_input, options)
         return false,err
     end
     self.input_session=session
+    self._capture_guard=options.interrupt_on_capture and Suppression.input_lock_guard(self.player_id) or nil
     self._shoulder_action=new_mode==CameraMode.PlayerControlled and type(options.on_shoulder_l)=="function"
         and options.on_shoulder_l or nil
     if type(options.on_frame)=="function" and new_mode==CameraMode.PlayerControlled then
@@ -450,6 +452,7 @@ function CameraController:activate(mode, lock_player_input, options)
     end
     session:on_close(function()
         if self._view_update and self._view_update.session==session then self._view_update=nil end
+        self._capture_guard=nil
         self._shoulder_action=nil
         self._focus_child=nil
         self._opening_focus_child=nil
@@ -468,6 +471,13 @@ function CameraController:activate(mode, lock_player_input, options)
             end
         end
     end)
+    if type(options.on_interrupt)=="function" then
+        session:on_close(function()
+            if session.survey_preempted or session.close_reason then
+                options.on_interrupt(session.close_reason or "preempted",session)
+            end
+        end)
+    end
     self.mode=new_mode
     self.input_locked=capture
     local actions={"Left","Right","Up","Down","UpLeft","UpRight",
@@ -488,7 +498,10 @@ function CameraController:activate(mode, lock_player_input, options)
             end
             -- Forced ownership changes are abnormal but must never restore
             -- camera position or repeat policy over the new owner.
-            if self.is_active then self:deactivate(true) end
+            if self.is_active then
+                session.survey_preempted=true
+                self:deactivate(true)
+            end
         end)
         session:on_resume(function()
             if not self._focus_child then return end
@@ -839,6 +852,15 @@ function CameraController:slideTo(x, y, z, duration)
     return true
 end
 
+-- Covers the owner and its explicitly delegated shoulder menu only.
+function CameraController:ownsView(session)
+    if not session or self.input_session~=session or not self.is_active or session.closing
+        or not session:is_alive() or not CameraFocus.is_current(session.camera_handle) then return false end
+    local child=self._focus_child
+    if self._capture_guard and not self._capture_guard(child and child.capture_handle) then return false end
+    return session:is_current() or (child and child.parent==session and child:is_current()) or false
+end
+
 -- Optional non-yielding frame hook. In manual view it drives presentation;
 -- the explicitly delegated menu may use the still-current camera lease to
 -- follow a target without enabling manual movement or additional listeners.
@@ -871,9 +893,11 @@ function CameraController:tick(delta_time, event_token)
     -- If a delegated menu loses focus to anything except its returning
     -- parent, abandon the survey without restoring over the new owner.
     local child=self._focus_child
-    if self.is_active and self._shoulder_action and self.input_session and
-        ((child and child:is_alive() and not child:is_current())
-        or not CameraFocus.is_current(self.input_session.camera_handle)) then
+    local session=self.input_session
+    local capture_lost=self._capture_guard and not self._capture_guard(child and child.capture_handle)
+    local focus_lost=session and self._shoulder_action and
+        ((child and child:is_alive() and not child:is_current()) or not CameraFocus.is_current(session.camera_handle))
+    if self.is_active and session and (capture_lost or focus_lost) then
         self.input_session.survey_preempted=true
         self:deactivate(true)
         return

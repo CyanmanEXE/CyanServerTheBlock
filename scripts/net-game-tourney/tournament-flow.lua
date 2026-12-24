@@ -1,3 +1,4 @@
+local Scope=require("scripts/net-games/visual_scope")
 local EzLobby = require("scripts/activityAPI/lobby")
 local PlayerControl = require("scripts/player-interface/main")
 -- tournament-flow.lua
@@ -97,7 +98,7 @@ local function finalize_presentation(player_id,state)
     presentation_state[player_id]=nil
     state.phase="closed"
     TournamentUI.invalidate_player_visual_jobs(player_id)
-    pcall(TournamentUI.cleanup_ui_elements,player_id)
+    state.visuals:dispose("board_closed")
     if state.music_area then
         pcall(TournamentUI.release_tournament_music,state.music_area)
         state.music_area=nil
@@ -167,6 +168,10 @@ local function open_board_for_player(player_id, tournament)
             area_id=Net.get_player_area(player_id)}
         TournamentUI.invalidate_player_visual_jobs(player_id)
         state.visual_epoch=TournamentUI.get_visual_epoch(player_id)
+        state.visuals=Scope.new(function()
+            return state.phase=="visible" and board_valid(player_id,tournament,state)
+        end)
+        state.visuals:defer(function() TournamentUI.cleanup_ui_elements(player_id) end)
         presentation_state[player_id]=state
         control:on_close(function() finalize_presentation(player_id,state) end)
         release_retained_board(player_id)
@@ -957,7 +962,10 @@ function TournamentFlow.spawn_progress_bar_for_match(tournament_id, round, match
                     match_index
                 )
                 if overlay_id then
-                    overlays[player_id] = {id=overlay_id,epoch=state.visual_epoch}
+                    local remove=state.visuals:guard(function()
+                        TournamentUI.remove_progress_bar_overlay(player_id,overlay_id)
+                    end,overlay_id)
+                    overlays[player_id]={id=overlay_id,epoch=state.visual_epoch,remove=remove}
                 end
             end
         end)
@@ -967,12 +975,8 @@ function TournamentFlow.spawn_progress_bar_for_match(tournament_id, round, match
 end
 
 function TournamentFlow.remove_progress_bar_overlays(overlays)
-    for player_id, overlay in pairs(overlays or {}) do
-        local state=presentation_state[player_id]
-        if state and state.phase=="visible" and state.visual_epoch==overlay.epoch
-            and TournamentUI.visual_job_is_valid(player_id,overlay.epoch) then
-            TournamentUI.remove_progress_bar_overlay(player_id,overlay.id)
-        end
+    for _,overlay in pairs(overlays or {}) do
+        if overlay.remove then overlay.remove() end
     end
 end
 

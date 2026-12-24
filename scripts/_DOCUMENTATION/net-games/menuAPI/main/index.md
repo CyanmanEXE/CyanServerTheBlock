@@ -6,59 +6,38 @@ Menu titles are caller-authored by default. Set `counter=true` in the menu spec,
 
 Vertical lists may opt into `spec.selection_memory` with a caller-owned table. See [remember selection](../README.md#remember-selection-across-closed-menus).
 
-## Source-declared functions
+`MenuAPI.selector(session, spec)` opens a [directional selector](../selector/index.md) on an existing polling session.
 
-| Line | Signature |
-|---:|---|
-| 41 | `tint_copy(src)` |
-| 57 | `MenuAPI.get_palette(name)` |
-| 68 | `copy_table(src)` |
-| 76 | `merge(dst, src)` |
-| 84 | `resolve_type(value)` |
-| 93 | `stack_for(player_id, create)` |
-| 98 | `active(player_id)` |
-| 105 | `retained_owner(pid)` |
-| 108 | `retain_input(pid)` |
-| 113 | `release_retained_input(pid)` |
-| 122 | `guard_input(st)` |
-| 124 | `play_sfx(player_id, path)` |
-| 138 | `hide_ancestor_layers(stack)` |
-| 150 | `restore_ancestor_layers(player_id, top)` |
-| 178 | `invoke(fn, ...)` |
-| 188 | `notify_close(st)` |
-| 193 | `flush_close(player_id)` |
-| 201 | `move_selection(st, direction)` |
-| 223 | `navigate_vertical(st,direction)` |
-| 234 | `confirm(st)` |
-| 271 | `MenuAPI.open(player_id, spec)` |
-| 494 | `MenuAPI.close(player_id,opts)` |
-| 513 | `MenuAPI.close_all(player_id,opts)` |
-| 534 | `MenuAPI.is_open(player_id)` |
-| 535 | `MenuAPI.get_state(player_id)` |
-| 536 | `MenuAPI.get_stack(player_id)` |
-| 540 | `MenuAPI.guard_inputs(player_id,expected)` |
-| 546 | `MenuAPI.refresh(player_id)` |
-| 553 | `MenuAPI.set_rows(player_id, rows, preserve_selection)` |
-| 587 | `MenuAPI.scroll_rows(player_id,delta)` |
-| 595 | `MenuAPI.set_profile(player_id, profile)` |
-| 605 | `MenuAPI.scroll_profile(player_id, delta)` |
-| 616 | `MenuAPI.set_title(player_id, title)` |
-| 623 | `MenuAPI.handle_cancel(player_id)` |
-| 716 | `MenuAPI.select(player_id, spec)` |
-| 727 | `finish(value)` |
-| 754 | `MenuAPI.open_number(player_id,spec,on_done)` |
-| 758 | `MenuAPI.select_number(player_id,spec)` |
-| 761 | `done(value)` |
+## Public entry points
 
-## 🔗 Dependencies and runtime integration
+[Start with the developer guide](../README.md). The following names come from the Phase 9 module. Imported helpers and aliases are shown by name. Configuration tables are exposed as config, tint_palettes and menu_types.
 
-Literal imports: `scripts/net-games/main`, `scripts/displayer/displayer`, `scripts/player-interface/main`, `scripts/net-games/ui-safe`, `scripts/net-games/logging`, `scripts/net-games/menuAPI/themes`, `scripts/net-games/menuAPI/input`, `scripts/net-games/menuAPI/rows`, `scripts/net-games/menuAPI/renderer`, `scripts/net-games/menuAPI/layouts/dynamic`, `scripts/net-games/menuAPI/layouts/slice_fit`, `scripts/net-games/menuAPI/number_editor`
-
-Net event subscriptions: `tick`, `player_area_transfer`, `player_disconnect`
-
-Net API references: `is_player`, `on`, `play_sound_for_player`
-
-> Static source scan: 769 lines, SHA-256 prefix `0cc4735baee43dbc`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+- `MenuAPI.visual_scope`
+- `MenuAPI.cell_rows`
+- `MenuAPI.focused_cell`
+- `MenuAPI.open_targets(pid,spec)`
+- `MenuAPI.selector`
+- `MenuAPI.open_settings(player_id,spec,done)`
+- `MenuAPI.get_palette(name)`
+- `MenuAPI.open(player_id, spec)`
+- `MenuAPI.live(pid,spec)`
+- `MenuAPI.push`
+- `MenuAPI.close(player_id,opts)`
+- `MenuAPI.close_all(player_id,opts)`
+- `MenuAPI.is_open(player_id)`
+- `MenuAPI.get_state(player_id)`
+- `MenuAPI.get_stack(player_id)`
+- `MenuAPI.guard_inputs(player_id,expected)`
+- `MenuAPI.refresh(player_id)`
+- `MenuAPI.set_rows(player_id, rows, preserve_selection)`
+- `MenuAPI.scroll_rows(player_id,delta)`
+- `MenuAPI.set_profile(player_id, profile)`
+- `MenuAPI.scroll_profile(player_id, delta)`
+- `MenuAPI.set_title(player_id, title)`
+- `MenuAPI.handle_cancel(player_id)`
+- `MenuAPI.select(player_id, spec)`
+- `MenuAPI.open_number(player_id,spec,on_done)`
+- `MenuAPI.select_number(player_id,spec)`
 
 ## Modal layers
 

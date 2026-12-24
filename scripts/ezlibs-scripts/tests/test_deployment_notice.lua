@@ -2,7 +2,7 @@
 local base="scripts/ezlibs-scripts/"
 local noop=function() end
 package.loaded["scripts/logger/logger"]={register=function()
-    return {register_subsystem=function() return {warn=noop} end}
+    return {register_subsystem=function() return {warn=noop,info=noop} end}
 end}
 package.loaded[base.."helpers"]={}
 package.loaded[base.."ezmemory"]={}
@@ -95,5 +95,23 @@ local f=assert(io.open(path,"wb"));f:write("ONB_UPDATE_NOTICE_V1\ntest-token\npe
 local real=M.new(email,package.loaded[base.."ezbus"],{path=path,clock=function()return 1200 end,players=function()return {} end})
 assert(real.poll())
 local ack_file=assert(io.open(dir.."/ack/ack","rb"));assert(ack_file:read("*a")=="test-token 1200\n");ack_file:close()
+-- Load the active announcer with the real bridge, isolated from the live runtime.
+os.remove(dir.."/ack/ack")
+local real_getenv=os.getenv
+os.getenv=function(k) if k=="ONB_UPDATE_NOTICE_PATH" then return path end return real_getenv(k) end
+local timers={}
+Async={sleep=function(delay) return {and_then=function(fn) timers[delay]=fn end} end}
+function Net.list_areas() return {"instance"} end
+function Net.list_players(area) assert(area=="instance");return {"joined"} end
+local stamp=os.time()
+local notice=assert(io.open(path,"wb"))
+notice:write("ONB_UPDATE_NOTICE_V1\nstartup-test\npending\n",stamp+300,"\n");notice:close()
+local before=#inbox
+require(base.."ezannounce/ezannounce")
+assert(#inbox==before+1 and inbox[#inbox].id=="joined" and timers[2] and timers[10])
+local receipt=assert(io.open(dir.."/ack/ack","rb"))
+assert(receipt:read("*a"):match("^startup%-test %d+\n$"));receipt:close()
+timers[2]();assert(#inbox==before+1)
+os.getenv=real_getenv
 os.remove(dir.."/ack/ack");os.remove(path);os.remove(dir.."/ack");os.remove(dir)
 print("PASS: real ezemail transient send, five-minute maintenance mail, acknowledgments, busy input safeguards, late joins, reminder, cancellation, malformed/stale notices")

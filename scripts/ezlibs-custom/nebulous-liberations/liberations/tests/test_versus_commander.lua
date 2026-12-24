@@ -146,7 +146,10 @@ print("PASS: real player actor, command ownership and movement, exact preview, r
 local root={alive=true}
 local camera={slide_to=function(_,x,y,z) centers=centers+1 end,move_to=function() end}
 function root:camera() return camera end
-function root:poll() end
+function root:poll() return {events={}} end
+function root:on_suspend(fn) self.suspended=fn end
+function root:on_resume(fn) self.resumed=fn end
+function root:guard_input() return true end
 function root:is_current() return self.alive end
 function root:input() return {},self end
 function root:on_close(fn) self.closed=fn end

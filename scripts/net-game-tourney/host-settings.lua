@@ -1,3 +1,4 @@
+local Settings = require("scripts/net-games/menuAPI/settings")
 -- Host-editable tournament settings. Tiled defaults and lobby overrides are separate.
 local Constants = require("scripts/net-game-tourney/tournament-constants")
 local MatchRules = require("scripts/net-game-tourney/match-rules")
@@ -61,7 +62,7 @@ local fields = {
     {key="title_banner_key", label="Title banner", choices=banners, wrap=true},
     {key="banner_color", label="Banner color", choices=colors, wrap=true, prompt=true},
     {key="title", label="Title text", prompt=true},
-    {key="title_font",label="Title font",choices={option("THICK","Thick"),option("THIN","Thin"),option("SMALL","Small"),option("WIDE","Wide"),option("TINY","Tiny"),option("SHIMMER","Shimmer")},wrap=true},
+    {key="title_font",label="Title font",choices={option("THICK","Thick"),option("THIN","Thin"),option("SMALL","Small"),option("WIDE","Wide"),option("TINY","Tiny"),option("SHIMMER","Shimmer"),option("BANNER","Banner")},wrap=true},
     {key="title_color",label="Text color",choices=colors,wrap=true,prompt=true},
     {key="bracket_color",label="Bracket color",choices=colors,wrap=true,prompt=true},
     {key="progress_color",label="Progress color",choices=colors,wrap=true,prompt=true},
@@ -191,26 +192,7 @@ function M.step(config,key,delta)
     local choices=field.choices
     local current=field_value(config,key)
     local wrap=key=="match_format" or field.wrap==true
-    for i,choice in ipairs(choices) do
-        if choice.value==current then
-            local next_i=wrap and ((i-1+delta)%#choices+1) or math.max(1,math.min(#choices,i+delta))
-            return next_i~=i,choices[next_i].value
-        end
-    end
-    if type(current)=="number" then
-        if delta>0 then
-            for _,choice in ipairs(choices) do
-                if type(choice.value)=="number" and choice.value>current then return true,choice.value end
-            end
-            return true,choices[#choices].value
-        else
-            for i=#choices,1,-1 do
-                if type(choices[i].value)=="number" and choices[i].value<current then return true,choices[i].value end
-            end
-            return true,choices[1].value
-        end
-    end
-    return true,choices[delta>0 and 1 or #choices].value
+    return Settings.step_choice(choices,current,delta,wrap)
 end
 
 function M.rows(config,editable,section)

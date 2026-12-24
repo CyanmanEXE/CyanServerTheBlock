@@ -154,6 +154,9 @@ local parent=assert(Menu.open(pid,{type="option_menu",rows={"Parent"},hide_on_su
         close_reason=reason;close_count=(close_count or 0)+1
         attempted_reopen=Menu.open(pid,{rows={"Must not reopen"}})
     end}))
+local removed,redrawn=0,0
+parent.view:own({close=function() removed=removed+1 end})
+local stale_draw=parent.view:guard(function() redrawn=redrawn+1 end)
 local child=Menu.select(pid,{type="option_menu",rows={"Child"},hide_on_suspend=false})
 assert(Menu.get_state(pid)~=parent and next(panels))
 local before_unlock=unlock_count
@@ -166,6 +169,7 @@ assert(not Menu.open(pid,{rows={"Blocked"}}))
 assert(not Interface.get_active(pid):child({owner="blocked",profile="menu"}))
 advance(); assert(board and shown==1 and not black)
 advance(); assert(first.state=="fulfilled")
+assert(removed==1 and not stale_draw() and redrawn==0,"takeover leaked a visual job")
 Flow.show_board_to_all(7); assert(shown==1,"duplicate open redrew board")
 local finish=Flow.close_board_for_player(pid,false)
 assert(finish==Flow.close_board_for_player(pid,false),"duplicate close created another fade")
@@ -196,7 +200,12 @@ Flow.show_board_to_all(7);advance();advance()
 local new_overlay=Flow.spawn_progress_bar_for_match(7,1,1).value[1]
 Flow.remove_progress_bar_overlays(old_overlay)
 assert(removed_overlays==0,"stale overlay erased current board")
-Flow.remove_progress_bar_overlays(new_overlay);assert(removed_overlays==1)
+local latest_overlay=Flow.spawn_progress_bar_for_match(7,1,1).value[1]
+Flow.remove_progress_bar_overlays(new_overlay)
+assert(removed_overlays==0,"old timer erased replacement on same board")
+Flow.remove_progress_bar_overlays(latest_overlay)
+Flow.remove_progress_bar_overlays(latest_overlay)
+assert(removed_overlays==1,"same overlay removed twice")
 owns=false;Flow.cleanup_stale_presentations();assert(not board and music==0);free();owns=true
 print("PASS: retained lock cleanup, cancelled opening, stale fade/overlay, transfer/reopen isolation, viewer ownership loss")
 

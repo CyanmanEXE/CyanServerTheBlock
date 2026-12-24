@@ -507,8 +507,10 @@ do
     print('PASS: responsive physical A/B, late opening press, quick re-press, first post-settle tap, held packet rejection, row and focus handoff')
 end
 local referee=require('scripts/ezlibs-custom/footbomb/referee_menu')
+raw("UI Right",1)
 local mode=referee.select_mode(player_id)
 arm(); press('Confirm'); assert(mode.state=='fulfilled' and mode.value[1]==0)
+raw("UI Right",3);tick()
 local waiting=referee.select_waiting(player_id)
 assert(#MenuAPI.get_state(player_id).rows==2,'waiting menu must not append a third Cancel row')
 arm(); press('Cancel'); assert(waiting.state=='fulfilled' and waiting.value[1]==nil,'B must not cancel waiting match')
@@ -743,6 +745,26 @@ function Net.player_erase_sprite(_,id)
     live[id]=nil
 end
 function Net.player_dealloc_sprite(_,id) allocated[id]=nil end
+-- Exercise real slicing with deterministic metrics when game assets are absent.
+do
+local boom=require('scripts/boom/main')
+local original_load=boom.load
+local states={top_left='CORNER_UL',top='EDGE_UC',top_right='CORNER_UR',left='EDGE_CL',center='CENTER',right='EDGE_RC',bottom_left='CORNER_LL',bottom='EDGE_LC',bottom_right='CORNER_LR'}
+boom.load=function(path)
+    local file=io.open(path,"rb")
+    if file then file:close();return original_load(path) end
+    assert(path:find("assets/ui/menuAPI/",1,true),path)
+    local out={states={}}
+    local function add(state,w,h) out.states[state]={framelist={{w=w,h=h,originx=0,originy=0}}} end
+    if path:find('scrollbar-track',1,true) then
+        for _,state in ipairs({'TOP','EDGE_1','CENTER','EDGE_2','BOTTOM'}) do add(state,13,7) end
+    else
+        local size=path:find('mugshot-backdrop',1,true) and 4 or 7
+        for _,state in pairs(states) do add(state,size,size) end
+    end
+    return out
+end
+end
 local real_slices=require('scripts/displayer/sliced-sprite')
 d.Builder.sliceStyle9=function(texture,anim)
     local parts={}; for key,state in pairs({top_left='CORNER_UL',top='EDGE_UC',top_right='CORNER_UR',left='EDGE_CL',center='CENTER',right='EDGE_RC',bottom_left='CORNER_LL',bottom='EDGE_LC',bottom_right='CORNER_LR'}) do parts[key]={anim_state=state} end
@@ -1162,6 +1184,14 @@ do
     local SelectorInput=require('scripts/ezlibs-custom/footbomb/selector_input')
     local rep={control=assert(Interface.begin(player_id,{owner='footbomb:test', profile='minigame'}))}
     SelectorInput.bind(rep)
+    assert(MenuAPI.selector==require('scripts/net-games/menuAPI/selector').open)
+    do
+    local older=assert(MenuAPI.selector(rep.control,{axis='horizontal'}))
+    local current=assert(MenuAPI.selector(rep.control,{axis='vertical'}))
+    assert(not older:is_alive() and not older:close() and current:is_current())
+    assert(not MenuAPI.selector(rep.control,{axis='invalid'}) and current:is_current())
+    assert(current:close() and not current:close() and rep.control:is_current())
+    end
     local outputs={}
     local active=true
     Net:on('tick',function(event)
@@ -1230,6 +1260,16 @@ do
     arm(); press('UI Down'); assert(menu.cursor==2); quiet()
     MenuAPI.close(player_id); arm(); tick(); tick(); quiet()
     press('UI Down'); expect('navi','navigate',1)
+    -- Phase transition during a child cannot consume the child's inputs.
+    do
+    local prior=rep.selector_input
+    local overlay=assert(MenuAPI.open(player_id,{parent_session=rep.control,rows={'one','two'}}))
+    assert(not SelectorInput.activate(rep,'bomb') and not prior:is_alive())
+    arm();press('UI Down');assert(overlay.cursor==2);quiet()
+    MenuAPI.close(player_id);arm();quiet()
+    press('UI Right');expect('bomb','navigate',1)
+    SelectorInput.activate(rep,'navi');arm()
+    end
     -- An overlay that opens and closes between polls still triggers a guard.
     local instant=assert(MenuAPI.open(player_id,{parent_session=rep.control,rows={'one'}}))
     assert(instant)

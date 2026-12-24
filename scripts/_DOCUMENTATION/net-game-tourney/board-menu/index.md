@@ -12,17 +12,15 @@ To open the NPC picker, call `select` from the settings action with `opts.parent
 
 | Line | Signature |
 |---:|---|
-| 6 | `signature(rows)` |
-| 13 | `color(cell)` |
-| 41 | `M.select(pid,build,valid,on_action,opts)` |
-| 49 | `finish(v)` |
+| 8 | `M.select(pid,build,valid,on_action,opts)` |
+| 16 | `finish(v)` |
 
 ## 🔗 Dependencies and runtime integration
 
 Literal imports: `scripts/net-games/menuAPI/main`
 
-Net event subscriptions: `tick`
+Live updates use [MenuAPI](../../net-games/menuAPI/live/index.md) and its shared tick.
 
 Net API references: `on`
 
-> Static source scan: 109 lines, SHA-256 prefix `8eefc1629a4f0e21`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 61 lines, SHA-256 prefix `aec2d3efb8ac729f`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

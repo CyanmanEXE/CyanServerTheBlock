@@ -17,35 +17,32 @@
 | 54 | `M.lobby_roster_rows(lobby,pid,opts)` |
 | 61 | `M.rows(candidates,opts)` |
 | 65 | `add(item)` |
-| 85 | `signature(rows,title)` |
-| 87 | `value(v)` |
-| 90 | `cell(r)` |
-| 118 | `kick_targets(pid,opts)` |
-| 145 | `M.can_kick(pid,opts)` |
-| 149 | `target_key(t)` |
-| 152 | `M.kick_menu(pid,opts)` |
-| 156 | `settle(value)` |
-| 169 | `finish()` |
-| 179 | `abort()` |
-| 183 | `build()` |
-| 210 | `refresh(reset)` |
-| 281 | `M.overview(pid,build,valid,opts)` |
-| 287 | `finish(v)` |
-| 292 | `abort()` |
-| 324 | `M.select(pid,candidates,opts)` |
-| 331 | `finish(v)` |
-| 337 | `current_items()` |
-| 338 | `rows()` |
-| 345 | `choices(id)` |
-| 362 | `abort()` |
-| 376 | `refresh(reset_cursor)` |
+| 88 | `kick_targets(pid,opts)` |
+| 115 | `M.can_kick(pid,opts)` |
+| 119 | `target_key(t)` |
+| 122 | `M.kick_menu(pid,opts)` |
+| 126 | `settle(value)` |
+| 139 | `finish()` |
+| 149 | `abort()` |
+| 152 | `build()` |
+| 179 | `refresh(reset)` |
+| 238 | `M.overview(pid,build,valid,opts)` |
+| 244 | `finish(v)` |
+| 249 | `abort()` |
+| 270 | `M.select(pid,candidates,opts)` |
+| 277 | `finish(v)` |
+| 283 | `current_items()` |
+| 284 | `rows()` |
+| 291 | `choices(id)` |
+| 308 | `abort()` |
+| 321 | `refresh(reset_cursor)` |
 
 ## 🔗 Dependencies and runtime integration
 
 Literal imports: `scripts/activityAPI/lobby`, `scripts/activityAPI/party`, `scripts/net-games/menuAPI/main`
 
-Net event subscriptions: `tick`
+Live updates use [MenuAPI](../../net-games/menuAPI/live/index.md) and its shared tick.
 
 Net API references: `on`
 
-> Static source scan: 456 lines, SHA-256 prefix `74de4c7f2020e60b`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.
+> Static source scan: 395 lines, SHA-256 prefix `110751779eef2215`. Named declarations include internal helpers; they are not necessarily public exports. Dynamic imports and multiline declarations may not be captured.

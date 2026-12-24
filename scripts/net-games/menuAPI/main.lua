@@ -13,7 +13,20 @@ local UISafe = require("scripts/net-games/ui-safe")
 local PlayerControl = InputSystem -- same interface; no second require
 
 local MenuLog = require("scripts/net-games/logging").get("MENU")
+local Cells=require("scripts/net-games/menuAPI/cells")
 local MenuAPI = {}
+MenuAPI.visual_scope=require("scripts/net-games/visual_scope").new
+MenuAPI.cell_rows=Cells.rows
+MenuAPI.focused_cell=Cells.focus
+local Targets=require("scripts/net-games/menuAPI/targets")
+function MenuAPI.open_targets(pid,spec)
+    return Targets.open(MenuAPI,pid,spec)
+end
+MenuAPI.selector = require("scripts/net-games/menuAPI/selector").open
+local Settings = require("scripts/net-games/menuAPI/settings")
+function MenuAPI.open_settings(player_id,spec,done)
+    return Settings.open(MenuAPI,player_id,spec,done)
+end
 _G.MenuAPI = MenuAPI
 
 local cfg = {
@@ -118,6 +131,7 @@ end
 
 -- MenuAPI's stack mirrors PlayerControl's parent/child session stack.
 -- Only an active session may poll or consume its button edges.
+local View = require("scripts/net-games/menuAPI/live")
 local Input = require("scripts/net-games/menuAPI/input")
 local function guard_input(st) return Input.guard(st, cfg) end
 
@@ -212,7 +226,7 @@ local function move_selection(st, direction)
     st.dirty = true
     if st.cursor~=old_cursor then
         st.profile_offset = 1
-        if st.cursor>0 and st.on_move then invoke(st.on_move, st.cursor, st.rows[st.cursor], st) end
+        if st.cursor>0 and st.on_move then invoke(st.on_move, st.cursor, Cells.focus(st), st) end
     end
     if st.top_index~=old_top and active(st.player_id)==st then
         invoke(st.on_scroll,st.top_index,st)
@@ -232,6 +246,12 @@ end
 
 local handle_cancel
 local function confirm(st)
+    if st.view.build then
+        local before=Cells.focus(st)
+        if not st.view:refresh() then return end
+        local after=Cells.focus(st)
+        if not before or not after or before.id~=after.id then return end
+    end
     if st.type == 4 then
         local value = st.choice == 1
         if not st.silent then play_sfx(st.player_id, cfg.choose_sfx) end
@@ -239,7 +259,7 @@ local function confirm(st)
         if active(st.player_id) == st and st.close_on_select ~= false then MenuAPI.close(st.player_id, {reason="select"}) end
         return
     end
-    local row = st.rows[st.cursor]
+    local row = Cells.focus(st)
     if not row or not row_selectable(row) then return end
     if row._auto_cancel then handle_cancel(st); return end
     if st.on_confirm then
@@ -430,6 +450,7 @@ function MenuAPI.open(player_id, spec)
         return nil,err
     end
     st.control_session=session
+    st.view=View.new(MenuAPI,st,spec)
     -- A new managed context has acquired focus/capture; any deliberately
     -- retained lock from an earlier MenuAPI close can now be released.
     if not previous then release_retained_input(player_id) end
@@ -443,7 +464,9 @@ function MenuAPI.open(player_id, spec)
             st.selection_memory.player_id=player_id
             st.selection_memory.bookmark=Rows.capture(st)
         end
-        cleanup(st)
+        -- A renderer failure must not strand the logical stack or its resources.
+        local cleaned,why=pcall(cleanup,st)
+        if not cleaned then print("[MenuAPI] renderer cleanup failed: "..tostring(why)) end
         local current=stacks[player_id]
         if current then
             for i=#current,1,-1 do
@@ -451,6 +474,7 @@ function MenuAPI.open(player_id, spec)
             end
             if #current==0 then stacks[player_id]=nil end
         end
+        st.view:dispose()
         if st.on_close then pending_close[st]=true end
     end)
     stack[#stack+1]=st
@@ -467,6 +491,7 @@ function MenuAPI.open(player_id, spec)
         if st.hide_on_suspend then cleanup(st); st.dirty=true end
     end)
     session:on_resume(function()
+        st.view:invalidate()
         -- Snapshot the focus handoff now, not on the next server tick.
         -- A genuine release/re-press between those ticks is new input.
         if st.focus_lost and not st._disposed then
@@ -487,6 +512,30 @@ function MenuAPI.open(player_id, spec)
     end
     if not st.silent then play_sfx(player_id,cfg.open_sfx) end
     return st
+end
+
+-- Builders are synchronous. Optional prebuilt rows avoid a second initial
+-- read when an adapter derives its layout from the same data.
+function MenuAPI.live(pid,spec)
+    local initial={}
+    for k,v in pairs(spec) do initial[k]=v end
+    assert(type(initial.build_rows)=="function","live menus require build_rows")
+    initial.type=initial.type or initial.menu_type or "option_menu"
+    if initial.is_valid then
+        local ok,valid=pcall(initial.is_valid)
+        if not ok then return nil,valid end
+        if not valid then return nil,"scope_changed" end
+    end
+    if not initial.rows then
+        local ok,rows,title=pcall(initial.build_rows)
+        if not ok then return nil,rows end
+        if not rows then return nil,"scope_changed" end
+        initial.rows=rows
+        initial.title=title or (type(rows)=="table" and rows.title) or initial.title
+    end
+    if type(initial.rows)~="table" then return nil,"expected live rows" end
+    initial.visible_rows=initial.visible_rows or initial.rows.visible_rows
+    return MenuAPI.open(pid,initial)
 end
 
 MenuAPI.push = MenuAPI.open
@@ -553,7 +602,9 @@ end
 function MenuAPI.set_rows(player_id, rows, preserve_selection)
     local st = active(player_id)
     if not st then return false end
-    local bookmark = preserve_selection and st.selection_memory and Rows.capture(st)
+    local _,column=Cells.focus(st)
+    local bookmark = preserve_selection and (st.selection_memory or column) and Rows.capture(st)
+    if not preserve_selection then st.cell_column=nil end
     local old_id = st.rows[st.cursor] and st.rows[st.cursor].id
     local top_id = st.rows[st.top_index] and st.rows[st.top_index].id
     st.rows = normalize_rows(rows)
@@ -643,6 +694,8 @@ Net:on("tick", function(event)
                 if not ctrl then
                     if not st.focus_lost and st.hide_on_suspend then cleanup(st); st.dirty=true end
                     st.focus_lost = true
+                elseif not st.view:tick(event.delta_time) then
+                    -- Refresh closed the view or transferred focus.
                 elseif not restore_ancestor_layers(player_id,st) then
                     MenuAPI.close_all(player_id,{reason="draw_error"})
                 else
@@ -653,7 +706,17 @@ Net:on("tick", function(event)
                         -- Consume every edge even if a higher-priority action wins.
                         local vertical = direction == "Up" or direction == "UpLeft" or direction == "UpRight"
                             or direction == "Down" or direction == "DownLeft" or direction == "DownRight"
-                        if st.vertical_navigation_priority and MENU_TYPES[st.type].vertical and vertical and (pressed or repeated) then
+                        local current_row=st.rows[st.cursor]
+                        local grid=current_row and current_row.cells and row_selectable(current_row)
+                        if grid and (direction=="Left" or direction=="Right") and (pressed or repeated) then
+                            local delta=direction=="Left" and -1 or 1
+                            Input.navigation_guard(st,ctrl,owner,{Left=true,Right=true})
+                            if Cells.move(st,delta) then
+                                st.dirty=true
+                                if not st.silent then play_sfx(player_id,cfg.move_sfx) end
+                                invoke(st.on_move,st.cursor,Cells.focus(st),st)
+                            end
+                        elseif (grid or st.vertical_navigation_priority) and MENU_TYPES[st.type].vertical and vertical and (pressed or repeated) then
                             Input.navigation_guard(st, ctrl, owner, {Up=true, Down=true, UpLeft=true, UpRight=true, DownLeft=true, DownRight=true})
                             navigate_vertical(st, (direction == "Up" or direction == "UpLeft" or direction == "UpRight") and -1 or 1)
                         elseif cancel then handle_cancel(st)
@@ -665,7 +728,9 @@ Net:on("tick", function(event)
                                 local delta = direction == "Left" and -1 or 1
                                 local row = st.rows[st.cursor]
                                 if row and row_selectable(row) then
-                                    if st.on_horizontal then
+                                    if repeated and row.single_step then
+                                        -- A managed toggle changes once per physical press.
+                                    elseif st.on_horizontal then
                                         if st.input_policy=="settings" then
                                             Input.navigation_guard(st,ctrl,owner,{Left=true,Right=true})
                                         end

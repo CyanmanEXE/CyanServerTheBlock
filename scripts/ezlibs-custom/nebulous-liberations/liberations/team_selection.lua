@@ -244,7 +244,9 @@ function T.open(lobby,on_ready)
         end
         local spec={
             type="option_menu",title=cooperative and "Mission Ready Check" or "Choose Your Team",visible_rows=6,close_on_select=false,auto_cancel=false,
-            input_policy="settings",vertical_navigation_priority=true,replace_changed_glyphs=true,
+            -- PvE has no adjustable fields. A held movement axis must not veto Ready.
+            input_policy=not cooperative and "settings" or nil,
+            vertical_navigation_priority=true,replace_changed_glyphs=true,
             scroll_navigation="browse",scrollbar_rows="all",
             layout={anchor="bottom_right",width_samples=cooperative and {"123456789012345678","Host Editing","Kick member"}
                     or {"Your team: Liberator","Boss: 123456789012345678","Host Editing","Liberator Max HP"},

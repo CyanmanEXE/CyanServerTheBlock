@@ -1,3 +1,4 @@
+local Cells=require("scripts/net-games/menuAPI/cells")
 local Displayer = require("scripts/displayer/displayer")
 local TextLayout = require("scripts/displayer/text-layout")
 local FontSystem = require("scripts/displayer/font-system")
@@ -170,6 +171,83 @@ local function row_colors(st,row,selected)
     return highlight or base, type(right_highlight)=="table" and highlight and right_highlight or nil,base
 end
 
+local function draw_status(st,L,row,key,icons,left,y,glyph_height)
+    for i,item in ipairs(icons) do
+        local icon=item.icon
+        local available=icon.enabled~=false and row_selectable(row)
+        local color=available and (icon.tint or cfg.highlight_tint) or (icon.disabled_tint or cfg.disabled_tint)
+        color=color or {}
+        draw_sprite(st,key.."_"..i,icon.texture_path,{
+            anim_path=icon.animation_path,anim_state=icon.anim_state,
+            x=left+item.x,
+            y=y+(glyph_height-item.h)/2,
+            z=(L.z or 220)+7,scale=item.scale,
+            r=color.r or 255,g=color.g or 255,b=color.b or 255,
+            opacity=color.opacity or 255,a=color.a or 255,
+            -- Mode 2 recolors the underlying art rather than merely
+            -- multiplying its already-dark pixels by the text tint.
+            color_mode=icon.color_mode or 2,
+        })
+    end
+end
+
+local function clip(label,font,scale,limit)
+    label=Dynamic.line(label)
+    if Dynamic.measure(label,font,scale)<=limit then return label end
+    local suffix=label:sub(-2)==' *' and '... *' or '...'
+    if Dynamic.measure(suffix,font,scale)>limit then return '' end
+    while #label>0 and Dynamic.measure(label..suffix,font,scale)>limit do
+        label=label:gsub('[\128-\191]*$',''):sub(1,-2)
+    end
+    return label..suffix
+end
+
+local function cell_width(L,row)
+    return ((L._panel_width or L.fixed_width or 180)-(L._list_inset or 0))/(row.roster_columns or 1)
+end
+
+local function draw_cells(st,L,row,slot,y,selected)
+    local width=cell_width(L,row)
+    local _,column=Cells.focus(st)
+    local fit=L._fit or 1
+    for j,c in ipairs(row.cells or {row,row.second_cell}) do
+        local key='roster_'..slot..'_'..j
+        local x=L.x+(L._list_inset or 0)+(j-1)*width
+        local font,scale=c.font or L.row_font,c.scale and c.scale*fit or L.row_scale
+        local h=Dynamic.text_height(font,scale)
+        local tint,right_highlight,base=row_colors(st,c,selected and column==j)
+        local left=x+math.max(L.row_x or 13,c.text_x or 0)
+        local edge=x+width-5
+        if c.icon_texture then
+            local ix=x+math.max(L.row_x or 13,c.icon_x or 0)
+            local size=c.icon_scale or 0.5
+            local last=ix+(c.icon_width or 40)*size/2
+            if last<=edge then
+                draw_sprite(st,key,c.icon_texture,tint_options(c.icon_tint,{
+                    anim_path=c.icon_anim,anim_state=c.icon_state,x=ix,
+                    y=y+(c.icon_y_offset or 0),z=(L.z or 220)+7,scale=size}))
+                left=math.max(left,last+2)
+            end
+        end
+        local icons,w=Dynamic.trailing_metrics(c,fit)
+        if w>0 and w<=edge-left then
+            draw_status(st,L,c,key..'_status',icons,edge-w,y,h)
+            edge=edge-w-3
+        end
+        if c.right~=nil then
+            local value=clip(c.right,font,scale,edge-left)
+            if value~='' then
+                edge=edge-Dynamic.measure(value,font,scale)
+                draw_text(st,key..'_right',value,edge,y,tint_options(right_highlight or c.right_tint or base,
+                    {font=font,scale=scale,z=(L.z or 220)+5}))
+                edge=edge-3
+            end
+        end
+        local text=clip(c.text or c.id,font,scale,edge-left)
+        if text~='' then draw_text(st,key,text,left,y,tint_options(tint,{font=font,scale=scale,z=(L.z or 220)+5})) end
+    end
+end
+
 local function draw_rows(st)
     local L = st.scroll_render_layout or st.layout
     local visible = L.visible_rows or 4
@@ -179,31 +257,7 @@ local function draw_rows(st)
         if row then
             local y = L.y + (L.row_y or 0) + (slot - 1) * (L.row_advance or 13)
             if row.roster then
-                local columns=row.roster_columns or 1
-                local width=(L._panel_width or L.fixed_width or 180)/columns
-                local function cell(c,j)
-                    if not c then return end
-                    local x=L.x+(j-1)*width
-                    local scale=L.row_scale
-                    local font=L.row_font
-                    local label=Dynamic.line(c.text)
-                    local limit=width-29-5
-                    if Dynamic.measure(label,font,scale)>limit then
-                        local suffix=label:sub(-2)==' *' and ' *' or ''
-                        label=label:sub(1,#label-#suffix)
-                        while #label>0 and Dynamic.measure(label..'...'..suffix,font,scale)>limit do
-                            label=label:gsub('[\128-\191]*$',''):sub(1,-2)
-                        end
-                        label=label..'...'..suffix
-                    end
-                    local key='roster_'..slot..'_'..j
-                    if c.icon_texture then
-                        draw_sprite(st,key,c.icon_texture,{anim_path=c.icon_anim,anim_state=c.icon_state,
-                            x=x+13,y=y+(c.icon_y_offset or 0),z=(L.z or 220)+7,scale=c.icon_scale or 0.5})
-                    end
-                    draw_text(st,key,label,x+25,y,tint_options(c.tint or st.row_tint,{font=font,scale=scale,z=(L.z or 220)+5}))
-                end
-                cell(row,1); cell(row.second_cell,2)
+                draw_cells(st,L,row,slot,y,index==st.cursor)
             else
             local text_x = L.x + (row.text_x or L.row_x or 0)
             if row.icon_texture then
@@ -232,26 +286,9 @@ local function draw_rows(st)
 
             if L._scroll_dynamic and row.trailing_icons then
                 local icons,width=Dynamic.trailing_metrics(row,L._fit)
-                local glyph_height=Dynamic.text_height(row.font or L.row_font,row.scale and row.scale*(L._fit or 1) or L.row_scale)
-                for i,item in ipairs(icons) do
-                    local icon=item.icon
-                    local available=icon.enabled~=false and row_selectable(row)
-                    local color=available and (icon.tint or cfg.highlight_tint) or (icon.disabled_tint or cfg.disabled_tint)
-                    color=color or {}
-                    draw_sprite(st,"row_status_"..slot.."_"..i,icon.texture_path,{
-                        anim_path=icon.animation_path,anim_state=icon.anim_state,
-                        x=L.x+L.trailing_right-width+item.x,
-                        y=y+(glyph_height-item.h)/2,
-                        z=(L.z or 220)+7,scale=item.scale,
-                        r=color.r or 255,g=color.g or 255,b=color.b or 255,
-                        opacity=color.opacity or 255,a=color.a or 255,
-                        -- Mode 2 recolors the underlying art rather than merely
-                        -- multiplying its already-dark pixels by the text tint.
-                        color_mode=icon.color_mode or 2,
-                    })
-                end
+                local h=Dynamic.text_height(row.font or L.row_font,row.scale and row.scale*(L._fit or 1) or L.row_scale)
+                draw_status(st,L,row,"row_status_"..slot,icons,L.x+L.trailing_right-width,y,h)
             end
-
             local right = row.right
             if right == nil then right = row.value end
             if right == nil then right = row.count end
@@ -280,15 +317,17 @@ local function draw_cursor(st)
     end
     local slot = st.cursor - st.top_index + 1
     if slot < 1 or slot > (L.visible_rows or 4) then return end
+    local item,column=Cells.focus(st)
+    local offset=column and (column-1)*cell_width(L,st.rows[st.cursor]) or 0
     if L.text_cursor and L._scroll_dynamic then
-        draw_text(st,"cursor_text",">",L.x+L.text_cursor_x,L.y+L.row_y+(slot-1)*L.row_advance,
-            tint_options(row_colors(st,st.rows[st.cursor],true),{font=L.row_font,scale=L.row_scale,z=(L.z or 220)+6}))
+        draw_text(st,"cursor_text",">",L.x+offset+L.text_cursor_x,L.y+L.row_y+(slot-1)*L.row_advance,
+            tint_options(row_colors(st,item,true),{font=L.row_font,scale=L.row_scale,z=(L.z or 220)+6}))
         return
     end
     if not L.cursor_texture then return end
     draw_sprite(st, "cursor", L.cursor_texture, {
         anim_path = L.cursor_anim, anim_state = L.cursor_state,
-        x = L.x + (L.cursor_x or 0),
+        x = L.x + offset + (L.cursor_x or 0),
         y = L.y + (L.row_y or 0) + (slot - 1) * (L.row_advance or 13) + (L.cursor_y_offset or 0),
         z = (L.z or 220) + 6, scale = L.cursor_scale or 2,
     })

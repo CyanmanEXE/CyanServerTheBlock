@@ -321,3 +321,62 @@ do
     close()
 end
 print("PASS: selection memory handles reordered/disabled rows, live refresh, forced teardown, player isolation and passive browse")
+
+-- Use real PlayerControl suspension and real MenuAPI input for live screens.
+do
+    local rows={{id='a',text='A'},{id='b',text='B'}}
+    local valid,builds,submitted,cleaned=true,0,0,{}
+    local state=assert(Menu.live(p,{type='option_menu',refresh_interval=0,
+        build_rows=function() builds=builds+1;return rows,'Live '..#rows end,
+        is_valid=function() return valid end,
+        on_confirm=function() submitted=submitted+1;return true end}))
+    local view=state.view
+    assert(view:is_current() and state.title=='Live 2')
+    view:defer(function() cleaned[#cleaned+1]='first' end)
+    view:defer(function() cleaned[#cleaned+1]='second' end)
+    arm();assert(builds==1)
+    local released=0
+    local handle={hide=function() released=released+1 end}
+    assert(view:own(handle,'hide')==handle)
+    local callbacks=0
+    local function redraw() callbacks=callbacks+1 end
+    local old=view:guard(redraw,"portrait")
+    local current=view:guard(redraw,"portrait")
+    assert(not old() and current() and not current() and callbacks==1)
+    local delayed=view:guard(redraw)
+    local stale=view:guard(redraw)
+    local child=assert(Menu.open(p,{type='option_menu',rows={'Child'}}))
+    assert(not delayed() and released==0)
+    rows[1].text='Changed'
+    assert(view:is_alive() and not view:is_current() and not view:close())
+    assert(not view:update({},"Wrong target"))
+    view:invalidate();view:invalidate();tick()
+    assert(builds==1 and child.rows[1].text=='Child')
+    child.view:close();tick()
+    assert(builds==2 and state.rows[1].text=='Changed')
+    arm()
+    -- Remove the selected entry between frames. A must not hit its replacement.
+    table.remove(rows,1)
+    press('Confirm')
+    assert(submitted==0 and state.rows[1].id=='b' and state.title=='Live 1')
+    arm();press('Confirm');assert(submitted==1)
+    valid=false
+    view:invalidate();tick()
+    assert(not view:is_alive() and table.concat(cleaned,',')=='second,first')
+    local replacement=assert(Menu.open(p,{type='option_menu',rows={'New'}}))
+    assert(not view:close() and not view:refresh() and not view:invalidate())
+    assert(replacement.view:is_current() and #cleaned==2)
+    assert(not delayed() and not stale() and callbacks==1 and released==1)
+    assert(not view:dispose() and not view:own(handle,"hide") and released==1)
+    close()
+    local revision=1
+    local n=0
+    local next_state=assert(Menu.live(p,{type='option_menu',revision=function()return revision end,
+        build_rows=function() n=n+1; return {{id='same',text=tostring(revision)}} end}))
+    tick(.25);local stable=n;tick(.25);assert(n==stable)
+    revision=2;tick(.25);assert(next_state.rows[1].text=='2')
+    next_state.view:defer(function() cleaned[#cleaned+1]='transfer' end)
+    emit('player_area_transfer',{player_id=p})
+    assert(not next_state.view:is_alive() and #cleaned==3)
+    print('PASS: live invalidation, suspension, input race, exact handles, revisions and cleanup')
+end

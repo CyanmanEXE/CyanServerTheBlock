@@ -1,9 +1,32 @@
-# MenuAPI
+# MenuAPI developer guide
 
-> 📡 **Current-source update · 2026-11-11:** This authored guide is retained from the uploaded `internal_test_server(2).zip`. Its existing narrative/examples have **not** been exhaustively rewritten. For refreshed function signatures, parameters, dependencies, table initializers, and source line numbers, see the [regenerated module index](index.md) and current systems guide. If older instructions here conflict with the current Lua implementation, follow the linked source references.
+[Module index](index.md) · [Public functions](main/index.md) · [Phase 9 audit and cleanup](../../ezlibs-scripts/phase9.md)
 
+## Choose a starting point
 
-MenuAPI is a small BN-style menu layer built on net-games **Displayer**, **InputController**, and `ui-safe.lua`. It handles menu stacks, input locking, held-button handoffs, scrolling lists, profile cards, confirmation prompts, safe sprite cleanup, and partial redraws.
+| What you are building | Entry point | Existing example |
+|---|---|---|
+| Ordinary actions, Ready, Join or Cancel | `Menu.open` for a state or `Menu.select` for a promise | Liberation cooperative ready check and FootBomb referee |
+| Changing list with a stable selection | [Menu.live](live/index.md) | Party browser and board menu |
+| Custom tile or directional picker | [Menu.selector](selector/index.md) | Commander movement and FootBomb |
+| Editable form | [Menu.open_settings](settings/index.md) and [number editor](number_editor/index.md) | Liberation host rules |
+| Passive or selectable columns | [Menu.cell_rows](cells/index.md) | Party roster and optional kick grid |
+| Actor preview list | [Menu.open_targets](targets/index.md) | Free camera tracking |
+| Arrows, prompts or camera previews | [Directional overlay and hints](targets/index.md) | Liberation survey |
+| Timed visuals or numeric map labels | [View cleanup and world numbers](visuals/index.md) | Tournament overlays and HP digits |
+
+Examples use either Menu or MenuAPI as a local name for the same module.
+
+## Ownership and input
+
+The game supplies valid actions and targets. ActivityAPI validates membership, roles and launch reservations. Player-interface manages input, camera and HUD sessions. MenuAPI draws the view and interprets actions from its session. Displayer and UISafe handle rendering. World number bots are managed separately.
+
+1. Use normal list input for action rows. Keep vertical_navigation_priority enabled when a direction and Confirm arrive together. Reserve input_policy="settings" for editable fields because it suppresses Confirm and Cancel while an axis is held.
+2. Prefer the managed selector for a custom surface. Reuse the current polling session and give each action a single consumer. Do not create another raw virtual_input listener.
+3. Use stable IDs for live content and include a membership generation when an actor can leave and return. Recheck permissions on submission. Bind delayed updates to the exact view with view:guard and attach cleanup with view:own or view:defer.
+4. Keep gameplay outcomes in the adapter. A closed or interrupted screen must not publish a draft or restore its old camera over another owner.
+
+## First menu
 
 ```lua
 local MenuAPI = require("scripts/net-games/menuAPI/main")
@@ -132,7 +155,7 @@ end
   or new gameplay choices. Confirm prompts and display-only windows do not
   use this row bookmark. No global selection cache is maintained.
 
-## 🎮 Managed controller ownership (November 2026)
+## Managed controller ownership
 
 MenuAPI opens a `PlayerControl` session for the root menu and a child session for each pushed menu. Only the top session polls the shared InputController. A foreign focus owner cannot be displaced or reclaimed from the server tick. Each closed menu removes its own UI through `session:on_close`, including on player disconnect. When PlayerControl closes the UI root for an exclusive tournament board, each menu inherits the interruption reason (`tournament_board`), retires its own sprites/glyphs, and resolves an awaited selection as nil. A callback cannot reopen a managed menu while the exclusive session is alive. Normal menu selection and cancellation are unchanged.
 
@@ -141,7 +164,7 @@ MenuAPI opens a `PlayerControl` session for the root menu and a child session fo
 `MenuAPI.close(player_id,{keep_locked=true})` and `close_all(...,{keep_locked=true})` preserve the former option by acquiring a named PlayerControl engine capture before releasing the menu. Opening a new MenuAPI root or closing without `keep_locked` releases that retained capture. For new code, prefer an explicitly owned PlayerControl capture scope instead.
 
 
-## PlayerInterface input-owner handoff (2026-11-20)
+## PlayerInterface input-owner handoff
 
 `MenuAPI` receives the active controller **and** its ownership token from
 `st.control_session:input()`. Both returned values must be assigned directly:
@@ -175,7 +198,7 @@ with ONB rendering and persistent memory mocked. It covers Up/Down/Confirm/Cance
 all 13 ability rows, Owned refresh, NPC captures, and textbox-to-shop handoff.
 
 
-## 🎮 Shared guarded polling for custom UI
+## Low-level polling for custom UI
 
 The [input module](input/index.md) exposes the same transition and edge
 policy used internally by MenuAPI. A custom surface can use it with an

@@ -29,6 +29,7 @@ Interface.Input = InputAPI -- Optional advanced access, same registry
 Interface.Control = Control -- Optional advanced access, same session state
 Interface.Camera = CameraManager -- Optional advanced access (colon methods)
 Interface.CameraMode = CameraMode
+Interface.CameraPreview = require("scripts/player-interface/camera/preview")
 Interface.CameraFocus = CameraFocus
 Interface.UISuppression = UISuppression
 

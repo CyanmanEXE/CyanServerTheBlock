@@ -229,6 +229,61 @@ local function press(name)
     raw(name,1);tick();raw(name,3);tick()
 end
 local function arm() tick();tick();tick() end
+do
+    local a={id='a',text='Twin',icon_texture='face.png',icon_tint={r=73}}
+    local b={id='b',text='Twin',right='2',trailing_icons={{texture_path='move.png',enabled=false}}}
+    local c={id='c',text='Off',enabled=false}
+    local d={id='d',text='Last'}
+    local items={a,b,c,d}
+    local function build()
+        return Menu.cell_rows(items,{columns=2,interactive=true})
+    end
+    local chosen,moved
+    local grid=assert(Menu.live(p,{type='option_menu',title='Grid',visible_rows=2,auto_cancel=false,
+        layout={fixed_width=190},close_on_select=false,build_rows=build,refresh_interval=10,
+        on_move=function(_,cell) moved=cell.id end,
+        on_confirm=function(cell) chosen=cell.id;return true end}))
+    arm()
+    local function at(id)
+        local item,col=Menu.focused_cell(grid)
+        assert(item.id==id and col,'expected '..id..' got '..tostring(item.id))
+    end
+    at('a')
+    local function sprite(key) return assert(sprites[grid.prefix..'_'..key],key) end
+    assert(sprite('roster_1_1').r==73 and sprite('roster_1_2_status_1').color_mode==2)
+    raw('UI Right',1);raw('Confirm',1);tick();raw('UI Right',3);raw('Confirm',3);tick()
+    at('b');assert(moved=='b' and not chosen)
+    assert(grid.text_slots.roster_1_2.style.b==grid.highlight_tint.b)
+    assert(sprite('roster_1_1').r==73,'selection recolored portrait')
+    press('UI Down');at('d')
+    press('UI Left');at('d')
+    press('UI Up');at('b')
+    items={d,c,b,a};grid.view:refresh();tick();at('b')
+    press('Confirm');assert(chosen=='b')
+    chosen=nil
+    items={d,c,a};press('Confirm');assert(not chosen,'removed target redirected Confirm')
+    arm();at('a');press('Confirm');assert(chosen=='a')
+    close()
+    local memory={}
+    local function reopen()
+        return open({type='option_menu',title='Cells',auto_cancel=false,visible_rows=2,
+            rows=Menu.cell_rows(items,{interactive=true,columns=3}),
+            layout={fixed_width=210},selection_memory=memory})
+    end
+    items={a,c,b,d}
+    grid=reopen();arm();at('a')
+    press('UI Right');at('b')
+    press('UI Down');at('d')
+    press('UI Up');at('b')
+    close()
+    items={a,b,c,d}
+    grid=reopen();arm();at('b')
+    assert(select(2,Menu.focused_cell(grid))==2)
+    close()
+    assert(not pcall(Menu.cell_rows,{a,a}))
+    assert(not Menu.cell_rows({a,b})[1].selectable)
+    print('PASS: cell focus, duplicate names, disabled cells, live reorder, stale Confirm and cleanup')
+end
 -- Exact choice boundaries, false/Current HP sentinel, authored values,
 -- categorical wrap, and unsupported/hidden field rejection.
 do
@@ -257,7 +312,7 @@ local function update(key,value)
     config=Host.resolve(queue_defaults,overrides); changes=changes+1
 end
 local valid=true
-local settings=Board.select(p,function() return Host.rows(config,true) end,function() return valid end,
+local settings=Board.select(p,function() return Host.rows(config,true,"battle") end,function() return valid end,
     function(row,parent)
         if row.id=="allowed_npc_ids" then
             Board.select(p,function() return Host.npc_rows(config,1) end,function() return valid end,
@@ -273,7 +328,7 @@ local settings=Board.select(p,function() return Host.rows(config,true) end,funct
         if changed then update(row.id,value) end
     end})
 local st,g=check_board_geometry()
-assert(st.input_policy=="settings" and st.title=="Tournament settings")
+assert(st.input_policy=="settings" and st.title=="Battle Settings")
 assert(st.rows[1].id=="match_format" and st.rows[st.cursor].id=="match_format" and st.top_index==1)
 for _,r in ipairs(st.rows) do assert(r.id~="field_help") end
 assert(field(st,"best_of").value=="3")
@@ -297,12 +352,9 @@ raw('UI Right',3);tick();press('UI Right')
 assert(config.pvp_hp==old_hp+100 and config.force_pvp_hp)
 -- Field defaults don't leave the menu.
 press('Confirm');assert(config.pvp_hp==1000 and Menu.get_state(p)==st)
-focus_field(st,"title_banner_key");press('UI Left')
-assert(config.title_banner_key=="jp-green-blue-white-bn4")
-press('UI Right');assert(config.title_banner_key=="free-tourney")
 focus_field(st,"battle_timeout_seconds");press('UI Left')
 assert(config.battle_timeout_seconds==300)
-focus_field(st,"theme");press('UI Right');assert(config.theme=="blue_bn4")
+for _,r in ipairs(st.rows) do assert(r.id~="title_banner_key" and r.id~="theme") end
 focus_field(st,"match_format");press('UI Right')
 assert(config.match_format=="first_to" and field(st,"first_to").value=="3 wins")
 l,r,sc=style(); equal(l,left);equal(r,right);equal(sc,scale)
@@ -322,7 +374,7 @@ assert(next(live)==nil and next(glyphs)==nil and next(sprites)==nil)
 -- Loss of scope inside a nested NPC menu must close both screens and
 -- release the board adapter, so the next interaction can still open.
 valid=true
-settings=Board.select(p,function() return Host.rows(config,true) end,function() return valid end,
+settings=Board.select(p,function() return Host.rows(config,true,"battle") end,function() return valid end,
     function(row,parent)
         if row.id=="allowed_npc_ids" then
             Board.select(p,function() return Host.npc_rows(config,1) end,function() return valid end,nil,{parent=parent})
@@ -334,22 +386,44 @@ assert(Menu.get_state(p)~=st and Menu.get_state(p))
 valid=false;emit('tick',{delta_time=.25});tick()
 assert(settings.state=="fulfilled" and not Menu.is_open(p) and next(live)==nil and next(glyphs)==nil and next(sprites)==nil)
 valid=true
-local retry=Board.select(p,function() return Host.rows(config,true) end,function() return valid end)
+local retry=Board.select(p,function() return Host.rows(config,true,"battle") end,function() return valid end)
 assert(Menu.get_state(p));close();assert(retry.state=="fulfilled")
 config=Host.resolve(queue_defaults,{})
 print('PASS: tournament inline settings, font/arrow alignment, axis isolation, live values, per-field default, NPC child + focus restoration, and cleanup')
 
+-- Visual fields belong to a separate live board.
+do
+    local visual=Host.resolve(queue_defaults,{title_banner_key="free-tourney"})
+    Board.select(p,function() return Host.rows(visual,true,"visual") end,
+        function() return true end,nil,{on_horizontal=function(row,delta)
+            local changed,value=Host.step(visual,row.id,delta)
+            if changed then visual[row.id]=value end
+        end})
+    local state=assert(Menu.get_state(p))
+    for _,row in ipairs(state.rows) do assert(row.id~="match_format") end
+    arm()
+    for _,key in ipairs({"theme","title_banner_key"}) do
+        focus_field(state,key)
+        local initial=visual[key]
+        press("UI Left")
+        assert(initial~=visual[key] and not visual[key]:match("^jp%-"))
+        press("UI Right")
+        assert(initial==visual[key])
+    end
+    close()
+end
 -- Real board adapter, real input and renderer: a native text prompt closes
 -- the menu completely; a new root must restore the exact field + viewport.
 do
     local memory={}
     local custom=Host.resolve(queue_defaults,{title_banner_key="custom"})
     local function reopen()
-        return Board.select(p,function() return Host.rows(custom,true) end,
+        return Board.select(p,function() return Host.rows(custom,true,"visual") end,
             function() return true end,nil,{selection_memory=memory})
     end
     local pending=reopen()
     local original=assert(Menu.get_state(p))
+    assert(original.title=="Board Visuals")
     focus_field(original,"title")
     local old_top=original.top_index
     assert(old_top>1)
@@ -479,6 +553,33 @@ do
     local Party=require('scripts/activityAPI/party')
     local Teams=require('scripts/ezlibs-custom/nebulous-liberations/liberations/team_selection')
     local Settings=require('scripts/ezlibs-custom/nebulous-liberations/liberations/host_settings')
+    for _,held in ipairs({false,'UI Right','UI Up','UI Down','UI Left'}) do
+        local solo=assert(Lobby.open('nebulous-liberations',{p},{area_id='default',
+            min_players=1,max_players=8,settings={mode='cooperative'}},{switch_activity=true}))
+        local starts=0
+        -- The opening Confirm must not ready the player, even after settling.
+        emit('virtual_input',{player_id=p,events={{name='Confirm',state=1}}})
+        if held then emit('virtual_input',{player_id=p,events={{name=held,state=1}}}) end
+        assert(Teams.open(solo,function()
+            assert(Lobby.begin(solo.id,p))
+            starts=starts+1
+            return true
+        end))
+        tick();tick();tick();tick()
+        assert(starts==0,'opening press leaked into Ready')
+        emit('virtual_input',{player_id=p,events={{name='Confirm',state=3}}})
+        tick()
+        local check=assert(Menu.get_state(p))
+        assert(check.rows[check.cursor].id=='ready')
+        emit('virtual_input',{player_id=p,events={{name='Confirm',state=1}}})
+        tick();tick()
+        assert(starts==1,'solo launches '..starts..' held='..tostring(held))
+        emit('virtual_input',{player_id=p,events={{name='Confirm',state=3}}})
+        if held then emit('virtual_input',{player_id=p,events={{name=held,state=3}}}) end
+        tick()
+        assert(Lobby.finish(solo.id,'test_done'))
+    end
+    print('PASS: solo PvE Ready ignores opener, accepts fresh Confirm with inherited movement, starts once')
     local q='versus-recruit'
     emit('player_join',{player_id=q})
     Net.get_player_name=function(id) return id==q and 'Second Player' or 'Host' end
@@ -687,6 +788,19 @@ do
             valid=function() return valid end,
             options_for=function() return {{id='leave',text='Leave party'}} end})
     end
+    -- Opt-in two-column management still confirms the exact member and defaults to Back.
+    local picker=Browser.kick_menu(p,{id=party.id,kick_columns=2})
+    arm()
+    local screen=assert(Menu.get_state(p))
+    assert(#screen.rows==5)
+    press(p,'UI Right')
+    local selected,column=Menu.focused_cell(screen)
+    assert(column==2 and selected.id:find('kick:'..roster[3]..':',1,true)==1)
+    press(p,'Confirm');arm()
+    assert(screen.rows[1].id=='member:'..roster[3] and screen.rows[screen.cursor].id=='back')
+    press(p,'Cancel');arm();press(p,'Cancel');arm()
+    assert_empty()
+    assert(picker.state=='fulfilled' and #Party.get(party.id).members==9)
     local browser=open_browser()
     tick();tick();tick()
     local browser_root=assert(Menu.get_state(p))
@@ -822,6 +936,100 @@ do
     print('PASS: real waiting-lobby guest/spectator management, stale reservation and host-transfer cleanup')
 end
 
+do
+    local selected,lost,closed,canceled,previews=nil,0,0,0,0
+    local who={id="A"}
+    local spec={candidates=function()
+        return {{id="first",text="Twin"},{id="cancel",text="Cancel"}},{first=who}
+    end,on_preview=function() previews=previews+1 end,
+    on_confirm=function(actor) selected=actor end,
+    on_lost=function() lost=lost+1 end,
+    on_cancel=function() canceled=canceled+1 end,
+    on_close=function() closed=closed+1 end}
+    assert(Menu.open_targets(p,spec));arm();arm()
+    assert(previews==1)
+    who={id="A"};press("Confirm")
+    assert(not selected and lost==1 and closed==1 and not Menu.get_state(p))
+    assert(Menu.open_targets(p,spec));arm();press("Confirm")
+    assert(selected==who and closed==2)
+    assert(Menu.open_targets(p,spec));arm();press("Cancel")
+    assert(canceled==1 and closed==3)
+    print("PASS: target identity, confirm, cancel, exact cleanup and preview deduplication")
+end
+
+-- Real managed camera, picker, input and menu stack. Native actor motion is mocked.
+do
+    local Free=require('scripts/ezlibs-custom/nebulous-liberations/liberations/free_camera')
+    local q="survey-friend"
+    local m={area_id="default",player_sessions={[p]={}},players={{id=p},{id=q}}}
+    local x=7
+    local old=Net.get_player_position
+    Net.get_player_position=function(id) return {x=id==p and 1 or x,y=1,z=0} end
+    Net.move_player_camera=function() end
+    Net.slide_player_camera=function() end
+    local camera=Interface.get_camera_controller(p)
+    local function join() m.player_sessions[q]={is_active=function()return true end} end
+    local function picker()
+        arm();press("Shoulder L");arm()
+        local screen=assert(Menu.get_state(p),"picker missing")
+        assert(screen.title=="Track target" and screen.rows[1].id=="player:"..p)
+        assert(camera:ownsView(m.free_camera_sessions[p]))
+        press("UI Down")
+        assert(camera:getPosition().x==x,"target preview failed")
+    end
+    assert(Free.activate_survey(m,p))
+    arm();press("Shoulder L");assert(not Menu.get_state(p))
+    join();picker()
+    x=7.5;arm();assert(camera:getPosition().x==x)
+    press("Cancel");arm()
+    assert(not Menu.get_state(p) and camera.is_active and camera:getPosition().x==7.5)
+    x=10;arm();assert(camera:getPosition().x==7.5,"follow leaked into manual mode")
+    press("Move Right");arm()
+    local pan=camera:getPosition()
+    assert(pan.x~=7.5 or pan.y~=1,"manual pan did not resume")
+    picker()
+    press("UI Down");assert(camera:getPosition().x==1,"Cancel did not preview viewer")
+    press("Confirm");arm();assert(not Menu.get_state(p) and camera.is_active)
+    picker()
+    m.player_sessions[q]=nil;arm();tick()
+    assert(camera.is_active and not Menu.get_state(p) and camera:getPosition().x==x)
+    join();picker()
+    join();press("Confirm");arm()
+    assert(camera.is_active and not Menu.get_state(p),"replaced session retained stale picker")
+    local boss={id="boss",player_id=p,is_boss=true,health=50}
+    local bot={id="virus",source_dark_hole={custom_properties={}},health=60,display_name="Test"}
+    local other={id="unrelated",health=90}
+    Net.is_bot=function() return true end
+    Net.get_bot_position=function() return {x=21,y=11,z=1} end
+    m.enemies={boss,bot,other}
+    m.boss_definitions={{enemy=boss}}
+    picker()
+    local screen=Menu.get_state(p)
+    assert(#screen.rows==4 and screen.rows[3].id=="enemy:virus")
+    press("UI Down");assert(camera:getPosition().x==21)
+    bot.health=0;arm();tick()
+    assert(camera.is_active and not Menu.get_state(p) and camera:getPosition().x==21)
+    picker()
+    assert(Interface.acquire_capture(p,"cutscene"))
+    tick();tick()
+    assert(not camera.is_active and not Menu.get_state(p) and not next(sprites))
+    assert(Interface.UISuppression.input_lock_count(p)==1)
+    Interface.release_capture(p,"cutscene")
+    assert(Interface.UISuppression.input_lock_count(p)==0)
+    local count=0
+    assert(Interface.acquire_capture(p,"base"))
+    assert(Interface.activate_free_camera(p,Interface.CameraMode.PlayerControlled,true,{
+        interrupt_on_capture=true,on_interrupt=function(reason)
+            assert(reason=="preempted");count=count+1
+        end}))
+    Interface.release_capture(p,"base")
+    assert(Interface.acquire_capture(p,"replacement"))
+    arm();assert(count==1 and not camera.is_active,"same-count capture takeover")
+    Interface.release_capture(p,"replacement")
+    Net.get_player_position=old
+    print("PASS: survey self, moving preview, B handoff, Cancel, loss, replaced session and takeover")
+end
+
 -- Commander movement is a world selector using the real PlayerControl and
 -- MenuAPI input pipeline. Native map drawing/actors are replaced by fixtures.
 do
@@ -847,7 +1055,16 @@ do
     function Net.transfer_bot(id,_,_,x,y,z) local b=assert(bots[id]);b.x,b.y,b.z=x,y,z;return true end
     function Net.animate_bot() end
     function Net.exclude_actor_for_player(id,bot) assert(id==viewer and bots[bot]) end
-    function Net.slide_player_camera() end
+    local views={}
+    function Net.slide_player_camera(pid,x,y,z)
+        assert(pid==p,"private preview moved another camera")
+        views[#views+1]={x=x,y=y,z=z}
+    end
+    local function centered(actor)
+        local v=assert(views[#views])
+        assert(v.x==math.floor(actor.x)+.5 and v.y==math.floor(actor.y)+.5 and v.z==actor.z,
+            "incorrect camera focus")
+    end
     function Net.move_player_camera() end
     mock(prefix..'preloader',{ensure_paths=function() return true end})
     mock(prefix..'enemy_helpers',{
@@ -859,7 +1076,8 @@ do
             return Async.create_promise(function(resolve) resolve(true) end)
         end,
     })
-    mock(prefix..'enemy_templates',{command_attack_kind=function() return nil end,ai={}})
+    local templates={command_attack_kind=function(e) return e.ai_type end,ai={}}
+    mock(prefix..'enemy_templates',templates)
     mock(prefix..'ai/patterned_attack',{})
     local Rules=require(prefix..'commander_rules')
     local C=require(prefix..'commander')
@@ -950,6 +1168,29 @@ do
     pick_state()
     C.tick(m,100)
     assert(phase.state=='fulfilled' and not next(objects) and not m.commander.cursor)
+    piece.ai_type='direct'
+    templates.ai.direct_can_target=function() return true end
+    local other={id='second',x=.5,y=4.5,z=0}
+    m.player_sessions.second={player=other,health=100}
+    viewer_player.x,viewer_player.y=5.5,.5
+    phase=Async.promisify(coroutine.create(function() return C.run(m) end))
+    menu('Choose Piece');arm();press('Confirm');menu('BigBrute');arm()
+    press('UI Down');press('Confirm');menu('Aim BigBrute');centered(viewer_player)
+    local count=#views
+    arm();frame(.4);assert(#views==count,'stationary preview restarted')
+    press('UI Down');centered(other)
+    other.y=3.5;frame(.4);centered(other)
+    press('UI Down');centered(piece)
+    press('UI Up');centered(other)
+    press('Cancel');menu('BigBrute');centered(piece)
+    arm();press('UI Down');press('Confirm');menu('Aim BigBrute')
+    arm();m.player_sessions[viewer].health=0;frame(.4);centered(piece)
+    press('Confirm');menu('BigBrute');centered(piece)
+    assert(menu('BigBrute').rows[2].enabled~=false)
+    arm();press("UI Down");press("Confirm");menu("Aim BigBrute");centered(other)
+    C.tick(m,100);frame();frame() -- MenuAPI delivers external close on tick
+    assert(phase.state=='fulfilled' and not next(objects) and not m.commander.cursor)
+    print('PASS: private Aim preview, navigation, movement, Back, cancel and stale target')
     C.stop(m)
     assert(not Menu.get_state(p) and not Interface.get_controller(p):get_input_owner())
     print('PASS: commander real world selection, private yellow/red/arrow, guarded transitions, Change/Back, warp and timeout')

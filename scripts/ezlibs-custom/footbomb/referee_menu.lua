@@ -17,7 +17,11 @@ local function select_menu(player_id, title, rows, callbacks)
     spec.rows = rows
     spec.visible_rows = math.min(#rows, 4)
     spec.silent = true
-    spec.input_policy = "settings"
+    -- Only adjustable fields need physical-axis isolation. Plain lists may
+    -- open while a movement input from approaching the referee is still held.
+    for _,row in ipairs(rows) do
+        if row.adjust then spec.input_policy = "settings"; break end
+    end
     spec.vertical_navigation_priority = true
     spec.layout = spec.layout or {}
     spec.layout.balance_cursor_padding = true
