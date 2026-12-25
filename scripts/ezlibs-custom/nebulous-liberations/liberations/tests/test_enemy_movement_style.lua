@@ -148,3 +148,31 @@ assert(moved and duration==.36 and count("X")==1 and count("Y")==1 and count("Z"
 assert(count("transfer")==0 and e.x==5 and e.y==2)
 Attack.remove_effect(effect);assert(not Net.is_bot(effect))
 print("PASS: attack-effect bots retain interpolation, live enemy IDs are rejected by effect travel")
+
+-- Hold the real return path on an unresolved wave. Nothing should start the
+-- movement blur, camera pan or actor transfer until placement has committed.
+local F=require(root.."panel_flicker")
+local sleep,await=Async.sleep,Async.await
+local expire,committed
+m.darkloid={munition=e}
+events={}
+Async.sleep=function(t)
+    assert(t==F.duration)
+    return {and_then=function(cb) expire=cb end}
+end
+local wave=assert(F.play(m,"dark-panel",{{x=5,y=2,z=0}},function(ok) committed=ok end))
+Async.sleep=sleep
+local blur_serial=serial
+Async.await=function(p)
+    if expire then
+        local end_wave=expire;expire=nil
+        assert(not committed and wave.waiters and #wave.waiters==1)
+        assert(serial==blur_serial and hidden==0 and count("transfer")==0)
+        end_wave()
+        assert(committed and not bots[blur_serial])
+    end
+    return await(p)
+end
+assert(await(H.move(m,e,1,2,0,"Down Right")))
+assert(committed and e.x==1 and count("transfer")==2)
+print("PASS: attacker waits for flicker and panel commit before returning")

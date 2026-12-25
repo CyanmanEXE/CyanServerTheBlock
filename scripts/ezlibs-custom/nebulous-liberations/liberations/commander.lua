@@ -1,3 +1,4 @@
+local Flicker=require("scripts/ezlibs-custom/nebulous-liberations/liberations/panel_flicker")
 local Darkloid=require("scripts/ezlibs-custom/nebulous-liberations/liberations/darkloid")
 -- One human commander owns a single PlayerControl root and borrowed child
 -- menus during the existing enemy phase. No new Net listeners or party state.
@@ -568,6 +569,7 @@ local function attack_choice(m,e)
     Async.await(Async.sleep(.35))
     if not running(m) or not Rules.valid_attack(m,e,plan) then return false end
     Async.await(Templates.command_attack(e,plan))
+    Flicker.await_placement(m)
     if m.darkloid and m.darkloid.munition==e then Darkloid.clear_munition(m) end
     return true
 end

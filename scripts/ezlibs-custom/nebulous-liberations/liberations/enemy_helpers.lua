@@ -178,6 +178,12 @@ function EnemyHelpers.move(instance, enemy, x, y, z, direction)
   local animation_time = .042
 
   local co = coroutine.create(function()
+    -- The attack coroutine can request its return before the commander resumes.
+    -- Keep the piece and its camera here until the new collision objects exist.
+    if instance.panel_waves and instance.darkloid and instance.darkloid.munition==enemy then
+      require("scripts/ezlibs-custom/nebulous-liberations/liberations/panel_flicker").await_placement(instance)
+      if instance.disposed or instance.needs_disposal or instance.versus_result then return false end
+    end
     Async.await(Async.sleep(hold_time))
     if instance.disposed or not Actor.live(enemy) then return false end
     HPIndicators.hide_enemy(instance, enemy)
@@ -208,7 +214,7 @@ function EnemyHelpers.move(instance, enemy, x, y, z, direction)
 
     Async.await(Async.sleep(animation_time))
     if instance.disposed or not Actor.live(enemy) then
-      pcall(Net.remove_bot,blur_bot_id);return false
+      pcall(Net.remove_bot,blur_bot_id,false);return false
     end
 
     -- Collapse the enemy during the panel transition. Keep its intended
@@ -229,7 +235,7 @@ function EnemyHelpers.move(instance, enemy, x, y, z, direction)
 
     Async.await(Async.sleep(slide_time + startup_time))
     if instance.disposed or not Actor.live(enemy) then
-      pcall(Net.remove_bot,blur_bot_id);return false
+      pcall(Net.remove_bot,blur_bot_id,false);return false
     end
 
     -- animate blur
@@ -262,7 +268,7 @@ function EnemyHelpers.move(instance, enemy, x, y, z, direction)
       end
       HPIndicators.show_enemy(instance,enemy)
     end
-    pcall(Net.remove_bot,blur_bot_id)
+    pcall(Net.remove_bot,blur_bot_id,false)
     Async.await(Async.sleep(hold_time))
     return moved
   end)

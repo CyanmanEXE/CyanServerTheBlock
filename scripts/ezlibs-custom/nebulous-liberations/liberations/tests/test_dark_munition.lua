@@ -111,3 +111,73 @@ for _,settings in ipairs({{}, {["Dark Munition Under Attacker"]=false}}) do
     assert(serial==before+16 and at(2,1) and not m.darkloid.munition)
 end
 print("PASS: immediate placement under attacker, including legacy maps, no duplicates")
+
+-- Native animation path. Advance timers manually to check both sides of impact.
+local F=require(root.."panel_flicker")
+local bots,timers={},{}
+local sequence=0
+package.loaded[root.."preloader"]={ensure_paths=function(area,paths,name)
+    local prefix="/server/assets/ezlibs-custom/nebulous-liberations/bots/effects/"..name
+    assert(area=="mission" and paths[prefix..".animation"] and paths[prefix..".png"])
+    return true
+end}
+Net.create_bot=function(opts)
+    assert(opts.solid==false and opts.warp_in==false and opts.animation=="IDLE_D")
+    assert(opts.x%1==.5 and opts.y%1==.5 and opts.z==0)
+    sequence=sequence+1
+    bots[sequence]=opts
+    return sequence
+end
+Net.animate_bot=function(id,state,loop)
+    assert(bots[id] and state=="Flicker" and loop==false)
+end
+Net.remove_bot=function(id,warp)
+    assert(warp==false and bots[id]);bots[id]=nil
+end
+Async={
+    sleep=function(seconds)
+        assert(seconds==.5)
+        return {and_then=function(fn) timers[#timers+1]=fn end}
+    end,
+    create_promise=function(init)
+        local promise={}
+        init(function() promise.resolved=true end)
+        return promise
+    end,
+    await=function(promise)
+        table.remove(timers,1)()
+        assert(promise.resolved)
+    end
+}
+local function reset()
+    m.panels={{}}
+    for i=1,9 do m.panels[1][i]={} end
+    m.darkloid.munition=e
+    e.x,e.y=2,1
+end
+reset()
+local before=serial
+local M=require(root.."dark_munition")
+M.spread(m,e,{p,p})
+M.spread(m,e,{p})
+assert(sequence==8 and #timers==1 and serial==before and not at(2,1))
+assert(bots[1].texture_path:match("/dark%-panel.png$"))
+F.await_placement(m)
+assert(not next(bots) and not next(m.pending_dark) and serial==before+16 and at(2,1) and not at(2,2))
+reset()
+M.spread(m,e,{p})
+v.x,v.y=3,3
+m.panels[1][2][2]=special
+table.remove(timers,1)()
+assert(not at(3,3) and at(1,1)==special and serial==before+28)
+local unlock=F.play(m,"indestructible-panel",{{x=3,y=4,z=0},{x=4,y=4,z=0}})
+assert(bots[sequence].texture_path:match("indestructible%-panel.png$") and #timers==1)
+F.await_wave(m,unlock)
+assert(#timers==0 and not next(bots) and serial==before+28)
+reset()
+M.spread(m,e,{p})
+F.clear(m)
+assert(not next(bots) and not next(m.pending_dark))
+table.remove(timers,1)()
+assert(serial==before+28 and not next(m.panel_waves))
+print("PASS: shared timer, deferred collisions, overlapping hits, revalidation, unlock and cancellation")

@@ -1,3 +1,4 @@
+local Flicker=require("scripts/ezlibs-custom/nebulous-liberations/liberations/panel_flicker")
 local Darkloid=require("scripts/ezlibs-custom/nebulous-liberations/liberations/darkloid")
 local PlayerControl = require("scripts/player-interface/main")
 local FreeCamera = require("scripts/ezlibs-custom/nebulous-liberations/liberations/free_camera")
@@ -715,6 +716,7 @@ local function convert_indestructible_panels(self)
         boss_camera_focus_count = #camera_bosses,
     })
 
+    local converted = {}
     for _, panel in ipairs(converting) do
         local actual_panel = Net.get_object_by_id(self.area_id, panel.visual_object_id)
         if actual_panel then
@@ -724,19 +726,23 @@ local function convert_indestructible_panels(self)
             panel.visual_gid = self.BASIC_PANEL_GID_LIST[#self.BASIC_PANEL_GID_LIST]
             Net.set_object_data(self.area_id, actual_panel.id, actual_panel.data)
             Net.set_object_data(self.area_id, panel.id, panel.data)
+            converted[#converted+1] = panel
         end
     end
     self.indestructible_panels = remaining
+    local unlock_wave = Flicker.play(self,"indestructible-panel",converted)
 
     -- Hold on the associated boss long enough to display the unlock.
     if #camera_bosses > 0 then
         for _, session in ipairs(sessions) do
             local definition = camera_bosses[#camera_bosses]
             Net.move_player_camera(session.player.id,
-                definition.x + .5, definition.y + .5, definition.z, .5)
+                definition.x + .5, definition.y + .5, definition.z, Flicker.duration)
         end
-        Async.await(Async.sleep(.5))
+        if not unlock_wave then Async.await(Async.sleep(Flicker.duration)) end
     end
+    Flicker.await_wave(self,unlock_wave)
+    if self.disposed then return end
 
     for _, session in ipairs(sessions) do
         local player = session.player
@@ -2494,6 +2500,7 @@ function Mission:clean_up()
         return self.disposal_promise
     end
     self.disposed = true
+    Flicker.clear(self)
     if self.commander_id then commander_api().stop(self) end
     FreeCamera.close_all(self)
     log:info_data("Cleaning up liberation instance", {
@@ -2577,6 +2584,7 @@ function Mission:begin()
         return
     end
     self.begin_started = true
+    Flicker.preload(self)
 
     local spawn = self:get_spawn_position()
     local hold_time = .7

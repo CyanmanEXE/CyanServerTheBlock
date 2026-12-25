@@ -1,3 +1,4 @@
+local Flicker=require("scripts/ezlibs-custom/nebulous-liberations/liberations/panel_flicker")
 -- Create normal mission panels using the same visible object + collision
 -- object pair consumed by Mission:remove_panel and Shadowstep.
 local root="scripts/ezlibs-custom/nebulous-liberations/liberations/"
@@ -11,7 +12,7 @@ local function key(x,y,z)
     return ("%d:%d:%d"):format(math.floor(x),math.floor(y),math.floor(z))
 end
 
-local function place(m,x,y,z)
+local function eligible_row(m,x,y,z)
     local style=m.dark_panel_style
     local layer=m.panels[z+1]
     local row=layer and layer[y+1]
@@ -19,6 +20,13 @@ local function place(m,x,y,z)
     local ok,tile=pcall(Net.get_tile,m.area_id,x,y,z)
     if not ok or type(tile)~="table" or (tonumber(tile.gid) or 0)<=0 then return end
 
+    return row
+end
+
+local function place(m,x,y,z)
+    local row=eligible_row(m,x,y,z)
+    if not row then return end
+    local style=m.dark_panel_style
     local function object(gid)
         return {name="",type=kind,visible=true,x=x+style.dx,y=y+style.dy,z=z,layer=z,
             width=style.width,height=style.height,custom_properties={},data={type="tile",gid=gid}}
@@ -74,6 +82,8 @@ function M.spread(m,attacker,records)
             end
         end
     end
+    m.pending_dark=m.pending_dark or {}
+    local pending,cells=m.pending_dark,{}
     for _,p in ipairs(centers) do
         for i,line in ipairs(mask) do
             for j,hit in ipairs(line) do
@@ -84,12 +94,24 @@ function M.spread(m,attacker,records)
                         blocked[k]=true
                         -- Only the attacking piece is exempt from occupancy.
                         -- Other actors, Guard returns and impact centers stay protected.
-                        place(m,x,y,z)
+                        if not pending[k] and eligible_row(m,x,y,z) then
+                            pending[k]=true
+                            cells[#cells+1]={x=x,y=y,z=z,key=k}
+                        end
                     end
                 end
             end
         end
     end
+    local phase=m.phase
+    Flicker.play(m,"dark-panel",cells,function(commit)
+        for _,p in ipairs(cells) do pending[p.key]=nil end
+        if not commit or m.phase~=phase or not m.darkloid or m.darkloid.munition~=attacker then return end
+        local now=occupied(m,attacker)
+        for _,p in ipairs(cells) do
+            if not now[p.key] then place(m,p.x,p.y,p.z) end
+        end
+    end)
 end
 
 return M
