@@ -1,3 +1,4 @@
+if Net then require("scripts/diagnostics/printer") end
 -- Avoid duplicate Net:on registrations if this script is loaded through
 -- multiple server entrypoints in the same Lua environment.
 if rawget(_G, "__hp_manager_main_initialized") then

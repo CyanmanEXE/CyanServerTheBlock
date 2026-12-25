@@ -1,0 +1,71 @@
+imagePath="/server/assets/net-games/ui/catalog.png"
+
+animation state="FRAME0"
+frame duration="0.20" x="0" y="0" w="4" h="4" originx="0" originy="0" flipx="0" flipy="0"
+
+animation state="FRAME1"
+frame duration="0.20" x="4" y="0" w="2" h="4" originx="0" originy="0" flipx="0" flipy="0"
+
+animation state="FRAME2"
+frame duration="0.20" x="6" y="0" w="4" h="4" originx="0" originy="0" flipx="0" flipy="0"
+
+animation state="FRAME3"
+frame duration="0.20" x="0" y="4" w="4" h="2" originx="0" originy="0" flipx="0" flipy="0"
+
+animation state="FRAME4"
+frame duration="0.20" x="4" y="4" w="2" h="2" originx="0" originy="0" flipx="0" flipy="0"
+
+animation state="FRAME5"
+frame duration="0.20" x="6" y="4" w="4" h="2" originx="0" originy="0" flipx="0" flipy="0"
+
+animation state="FRAME6"
+frame duration="0.20" x="0" y="6" w="4" h="4" originx="0" originy="0" flipx="0" flipy="0"
+
+animation state="FRAME7"
+frame duration="0.20" x="4" y="6" w="2" h="4" originx="0" originy="0" flipx="0" flipy="0"
+
+animation state="FRAME8"
+frame duration="0.20" x="6" y="6" w="4" h="4" originx="0" originy="0" flipx="0" flipy="0"
+
+animation state="INNER0"
+frame duration="0.20" x="0" y="10" w="4" h="4" originx="0" originy="0" flipx="0" flipy="0"
+
+animation state="INNER1"
+frame duration="0.20" x="4" y="10" w="2" h="4" originx="0" originy="0" flipx="0" flipy="0"
+
+animation state="INNER2"
+frame duration="0.20" x="6" y="10" w="4" h="4" originx="0" originy="0" flipx="0" flipy="0"
+
+animation state="INNER3"
+frame duration="0.20" x="0" y="14" w="4" h="2" originx="0" originy="0" flipx="0" flipy="0"
+
+animation state="INNER4"
+frame duration="0.20" x="4" y="14" w="2" h="2" originx="0" originy="0" flipx="0" flipy="0"
+
+animation state="INNER5"
+frame duration="0.20" x="6" y="14" w="4" h="2" originx="0" originy="0" flipx="0" flipy="0"
+
+animation state="INNER6"
+frame duration="0.20" x="0" y="16" w="4" h="4" originx="0" originy="0" flipx="0" flipy="0"
+
+animation state="INNER7"
+frame duration="0.20" x="4" y="16" w="2" h="4" originx="0" originy="0" flipx="0" flipy="0"
+
+animation state="INNER8"
+frame duration="0.20" x="6" y="16" w="4" h="4" originx="0" originy="0" flipx="0" flipy="0"
+
+animation state="FILL0"
+frame duration="0.20" x="4" y="4" w="1" h="1" originx="0" originy="0" flipx="0" flipy="0"
+
+animation state="FILL1"
+frame duration="0.20" x="4" y="4" w="1" h="1" originx="0" originy="0" flipx="0" flipy="0"
+
+animation state="FILL2"
+frame duration="0.20" x="4" y="4" w="1" h="1" originx="0" originy="0" flipx="0" flipy="0"
+
+animation state="FILL3"
+frame duration="0.20" x="4" y="4" w="1" h="1" originx="0" originy="0" flipx="0" flipy="0"
+
+animation state="FILL4"
+frame duration="0.20" x="4" y="4" w="1" h="1" originx="0" originy="0" flipx="0" flipy="0"
+

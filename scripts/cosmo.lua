@@ -1,3 +1,4 @@
+if Net then require("scripts/diagnostics/printer") end
 --[[
     Cosmo cosmetic NPC
     Extracted from the older Net Games demo and updated to use the current

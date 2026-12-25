@@ -1,3 +1,4 @@
+if Net then require("scripts/diagnostics/printer") end
 -- NaviSpot.lua
 -- Module to cache player and bot avatar/mugshot assets.
 -- For players: copies assets from engine to local files on avatar change.

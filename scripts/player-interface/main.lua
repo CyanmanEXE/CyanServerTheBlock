@@ -1,3 +1,4 @@
+if Net then require("scripts/diagnostics/printer") end
 -- PlayerInterface: the ONLY public entry point for input, player control and camera.
 -- Require this once (Lua caches the module). The underlying controllers keep
 -- their proven registries and reference-counted ownership; this module creates

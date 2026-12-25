@@ -1,3 +1,4 @@
+if Net then require("scripts/diagnostics/printer") end
 -- test-runner.lua
 -- Simple test runner for scripts in "scripts/tests/".
 -- Usage:

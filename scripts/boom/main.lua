@@ -1,3 +1,4 @@
+if Net then require("scripts/diagnostics/printer") end
 --[[@module boom
 Safe parser/helpers for boomsheet animation formats 2.0 and 2.5.
 Version 2.0: `animation state="NAME"`, `frame duration="0.1"`.

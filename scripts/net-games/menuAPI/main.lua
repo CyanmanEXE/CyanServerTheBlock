@@ -145,7 +145,35 @@ local normalize_rows, row_selectable, first_selectable, next_selectable, ensure_
     Rows.normalize, Rows.selectable, Rows.first, Rows.next, Rows.ensure_visible
 
 local Renderer = require("scripts/net-games/menuAPI/renderer")(cfg)
-local full_draw, cleanup = Renderer.draw, Renderer.cleanup
+local function full_draw(st)
+    if st.catalog then
+        st.dirty=false
+        return st.catalog:sync(st)
+    end
+    return Renderer.draw(st)
+end
+local function cleanup(st)
+    if st.catalog then return st.catalog:clear(st) end
+    return Renderer.cleanup(st)
+end
+
+-- Dialogue-backed catalog. No payment, inventory or camera policy lives here.
+function MenuAPI.open_catalog(pid,opts)
+    local spec={} -- shallow copy preserves UI callbacks and sessions
+    for k,v in pairs(opts) do spec[k]=v end
+    spec.catalog=spec.catalog or {}
+    spec.options={}
+    for i,v in ipairs(opts.options or opts.items or {}) do
+        local row=type(v)=="table" and copy_table(v) or {text=tostring(v)}
+        row.text=row.text or row.name or row[1] or ("Item "..i)
+        if row.price~=nil or row.shop_price~=nil then
+            row.shop_price=row.shop_price or row.price
+            row.shop_name=row.shop_name or row.text
+        end
+        spec.options[i]=row
+    end
+    return require("scripts/net-games/dialogue/prompt_vertical").menu(pid,spec)
+end
 -- Centered modal screens can cover a nested popup's retained ancestors.
 -- Retire every underlying render layer, without closing its input session or
 -- changing its cursor, rows, or scroll state.
@@ -308,6 +336,7 @@ function MenuAPI.open(player_id, spec)
     local palette = MenuAPI.get_palette(spec.palette)
     local st = {
         player_id = player_id,
+        catalog = spec._catalog,
         text_slots = {}, sprite_slots = {},
         replace_changed_glyphs = spec.replace_changed_glyphs == true,
         type = type_id,
@@ -694,6 +723,10 @@ Net:on("tick", function(event)
                 if not ctrl then
                     if not st.focus_lost and st.hide_on_suspend then cleanup(st); st.dirty=true end
                     st.focus_lost = true
+                elseif st.catalog and not st.catalog:ready() then
+                    -- The textbox owns advance presses until its last page.
+                    -- Leave the list asleep during opening, confirmation and exit.
+                    st.focus_lost=true
                 elseif not st.view:tick(event.delta_time) then
                     -- Refresh closed the view or transferred focus.
                 elseif not restore_ancestor_layers(player_id,st) then

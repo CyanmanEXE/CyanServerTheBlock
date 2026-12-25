@@ -1364,4 +1364,26 @@ function SlicedSprite.drawTextPanel(player_id, logical_id, x, y, text, style, op
     return panel
 end
 
+-- Screen pixels. A child shares the specified anchor with its parent.
+local anchors = {
+    top_left={0,0}, top={.5,0}, top_right={1,0},
+    left={0,.5}, center={.5,.5}, right={1,.5},
+    bottom_left={0,1}, bottom={.5,1}, bottom_right={1,1}
+}
+function SlicedSprite.attach(bounds, anchor, w, h, dx, dy)
+    local a=assert(anchors[anchor], "unknown slice anchor")
+    return {x=round(bounds.x+(bounds.w-w)*a[1]+(dx or 0)),
+            y=round(bounds.y+(bounds.h-h)*a[2]+(dy or 0)),w=w,h=h}
+end
+
+-- Sample a stepped animation at elapsed seconds. Each key is a pair of
+-- width/height ratios. The caller owns time, drawing and cancellation.
+function SlicedSprite.windowFrame(bounds, anchor, keys, seconds, step, reverse)
+    local i=math.min(#keys,1+math.floor(math.max(0,seconds)/step))
+    if reverse then i=#keys+1-i end
+    local k=keys[i]
+    return SlicedSprite.attach(bounds,anchor,math.max(1,round(bounds.w*k[1])),
+        math.max(1,round(bounds.h*k[2]))),i
+end
+
 return SlicedSprite

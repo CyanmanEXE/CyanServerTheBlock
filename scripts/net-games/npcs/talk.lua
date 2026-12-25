@@ -306,6 +306,7 @@ local function open_menu()
     exit_index = exit_index,
 
     layout = layout,
+    catalog = menu_cfg.catalog,
     flow = flow,
 
     assets = menu_cfg.assets,

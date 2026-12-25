@@ -1,3 +1,4 @@
+if Net then require("scripts/diagnostics/printer") end
 --[[
 avatar_registry.lua
 

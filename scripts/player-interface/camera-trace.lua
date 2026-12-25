@@ -1,3 +1,4 @@
+local debugging_on = require('scripts/logger/boot').enabled
 -- Temporary server-side trace; no movement or input changes.
 local key = '__onb_camera_trace_v19'
 local M = rawget(_G,key) or {enabled=false, installed=false, tick=0, players={}, wrappers={}}
@@ -15,7 +16,7 @@ local unpack_values=table.unpack or unpack
 local function pack(...) return {n=select('#',...),...} end
 local function safe(v) return tostring(v):gsub('[\r\n\t]',' ') end
 local function emit(s)
-    if not M.enabled then return end
+    if not debugging_on or not M.enabled then return end
     M.runtime_id=M.runtime_id or runtime_id()
     local ok,err=pcall(function()
         local f,e=io.open('scripts/_DEBUGGING/_CAMERA_TRACE.log','a')
@@ -43,14 +44,14 @@ function M.mark_authority()
     if not M.authority then M.authority=true; emit("overworld_authority enabled") end
 end
 function M.install()
-    if not M.enabled then return false end
+    if not debugging_on or not M.enabled then return false end
     if M.installed then return true end
     M.installed=true
     for _,name in ipairs({'move_player_camera','slide_player_camera','track_with_player_camera','unlock_player_camera','fade_player_camera','shake_player_camera','lock_player_input','unlock_player_input'}) do
         local original=Net[name]
         if type(original)=='function' then
             local wrapper=function(...)
-                if not M.enabled then return original(...) end
+                if not debugging_on or not M.enabled then return original(...) end
                 local args=pack(...); local offset=args[1]==Net and 1 or 0; local pid=args[1+offset]
                 local start=os.clock()
                 local info={}
@@ -80,7 +81,7 @@ function M.install()
     Net:on('virtual_input',function(e) if M.enabled and e.player_id then local p=player(e.player_id); p.inputs=p.inputs+1; if p.last_input==M.tick then p.duplicates=p.duplicates+1 end; p.last_input=M.tick end end)
     Net:on('tile_interaction',function(e) if M.enabled and e.player_id then local p=player(e.player_id); p.tiles=p.tiles+1 end end)
     local elapsed=0
-    Net:on('tick',function(e) M.tick=M.tick+1; if not M.enabled then return end; elapsed=elapsed+(tonumber(e.delta_time) or 0); if elapsed>=2 then elapsed=0; for pid,p in pairs(M.players) do flush(pid,p) end; for name,w in pairs(M.wrappers) do if Net[name]~=w then emit('wrapper replaced '..name) end end end end)
+    Net:on('tick',function(e) M.tick=M.tick+1; if not debugging_on or not M.enabled then return end; elapsed=elapsed+(tonumber(e.delta_time) or 0); if elapsed>=2 then elapsed=0; for pid,p in pairs(M.players) do flush(pid,p) end; for name,w in pairs(M.wrappers) do if Net[name]~=w then emit('wrapper replaced '..name) end end end end)
     Net:on('player_disconnect',function(e) local p=M.players[e.player_id]; if p then flush(e.player_id,p); M.players[e.player_id]=nil end end)
     emit('v1.9 initialized'); if M.authority then emit('overworld_authority enabled') end; return true
 end

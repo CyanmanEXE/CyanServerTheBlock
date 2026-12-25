@@ -1,3 +1,4 @@
+if Net then require("scripts/diagnostics/printer") end
 --[[
 * ---------------------------------------------------------- *
              real_weather v0.1 by Darkware

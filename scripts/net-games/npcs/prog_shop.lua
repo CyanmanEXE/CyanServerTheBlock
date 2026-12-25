@@ -17,7 +17,7 @@ Talk.npc({
   texture_path   = "/server/assets/ow/prog/prog_ow.png",
   animation_path = "/server/assets/ow/prog/prog_ow.animation",
 
-  -- Default ìprog promptî pack visuals (no frame dye)
+  -- Default ‚Äúprog prompt‚Äù pack visuals (no frame dye)
   preset   = "prog_prompt",
   mug      = "prog",
   nameplate = "prog",
@@ -48,13 +48,7 @@ Talk.npc({
         exit_goodbye = "Thanks for stoppin' by!",
       },
 
-      -- Shop menu skin (menu window visuals only; NPC stays default PROG)
-      assets = {
-        menu_bg       = "/server/assets/net-games/ui/prompt_vert_menu_shop_an.png",
-        menu_bg_anim  = "/server/assets/net-games/ui/prompt_vert_menu_an.animation",
-        menu_bg_frame = "/server/assets/net-games/ui/prompt_vert_menu_shop_an_frame.png",
-        highlight     = "/server/assets/net-games/ui/highlight_shop.png",
-      },
+      catalog = { preview_side = "right", width = 238, visible_rows = 5 },
 
       sfx   = "card_desc",
       flow  = "prog_prompt",

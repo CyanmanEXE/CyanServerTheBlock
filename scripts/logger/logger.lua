@@ -12,12 +12,14 @@
 -- register("system") / get("system") -> system-wide logger.
 -- module:register_subsystem("subsystem") / module:subsystem("subsystem")
 -- -> isolated subsystem stream ALSO mirrored to _FULL-log.log.
--- The console flag retains previous behavior. Global print() interception is
--- intentionally not part of this version of the debugging suite.
+-- Console copies are sent directly to the printer to prevent duplicate logs.
+local printer = require('scripts/diagnostics/printer')
 
 local json = require('scripts/libs/json')
 
+local enabled = require('scripts/logger/boot').enabled
 local SharedLogger = {}
+function SharedLogger.is_enabled() return enabled end
 
 local ROOT = 'scripts/_DEBUGGING'
 SharedLogger.ROOT = ROOT
@@ -368,6 +370,7 @@ local Logger = {}
 Logger.__index = Logger
 
 function Logger:_should_log(level)
+    if not enabled then return false end
     local message_priority = LEVEL_PRIORITY[level]
     local minimum_priority = LEVEL_PRIORITY[self.minLevel] or LEVEL_PRIORITY.debug
     return message_priority ~= nil and message_priority >= minimum_priority
@@ -386,10 +389,10 @@ local function warn_io_failure(logger, detail)
     -- Do not expose player-secret filenames or OS error strings that may
     -- contain those secrets in the console.
     if logger.scope == 'player' then
-        print('[logger] Could not write player log for system ' .. logger.moduleName
+        printer.logger_output('warn', '[logger] Could not write player log for system ' .. logger.moduleName
             .. ' (retrying in the background; entries buffered)')
     else
-        print('[logger] Could not write logs for system ' .. logger.moduleName
+        printer.logger_output('warn', '[logger] Could not write logs for system ' .. logger.moduleName
             .. ' (' .. logger.scope .. ' scope, ' .. directory .. '): '
             .. tostring(detail or 'I/O error') .. ' (will retry; entries buffered)')
     end
@@ -404,6 +407,7 @@ local function schedule_io_retry(logger, detail)
 end
 
 function Logger:flush()
+    if not enabled then return true end
     if self._flushing then return false end
     if #self.buffer == 0 then return true end
     if self._next_retry_at and wall_time() < self._next_retry_at then
@@ -529,9 +533,8 @@ function Logger:_log(level, message, data)
         mirror:_append(entry)
     end
 
-    if self.console then
-        -- Preserve existing ezlogger console messages. Do not capture print().
-        print(entry.msg)
+    if self.console and not self._printer_sink then
+        printer.logger_output(level, entry.msg)
     end
 
     if level == 'error' then
@@ -543,6 +546,7 @@ end
 -- values (including tables). Only legacy factory instances interpret the
 -- two-argument (message, data_table) convention from persistence/logger.lua.
 local function arguments_and_data(logger, ...)
+    if not enabled then return end
     if logger.scope == 'legacy' and select('#', ...) == 2
         and type(select(2, ...)) == 'table' then
         return tostring(select(1, ...)), select(2, ...)
@@ -557,7 +561,7 @@ function Logger:error(...) self:_log('error', arguments_and_data(self, ...)) end
 
 -- Legacy createLogger(config) method aliases.
 function Logger:shouldLog(level) return self:_should_log(level) end
-function Logger:addEntry(level, message, data) self:_log(level, tostring(message), data) end
+function Logger:addEntry(level, message, data) if enabled then self:_log(level, tostring(message), data) end end
 
 function Logger:debug_data(message, data)
     self:_log('debug', message, data)
@@ -821,7 +825,7 @@ setmetatable(SharedLogger, {
 
 -- Register one shared tick handler to flush all logger instances. Event
 -- callbacks follow the server convention: one parameter named `event`.
-if Net and type(Net.on) == 'function' then
+if enabled and Net and type(Net.on) == 'function' then
     local joined, join_error = pcall(function()
         Net:on('player_join', function(event)
             if type(event) == 'table' and event.player_id ~= nil then
@@ -830,7 +834,7 @@ if Net and type(Net.on) == 'function' then
         end)
     end)
     if not joined then
-        print('[logger] Failed to register player_join: ' .. tostring(join_error))
+        printer.logger_output('warn', '[logger] Failed to register player_join: ' .. tostring(join_error))
     end
 
     local ticking, tick_error = pcall(function()
@@ -847,7 +851,7 @@ if Net and type(Net.on) == 'function' then
         end)
     end)
     if not ticking then
-        print('[logger] Failed to register periodic flushing: ' .. tostring(tick_error))
+        printer.logger_output('warn', '[logger] Failed to register periodic flushing: ' .. tostring(tick_error))
     end
 end
 

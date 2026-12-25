@@ -1,3 +1,4 @@
+if Net then require("scripts/diagnostics/printer") end
 -- main.lua
 -- Example of how to use the modules.
 

@@ -1,3 +1,4 @@
+if Net then require("scripts/diagnostics/printer") end
 print("[trains] Starting Indy's Trains")
 
 -- VERSION v1.10

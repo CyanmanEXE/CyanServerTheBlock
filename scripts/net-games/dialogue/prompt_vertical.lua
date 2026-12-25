@@ -18,6 +18,7 @@ local function mdbg(pid, msg)
     DebugLog:debug_data("Menu animation", {player_id = pid, detail = tostring(msg)})
 end
 
+local Catalog = require("scripts/net-games/menuAPI/catalog")
 local PromptVertical = {}
 PromptVertical.instances = {}
 PromptVertical._tick_attached = false
@@ -174,7 +175,17 @@ local function ensure_tick()
             if not bd then
                 PromptVertical._finalize_close(player_id, "textbox_missing")
             else
-                inst:update(event and event.delta_time or 0)
+                if inst.catalog then
+                    local ok,err=pcall(inst.update,inst,event.delta_time or 0)
+                    if not ok then
+                        print("[MenuAPI] Catalog failed: "..tostring(err))
+                        if PromptVertical.instances[player_id]==inst then
+                            PromptVertical._finalize_close(player_id,"session_closed")
+                        end
+                    end
+                else
+                    inst:update(event and event.delta_time or 0)
+                end
             end
         end
     end)
@@ -197,18 +208,24 @@ local function alloc_ui_sprites(inst)
     local player_id = inst.player_id
     local A = inst.assets
     local S = inst.spr
-    provide_ui_assets(player_id, A)
-    Net.player_alloc_sprite(player_id, S.MENU_BG, {
-        texture_path = A.menu_bg,
-        anim_path    = A.menu_bg_anim,
-        anim_state   = "OPEN_IDLE",
-    })
-    Net.player_alloc_sprite(player_id, S.MENU_FRAME, {
-        texture_path = A.menu_bg_frame,
-        anim_path    = A.menu_bg_anim,
-        anim_state   = "OPEN_IDLE",
-    })
-    Net.player_alloc_sprite(player_id, S.HILITE, { texture_path = A.highlight })
+    if inst.catalog then
+        for _,key in ipairs({"cursor","scrollbar","shop_item","shop_exit"}) do
+            Net.provide_asset_for_player(player_id,A[key])
+        end
+    else
+        provide_ui_assets(player_id, A)
+        Net.player_alloc_sprite(player_id, S.MENU_BG, {
+            texture_path = A.menu_bg,
+            anim_path    = A.menu_bg_anim,
+            anim_state   = "OPEN_IDLE",
+        })
+        Net.player_alloc_sprite(player_id, S.MENU_FRAME, {
+            texture_path = A.menu_bg_frame,
+            anim_path    = A.menu_bg_anim,
+            anim_state   = "OPEN_IDLE",
+        })
+        Net.player_alloc_sprite(player_id, S.HILITE, { texture_path = A.highlight })
+    end
     Net.player_alloc_sprite(player_id, S.CURSOR, { texture_path = A.cursor })
     Net.player_alloc_sprite(player_id, S.SCROLL, { texture_path = A.scrollbar })
     Net.player_alloc_sprite(player_id, S.SHOP_ITEM, { texture_path = A.shop_item })
@@ -399,6 +416,7 @@ function PromptMenuInstance:new(player_id, opts)
     o.player_id = player_id
     o.box_id = (opts.ui and opts.ui.box_id) or mk_id(player_id)
     o.ui = normalize_ui(opts.ui or {})
+    o.catalog=opts._catalog
     o.layout = normalize_layout(opts.layout or {})
     o.assets = merge_assets(opts.assets)
     local base = o.box_id
@@ -546,6 +564,10 @@ end
 function PromptMenuInstance:menu_origin()
     local L = self.layout
     local bd = Displayer.Text.getTextBoxData(self.player_id, self.box_id)
+    if self.catalog and L.anchor=="absolute" then
+        return math.max(0,math.min(480-self.catalog.width*L.scale,L.x or 0)),
+               math.max(0,math.min(320-self.catalog.height*L.scale,L.y or 0))
+    end
     if L.anchor == "absolute" or not bd then
         return (L.x or 24), (L.y or 32)
     end
@@ -557,6 +579,9 @@ function PromptMenuInstance:menu_origin()
     -- bottom-right at menu_origin + MENU_W/H * scale (see render_menu_window).
     -- Optional centered/above-textbox placement keeps the whole frame on-screen
     -- when using a smaller visual scale, without moving the textbox itself.
+    if self.catalog then
+        return Catalog.origin(self.catalog,mx,my)
+    end
     if L.center_horizontal then
         mx = (L.screen_width_px - MENU_W * L.scale) / 2 + (L.offset_x or 0)
     end
@@ -590,6 +615,13 @@ function PromptMenuInstance:start_close(reason, keep_textbox)
     local x, y = self:menu_origin()
     x = x + (MENU_W * L.scale)
     y = y + (MENU_H * L.scale)
+    if self.catalog then
+        self.menu_bg_close_t=0
+        self.menu_bg_close_total=.16
+        self.menu_bg_close_playing=true
+        Catalog.window(self,0,true)
+        return
+    end
     mdbg(self.player_id, "MENU_BG anim_state => CLOSE")
     draw_sprite(self, self.spr.MENU_BG, self.draw.menu_bg, x, y, L.z, L.scale, "CLOSE")
     draw_menu_frame_overlay(self, self.draw.menu_frame, x, y, L.z + 1, L.scale, "CLOSE", L.frame)
@@ -610,6 +642,7 @@ function PromptMenuInstance:render_menu_window()
         self.menu_bg_open_t = 0
         self.menu_bg_open_playing = true
     end
+    if self.catalog then return Catalog.window(self,0,false) end
     draw_sprite(self, self.spr.MENU_BG, self.draw.menu_bg, x, y, L.z, L.scale, anim)
     draw_menu_frame_overlay(self, self.draw.menu_frame, x, y, L.z + 1, L.scale, anim, L.frame)
 end
@@ -704,7 +737,7 @@ function PromptMenuInstance:update_cursor_bob(dt)
         x = (self.cursor_base_x - snap_px) + push_px
     end
     draw_sprite(self, self.spr.CURSOR, self.draw.cursor, x, self.cursor_base_y,
-                (self.layout.z + 3), self.layout.scale)
+                (self.layout.z + (self.catalog and 6 or 3)), self.layout.scale)
 end
 
 -- Old shop-column *behavior*, without its character-index scroll algorithm.
@@ -747,7 +780,7 @@ local function render_shop_column(inst, text, x, y, width, id, selected, speed, 
                 Displayer.Text.removeMarquee(inst.player_id, marquee_id)
             end
             Displayer.Text.drawMarquee(inst.player_id, marquee_id, text, y / 2, {
-                x = x / 2, font = font, scale = scale, z = inst.layout.z + 2,
+                x = x / 2, font = font, scale = scale, z = inst.layout.z + (inst.catalog and 5 or 2),
                 speed = speed, loops = true, pixel_snap = true,
                 opacity = tint.opacity,
                 viewport = {x = x / 2, y = y / 2,
@@ -762,7 +795,7 @@ local function render_shop_column(inst, text, x, y, width, id, selected, speed, 
             inst.shop_marquees[marquee_id] = nil
         end
         draw_text(inst, fit_text(text, font, scale, width), x, y,
-            font, scale, inst.layout.z + 2, id, tint)
+            font, scale, inst.layout.z + (inst.catalog and 5 or 2), id, tint)
     end
 end
 
@@ -776,6 +809,7 @@ local function frame_offset(layout, value)
 end
 
 function PromptMenuInstance:render_menu_contents(force)
+    if self.catalog and (self.pending_close or self.catalog.hidden) then return end
     if self.menu_bg_open_playing or self.menu_bg_needs_open then
         self:clear_menu_text()
         self._text_cache_top = nil
@@ -803,6 +837,12 @@ function PromptMenuInstance:render_menu_contents(force)
         local tw = get_text_width(text, font, scale)
         local mx = x0 + (MENU_W * scale) - pad_x - tw
         local my = y0 + pad_y
+        if self.catalog then
+            local panel=self.catalog.panel
+            mx=panel.x+math.floor((panel.w-tw)/2)
+            my=panel.y-scale
+            zadd=6
+        end
         draw_text(self, text, mx, my, font, scale, (L.z + zadd), self.draw.monies)
 
         if L.monies_amount_enabled then
@@ -813,6 +853,11 @@ function PromptMenuInstance:render_menu_contents(force)
             local atw = get_text_width(atext, afont, scale)
             local ax = (mx + tw) - atw + ax_off
             local ay = my + ay_off
+            if self.catalog then
+                local panel=self.catalog.panel
+                ax=panel.x+math.floor((panel.w-atw)/2)
+                ay=panel.y+6*scale
+            end
             draw_text(self, atext, ax, ay, afont, scale, (L.z + zadd), self.draw.monies_amount)
         else
             erase_text(self, self.draw.monies_amount)
@@ -823,6 +868,7 @@ function PromptMenuInstance:render_menu_contents(force)
             local ix = x0 + (MENU_W * scale) - (tonumber(L.shop_item_pad_x) or 0)
             local iy = y0 + (tonumber(L.shop_item_pad_y) or 0)
             local zadd = tonumber(L.shop_item_z_add) or 3
+            if self.catalog then ix,iy=self.catalog.card.x,self.catalog.card.y end
             local cur = (self.options and self.selection_index) and self.options[self.selection_index] or nil
             local cur_id = cur and cur.id or nil
             local cur_text = cur and cur.text or nil
@@ -884,6 +930,7 @@ function PromptMenuInstance:render_menu_contents(force)
     local top = self.scroll_top_index
     local sel = self.selection_index
 
+    local foreground=L.z+(self.catalog and 5 or 2)
     local redraw_text = force or (self._text_cache_top ~= top) or (self._text_cache_rows ~= rows) or (self._text_cache_total ~= total)
     if redraw_text then
         if not self.menu_text_ids or #self.menu_text_ids ~= rows then
@@ -936,6 +983,10 @@ function PromptMenuInstance:render_menu_contents(force)
                     local price_x = cx + L.shop_price_col_x * scale
                     local name_width = math.max(1, (price_x - tx) / 2 - 2 * scale)
                     local price_width = math.max(1, L.shop_price_width * scale / 2)
+                    if self.catalog then
+                        name_width=math.max(1,price_x-tx-3*scale)
+                        price_width=L.shop_price_width*scale
+                    end
                     local price_text = L.shop_compact_prices and compact_price(opt.shop_price)
                         or tostring(opt.shop_price)
                     render_shop_column(self, tostring(opt.shop_name), tx + xoff, ty,
@@ -947,8 +998,9 @@ function PromptMenuInstance:render_menu_contents(force)
                 else
                     erase_text(self, display_id .. "_name")
                     erase_text(self, display_id .. "_price")
+                    if self.catalog then text=fit_text(text,L.font,scale,(self.catalog.list_w-26)*scale) end
                     draw_text(self, text, tx + xoff, ty, L.font, scale,
-                        (L.z + 2), display_id, { opacity = opacity })
+                        foreground, display_id, { opacity = opacity })
                 end
             else
                 erase_text(self, display_id)
@@ -990,11 +1042,12 @@ function PromptMenuInstance:render_menu_contents(force)
                 -- Keep the cursor immediately before the actual text origin.
                 curx = cx - (11 * scale) - L.cursor_text_gap_px
             end
-            draw_sprite(self, self.spr.HILITE, self.draw.hilite, hx, hy, (L.z + 1), L.scale)
+            if self.catalog then Catalog.highlight(self,hx,hy)
+            else draw_sprite(self, self.spr.HILITE, self.draw.hilite, hx, hy, (L.z + 1), L.scale) end
             self.cursor_base_x = curx
             self.cursor_base_y = cury
             if not (self.locked and self.hide_cursor_when_locked) then
-                draw_sprite(self, self.spr.CURSOR, self.draw.cursor, curx, cury, (L.z + 3), L.scale)
+                draw_sprite(self, self.spr.CURSOR, self.draw.cursor, curx, cury, (L.z + (self.catalog and 6 or 3)), L.scale)
             else
                 erase_sprite(self.player_id, self.draw.cursor)
             end
@@ -1016,7 +1069,7 @@ function PromptMenuInstance:render_menu_contents(force)
         local track_y = y0 + frame_offset(L, L.scrollbar_y or 0)
         local track_h = frame_offset(L, L.scrollbar_h or 0)
         local scale = tonumber(L.scale) or 2.0
-        local indicator_h = (tonumber(L.scroll_indicator_h) or 8) * scale
+        local indicator_h = (self.catalog and 13 or tonumber(L.scroll_indicator_h) or 8) * scale
         local max_top = math.max(1, total - rows + 1)
         local t = 0
         if max_top > 1 then
@@ -1025,7 +1078,7 @@ function PromptMenuInstance:render_menu_contents(force)
         local travel = math.max(0, track_h - indicator_h)
         local thumb_y = track_y + (travel * t)
         thumb_y = math.floor(thumb_y + 0.5)
-        draw_sprite(self, self.spr.SCROLL, self.draw.scroll, track_x, thumb_y, (L.z + 3), L.scale)
+        draw_sprite(self, self.spr.SCROLL, self.draw.scroll, track_x, thumb_y, (L.z + (self.catalog and 6 or 3)), L.scale)
     else
         erase_sprite(self.player_id, self.draw.scroll)
     end
@@ -1147,6 +1200,7 @@ function PromptMenuInstance:update(_dt)
 
     if self.menu_bg_close_playing then
         self.menu_bg_close_t = self.menu_bg_close_t + dt
+        if self.catalog then Catalog.window(self,self.menu_bg_close_t,true) end
         if self.menu_bg_close_t >= (self.menu_bg_close_total or 0.60) then
             self.menu_bg_close_playing = false
             PromptVertical._finalize_close(player_id, self.pending_close_reason, {
@@ -1160,14 +1214,17 @@ function PromptMenuInstance:update(_dt)
 
     if self.menu_bg_open_playing then
         self.menu_bg_open_t = self.menu_bg_open_t + dt
+        if self.catalog then Catalog.window(self,self.menu_bg_open_t,false) end
         if self.menu_bg_open_t >= (self.menu_bg_open_total or 0.58) then
             self.menu_bg_open_playing = false
             local L = self.layout
             local x, y = self:menu_origin()
             x = x + (MENU_W * L.scale)
             y = y + (MENU_H * L.scale)
-            draw_sprite(self, self.spr.MENU_BG, self.draw.menu_bg, x, y, L.z, L.scale, "OPEN_IDLE")
-            draw_menu_frame_overlay(self, self.draw.menu_frame, x, y, L.z + 1, L.scale, "OPEN_IDLE", L.frame)
+            if not self.catalog then
+                draw_sprite(self, self.spr.MENU_BG, self.draw.menu_bg, x, y, L.z, L.scale, "OPEN_IDLE")
+                draw_menu_frame_overlay(self, self.draw.menu_frame, x, y, L.z + 1, L.scale, "OPEN_IDLE", L.frame)
+            end
             if self.menu_contents_pending then
                 self.menu_contents_pending = false
                 self:update_scroll_for_selection(true)
@@ -1239,6 +1296,7 @@ function PromptMenuInstance:update(_dt)
 
     local total = #self.options
     self:update_cursor_bob(dt)
+    if self.catalog then return end -- MenuAPI polls selection and cancel
 
     if pressed(session, "Up", true) then
         local prev = self.selection_index
@@ -1304,7 +1362,14 @@ function PromptVertical.menu(player_id, opts)
         player_id = player_id, box_id = opts.ui and opts.ui.box_id,
         parent_session = opts.parent_session ~= nil, reuse_existing_box = opts.reuse_existing_box == true,
     })
-    local session, err = begin_session(player_id, opts)
+    local session,err
+    if opts.catalog then
+        if not opts.options or #opts.options==0 then opts.options={{id="exit",text="Exit"}} end
+        opts._catalog=Catalog.prepare(opts)
+        session,err=Catalog.begin(player_id,opts,opts._catalog)
+    else
+        session,err=begin_session(player_id,opts)
+    end
     if not session then
         DebugLog:warn_data("Vertical menu input ownership rejected", {player_id = player_id, error = tostring(err)})
         return nil, err
@@ -1319,6 +1384,11 @@ function PromptVertical.menu(player_id, opts)
         return nil, inst
     end
     inst.control_session = session
+    if inst.catalog then
+        inst.catalog.instance=inst
+        inst.options=inst.catalog.state.rows
+        inst.selection_index=inst.catalog.state.cursor
+    end
     PromptVertical.instances[player_id] = inst
     session:on_close(function()
         if PromptVertical.instances[player_id] ~= inst then return end
@@ -1326,6 +1396,16 @@ function PromptVertical.menu(player_id, opts)
         PromptVertical._finalize_close(player_id, "session_closed")
     end)
     return inst.box_id
+end
+
+function PromptMenuInstance:hide_catalog()
+    Catalog.clear(self,true)
+    for _,key in ipairs({"cursor","scroll","shop_item","shop_exit"}) do
+        erase_sprite(self.player_id,self.draw[key])
+    end
+    self:clear_menu_text()
+    erase_text(self,self.draw.monies)
+    erase_text(self,self.draw.monies_amount)
 end
 
 function PromptVertical._finalize_close(player_id, _reason, opts)
@@ -1338,6 +1418,7 @@ function PromptVertical._finalize_close(player_id, _reason, opts)
         reason = _reason, keep_textbox = keep,
     })
     PromptVertical.instances[player_id] = nil
+    if inst.catalog then Catalog.clear(inst,true) end
 
     erase_sprite(player_id, inst.draw.menu_bg)
     erase_sprite(player_id, inst.draw.menu_frame)

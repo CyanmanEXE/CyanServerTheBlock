@@ -1,3 +1,4 @@
+if Net then require("scripts/diagnostics/printer") end
 -- ezdebug.lua
 -- Small logger wrapper. By default it writes to standard output.
 -- Host-specific logging can be supplied as a callback.

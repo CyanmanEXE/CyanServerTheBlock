@@ -2,7 +2,7 @@
 -- prog_vert_prompt_emerald_shop.lua
 -- Shop-themed variant of ProgVertPromptRed:
 -- - identical flow + option generator
--- - overrides PromptVertical assets ONLY for this NPC instance
+-- - uses the mirrored MenuAPI catalog
 --=====================================================
 
 local Talk = require("scripts/net-games/npcs/talk")
@@ -48,14 +48,7 @@ Talk.npc({
         exit_goodbye = "Thanks for stopping by!",
       },
 
-      -- This is the ONLY new piece you need for the shop UI skin:
-      -- It swaps the menu BG/frame/highlight for this NPC instance only.
-      assets = {
-        menu_bg       = "/server/assets/net-games/ui/prompt_vert_menu_shop_an.png",
-        menu_bg_anim  = "/server/assets/net-games/ui/prompt_vert_menu_an.animation",
-        menu_bg_frame = "/server/assets/net-games/ui/prompt_vert_menu_shop_an_frame.png",
-        highlight     = "/server/assets/net-games/ui/highlight_shop.png",
-      },
+      catalog = { preview_side = "left", width = 238, visible_rows = 5 },
 
       sfx = "card_desc",
       flow = "prog_prompt",

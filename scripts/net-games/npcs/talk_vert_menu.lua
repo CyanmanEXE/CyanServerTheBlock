@@ -226,7 +226,9 @@ function TalkVertMenu.open(player_id, bot_name, talk_cfg, menu_cfg)
         on_close = menu_cfg.on_close,
         on_select = menu_cfg.on_select,
     }
-    local menu_id, err = PromptVertical.menu(player_id, {
+    local open=menu_cfg.catalog and require("scripts/net-games/menuAPI/main").open_catalog or PromptVertical.menu
+    local menu_id, err = open(player_id, {
+        catalog=menu_cfg.catalog,
         reuse_existing_box = true,
         keep_textbox = true,
         ui = ui,

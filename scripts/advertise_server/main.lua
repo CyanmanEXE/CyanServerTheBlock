@@ -1,3 +1,4 @@
+if Net then require("scripts/diagnostics/printer") end
 local json = require('scripts/advertise_server/json')
 local base64 = require('scripts/advertise_server/base64')
 local urlencode = require('scripts/advertise_server/urlencode')

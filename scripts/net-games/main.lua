@@ -1,3 +1,4 @@
+if Net then require("scripts/diagnostics/printer") end
 local PlayerControl = require("scripts/player-interface/main")
 --[[
 * ---------------------------------------------------------- *
