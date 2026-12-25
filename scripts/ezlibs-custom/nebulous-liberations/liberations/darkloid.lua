@@ -40,7 +40,6 @@ end
 function D.clear_munition(m)
     if not m.darkloid then return end
     m.darkloid.munition=nil
-    m.darkloid.munition_pending=nil
 end
 
 function D.begin_phase(m)
@@ -114,16 +113,4 @@ function D.contacts(m,e,records)
     require("scripts/ezlibs-custom/nebulous-liberations/liberations/dark_munition").spread(m,e,records)
 end
 
--- The command promise resolves after attack movement and recovery.
-function D.finish_attack(m,e)
-    local d=m.darkloid
-    if not d or d.munition~=e then return end
-    local pending=d.munition_pending
-    D.clear_munition(m)
-    if not pending or not active(m) or d.phase~=m.phase or not m.commander
-        or not m.commander.active or m.commander.timed_out then return end
-    local actor=m.combat.by_entity[e]
-    if not actor or actor.team~=d.team or actor.controller_id~=m.commander_id then return end
-    require("scripts/ezlibs-custom/nebulous-liberations/liberations/dark_munition").finish(m,pending)
-end
 return D

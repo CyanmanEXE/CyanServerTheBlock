@@ -89,47 +89,25 @@ print("PASS: Dark Munition cost, contacts, multi-target overlap, terrain, rollba
 
 -- Reproduce the ambush from the recording. The attacker occupies one of
 -- eight cells at impact and then returns to its home tile.
-local function ambush()
+for _,settings in ipairs({{}, {["Dark Munition Under Attacker"]=false}}) do
+    D.init(m,settings)
+    D.enemy(m,e,true)
+    m.combat:register(p.original_session,{team="liberators"})
+    m.darkloid.equipped=a.id
     m.phase=m.phase+1
     m.panels={{}}
     for i=1,9 do m.panels[1][i]={} end
     D.begin_phase(m)
-    D.earn(m,3)
+    D.earn(m,2)
     assert(D.use(m,e,{},a))
     e.x,e.y=2,1
     local before=serial
     Guard.apply_damage({p},20,e)
-    assert(serial==before+14 and not at(2,1) and not at(2,2))
-    assert(m.darkloid.munition_pending)
-    return before
+    assert(serial==before+16 and not at(2,2))
+    assert(at(e.x,e.y).visual_gid==4 and objects[at(e.x,e.y).id].data.gid==74)
+    Guard.apply_damage({p},20,e)
+    e.x,e.y=8,8
+    D.clear_munition(m)
+    assert(serial==before+16 and at(2,1) and not m.darkloid.munition)
 end
-local before=ambush()
-e.x,e.y=8,8
-D.finish_attack(m,v)
-assert(not at(2,1))
-D.finish_attack(m,e)
-D.finish_attack(m,e)
-assert(serial==before+16 and not at(2,2) and not m.darkloid.munition_pending)
-for y=1,3 do for x=1,3 do
-    if x~=2 or y~=2 then assert(at(x,y).visual_gid==4 and at(x,y).id) end
-end end
-ambush()
-D.finish_attack(m,e)
-assert(not at(2,1)) -- failed return warp
-ambush()
-e.x,e.y=8,8
-local visitor=target("visitor",2,1)
-D.finish_attack(m,e)
-assert(not at(2,1)) -- tile claimed while the attacker returned
-m.player_sessions.visitor=nil
-ambush()
-e.x,e.y=8,8
-m.panels[1][2][3]=special
-D.finish_attack(m,e)
-assert(at(2,1)==special)
-ambush()
-e.x,e.y=8,8
-m.commander.timed_out=true
-D.finish_attack(m,e)
-assert(not at(2,1) and not m.darkloid.munition_pending)
-print("PASS: ambush fills all eight neighbors, preserves occupants, special panels and timeout cleanup")
+print("PASS: immediate placement under attacker, including legacy maps, no duplicates")

@@ -60,7 +60,6 @@ end
 function M.spread(m,attacker,records)
     local blocked,reserve=occupied(m,attacker)
     local centers={}
-    local attacker_tile=key(attacker.x,attacker.y,attacker.z)
     for _,r in ipairs(records or {}) do
         local s=r.original_session or r.damage_session
         reserve(r.guard_origin)
@@ -83,15 +82,9 @@ function M.spread(m,attacker,records)
                     local k=key(x,y,z)
                     if not blocked[k] then
                         blocked[k]=true
-                        if k==attacker_tile then
-                            -- An ambush can briefly occupy a target's neighbor.
-                            -- Save the tile at impact, never a moving actor reference.
-                            local pending=m.darkloid.munition_pending or {}
-                            m.darkloid.munition_pending=pending
-                            pending[k]={x=x,y=y,z=z}
-                        else
-                            place(m,x,y,z)
-                        end
+                        -- Only the attacking piece is exempt from occupancy.
+                        -- Other actors, Guard returns and impact centers stay protected.
+                        place(m,x,y,z)
                     end
                 end
             end
@@ -99,11 +92,4 @@ function M.spread(m,attacker,records)
     end
 end
 
-function M.finish(m,pending)
-    local blocked=occupied(m)
-    for k,p in pairs(pending) do
-        -- A failed return warp or a new occupant still blocks placement.
-        if not blocked[k] then place(m,p.x,p.y,p.z) end
-    end
-end
 return M

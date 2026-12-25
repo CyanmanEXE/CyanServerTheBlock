@@ -568,8 +568,7 @@ local function attack_choice(m,e)
     Async.await(Async.sleep(.35))
     if not running(m) or not Rules.valid_attack(m,e,plan) then return false end
     Async.await(Templates.command_attack(e,plan))
-    local ok,err=pcall(Darkloid.finish_attack,m,e)
-    if not ok then log:warn_data("Dark Munition completion failed",{area_id=m.area_id,error=tostring(err)}) end
+    if m.darkloid and m.darkloid.munition==e then Darkloid.clear_munition(m) end
     return true
 end
 
