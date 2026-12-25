@@ -149,6 +149,17 @@ Async={
         assert(promise.resolved)
     end
 }
+local sounds={}
+function m:get_players()
+    return {p.original_session.player,self.commander_player,{id="gone",disconnected=true},{id="away"}}
+end
+Net.is_player=function() return true end
+Net.get_player_area=function(id) return id=="away" and "lobby" or "mission" end
+Net.play_sound_for_player=function(id,path)
+    if path=="/server/assets/ezlibs-assets/sfx/panel_change.ogg" and next(bots) then
+        sounds[id]=(sounds[id] or 0)+1
+    end
+end
 local function reset()
     m.panels={{}}
     for i=1,9 do m.panels[1][i]={} end
@@ -160,6 +171,7 @@ local before=serial
 local M=require(root.."dark_munition")
 M.spread(m,e,{p,p})
 M.spread(m,e,{p})
+assert(sounds.p==1 and sounds.B==1 and not sounds.gone and not sounds.away)
 assert(sequence==8 and #timers==1 and serial==before and not at(2,1))
 assert(bots[1].texture_path:match("/dark%-panel.png$"))
 F.await_placement(m)
@@ -171,6 +183,7 @@ m.panels[1][2][2]=special
 table.remove(timers,1)()
 assert(not at(3,3) and at(1,1)==special and serial==before+28)
 local unlock=F.play(m,"indestructible-panel",{{x=3,y=4,z=0},{x=4,y=4,z=0}})
+assert(sounds.p==3 and sounds.B==3)
 assert(bots[sequence].texture_path:match("indestructible%-panel.png$") and #timers==1)
 F.await_wave(m,unlock)
 assert(#timers==0 and not next(bots) and serial==before+28)

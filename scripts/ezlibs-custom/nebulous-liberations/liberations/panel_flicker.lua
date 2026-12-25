@@ -1,5 +1,17 @@
 -- One native animation per panel, one timer per group. No per-frame Net calls.
 local F={}
+local SOUND=require("scripts/ezlibs-custom/nebulous-liberations/liberations/constants").PanelFlickerSound
+
+-- Play once per visible wave, including the human commander.
+local function play_sound(m)
+    if not Net.play_sound_for_player then return end
+    for _,player in ipairs(m:get_players()) do
+        local id=player.id
+        if not player.disconnected and Net.is_player(id) and Net.get_player_area(id)==m.area_id then
+            pcall(Net.play_sound_for_player,id,SOUND)
+        end
+    end
+end
 local ROOT="/server/assets/ezlibs-custom/nebulous-liberations/bots/effects/"
 local DURATION=.5 -- both Flicker states total 30 frames at 60 Hz
 local log=require("scripts/logger/logger").register("nebulous-liberations"):register_subsystem("panel-flicker")
@@ -78,6 +90,7 @@ function F.play(m,name,cells,done)
     end
     if #w.bots==0 then finish(m,w,false);return end
     Async.sleep(DURATION).and_then(function() finish(m,w,false) end)
+    play_sound(m)
     return w
 end
 

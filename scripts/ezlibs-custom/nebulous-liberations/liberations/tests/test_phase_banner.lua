@@ -19,7 +19,7 @@ package.loaded["scripts/diagnostics/printer"]={}
 package.loaded["scripts/displayer/logging"]={get=function() return {} end}
 Net={on=function() end,is_player=function() return true end,get_player_area=function() return "stage" end}
 Net.shake_player_camera=shake
-local sound="/server/assets/ezlibs-assets/sfx/panel_change.ogg"
+local sound="/server/assets/ezlibs-custom/nebulous-liberations/sound effects/liberation-phase-change.ogg"
 Net.play_sound_for_player=function(pid,path)
     if glyphs[pid] and path==sound then sounds[pid]=(sounds[pid] or 0)+1 end
 end
