@@ -101,31 +101,108 @@ function Shop.read_offerings(properties)
     return offerings
 end
 
-local function menu_rows(player_id, offerings)
-    local rows = {}
-    local equipped = Shop.get_equipped(player_id)
-    for _, item in ipairs(offerings) do
-        local current = equipped == item.id
-        local unlocked = Shop.is_unlocked(player_id, item.id)
-        local supported = Shop.is_supported(item.id)
-        local locked = item.requires_unlock and not unlocked
-        local right
-        if current then right = "Owned"
-        elseif not supported then right = "Unavailable"
-        elseif unlocked then right = "Unlocked"
-        elseif locked then right = "Locked"
-        elseif item.costs_enabled then
-            right = item.cost == 0 and "Free" or tostring(item.cost) .. " Z"
+local Darkloid=require("scripts/ezlibs-custom/nebulous-liberations/liberations/darkloid")
+local tabs={"Liberation Abilities","Darkloid Abilities"}
+
+local function order_cost(id)
+    local Ability=require("scripts/ezlibs-custom/nebulous-liberations/liberations/ability")
+    local n=Ability.cost_for_item(id)
+    if n and n>0 then return n..(n==1 and " Order Point" or " Order Points") end
+end
+
+local function tint(r,g,b) return {r=r,g=g,b=b,color_mode=2} end
+local themes={
+    {bg_tint=tint(217,168,72),title_tint=tint(94,57,12),row_tint=tint(80,57,24),
+     right_tint=tint(83,55,21),highlight_tint=tint(18,65,143),active_tint=tint(20,83,43)},
+    {bg_tint=tint(194,169,221),title_tint=tint(65,39,86),row_tint=tint(52,37,72),
+     right_tint=tint(65,37,86),highlight_tint=tint(255,246,255),active_tint=tint(52,17,86)}
+}
+local function apply_theme(st,header)
+    local theme=themes[header.index]
+    header.active_tint=theme.active_tint
+    if st then
+        for key,value in pairs(theme) do
+            if key~="active_tint" then st[key]=value end
         end
-        rows[#rows + 1] = {
-            id = item.id,
-            text = #item.name <= 11 and item.name or item.id,
-            right = right,
-            selectable = supported and not current and not locked,
-            tint = (current or unlocked) and {r=115, g=95, b=55, color_mode=2} or nil,
-        }
     end
-    rows[#rows + 1] = { id = "cancel", text = "Cancel" }
+end
+
+-- Keep gameplay help separate from the inventory item descriptions.
+local guard_help="Block boss and special enemy attacks against yourself and allies within two tiles."
+local descriptions={
+    HeroSwrd="Win a battle to liberate three panels straight ahead.",
+    WideSwrd="Win a battle to liberate three panels side by side in front of you.",
+    OldSaber="Win a battle to clear two wide rows joined by a diagonal slash.",
+    Guard=guard_help, HevyShld=guard_help,
+    HexSickle="Win a battle to clear a row of three panels two tiles ahead and remove traps.",
+    NumGadgt="Search a 3 by 2 area for items and disarm traps without liberating the panels.",
+    GutsHamr="Clear up to five panels straight ahead without a battle. Items are destroyed.",
+    ShdwShoe="Walk across eligible dark panels. Enemies still block your path.",
+    CrosBmb="Win a battle to clear a cross of five panels and remove traps.",
+    Burner="Win a battle to clear a 3 by 3 area. Traps and items are destroyed.",
+    Blaster="Win a battle to clear four panels in a T shape.",
+    Bazooka="Clear a 5 by 5 area without a battle. Traps and items are destroyed.",
+    repair="Restore 20% of the selected piece's max HP. Cannot revive a piece. Once per boss phase.",
+    step="Move the selected piece again before it attacks. Once per boss phase."
+}
+
+local function describe(pid,row,header)
+    if not row.help then return end
+    local theme=themes[header.index]
+    local rows={}
+    local text=require("scripts/displayer/text-layout").layout(row.help,
+        {font="THICK",scale=1.25,width=167})
+    for _,line in ipairs(text.pages[1]) do
+        rows[#rows+1]={text=line,selectable=false,tint=theme.row_tint}
+    end
+    local cost=header.index==2 and row.right or row.middle
+    rows[#rows+1]={text=cost or "Passive ability",selectable=false,tint=theme.active_tint}
+    rows[#rows+1]={id="back",text="Back"}
+    local child,err=MenuAPI.open(pid,{
+        type="option_menu",title=row.text,rows=rows,
+        bg_tint=theme.bg_tint,title_tint=theme.title_tint,row_tint=theme.row_tint,
+        right_tint=theme.right_tint,highlight_tint=theme.highlight_tint,
+        layout={centered=true,fixed_width=214,row_font="THICK",row_scale=1.25,
+            row_advance=12,visible_rows=#rows,fit_all_rows=true},
+        close_on_select=true,auto_cancel=false,replace_changed_glyphs=true,
+    })
+    if not child then log:warn_data("Ability description unavailable",{error=tostring(err)}) end
+end
+
+local function menu_rows(player_id, offerings, header)
+    local rows={}
+    local function add(row)
+        row.single_step=true
+        row.help=descriptions[row.id]
+        if row.help then row.shoulder_l_hint="Press L For Description" end
+        rows[#rows+1]=row
+    end
+    if header.index==2 then
+        local active=Ownership.get_darkloid(player_id)
+        header.value=active.label
+        header.detail=Darkloid.points_label(active.cost)
+        for _,a in ipairs(Darkloid.abilities) do
+            if a.id~=active.id then add({id=a.id,text=a.label,right=Darkloid.points_label(a.cost)}) end
+        end
+    else
+        local equipped=Shop.get_equipped(player_id)
+        header.detail=order_cost(equipped or "LongSwrd")
+        header.value=by_id[equipped] and by_id[equipped].name or "Long Sword"
+        for _,item in ipairs(offerings) do
+            if item.id~=equipped then
+                local unlocked=Shop.is_unlocked(player_id,item.id)
+                local supported=Shop.is_supported(item.id)
+                local locked=item.requires_unlock and not unlocked
+                local right
+                if not supported then right="Unavailable"
+                elseif unlocked then right="Unlocked"
+                elseif locked then right="Locked"
+                elseif item.costs_enabled then right=item.cost==0 and "Free" or item.cost.." Z" end
+                add({id=item.id,text=item.name,middle=order_cost(item.id),right=right,selectable=supported and not locked})
+            end
+        end
+    end
+    add({id="cancel",text="Close"})
     return rows
 end
 
@@ -142,14 +219,6 @@ function Shop.open(npc, player_id)
         local resolved = false
         local function finish()
             if not resolved then resolved = true; resolve(nil) end
-        end
-        if #offerings == 0 then
-            log:warn_data("Gold Prog has no valid offerings", {
-                player_id = player_id, area_id = area_id,
-                placeholder_id = npc and npc.placeholder_id,
-            })
-            finish()
-            return
         end
         -- Register canonical IDs and capture old inventory into persistent
         -- unlock flags before showing the shop.
@@ -171,29 +240,29 @@ function Shop.open(npc, player_id)
         end
         local function show_menu()
             if not player_still_here(player_id, area_id) then finish(); return end
-            local state, open_error = MenuAPI.open(player_id, {
-            type = "scroll_list",
-            palette = "gold",  -- native MenuAPI gold title, rows and prices
-            bg_tint = { r = 217, g = 168, b = 72, color_mode = 2 },
-            title = "Gold Shop",
-            rows = menu_rows(player_id, offerings),
-            layout = {
-                row_scale = 1.25,
-                right_scale = 1.0,
-                right_width_samples = right_samples,
-                title_width_samples = {"Gold Shop", "Not available", "Ability locked", "Not enough Z", "Grant failed"},
-                visible_rows = 8,
-            },
-            close_on_select = false,
-            hide_on_suspend = true, -- shared MenuAPI lifecycle; never overlay a child dialogue
-            on_close = finish,
-            on_select = function(row)
-                if row.id == "cancel" then
-                    MenuAPI.close(player_id, {reason = "cancel"})
+            local header={tabs=tabs,index=1,label="Active Ability",active_tint=themes[1].active_tint}
+            local function sound(key)
+                local path=MenuAPI.config[key]
+                if path and Net.play_sound_for_player then pcall(Net.play_sound_for_player,player_id,path) end
+            end
+            local function refresh()
+                MenuAPI.set_title(player_id,tabs[header.index])
+                MenuAPI.set_rows(player_id,menu_rows(player_id,offerings,header),false)
+            end
+            local function equip(row)
+                if not player_still_here(player_id,area_id) then
+                    MenuAPI.close(player_id,{reason="area_changed"})
                     return
                 end
-                if not player_still_here(player_id, area_id) then
-                    MenuAPI.close(player_id, {reason = "area_changed"})
+                if row.id=="cancel" then
+                    sound("cancel_sfx")
+                    MenuAPI.close(player_id,{reason="cancel"})
+                    return
+                end
+                if header.index==2 then
+                    if Ownership.get_darkloid(player_id).id==row.id then return end
+                    if Ownership.equip_darkloid(player_id,row.id) then return true end
+                    MenuAPI.set_title(player_id,"Equip failed")
                     return
                 end
                 local selected
@@ -235,17 +304,50 @@ function Shop.open(npc, player_id)
                     MenuAPI.set_title(player_id, "Grant failed")
                     return
                 end
-                -- No menu teardown; only rows and their right-hand values
-                -- update, avoiding background flicker while showing Owned.
-                MenuAPI.set_title(player_id, "Gold Shop")
-                MenuAPI.set_rows(player_id, menu_rows(player_id, offerings), true)
-            end,
-            on_move = function()
-                if player_still_here(player_id, area_id) then
-                    MenuAPI.set_title(player_id, "Gold Shop")
-                end
-            end,
-        })
+                return true
+            end
+            local state,open_error=MenuAPI.open(player_id,{
+                type="scroll_list",palette="gold",title=tabs[1],
+                bg_tint=themes[1].bg_tint,title_tint=themes[1].title_tint,row_tint=themes[1].row_tint,
+                right_tint=themes[1].right_tint,highlight_tint=themes[1].highlight_tint,
+                rows=menu_rows(player_id,offerings,header),
+                layout={
+                    list_header=header,right_align=true,centered=true,fixed_width=214,
+                    title_scale=1.1,row_scale=1.25,right_scale=1,
+                    width_samples={"Heavy Shield","Dark Repair"},right_width_samples=right_samples,
+                    title_width_samples={"Not available","Ability locked","Not enough Z","Grant failed"},
+                    visible_rows=6, -- reserve space below the panel for the hint
+                },
+                close_on_select=false,hide_on_suspend=true,replace_changed_glyphs=true,
+                input_policy="settings",on_close=finish,
+                shoulder_l_hint={
+                    palette=require("scripts/ezlibs-custom/nebulous-liberations/liberations/free_camera_palette"),
+                    x=4,bottom=156,max_width=106,
+                    on_error=function(err) log:warn_data("Gold Prog hint unavailable",{error=tostring(err)}) end,
+                },
+                on_shoulder_l=function(row)
+                    if row.help and player_still_here(player_id,area_id) then describe(player_id,row,header) end
+                end,
+                on_horizontal=function(_,_,delta,st)
+                    local index=delta<0 and 1 or 2
+                    if header.index~=index then
+                        header.index=index
+                        apply_theme(st,header)
+                        refresh()
+                        sound("move_sfx")
+                    end
+                    return true
+                end,
+                on_move=function() MenuAPI.set_title(player_id,tabs[header.index]) end,
+                -- Handle before MenuAPI's default sound and automatic selection path.
+                on_confirm=function(row)
+                    if equip(row) then
+                        refresh()
+                        sound("choose_sfx")
+                    end
+                    return true
+                end,
+            })
             if not state then
                 log:error_data("Gold Prog menu open failed", {error=tostring(open_error)})
                 finish()

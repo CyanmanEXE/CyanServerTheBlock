@@ -1,3 +1,4 @@
+local Darkloid=require("scripts/ezlibs-custom/nebulous-liberations/liberations/darkloid")
 local PlayerControl = require("scripts/player-interface/main")
 -- player_session.lua
 local SharedLogger = require("scripts/logger/logger")
@@ -389,6 +390,7 @@ function PlayerSession:hurt(amount, attacker, impact_position)
     self.health = math.max(math.ceil(self.health - amount), 0)
     if not sync_hp(self) then self.health = previous_health; return end
     local actual_damage=math.max(0,previous_health-self.health)
+    Darkloid.damage(self.instance,attacker,self,actual_damage)
     show_damage(actual_damage)
     log:debug_data("Player hurt", {
         base_area_id = self.instance.base_area_id,

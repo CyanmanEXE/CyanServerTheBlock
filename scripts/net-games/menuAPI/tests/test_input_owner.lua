@@ -126,11 +126,39 @@ end
 local promise = Shop.open({placeholder_custom_properties = props}, player_id)
 assert(promise and promise.state == 'pending', 'Gold shop promise did not stay pending')
 local st = assert(MenuAPI.get_state(player_id), 'Gold shop did not open')
-assert(#st.rows == 14, 'All 13 abilities and Cancel should be present')
-assert(st.rows[1].right == 'Owned', 'Current ability should show Owned')
+assert(#st.rows==13 and st.rows[1].id=="WideSwrd")
+do
+local font=require("scripts/displayer/font-system")
+local prev_draw,prev_update,prev_erase=font.drawGlyph,font.updateGlyph,font.eraseGlyph
+local hint_ids,updates={},0
+function font:drawGlyph(pid,name,char,x,y,opt)
+    assert(pid==player_id and x>=4 and y>st.scroll_geometry.y+st.scroll_geometry.hh+st.scroll_geometry.bh)
+    hint_ids[opt.instance_id]=true
+    return opt.instance_id
+end
+function font:updateGlyph(pid,id,opt)
+    assert(hint_ids[id] and opt.r)
+    updates=updates+1
+end
+function font:eraseGlyph(pid,id) hint_ids[id]=nil end
+local header=st.layout.list_header
+assert(header.value=="Hero Sword" and st.text_slots.summary_divider and st.text_slots.tab_2)
+local choose_count=0
+local previous_sound=Net.play_sound_for_player
+Net.play_sound_for_player=function(_,path)
+    if path==MenuAPI.config.choose_sfx then choose_count=choose_count+1 end
+end
+assert(st.text_slots.summary_detail.text=="2 Order Points" and not st.text_slots.tab_split)
+assert(st.text_slots.middle_1.text=="1 Order Point" and not st.text_slots.middle_3)
+local function aligned(slot)
+    local v=st.text_slots[slot]
+    local width=require("scripts/net-games/menuAPI/layouts/dynamic").measure(v.text,v.font,v.style.scale)
+    local layout=st.scroll_render_layout
+    assert(math.abs(v.x+width-layout.x-layout.trailing_right)<.01)
+end
 local shop_panel_count=panel_creates
 local shop_width=st.scroll_geometry.w
-assert(st.cursor == 2, 'First unowned ability should be selected')
+assert(st.cursor == 1, 'First unowned ability should be selected')
 assert(st.control_session:is_current(), 'Menu did not own PlayerInterface focus')
 assert(ctrl:get_input_owner() ~= nil, 'Controller was not claimed')
 tick(0.2) -- clear the post-open stale-input guard
@@ -138,17 +166,66 @@ tick(); tick() -- ordinary idle updates after entry
 
 -- Verify real Up/Down events reach MenuAPI with its owner token.
 press('UI Down')
-assert(st.cursor == 3, 'Down input did not reach Gold Prog menu')
+assert(st.cursor == 2, 'Down input did not reach Gold Prog menu')
 press('UI Up')
-assert(st.cursor == 2, 'Up input did not reach Gold Prog menu')
+assert(st.cursor == 1, 'Up input did not reach Gold Prog menu')
 press('Confirm')
 assert(items.WideSwrd == 1 and not items.HeroSwrd,
     'Confirm did not purchase/activate the selected Liberation ability')
 assert(MenuAPI.get_state(player_id) == st, 'Purchase unexpectedly closed the menu')
-assert(st.rows[2].right == 'Owned', 'The newly acquired ability did not show Owned')
+assert(header.value=='Wide Sword' and choose_count==1)
+aligned("right_1")
+assert(st.text_slots.right_1.text=="Unlocked" and st.text_slots.middle_1.text=="2 Order Points")
 assert(st.rows[1].right == 'Unlocked', 'The previous ability did not retain its unlock')
 assert(st.scroll_geometry.w==shop_width and panel_creates==shop_panel_count,'purchase changed backdrop')
-press('Cancel')
+for i=1,9 do press("UI Down") end
+assert(st.top_index>1 and st.text_slots.summary_value.text=="Wide Sword")
+assert(st.shoulder_hint.text=="Press L For Description" and next(hint_ids) and updates>0)
+local function check_description(exit)
+    local cursor,top=st.cursor,st.top_index
+    local row=st.rows[cursor]
+    local before=choose_count
+    press("Shoulder L")
+    local child=assert(MenuAPI.get_state(player_id))
+    assert(child~=st and child.title==row.text and child.rows[child.cursor].id=="back")
+    assert(not child.scrollable and child.top_index==1 and not next(hint_ids))
+    assert(child.bg_tint.r==st.bg_tint.r and child.bg_tint.b==st.bg_tint.b)
+    assert(child.rows[1].selectable==false and child.rows[1].text~="")
+    assert(choose_count==before and promise.state=="pending")
+    tick(.3);tick()
+    press(exit)
+    tick(.3);tick()
+    assert(MenuAPI.get_state(player_id)==st and st.cursor==cursor and st.top_index==top)
+    assert(next(hint_ids) and promise.state=="pending" and items.WideSwrd==1)
+end
+check_description("Cancel")
+local width=st.scroll_geometry.total_w
+press("UI Right")
+assert(header.index==2 and st.rows[1].id=="repair" and st.cursor==1 and not st.scrollable)
+assert(st.text_slots.summary_value.text=="Dark Step" and st.scroll_geometry.total_w==width)
+assert(st.bg_tint.b>st.bg_tint.r and st.text_slots.right_1.text=="2 Darkloid Points")
+assert(st.text_slots.summary_detail.text=="1 Darkloid Point" and not st.text_slots.middle_1)
+aligned("right_1")
+check_description("Confirm")
+assert(not memory.liberation_abilities.darkloid)
+press("UI Down")
+assert(st.rows[st.cursor].id=="cancel" and not next(hint_ids))
+press("Shoulder L")
+assert(MenuAPI.get_state(player_id)==st and promise.state=="pending")
+press("UI Up")
+assert(next(hint_ids))
+press("Confirm")
+assert(header.value=="Dark Repair" and memory.liberation_abilities.darkloid=="repair" and choose_count==3)
+assert(items.WideSwrd==1 and st.rows[1].id=="step" and promise.state=="pending")
+press("UI Left")
+assert(header.index==1 and header.value=="Wide Sword" and st.scrollable and st.bg_tint.r>st.bg_tint.b)
+assert(st.control_session:is_current() and MenuAPI.get_state(player_id)==st)
+Net.play_sound_for_player=previous_sound
+press("Cancel")
+assert(not next(hint_ids))
+font.drawGlyph,font.updateGlyph,font.eraseGlyph=prev_draw,prev_update,prev_erase
+print("PASS: Gold Prog pulsing L prompt, descriptions on both tabs, scroll restore and cleanup")
+end
 assert(not MenuAPI.is_open(player_id), 'Cancel did not close the menu')
 assert(promise.state == 'fulfilled', 'Closing the menu did not resolve the conversation')
 assert(Interface.has_capture(player_id, 'eznpcs'),
@@ -193,7 +270,7 @@ assert(greeting_menu.control_session:is_current(),
 tick(0.2)
 tick(); tick()
 press('UI Down')
-assert(greeting_menu.cursor == 3, 'Input did not navigate after welcome textbox')
+assert(greeting_menu.cursor == 2, 'Input did not navigate after welcome textbox')
 press('Cancel')
 assert(greeting_promise.state == 'fulfilled',
     'Greeting shop conversation did not complete on Cancel')

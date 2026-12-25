@@ -1,3 +1,4 @@
+local Profiles=require("scripts/ezlibs-custom/nebulous-liberations/liberations/combat_profiles")
 -- generate-ezlibs-tiled.lua
 -- Generates three artifacts from a single source of truth:
 --
@@ -131,16 +132,6 @@ local Enums = {
         type = "string",
         values = {"All", "Dark Hole", "Buffed Virus", "Boss"}
     },
-    LiberationAIType = {
-        type = "string",
-        values = {"Auto", "simple_charge", "ranged", "shockwave_line", "patterned_attack", "roll_heart_whip", "shademan_ambush", "bladia_strike"}
-    },
-    LiberationAttackShape = {
-        type = "string", values = {"Auto", "line", "arc", "cone", "cross", "diamond"}
-    },
-    LiberationMovementMode = {
-        type = "string", values = {"Auto", "stationary", "approach", "reposition"}
-    },
     LiberationMovementStyle = {
         type = "string", values = {"Auto", "Warp"}
     },
@@ -152,6 +143,7 @@ local Enums = {
 }
 
 -- ----------------------------------------------------------------------
+for name,values in pairs(Profiles.enums) do Enums[name]={type="string",values=values} end
 local function prop(name, typ, default, enumName)
     local p = { name = name, type = typ, value = default }
     if enumName then
@@ -190,6 +182,17 @@ local function bot_config_members()
         prop("OW Defense Multiplier", "float", 0),
         prop("Battle Attack Multiplier", "float", 0),
         prop("Battle Defense Multiplier", "float", 0),
+        prop("OW Targeting", "string", "Auto", "LiberationTargeting"),
+        prop("Attack Selection", "string", "First Valid", "LiberationAttackCycle"),
+        prop("Attack 1", "object", 0),
+        prop("Attack 2", "object", 0),
+        prop("Attack 3", "object", 0),
+        prop("Attack 4", "object", 0),
+        prop("Attack 5", "object", 0),
+        prop("Attack 6", "object", 0),
+        prop("Attack 7", "object", 0),
+        prop("Attack 8", "object", 0),
+        prop("Attack 9", "object", 0),
         prop("AI Type", "string", "Auto", "LiberationAIType"),
         prop("OW Attack Shape", "string", "Auto", "LiberationAttackShape"),
         prop("OW Attack Range", "int", 0),
@@ -887,6 +890,8 @@ local object_types = {
             prop("Respawn Area", "string", ""),
             prop("Waiting Area", "string", ""),
             prop("Liberation Tileset", "string", ""),
+            prop("Max Darkloid Points", "int", 9),
+            prop("Darkloid Damage Per Point", "int", 100),
             prop("Max Order Points", "number", 9),
             prop("Target Phase Count", "number", 13),
             prop("Target Player Count", "number", 3),
@@ -952,6 +957,23 @@ local object_types = {
             prop("Boss ID 1", "string", ""),
             prop("Type", "string", "All", "BossRequirementType"),
             prop("Shared", "bool", false),
+        },
+    },
+    {
+        name="Attack Config", color="#a455d2", useAs={"object"},
+        members={
+            prop("Attack Name","string",""),
+            prop("Base Attack","string","Quaker","LiberationAttackProfile"),
+            prop("OW Targeting","string","Auto","LiberationTargeting"),
+            prop("OW Attack Shape","string","Auto","LiberationAttackShape"),
+            prop("OW Radius","int",0),
+            prop("OW Motion","string","Auto","LiberationAttackMotion"),
+            prop("OW Effect","string","Auto","LiberationAttackEffect"),
+            prop("OW Attack Range","int",0),
+            prop("OW Attack Damage","int",0),
+            prop("OW Telegraph Seconds","float",0),
+            prop("OW Windup Seconds","float",0),
+            prop("OW Step Seconds","float",0),
         },
     },
     {
@@ -2068,7 +2090,21 @@ local function build_tiled_types()
         id = id + 1
     end
 
-    return output
+    -- Append new types after the established IDs so importing over an
+    -- existing project keeps references to the original classes intact.
+    local additions={LiberationAttackCycle=true,LiberationAttackEffect=true,
+        LiberationAttackMotion=true,LiberationAttackProfile=true,
+        LiberationMovementStyle=true,LiberationTargeting=true,["Attack Config"]=true}
+    local ordered={}
+    for _,is_new in ipairs({false,true}) do
+        for _,entry in ipairs(output) do
+            if (additions[entry.name]==true)==is_new then
+                entry.id=#ordered+1
+                ordered[entry.id]=entry
+            end
+        end
+    end
+    return ordered
 end
 
 -- ----------------------------------------------------------------------

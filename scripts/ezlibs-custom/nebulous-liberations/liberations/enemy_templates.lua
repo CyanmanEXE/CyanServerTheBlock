@@ -73,7 +73,7 @@ function EnemyTemplates.create(instance, position, direction, template_name, spa
         ai_type = template.ai_type or "simple_charge",
         movement_style = "warp",
         ai_params = template.ai_params or {},
-        attack_profile = template.attack_profile,
+        attack_profile = template.attack_profile and require("scripts/ezlibs-custom/nebulous-liberations/liberations/combat_profiles").copy(template.attack_profile),
         attack_effect_animation = template.attack_effect_animation,
         attack_effect_motion = template.attack_effect_motion,
         has_attack_animation = template.has_attack_animation,
@@ -166,68 +166,19 @@ EnemyTemplates.metatable = {
     take_turn = function(self)
         -- Use the AI type to determine behaviour
         if self.ai_type == "simple_charge" then
-            require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_missing_viruses")(EnemyTemplates)
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_roll")(EnemyTemplates)
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/roll_ow")(EnemyTemplates)
-
--- DEBUGLIB-only generic Prog profiles for the additional encounter aliases.
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_debuglib_catalog")(EnemyTemplates)
-
-return EnemyTemplates.ai.simple_charge(self)
+            return EnemyTemplates.ai.simple_charge(self)
         elseif self.ai_type == "shademan_ambush" then
-            require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_missing_viruses")(EnemyTemplates)
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_roll")(EnemyTemplates)
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/roll_ow")(EnemyTemplates)
-
--- DEBUGLIB-only generic Prog profiles for the additional encounter aliases.
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_debuglib_catalog")(EnemyTemplates)
-
-return EnemyTemplates.ai.shademan_ambush(self)
+            return EnemyTemplates.ai.shademan_ambush(self)
         elseif self.ai_type == "bladia_strike" then
-            require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_missing_viruses")(EnemyTemplates)
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_roll")(EnemyTemplates)
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/roll_ow")(EnemyTemplates)
-
--- DEBUGLIB-only generic Prog profiles for the additional encounter aliases.
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_debuglib_catalog")(EnemyTemplates)
-
-return EnemyTemplates.ai.bladia_strike(self)
+            return EnemyTemplates.ai.bladia_strike(self)
         elseif self.ai_type == "ranged" then
-            require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_missing_viruses")(EnemyTemplates)
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_roll")(EnemyTemplates)
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/roll_ow")(EnemyTemplates)
-
--- DEBUGLIB-only generic Prog profiles for the additional encounter aliases.
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_debuglib_catalog")(EnemyTemplates)
-
-return EnemyTemplates.ai.ranged(self)
+            return EnemyTemplates.ai.ranged(self)
         elseif self.ai_type == "roll_heart_whip" then
-            require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_missing_viruses")(EnemyTemplates)
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_roll")(EnemyTemplates)
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/roll_ow")(EnemyTemplates)
-
--- DEBUGLIB-only generic Prog profiles for the additional encounter aliases.
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_debuglib_catalog")(EnemyTemplates)
-
-return EnemyTemplates.ai.roll_heart_whip(self)
+            return EnemyTemplates.ai.roll_heart_whip(self)
         elseif self.ai_type == "patterned_attack" then
-            require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_missing_viruses")(EnemyTemplates)
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_roll")(EnemyTemplates)
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/roll_ow")(EnemyTemplates)
-
--- DEBUGLIB-only generic Prog profiles for the additional encounter aliases.
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_debuglib_catalog")(EnemyTemplates)
-
-return EnemyTemplates.ai.patterned_attack(self)
+            return EnemyTemplates.ai.patterned_attack(self)
         elseif self.ai_type == "shockwave_line" then
-            require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_missing_viruses")(EnemyTemplates)
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_roll")(EnemyTemplates)
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/roll_ow")(EnemyTemplates)
-
--- DEBUGLIB-only generic Prog profiles for the additional encounter aliases.
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_debuglib_catalog")(EnemyTemplates)
-
-return EnemyTemplates.ai.shockwave_line(self)
+            return EnemyTemplates.ai.shockwave_line(self)
         else
             return Async.create_promise(function(resolve) resolve() end)
         end
@@ -374,32 +325,11 @@ function EnemyTemplates.ai.ranged(self)
     -- Backwards compatibility for old point objects where AI Type = ranged.
     -- Keep the real OW attack policy of the selected registered template.
     if self.template_name == "ShadeMan" then
-        require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_missing_viruses")(EnemyTemplates)
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_roll")(EnemyTemplates)
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/roll_ow")(EnemyTemplates)
-
--- DEBUGLIB-only generic Prog profiles for the additional encounter aliases.
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_debuglib_catalog")(EnemyTemplates)
-
-return EnemyTemplates.ai.shademan_ambush(self)
+            return EnemyTemplates.ai.shademan_ambush(self)
     elseif self.template_name == "Bladia" then
-        require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_missing_viruses")(EnemyTemplates)
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_roll")(EnemyTemplates)
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/roll_ow")(EnemyTemplates)
-
--- DEBUGLIB-only generic Prog profiles for the additional encounter aliases.
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_debuglib_catalog")(EnemyTemplates)
-
-return EnemyTemplates.ai.bladia_strike(self)
+            return EnemyTemplates.ai.bladia_strike(self)
     elseif type(self.attack_profile) == "table" then
-        require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_missing_viruses")(EnemyTemplates)
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_roll")(EnemyTemplates)
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/roll_ow")(EnemyTemplates)
-
--- DEBUGLIB-only generic Prog profiles for the additional encounter aliases.
-require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_debuglib_catalog")(EnemyTemplates)
-
-return EnemyTemplates.ai.patterned_attack(self)
+            return EnemyTemplates.ai.patterned_attack(self)
     end
     -- Prog and legacy generic ranged bots remain explicitly non-attacking.
     return Async.create_promise(function(resolve) resolve() end)

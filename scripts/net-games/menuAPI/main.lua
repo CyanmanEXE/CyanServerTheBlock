@@ -152,7 +152,16 @@ local function full_draw(st)
     end
     return Renderer.draw(st)
 end
+-- Optional owner-scoped L prompt. A row can omit the hint to suppress it.
+local function update_hint(st,dt)
+    if not st.shoulder_hint then return end
+    local row=Cells.focus(st)
+    local text=row and row_selectable(row) and row.shoulder_l_hint
+    if text then st.shoulder_hint:update(text,dt)
+    elseif st.shoulder_hint.text then st.shoulder_hint:hide() end
+end
 local function cleanup(st)
+    if st.shoulder_hint then st.shoulder_hint:hide() end
     if st.catalog then return st.catalog:clear(st) end
     return Renderer.cleanup(st)
 end
@@ -344,6 +353,7 @@ function MenuAPI.open(player_id, spec)
         sliced = type_id >= 6 or spec.theme == "liberation",
         slice_config = {},
         on_horizontal = spec.on_horizontal,
+        on_shoulder_l = spec.on_shoulder_l,
         on_vertical = spec.on_vertical,
         scroll_navigation = def.vertical and (spec.scroll_navigation or layout.scroll_navigation)=="browse" and "browse" or "selectable",
         scrollbar_rows = (spec.scrollbar_rows or layout.scrollbar_rows)=="selectable" and "selectable" or "all",
@@ -452,6 +462,9 @@ function MenuAPI.open(player_id, spec)
         else layout.scroll_texture=nil end
         Dynamic.prepare(st)
     end
+    if st.on_shoulder_l and spec.shoulder_l_hint then
+        st.shoulder_hint=require("scripts/net-games/menuAPI/pulse_hint").new(player_id,spec.shoulder_l_hint)
+    end
     Rows.initial(st,spec.cursor)
     -- Caller-owned, interaction-scoped selection memory. Never retain a
     -- process-wide map of player selections or resurrect a prior menu session.
@@ -517,6 +530,7 @@ function MenuAPI.open(player_id, spec)
     end
     session:on_suspend(function()
         st.focus_lost = true
+        if st.shoulder_hint then st.shoulder_hint:hide() end
         if st.hide_on_suspend then cleanup(st); st.dirty=true end
     end)
     session:on_resume(function()
@@ -733,7 +747,7 @@ Net:on("tick", function(event)
                     MenuAPI.close_all(player_id,{reason="draw_error"})
                 else
                     if st.focus_lost then st.focus_lost = false; guard_input(st) end
-                    local cancel, accept, direction, pressed, repeated =
+                    local cancel, accept, direction, pressed, repeated, shoulder =
                         Input.step(st, ctrl, owner, cfg, event.delta_time)
                     if cancel ~= nil then
                         -- Consume every edge even if a higher-priority action wins.
@@ -753,6 +767,9 @@ Net:on("tick", function(event)
                             Input.navigation_guard(st, ctrl, owner, {Up=true, Down=true, UpLeft=true, UpRight=true, DownLeft=true, DownRight=true})
                             navigate_vertical(st, (direction == "Up" or direction == "UpLeft" or direction == "UpRight") and -1 or 1)
                         elseif cancel then handle_cancel(st)
+                        elseif shoulder and st.on_shoulder_l then
+                            local row=Cells.focus(st)
+                            if row and row_selectable(row) then invoke(st.on_shoulder_l,row,st.cursor,st) end
                         elseif accept and MENU_TYPES[st.type].selectable then confirm(st)
                         elseif st.type == 4 then
                             if pressed and (direction == "Left" or direction == "Right") then move_selection(st, 1) end
@@ -795,6 +812,9 @@ Net:on("tick", function(event)
                             print("[MenuAPI] Refresh failed: " .. tostring(err))
                             MenuAPI.close(player_id, {reason="draw_error"})
                         end
+                    end
+                    if st.shoulder_hint and active(player_id)==st and not st._disposed and st.control_session:is_current() then
+                        update_hint(st,event.delta_time)
                     end
                 end
             end

@@ -1,3 +1,4 @@
+local Darkloid=require("scripts/ezlibs-custom/nebulous-liberations/liberations/darkloid")
 -- One human commander owns a single PlayerControl root and borrowed child
 -- menus during the existing enemy phase. No new Net listeners or party state.
 local Rules=require("scripts/ezlibs-custom/nebulous-liberations/liberations/commander_rules")
@@ -389,7 +390,7 @@ function C.tick(m,dt)
     end
 end
 
-local function select(m,title,rows,show,block_cancel,refresh)
+local function select(m,title,rows,show,block_cancel,refresh,confirm_lines)
     if not running(m) then return nil end
     local c=m.commander
     local Menu=require("scripts/net-games/menuAPI/main")
@@ -401,7 +402,8 @@ local function select(m,title,rows,show,block_cancel,refresh)
             end
         end
     end
-    local promise=Menu.select(m.commander_player.id,{parent_session=c.root,type="option_menu",
+    local promise=Menu.select(m.commander_player.id,{parent_session=c.root,
+        type=confirm_lines and "confirm_prompt" or "option_menu",lines=confirm_lines,
         title=title,rows=rows,visible_rows=4,auto_cancel=false,
         vertical_navigation_priority=true,replace_changed_glyphs=true,
         layout={anchor="bottom_right",balance_cursor_padding=true},
@@ -508,6 +510,20 @@ end
 
 local function attack_choice(m,e)
     local plans=Rules.attacks(m,e)
+    if e.attacks and #e.attacks>1 then
+        local options,valid={},{}
+        for _,p in ipairs(plans) do valid[p.attack_index]=true end
+        for i,p in ipairs(e.attacks) do
+            options[i]={id=tostring(i),text=p.name,enabled=valid[i]==true}
+        end
+        options[#options+1]={id="back",text="Back"}
+        local index=tonumber(select(m,"Choose Attack",options))
+        if not index or not running(m) or not Rules.controlled(m,e) then return false end
+        plans={}
+        for _,p in ipairs(Rules.attacks(m,e)) do
+            if p.attack_index==index then plans[#plans+1]=p end
+        end
+    end
     local rows={}
     for i,plan in ipairs(plans) do
         local _,hits=Rules.preview(m,e,plan)
@@ -554,6 +570,27 @@ local function attack_choice(m,e)
     return true
 end
 
+local function equipped_ability(m)
+    if not m.darkloid then return end
+    for _,a in ipairs(Darkloid.abilities) do
+        if a.id==m.darkloid.equipped then return a end
+    end
+end
+
+local function can_use(m,e,status,a)
+    return Darkloid.available(m,e,status,a)==true and (a.id~="step" or #Rules.moves(m,e)>0)
+end
+
+local function darkloid_choice(m,e,status,a)
+    if not can_use(m,e,status,a) then return end
+    local yes=select(m,"Use "..a.label.."?",{},nil,false,nil,
+        {a.description, "Cost: "..Darkloid.points_label(a.cost)})
+    if yes==true and running(m) and Rules.controlled(m,e)
+        and equipped_ability(m)==a and can_use(m,e,status,a) then
+        Darkloid.use(m,e,status,a)
+    end
+end
+
 -- Each living controlled unit can move once and attack once in a phase.
 -- Selecting another unit retains the first unit's spent actions.
 function C.run(m)
@@ -561,6 +598,7 @@ function C.run(m)
     local c=m.commander
     C.close_free_camera(m)
     c.active=true;c.remaining=90;c.timed_out=false
+    Darkloid.begin_phase(m)
     FreeCamera.update_hint(m,m.commander_id,false,0)
     local used={}
     local Menu=require("scripts/net-games/menuAPI/main")
@@ -571,6 +609,13 @@ function C.run(m)
         local count=0
         for _,e in ipairs(m.enemies) do
             if Rules.controlled(m,e) then
+                if m.darkloid then
+                    local actor=m.combat.by_entity[e]
+                    if actor and not actor.controller_id then
+                        actor.owner_id=actor.owner_id or m.commander_id
+                        m.combat:assign(e,m.commander_id)
+                    end
+                end
                 local id=ids[e]
                 if not id then next_id=next_id+1;id=tostring(next_id);ids[e]=id end
                 units[id]=e
@@ -640,6 +685,11 @@ function C.run(m)
                     {id="free_camera",text="Free Camera"},
                     {id="back",text="Back"},
                 }
+                local ability=equipped_ability(m)
+                if ability then
+                    table.insert(actions,3,{id="darkloid",text=ability.label,
+                        enabled=can_use(m,e,status,ability),highlight_tint=highlight})
+                end
                 local action=select(m,display_name(e),actions,function(_,skip_camera) preview(m,e,nil,nil,nil,skip_camera) end)
                 if action=="move" and not status.moved and not status.attacked then
                     local moved,back=move_choice(m,e)
@@ -648,6 +698,8 @@ function C.run(m)
                 elseif action=="attack" and not status.attacked then
                     status.attacked=attack_choice(m,e) or status.attacked
                     if status.attacked then status.done=true end
+                elseif action=="darkloid" and ability then
+                    darkloid_choice(m,e,status,ability)
                 elseif action=="free_camera" then
                     survey_piece(m,e)
                 else break end

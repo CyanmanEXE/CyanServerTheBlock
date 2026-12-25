@@ -1,3 +1,4 @@
+local Profiles=require("scripts/ezlibs-custom/nebulous-liberations/liberations/combat_profiles")
 -- Map-level diagnostic validation for Liberation object references and values.
 -- Never prevents other maps/objects from loading; affected invalid spawns are
 -- handled by the existing spawn/encounter fallbacks.
@@ -42,22 +43,23 @@ end
 
 local enum_choices = {
     ["Direction"] = {"Up", "Down", "Left", "Right", "Up Left", "Up Right", "Down Left", "Down Right"},
-    ["AI Type"] = {"Auto", "simple_charge", "ranged", "shockwave_line"},
     ["Battle Scale Scope"] = {"Auto", "Matching", "All"},
     ["Encounter Mode"] = {"Auto", "Fixed", "Pool", "Category"},
     ["Encounter Category"] = {"Auto", "encounters", "special_encounters", "bosses"},
     ["Spawn Mode"] = {"Immediate", "On Dark Hole Cleared", "Manual", "After Boss Defeated"},
     ["Type"] = {"All", "Any"},
 }
+for field,choices in pairs(Profiles.fields) do enum_choices[field]=choices end
 local function check_enums(area, obj)
     local valid = true
     for field, options in pairs(enum_choices) do
         local raw = props(obj)[field]
+        if field=="Direction" and (raw=="Bottom Right" or raw=="Bottom Left") then raw=raw:gsub("Bottom","Down") end
         if raw ~= nil and raw ~= "" and (field ~= "Type" or obj.type == "Indestructible Panel") then
             local found = false
             for _, choice in ipairs(options) do if raw == choice then found = true; break end end
             if not found then
-                report("ERROR", area, obj, field, "Invalid enum value", raw,
+                report("ERROR", area, obj, field, ("Invalid enum value [%s #%s] %s = %s"):format(area,obj.id,field,tostring(raw)), raw,
                     "use one of: " .. table.concat(options, ", "))
                 valid = false
             end
@@ -131,6 +133,10 @@ local function check_object(area, obj)
     if not check_enums(area, obj) then valid = false end
     if kind == "Bot Config" or kind == "Liberation Enemy Config" or kind == "Liberation Enemy Defaults"
         or kind == "Dark Hole" or kind == "Dark Hole Buffed Virus" or kind == "Boss Dark Panel" then
+        for i=1,9 do
+            local _,ok=check_ref(area,obj,"Attack "..i,{"Attack Config"})
+            if not ok then valid=false end
+        end
         if not check_numeric(area, obj) then valid = false end
     end
     if kind == "Dark Hole" or kind == "Dark Hole Buffed Virus" or kind == "Boss Dark Panel" then

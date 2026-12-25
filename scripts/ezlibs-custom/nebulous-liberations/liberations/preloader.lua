@@ -196,7 +196,7 @@ local function collect_names(area_id, registry)
             if kind == "Dark Hole" or kind == "Dark Hole Buffed Virus"
                 or kind == "Boss Dark Panel" then
                 local is_boss = kind == "Boss Dark Panel"
-                local category = is_boss and "Boss" or "Dark Hole"
+                local category = is_boss and "Boss" or (kind=="Dark Hole Buffed Virus" and "Buffed Virus" or "Dark Hole")
                 local legacy_health = is_boss and "Boss Health Override"
                     or "Minion Health Override"
                 local cfg = EnemyConfig.resolve(area_id, obj, legacy_health, category)
@@ -207,6 +207,11 @@ local function collect_names(area_id, registry)
                 if type(name) == "string" and name ~= "" then
                     if registry and registry.has and registry.has(name) then
                         selected[name] = selected[name] or { simple_charge = false }
+                        local options=selected[name]
+                        for _,p in ipairs(cfg.attacks or {}) do
+                            options.profiles=options.profiles or {}
+                            options.profiles[#options.profiles+1]=p
+                        end
                         if cfg.ai_type == "simple_charge" then
                             selected[name].simple_charge = true
                         end
@@ -361,6 +366,9 @@ function Preloader.update(area_id, registry)
     for name, options in pairs(names) do
         template_count = template_count + 1
         local template = registry[name]
+        for _,profile in ipairs(options.profiles or {}) do
+            for path,origin in pairs(AttackAssets.collect_profile(profile,name)) do queue(path,name,origin) end
+        end
         for path, origin in pairs(collect_template_paths(template, name, options.simple_charge)) do
             queue(path, name, origin)
         end
@@ -369,7 +377,10 @@ function Preloader.update(area_id, registry)
         local item = requests[path]
         send(path, item.owner, item.source)
     end
-    for name in pairs(names) do
+    for name,options in pairs(names) do
+        for _,profile in ipairs(options.profiles or {}) do
+            if not validate_template_states(area_id,{attack_profile=profile},name) then failed=failed+1 end
+        end
         if not validate_template_states(area_id, registry[name], name) then
             failed = failed + 1
         end

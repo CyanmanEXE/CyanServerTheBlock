@@ -115,6 +115,10 @@ end));assert(ok,err)
 assert(e.x==2 and e.y==3 and coords.B.y==3.5 and centers==1 and bot_ops==0)
 assert(V.snapshot(m,boss) and V.snapshot(m,attacker))
 assert(V.sync_boss(m) and states.B.max==1200 and states.B.hp==1000)
+local D=require(prefix.."darkloid")
+D.init(m,{})
+D.enemy(m,e,true)
+m.combat:register(s,{team="liberators"})
 -- Both actual battle reports are required, and second challenge is rejected.
 local won,why
 local co=coroutine.create(function() won,why=V.challenge(m,s,e) end)
@@ -126,6 +130,8 @@ assert(m.versus_duel and states.B.hp==1000)
 callback=boss.resolve_battle;boss.resolve_battle=nil
 callback({reason=1,health=750})
 assert(coroutine.status(co)=="dead" and not won and why=="resolved")
+assert(m.darkloid.team.points==4 and m.darkloid.progress==50)
+m.darkloid,m.combat=nil,nil
 assert(s.health==0 and s.paralyzed and e.health==750 and states.B.hp==750)
 assert(V.outcome({reason=1},{reason=1})==nil and V.outcome({reason=1},{reason=2})=="liberator")
 assert(V.outcome({reason=1},{reason=2,missing_battle_results=true})==nil)

@@ -5,6 +5,7 @@ local account = { money = 500, items = {HeroSwrd = 1}, memory = {}, registered =
 local last_menu, close_count
 package.preload["scripts/net-games/menuAPI/main"] = function()
     return {
+        config={choose_sfx="yes",move_sfx="move",cancel_sfx="cancel"},
         open = function(_, spec) last_menu = spec; return {spec=spec} end,
         set_rows = function(_, rows) last_menu.rows=rows; return true end,
         set_title = function(_, title) last_menu.title=title; return true end,
@@ -63,13 +64,17 @@ local function choose(id)
     for _, row in ipairs(last_menu.rows) do
         if row.id == id then
             assert(row.selectable ~= false, id .. " is not selectable")
-            last_menu.on_select(row)
+            assert(last_menu.on_confirm(row))
             return
         end
     end
     error("No row: " .. tostring(id))
 end
 local function right(id)
+    local header=last_menu.layout.list_header
+    for _,item in ipairs(Shop.catalog) do
+        if item.id==id and item.name==header.value then return "Active",false end
+    end
     for _, row in ipairs(last_menu.rows) do
         if row.id == id then return row.right, row.selectable end
     end
@@ -82,15 +87,30 @@ local props = {
     ["Ability 3"]="HexSickle", ["Cost 3"]=80,
     ["Enable Costs"]=true,
 }
+local sounds={}
+Net.play_sound_for_player=function(_,path) sounds[#sounds+1]=path end
 show(props)
-assert(right("HeroSwrd") == "Owned")
+local first=last_menu
+local header=first.layout.list_header
+assert(header.value=="Hero Sword" and header.index==1)
+first.on_horizontal(nil,nil,1)
+assert(header.value=="Dark Step" and first.rows[1].id=="repair")
+choose("repair")
+assert(header.value=="Dark Repair" and sounds[2]=="yes" and #sounds==2)
+assert(first==last_menu and not close_count and account.money==500 and Shop.get_equipped("p")=="HeroSwrd")
+first.on_confirm({id="repair"})
+assert(#sounds==2 and not Ownership.equip_darkloid("p","unknown"))
+first.on_horizontal(nil,nil,-1)
+assert(header.value=="Hero Sword")
+assert(right("HeroSwrd") == "Active")
 assert(Ability.resolve_for_player(player) == Ability.HeroSwrd, "HeroSwrd must use its own three-panel ability")
 choose("WideSwrd")
+assert(#sounds==4 and sounds[4]=="yes" and not close_count and header.value=="Wide Sword")
 assert(account.items.HeroSwrd == nil and account.items.WideSwrd == 1, "old item must be replaced")
 assert(account.money == 375, "first purchase costs 125")
 assert(Shop.get_equipped("p") == "WideSwrd")
 assert(Ability.resolve_for_player(player) == Ability.WideSwrd, "new ability must resolve in Liberation")
-assert(right("WideSwrd") == "Owned" and right("HeroSwrd") == "Unlocked")
+assert(right("WideSwrd") == "Active" and right("HeroSwrd") == "Unlocked")
 choose("HeroSwrd")
 assert(account.items.WideSwrd == nil and account.items.HeroSwrd == 1)
 assert(account.money == 375, "re-equipping an unlocked ability is free")
@@ -101,8 +121,14 @@ assert(account.memory.liberation_abilities.unlocked.WideSwrd == true)
 assert(account.memory.liberation_abilities.equipped == "WideSwrd")
 last_menu.on_close()
 -- Second shop visit / new session uses persistent unlocks.
+show({})
+assert(last_menu.rows[1].id=="cancel")
+last_menu.on_horizontal(nil,nil,1)
+assert(last_menu.layout.list_header.value=="Dark Repair" and last_menu.rows[1].id=="step")
+choose("cancel")
+assert(close_count==1)
 show(props)
-assert(right("WideSwrd") == "Owned" and right("HeroSwrd") == "Unlocked")
+assert(right("WideSwrd") == "Active" and right("HeroSwrd") == "Unlocked")
 choose("HexSickle")
 assert(Ability.resolve_for_player(player) == Ability.HexSickle)
 assert(account.money == 295)
@@ -113,7 +139,7 @@ account.items={}; account.memory={}; account.money=500
 show({["Ability 1"]="HeroSwrd",["Ability 2"]="WideSwrd"})
 assert(right("HeroSwrd") == nil)
 choose("HeroSwrd")
-assert(right("HeroSwrd") == "Owned")
+assert(right("HeroSwrd") == "Active")
 choose("WideSwrd")
 assert(right("HeroSwrd") == "Unlocked")
 last_menu.on_close()
@@ -133,18 +159,20 @@ last_menu.on_close()
 
 -- Failed grants must leave old ability and money intact.
 account.items={HeroSwrd=1}; account.memory={}; account.money=500
+local count_before=#sounds
 account.fail_grant=true
 show({["Ability 1"]="HeroSwrd",["Ability 2"]="WideSwrd",["Cost 2"]=125,["Enable Costs"]=true})
 choose("WideSwrd")
 assert(account.items.HeroSwrd == 1 and not account.items.WideSwrd)
 assert(account.money == 500, "failed paid grant must be refunded")
+assert(#sounds==count_before)
 account.fail_grant=false
 last_menu.on_close()
 
 -- Legacy inventories containing pre-shop item IDs are migrated on open.
 account.items={HexScyth=1}; account.memory={}; account.money=500
 show({["Ability 1"]="HexSickle",["Ability 2"]="Guard"})
-assert(right("HexSickle") == "Owned")
+assert(right("HexSickle") == "Active")
 assert(account.memory.liberation_abilities.unlocked.HexSickle)
 assert(Ability.resolve_for_player(player) == Ability.HexSickle)
 choose("Guard")

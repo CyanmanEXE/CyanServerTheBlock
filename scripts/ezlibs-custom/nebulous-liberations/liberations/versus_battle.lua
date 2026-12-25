@@ -1,3 +1,4 @@
+local Darkloid=require("scripts/ezlibs-custom/nebulous-liberations/liberations/darkloid")
 -- Player-backed boss HP and native two-sided PvP. No new engine listeners:
 -- both players use the Liberation wrapper's existing results/exit resolvers.
 local Memory=require("scripts/ezlibs-scripts/ezmemory")
@@ -54,6 +55,7 @@ end
 -- missing result never awards victory or guesses a winner.
 function V.apply(m,s,e,a,b)
     if not s:is_active() or m.versus_result or not here(m,m.commander_player) then return false end
+    local before=s.health
     local outcome=V.outcome(a,b)
     local ah=type(a)=="table" and not a.cancelled and finite_health(a.health,s.max_health)
     local bh=type(b)=="table" and not b.cancelled and finite_health(b.health,e.max_health)
@@ -67,6 +69,8 @@ function V.apply(m,s,e,a,b)
     Indicators.update_player_hp(m,s.player.id,s.health)
     if s.health==0 then s:paralyze() end
     if e.health==0 and outcome~="liberator" then return nil end
+    -- Only actual reported HP loss counts. Exclude escape penalties and disputed results.
+    if outcome and ah and before and bh then Darkloid.damage(m,e,s,before-ah) end
     return outcome=="liberator"
 end
 

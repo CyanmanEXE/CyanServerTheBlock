@@ -160,6 +160,13 @@ assert(hit.position.x==pos.p.x and hit.position.y==pos.p.y,"number at intercepti
 advance(.24);assert(bots[barrier].state=="Disappear")
 advance(.151);assert(not bots[barrier])
 advance(.42);assert(not m.hp_indicator_state.damage.player_g)
+local D=require(prefix.."liberations/darkloid")
+m.commander_id="boss";m.commander_player={id="boss"}
+D.init(m,{["Darkloid Damage Per Point"]=50})
+local minion={id="v"}
+D.enemy(m,boss,true);D.enemy(m,minion,true)
+m.combat:register(g,{team="liberators"})
+m.combat:register(p,{team="liberators"})
 -- Self defense: two overlapping hits share one bot, no motion.
 events={}
 Guard.prepare_attack(m,boss,{g},.5)
@@ -175,9 +182,10 @@ advance(.2);assert(bots[barrier].state=="Disappear")
 advance(.16);assert(not bots[barrier])
 -- Ordinary OW attacks still hurt Guard users. Damage is actual HP lost.
 p.invincible=true
-assert(p:hurt(40,{})==0 and p.health==100 and damage("p")==0)
+assert(p:hurt(40,minion)==0 and p.health==100 and damage("p")==0)
 p.invincible=false
-assert(p:hurt(35,{})==35 and p.health==65 and damage("p")==35)
+assert(p:hurt(35,minion)==35 and p.health==65 and damage("p")==35)
+assert(m.darkloid.progress==35 and m.darkloid.team.points==0)
 local _,first=damage("p")
 local first_digit=bots[first.bots[1]]
 local last_digit=bots[first.bots[2]]
@@ -224,7 +232,7 @@ assert(second~=first and not bots[first.bots[1]])
 advance(.51);assert(damage("p")==5,"old timer removed new damage")
 advance(.3);assert(not m.hp_indicator_state.damage.player_p)
 -- Failed HP synchronization does not report damage or change HP.
-sync_fails=true;assert(p:hurt(25,{})==nil and p.health==60 and not m.hp_indicator_state.damage.player_p)
+sync_fails=true;assert(p:hurt(25,minion)==nil and p.health==60 and not m.hp_indicator_state.damage.player_p)
 sync_fails=false
 -- Optional visual asset failure must not disable Guard.
 assets_fail=true;assert(g:hurt(25,boss)==0 and g.health==100 and damage("g")==0)
@@ -277,7 +285,8 @@ HP.update_player_hp(m,"p",45)
 assert(not private[key.."1"],"late update crossed areas")
 areas.g="arena";callbacks.player_area_transfer({player_id="g"})
 check_digits(key,"45",false)
-assert(p:hurt(100,{})==60 and p.health==0 and damage("p")==60)
+assert(p:hurt(100,minion)==60 and p.health==0 and damage("p")==60)
+assert(m.darkloid.progress==45 and m.darkloid.team.points==1)
 check_digits(key,"0",true)
 Guard.prepare_attack(m,boss,{g},.5)
 HP.destroy(m)

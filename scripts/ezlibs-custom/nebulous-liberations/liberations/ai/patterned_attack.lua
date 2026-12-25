@@ -1,3 +1,4 @@
+local Combat=require("scripts/combatAPI/main")
 local Actor = require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemy_actor")
 -- Data-driven Liberation OW attack runner. Uses existing Net, Async, Selection,
 -- EnemyHelpers and GuardInterception APIs; no battle mod hooks are changed.
@@ -21,34 +22,7 @@ local function positive(value, fallback)
     return value and value > 0 and value < math.huge and value or fallback
 end
 
--- Shape grammar: line, arc, cone, cross, diamond, or explicit odd-width row matrices.
--- "range" counts forward tiles; "step" may change between animation phases.
-function Attack.make_shape(stage)
-    if type(stage.shape) == "table" then
-        return stage.shape, tonumber(stage.offset_x) or 0, tonumber(stage.offset_y) or 0
-    end
-    local kind = stage.shape_type or "line"
-    local range = math.min(8, math.floor(positive(stage.range, 1)))
-    if kind == "line" or kind == "ray" then
-        local rows = {}
-        for i = 1, range do rows[i] = {1} end
-        return rows, 0, tonumber(stage.offset_y) or 0
-    elseif kind == "arc" then
-        return {{1,1,1}}, 0, tonumber(stage.offset_y) or 0
-    elseif kind == "cone" then
-        local rows = {}
-        for i = 1, range do
-            rows[i] = {}
-            for j = 1, i * 2 - 1 do rows[i][j] = 1 end
-        end
-        return rows, 0, tonumber(stage.offset_y) or 0
-    elseif kind == "cross" then
-        return {{0,1,0},{1,1,1},{0,1,0}}, 0, tonumber(stage.offset_y) or 0
-    elseif kind == "diamond" then
-        return {{0,1,0},{1,1,1},{0,1,0}}, 0, tonumber(stage.offset_y) or 0
-    end
-    return {{1}}, 0, 0
-end
+Attack.make_shape=Combat.Shapes.make
 
 local function expanded_stages(profile)
     local stages={}
@@ -58,8 +32,8 @@ local function expanded_stages(profile)
             for distance=1,n do
                 local stage={}
                 for k,v in pairs(item) do stage[k]=v end
-                stage.shape_type="line";stage.range=1
-                stage.offset_y=distance-1;stage.distance=distance
+                stage.shape_type=item.shape_type or "single";stage.range=1
+                stage.offset_y=(item.offset_y or 0)+distance-1;stage.distance=distance
                 stages[#stages+1]=stage
             end
         else
@@ -108,7 +82,9 @@ function Attack.choose_plan(enemy, profile, stages)
     for _,session in pairs(enemy.instance.player_sessions or {}) do
         local target=session.player
         if target and tonumber(session.health) and session.health>0
-           and math.floor(target.z)==enemy.z then
+           and math.floor(target.z)==enemy.z and (not session.is_active or session:is_active())
+           and (not enemy.instance.combat or enemy.instance.combat:allows(enemy,session,"Opponent")) then
+            local priority=Combat.Targeting.rank(profile.targeting,enemy,target,session.health,session.max_health)
             for _,c in ipairs(candidates) do
                 for _,direction in ipairs(DIRECTIONS) do
                     for _,stage in ipairs(stages) do
@@ -117,8 +93,8 @@ function Attack.choose_plan(enemy, profile, stages)
                             if movement.mode=="approach" then
                                 score=score+math.abs(c.x-math.floor(target.x))+math.abs(c.y-math.floor(target.y))
                             end
-                            if not best or score<best.score then
-                                best={x=c.x,y=c.y,direction=direction,score=score,session=session}
+                            if not best or priority<best.priority or (priority==best.priority and score<best.score) then
+                                best={x=c.x,y=c.y,direction=direction,priority=priority,score=score,session=session}
                             end
                         end
                     end
@@ -162,15 +138,39 @@ local function animate_enemy(enemy, state, direction)
     Actor.animate(enemy, animation)
 end
 
+local function opponents(enemy)
+    local sessions=enemy.selection:detect_player_sessions()
+    local combat=enemy.instance.combat
+    if not combat then return sessions end
+    local result={}
+    for _,s in ipairs(sessions) do
+        if combat:allows(enemy,s,"Opponent") then result[#result+1]=s end
+    end
+    return result
+end
+
 function Attack.take_turn(enemy, plan)
     local co=coroutine.create(function()
         if not enemy or not enemy.id or not enemy.instance then return end
-        local profile=enemy.attack_profile
-        if type(profile)~="table" then return end
-        local stages=expanded_stages(profile)
-        if #stages==0 then return end
-        local chosen=plan and {x=enemy.x,y=enemy.y,direction=plan.direction}
-            or Attack.choose_plan(enemy,profile,stages)
+        local profiles=enemy.attacks or {enemy.attack_profile}
+        local profile,stages,chosen
+        if plan then
+            profile=profiles[plan.attack_index or 1]
+            if not profile then return end
+            stages=expanded_stages(profile)
+            chosen={x=enemy.x,y=enemy.y,direction=plan.direction}
+        else
+            for offset=0,#profiles-1 do
+                local i=1+(((enemy.next_attack or 1)-1+offset)%#profiles)
+                profile=profiles[i]
+                stages=expanded_stages(profile)
+                chosen=Attack.choose_plan(enemy,profile,stages)
+                if chosen then
+                    if enemy.attack_selection=="Cycle" then enemy.next_attack=i%#profiles+1 end
+                    break
+                end
+            end
+        end
         -- No hittable player = no attack (as requested for Mettaurs too).
         if not chosen then return end
         if chosen.x~=enemy.x or chosen.y~=enemy.y then
@@ -228,7 +228,7 @@ function Attack.take_turn(enemy, plan)
             end
             -- Prepare Guard (including its barrier) before launching or
             -- advancing the attack visual. A failed launch still cannot hit.
-            local candidate=enemy.selection:detect_player_sessions()
+            local candidate=opponents(enemy)
             local records=#candidate>0 and Runtime.prepare(enemy,candidate,impact_delay) or nil
             if travelling and limit>0 then
                 local c=cells[1]
@@ -265,7 +265,7 @@ function Attack.take_turn(enemy, plan)
             end
             Async.await(Async.sleep(impact_delay))
             -- Re-test after delay to prevent hits on players who dodged away.
-            local live=enemy.selection:detect_player_sessions()
+            local live=opponents(enemy)
             local eligible={}
             for _,session in ipairs(live) do
                 if session.player and (profile.allow_repeat_hits or not already_hit[session.player.id]) then
@@ -282,7 +282,7 @@ function Attack.take_turn(enemy, plan)
                 end
             end
             if #valid_records>0 then
-                Runtime.impact(enemy,valid_records,enemy.attack_damage or 10)
+                Runtime.impact(enemy,valid_records,(enemy.attacks and profile.attack_damage) or enemy.attack_damage or 10)
             elseif records then
                 Runtime.finish_empty(enemy)
             end

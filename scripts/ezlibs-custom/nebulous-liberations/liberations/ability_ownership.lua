@@ -202,4 +202,33 @@ function Ownership.equip(player_id, ability_id)
     return true
 end
 
+-- Darkloid equipment is independent of the legacy liberation item slot.
+-- The catalogue is free to equip. Darkloid Points are consumed by the mission on use.
+function Ownership.get_darkloid(player_id)
+    local record=memory_record(player_id)
+    local abilities=require("scripts/ezlibs-custom/nebulous-liberations/liberations/darkloid").abilities
+    for _,a in ipairs(abilities) do
+        if record.darkloid==a.id then return a end
+    end
+    -- Dark Step is usable with the first phase's point.
+    for _,a in ipairs(abilities) do if a.id=="step" then return a end end
+    return abilities[1]
+end
+
+function Ownership.equip_darkloid(player_id,id)
+    if Ownership.get_darkloid(player_id).id==id then return false end
+    local abilities=require("scripts/ezlibs-custom/nebulous-liberations/liberations/darkloid").abilities
+    for _,a in ipairs(abilities) do
+        if a.id==id then
+            local record,secret=memory_record(player_id)
+            local previous=record.darkloid
+            record.darkloid=id
+            local ok,result=pcall(EzMemory.save_player_memory,secret)
+            if not ok or result==false then record.darkloid=previous;return false end
+            return true
+        end
+    end
+    return false
+end
+
 return Ownership

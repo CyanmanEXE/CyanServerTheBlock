@@ -2,14 +2,14 @@
 local SharedLogger = require("scripts/logger/logger")
 local log = SharedLogger.register("nebulous-liberations"):register_subsystem("ability")
 
-local PanelEncounters = require("scripts/ezlibs-custom/nebulous-liberations/liberations/panel_encounters")
 local helpers = require('scripts/ezlibs-scripts/helpers')
 local ezmemory = require('scripts/ezlibs-scripts/ezmemory')
 local Constants = require("scripts/ezlibs-custom/nebulous-liberations/liberations/constants")
 local Ownership = require("scripts/ezlibs-custom/nebulous-liberations/liberations/ability_ownership")
 
+local Shapes=require("scripts/combatAPI/shapes")
 local function static_shape_generator(offset_x, offset_y, shape)
-    return function() return shape, offset_x, offset_y end
+    return function() return Shapes.make({shape=shape,offset_x=offset_x,offset_y=offset_y}) end
 end
 
 local function liberate_and_loot(instance, player_session, results, remove_traps, destroy_items)
@@ -31,6 +31,7 @@ end
 local function initiate_encounter(instance, player_session)
     -- Ability-triggered encounters resolve from the base area's configured
     -- Liberation Encounters value via ezencounters, same as enemy encounters.
+    local PanelEncounters = require("scripts/ezlibs-custom/nebulous-liberations/liberations/panel_encounters")
     local encounter_definition = PanelEncounters.resolve_encounter(instance.base_area_id)
     local ability_name = player_session.ability and player_session.ability.name
     if not encounter_definition or not encounter_definition.path then
@@ -260,6 +261,12 @@ local navi_ability_map = {
     Blaster = Ability.Blaster,
     Bazooka = Ability.Bazooka,
 }
+
+-- The shop shares the same item-to-action mapping as mission execution.
+function Ability.cost_for_item(id)
+    local action=navi_ability_map[id]
+    return action and action.cost
+end
 
 function Ability.resolve_for_player(player)
     local equipped = Ownership.get_equipped(player.id)

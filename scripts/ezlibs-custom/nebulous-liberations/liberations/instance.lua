@@ -1,3 +1,4 @@
+local Darkloid=require("scripts/ezlibs-custom/nebulous-liberations/liberations/darkloid")
 local PlayerControl = require("scripts/player-interface/main")
 local FreeCamera = require("scripts/ezlibs-custom/nebulous-liberations/liberations/free_camera")
 -- Lazy load for ordinary PvE and legacy test harnesses; no additional
@@ -1461,6 +1462,7 @@ local function take_enemy_turn(self)
                             assign_dark_hole_bot_encounter(dark_hole, enemy)
                             apply_dark_hole_minion_health_to_bot(dark_hole, enemy)
                             self.enemies[#self.enemies+1] = enemy
+                            Darkloid.enemy(self,enemy,false)
                             Async.await(Async.sleep(.5))
                             local moved = false
                             if not self.disposed and EnemyHelpers.can_move_to(self, destination.x, destination.y, destination.z, enemy) then
@@ -1485,6 +1487,7 @@ local function take_enemy_turn(self)
                                     HPIndicators.remove_enemy(self, enemy)
                                     for i = #self.enemies, 1, -1 do
                                         if self.enemies[i] == enemy then
+                                            if self.combat then self.combat:remove(enemy) end
                                             table.remove(self.enemies, i)
                                             break
                                         end
@@ -1547,6 +1550,7 @@ function Mission:new(base_area_id, new_area_id, players, max_order_points, share
     -- Liberation Tileset is configured on the Tiled "Liberation Config"
     -- object, not in the map/area custom properties.
     local liberation_tileset_path
+    local combat_settings
     local configured_max_order_points
     local configured_encounter_music
     local config_object_found = false
@@ -1557,6 +1561,7 @@ function Mission:new(base_area_id, new_area_id, players, max_order_points, share
         if object and object.type == "Liberation Config" then
             config_object_found = true
             local properties = object.custom_properties or {}
+            combat_settings=properties
             local object_max_order_points = tonumber(properties[Constants.CustomProperties.MaxOrderPoints])
             if object_max_order_points then
                 configured_max_order_points = object_max_order_points
@@ -1696,6 +1701,11 @@ function Mission:new(base_area_id, new_area_id, players, max_order_points, share
         for j = 1, Net.get_height(base_area_id), 1 do
             mission.panels[i][j] = {}
         end
+    end
+    Darkloid.init(mission,combat_settings)
+    if mission.darkloid then
+        local ownership=require("scripts/ezlibs-custom/nebulous-liberations/liberations/ability_ownership")
+        mission.darkloid.equipped=ownership.get_darkloid(mission.commander_id).id
     end
     setmetatable(mission, self)
     self.__index = self
@@ -2073,6 +2083,7 @@ function Mission:new(base_area_id, new_area_id, players, max_order_points, share
                 apply_dark_hole_minion_health_to_bot(pending.source_panel, enemy)
                 pending.source_panel.enemy = enemy
                 mission.enemies[#mission.enemies + 1] = enemy
+                Darkloid.enemy(mission,enemy,false)
                 spawned_panel_enemy_count = spawned_panel_enemy_count + 1
                 spawn_log:info_data("Configured panel enemy spawned", {
                     base_area_id = mission.base_area_id,
@@ -2176,6 +2187,7 @@ local function refresh_debuglib_catalog_spawns(mission)
                     HPIndicators.remove_enemy(mission, enemy)
                     for i = #mission.enemies, 1, -1 do
                         if mission.enemies[i] == enemy then
+                            if mission.combat then mission.combat:remove(enemy) end
                             table.remove(mission.enemies, i)
                             break
                         end
@@ -2200,6 +2212,7 @@ local function refresh_debuglib_catalog_spawns(mission)
                         HPIndicators.remove_enemy(mission, enemy)
                         for i = #mission.enemies, 1, -1 do
                             if mission.enemies[i] == enemy then
+                                if mission.combat then mission.combat:remove(enemy) end
                                 table.remove(mission.enemies, i)
                                 break
                             end
@@ -2233,6 +2246,7 @@ local function refresh_debuglib_catalog_spawns(mission)
                             panel.enemy = enemy
                             entry.enemy = enemy
                             mission.enemies[#mission.enemies + 1] = enemy
+                            Darkloid.enemy(mission,enemy,false)
                             spawned = spawned + 1
                         elseif not entry.spawn_error_logged then
                             entry.spawn_error_logged = true
@@ -2353,6 +2367,7 @@ function Mission:spawn_boss(boss_id, force, triggered)
     self.bosses[#self.bosses + 1] = definition
     self.boss = enemy -- compatibility alias for existing camera/UI code
     table.insert(self.enemies, 1, enemy)
+    Darkloid.enemy(self,enemy,true)
 
     log:info_data("Boss spawned", {
         base_area_id = self.base_area_id,
@@ -2394,6 +2409,7 @@ function Mission:handle_boss_defeated(enemy)
     if not enemy.player_id and Enemy.is_alive(enemy) then Net.remove_bot(enemy.id, false) end
     for index, active_enemy in ipairs(self.enemies) do
         if active_enemy == enemy then
+            if self.combat then self.combat:remove(enemy) end
             table.remove(self.enemies, index)
             break
         end
@@ -2440,8 +2456,8 @@ end
 function Mission:set_order_points(value)
     local clamped = math.max(0, math.min(math.floor(tonumber(value) or 0), self.MAX_ORDER_POINTS))
     self.order_points = clamped
-    for _, gauge in pairs(self.points_gauges) do
-        gauge:set_value(clamped)
+    for id, gauge in pairs(self.points_gauges) do
+        if id~=self.commander_id then gauge:set_value(clamped) end
     end
 end
 
@@ -2549,6 +2565,8 @@ function Mission:begin()
     for _, player in ipairs(self.players) do
         player_ids[#player_ids + 1] = player.id
         self.player_sessions[player.id] = PlayerSession:new(self, player)
+        self.combat:register(self.player_sessions[player.id],{team="liberators",role="liberator",
+            owner_id=player.id,controller_id=player.id})
         start_health = starting_hp[player.id]
         self.player_sessions[player.id].max_health = start_health
         self.player_sessions[player.id].health = start_health
@@ -2601,6 +2619,13 @@ function Mission:begin()
     -- Create viewer-private HP indicators for players and active enemies.
     HPIndicators.register(self)
 
+    if self.darkloid then
+        local team=self.darkloid.team
+        local gauge=PointsGauge:new(self.commander_id,team.limit)
+        gauge:set_value(team.points)
+        gauge:show()
+        self.points_gauges[self.commander_id]=gauge
+    end
     -- Create one order-points gauge per participating player. Each draws to
     -- its own logical ids, so a party of N sees N independent HUDs showing
     -- the same shared value.
@@ -3033,6 +3058,7 @@ function Mission:handle_player_disconnect(player_id)
     -- another exit path already detached it. Both are valid lifecycle cases.
     local session = self.player_sessions and self.player_sessions[player_id]
     if session then
+        if self.combat then self.combat:remove(self.player_sessions[player_id]) end
         self.player_sessions[player_id] = nil
         session:handle_disconnect()
     else

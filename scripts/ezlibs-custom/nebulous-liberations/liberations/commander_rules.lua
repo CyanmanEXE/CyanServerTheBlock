@@ -27,6 +27,8 @@ end
 
 function R.controlled(m,e)
     if not R.live(m,e) then return false end
+    local actor=m.combat and m.combat.by_entity[e]
+    if actor and actor.controller_id and actor.controller_id~=m.commander_id then return false end
     if e.is_boss then return true end
     local defs=m.boss_definitions or {}
     local hole=e.source_dark_hole
@@ -148,7 +150,7 @@ function R.preview(m,e,plan)
         if not R.target_live(m,plan.session) then return {},{} end
         sels[1]=selection_for(m,{{1}},0,-1,plan.session.player,nil)
     elseif kind=="patterned_attack" then
-        for _,stage in ipairs(Pattern.expanded_stages(e.attack_profile or {})) do
+        for _,stage in ipairs(Pattern.expanded_stages((e.attacks and e.attacks[plan.attack_index or 1]) or e.attack_profile or {})) do
             local shape,ox,oy=Pattern.make_shape(stage)
             sels[#sels+1]=selection_for(m,shape,ox,oy,e,plan.direction)
         end
@@ -164,7 +166,7 @@ function R.preview(m,e,plan)
         end
     end
     for _,session in pairs(m.player_sessions or {}) do
-        if R.target_live(m,session) then
+        if R.target_live(m,session) and (not m.combat or m.combat:allows(e,session,"Opponent")) then
             local p=session.player
             for _,s in ipairs(sels) do
                 if s:is_within(p.x,p.y,p.z) then
@@ -189,10 +191,12 @@ function R.attacks(m,e)
         end
         table.sort(result,function(a,b) return tostring(a.session.player.id)<tostring(b.session.player.id) end)
     else
-        for _,dir in ipairs(directions) do
-            local plan={direction=dir}
-            local _,hits=R.preview(m,e,plan)
-            if #hits>0 then result[#result+1]=plan end
+        for index=1,(e.attacks and #e.attacks or 1) do
+            for _,dir in ipairs(directions) do
+                local plan={direction=dir,attack_index=e.attacks and index or nil}
+                local _,hits=R.preview(m,e,plan)
+                if #hits>0 then result[#result+1]=plan end
+            end
         end
     end
     return result
@@ -201,7 +205,7 @@ end
 function R.valid_attack(m,e,plan)
     if not R.controlled(m,e) then return false end
     for _,candidate in ipairs(R.attacks(m,e)) do
-        if candidate.session==plan.session and candidate.direction==plan.direction then return true end
+        if candidate.attack_index==plan.attack_index and candidate.session==plan.session and candidate.direction==plan.direction then return true end
     end
     return false
 end

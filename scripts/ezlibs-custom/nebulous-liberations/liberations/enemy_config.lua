@@ -1,3 +1,4 @@
+local Profiles=require("scripts/ezlibs-custom/nebulous-liberations/liberations/combat_profiles")
 -- Tiled Liberation configuration resolver. Placed panels only need references:
 --   Bot Config           -> template, persistent HP, OW/battle scale, AI, healing
 --   OW Encounter Config  -> battle mode/category/name/weighted pool
@@ -175,7 +176,25 @@ function Config.resolve(area_id, source, legacy_health_property, category)
                 value=requested_style, action="use Warp; slides are attack effects only"})
         end
     end
+    local attacks={}
+    for i=1,9 do
+        local key="Attack "..i
+        local ref=bot(key)
+        if ref then
+            local object=reference_object(area_id,{id=source.id,custom_properties={[key]=ref}},key,{"Attack Config"})
+            if object then
+                local profile,field=Profiles.build(props(object))
+                if profile then
+                    attacks[#attacks+1]=profile
+                else
+                    problems:error_data("Invalid Attack Config "..field.." on "..area_id.." #"..object.id,
+                        {area_id=area_id,object_id=object.id,property=field,actual=props(object)[field]})
+                end
+            end
+        end
+    end
     local resolved = {
+        attacks=attacks,attack_selection=bot_text("Attack Selection"),targeting=bot_text("OW Targeting"),
         template_name = template_name,
         max_hp = max_hp, starting_hp = starting_hp,
         battle_rank = battle_rank, battle_effects = battle_effects,
@@ -238,47 +257,46 @@ function Config.apply(enemy, cfg)
     if cfg.battle_defense_multiplier then enemy.battle_defense_multiplier = cfg.battle_defense_multiplier end
     if cfg.ai_type then enemy.ai_type = cfg.ai_type end
     enemy.movement_style="warp"
-    if type(enemy.attack_profile) == "table" then
-        local overrides = cfg.ow_attack_shape or cfg.ow_attack_range
-            or cfg.ow_move_mode or cfg.ow_move_tiles ~= nil
-            or cfg.ow_telegraph_seconds or cfg.ow_windup_seconds or cfg.ow_step_seconds
-        if overrides then
-            -- Profiles belong to a template, but one Tiled bot can customize
-            -- its own instance without mutating other enemies' shared tables.
-            local function clone(value)
-                if type(value) ~= "table" then return value end
-                local result = {}
-                for k, v in pairs(value) do result[k] = clone(v) end
-                return result
+    local function customize(source)
+        local p=Profiles.copy(source)
+        p.movement=p.movement or {}
+        if cfg.ow_move_mode and cfg.ow_move_mode~="Auto" then p.movement.mode=cfg.ow_move_mode end
+        if cfg.ow_move_tiles~=nil then p.movement.tiles=cfg.ow_move_tiles end
+        p.targeting=cfg.targeting or p.targeting
+        p.telegraph_seconds=cfg.ow_telegraph_seconds or p.telegraph_seconds
+        p.windup_seconds=cfg.ow_windup_seconds or p.windup_seconds
+        local kind=cfg.ow_attack_shape
+        local function patch(stage)
+            if kind and kind~="Auto" and Profiles.valid("OW Attack Shape",kind) then
+                stage.shape=nil
+                stage.shape_type=kind
             end
-            local profile = clone(enemy.attack_profile)
-            profile.movement = profile.movement or {}
-            if cfg.ow_move_mode and cfg.ow_move_mode ~= "Auto" then
-                profile.movement.mode = cfg.ow_move_mode
+            if cfg.ow_attack_range and (stage.range or kind or stage.motion=="travel") then
+                stage.range=cfg.ow_attack_range
             end
-            if cfg.ow_move_tiles ~= nil then profile.movement.tiles = cfg.ow_move_tiles end
-            if cfg.ow_telegraph_seconds then profile.telegraph_seconds = cfg.ow_telegraph_seconds end
-            if cfg.ow_windup_seconds then profile.windup_seconds = cfg.ow_windup_seconds end
-            local shapes = {line=true,arc=true,cone=true,cross=true,diamond=true}
-            local selected = cfg.ow_attack_shape
-            if selected == "Auto" or not shapes[selected] then selected = nil end
-            if selected then
-                profile.telegraph = {shape_type=selected,range=cfg.ow_attack_range or 1}
-            elseif cfg.ow_attack_range and type(profile.telegraph)=="table" then
-                profile.telegraph.range = cfg.ow_attack_range
-            end
-            for _, stage in ipairs(profile.stages or {}) do
-                if cfg.ow_attack_range and stage.range then stage.range = cfg.ow_attack_range end
-                if selected then
-                    -- Replace the old shape consistently across all stages.
-                    -- Motion still determines the traveling tile offsets.
-                    stage.shape_type = selected
-                    if stage.motion == "travel" then stage.motion = nil end
-                end
-                if cfg.ow_step_seconds then stage.duration = cfg.ow_step_seconds end
-            end
-            enemy.attack_profile = profile
         end
+        if p.telegraph then patch(p.telegraph) end
+        for i,stage in ipairs(p.stages or {}) do
+            if cfg.ow_attack_range and i>1 and stage.effect=="piranha_impact" then
+                stage.offset_y=math.min(8,cfg.ow_attack_range)-1
+            end
+            patch(stage)
+            stage.duration=cfg.ow_step_seconds or stage.duration
+        end
+        return p
+    end
+    if cfg.attacks and #cfg.attacks>0 then
+        enemy.ai_type="patterned_attack"
+        enemy.attacks={}
+        for i,p in ipairs(cfg.attacks) do
+            local profile=customize(p)
+            profile.attack_damage=cfg.ow_attack_damage or profile.attack_damage
+            enemy.attacks[i]=profile
+        end
+        enemy.attack_profile=enemy.attacks[1]
+        enemy.attack_selection=cfg.attack_selection
+    elseif enemy.attack_profile then
+        enemy.attack_profile=customize(enemy.attack_profile)
     end
     enemy.heal_percent_per_turn = cfg.heal_percent_per_turn
     enemy.heal_flat_per_turn = cfg.heal_flat_per_turn

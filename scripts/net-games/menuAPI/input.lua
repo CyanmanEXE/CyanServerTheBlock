@@ -78,7 +78,10 @@ end
 -- Owner-scoped physical button history. The opening edge is snapshotted
 -- immediately, not after two neutral ticks. A real release + re-press can
 -- be recognized even if both events arrive before the next UI poll.
-local BUTTONS = {"Confirm", "Cancel"}
+local BUTTONS = {"Confirm", "Cancel", "ShoulderL"}
+local WITH_L={}
+for i,action in ipairs(ACTIONS) do WITH_L[i]=action end
+WITH_L[#WITH_L+1]="ShoulderL"
 local EPSILON = 1e-9
 
 local function snapshot(ctrl, owner)
@@ -88,7 +91,7 @@ local function snapshot(ctrl, owner)
 end
 
 local function reset_buttons(st, raw, seconds)
-    st.release_ticks = {Confirm=0, Cancel=0}
+    st.release_ticks = {Confirm=0, Cancel=0, ShoulderL=0}
     st.button_guard = nil
     if not raw or not raw.button_presses or not raw.button_releases then return end
     local guard = {until_time=raw.time + seconds, seen={}, released={}}
@@ -102,7 +105,7 @@ end
 local function guard_input(st, cfg)
     st.settings_sample = nil
     st.settle = math.max(0, tonumber(cfg.input_settle_seconds) or 0.20)
-    local ok, err = st.control_session:guard_input(st.settle, ACTIONS)
+    local ok, err = st.control_session:guard_input(st.settle, st.on_shoulder_l and WITH_L or ACTIONS)
     reset_buttons(st, nil, 0)
     if ok then
         local ctrl, owner = st.control_session:input()
@@ -195,6 +198,11 @@ local function step(st, ctrl, owner, cfg, dt)
     end
     local cancel = fresh_press(st, ctrl, owner, "Cancel", cfg, raw)
     local accept = fresh_press(st, ctrl, owner, "Confirm", cfg, raw)
+    local shoulder = st.on_shoulder_l and fresh_press(st,ctrl,owner,"ShoulderL",cfg,raw)
+    if shoulder and (settling or st.input_policy=="settings") then
+        local held=raw and raw.held
+        if held and (held.Left or held.Right or held.Up or held.Down) then shoulder=false end
+    end
     if settling then
         -- A genuine release/re-press can confirm while settling; do not
         -- navigate during the guard or confirm alongside a held D-pad.
@@ -202,21 +210,21 @@ local function step(st, ctrl, owner, cfg, dt)
         if held and (held.Left or held.Right or held.Up or held.Down) then
             cancel, accept = false, false
         end
-        if cancel or accept then return cancel, accept, nil, false, false end
+        if cancel or accept or shoulder then return cancel, accept, nil, false, false, shoulder end
         return nil
     end
     local direction, pressed, repeated = read_navigation(ctrl, owner, cfg.allow_released_tap)
     if st.input_policy=="settings" then
-        return settings_sample(st, ctrl, owner, cfg, dt, cancel, accept, raw)
+        cancel,accept,direction,pressed,repeated=settings_sample(st,ctrl,owner,cfg,dt,cancel,accept,raw)
     end
-    return cancel, accept, direction, pressed, repeated
+    return cancel, accept, direction, pressed, repeated, shoulder
 end
 
 -- Discard incompatible edges and block held actions until released, without
 -- swallowing the navigation axis or restarting the transition timer.
 local function navigation_guard(st, ctrl, owner, allowed)
     local blocked = {}
-    for _, action in ipairs(ACTIONS) do
+    for _, action in ipairs(st.on_shoulder_l and WITH_L or ACTIONS) do
         if not allowed[action] then blocked[#blocked+1] = action end
     end
     ctrl:require_release(blocked, owner)

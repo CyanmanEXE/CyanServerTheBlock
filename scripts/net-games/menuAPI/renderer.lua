@@ -151,6 +151,36 @@ end
 
 local function draw_title(st)
     local L = st.scroll_render_layout or st.layout
+    local h=L.list_header
+    if h and L.summary_y then
+        local z=(L.z or 220)+5
+        local width=L._panel_width
+        local function centered(key,text,x,y,font,scale,tint)
+            draw_text(st,key,text,L.x+x-Dynamic.measure(text,font,scale)/2,L.y+y,
+                tint_options(tint,{font=font,scale=scale,z=z}))
+        end
+        local label=h.label
+        if st.title~=h.tabs[h.index] then label=st.title end
+        for i,name in ipairs(h.tabs) do
+            local selected=i==h.index
+            centered("tab_"..i,selected and ("> "..name.." <") or name,
+                width*(i-.5)/2,L.title_y,L.title_font,L.title_scale,
+                selected and (h.active_tint or st.highlight_tint) or st.title_tint)
+        end
+        if h.detail then
+            local left=L.summary_pad+Dynamic.measure(label,L.row_font,L.row_scale)
+            local right=width-L.summary_pad-Dynamic.measure(h.value,L.row_font,L.row_scale)
+            centered("summary_detail",h.detail,(left+right)/2,L.summary_y,L.right_font,L.right_scale,st.right_tint)
+        end
+        local opts=tint_options(st.title_tint,{font=L.row_font,scale=L.row_scale,z=z})
+        draw_text(st,"summary_label",label,L.x+L.summary_pad,L.y+L.summary_y,opts)
+        draw_text(st,"summary_value",h.value,L.x+width-L.summary_pad-Dynamic.measure(h.value,L.row_font,L.row_scale),
+            L.y+L.summary_y,tint_options(h.active_tint or st.highlight_tint,{font=L.row_font,scale=L.row_scale,z=z}))
+        local dash=Dynamic.measure("-",L.row_font,1)
+        local n=math.min(80,math.floor((width-2*L.summary_pad)/math.max(1,dash)))
+        centered("summary_divider",string.rep("-",n),width/2,L.row_y-6,L.row_font,1,st.right_tint)
+        return
+    end
     draw_text(st, "title", L._scroll_dynamic and L.title_text or st.title or "Menu", L.x + (L.title_x or 0), L.y + (L.title_y or 0),
         tint_options(st.title_tint, { font=L.title_font, scale=L.title_scale, z=(L.z or 220)+5 }))
 end
@@ -289,6 +319,10 @@ local function draw_rows(st)
                 local h=Dynamic.text_height(row.font or L.row_font,row.scale and row.scale*(L._fit or 1) or L.row_scale)
                 draw_status(st,L,row,"row_status_"..slot,icons,L.x+L.trailing_right-width,y,h)
             end
+            if L.middle_x and row.middle then
+                draw_text(st,"middle_"..slot,Dynamic.line(row.middle),L.x+L.middle_x,y,
+                    tint_options(right_highlight or st.right_tint,{font=L.right_font,scale=L.right_scale,z=(L.z or 220)+5}))
+            end
             local right = row.right
             if right == nil then right = row.value end
             if right == nil then right = row.count end
@@ -302,8 +336,15 @@ local function draw_rows(st)
                 draw_text(st,"slice_row_"..slot.."_value",value,L.x+m.value+(m.value_w-Dynamic.measure(value,font,scale))/2,y,opts)
                 draw_text(st,"slice_row_"..slot.."_right",">",L.x+m.right,y,opts)
             elseif right ~= nil and L.right_x then
-                draw_text(st, "right_" .. slot, L._scroll_dynamic and Dynamic.line(right) or tostring(right), L.x + L.right_x, y,
-                    tint_options(right_highlight or row.right_tint or st.right_tint, { font=row.right_font or L.right_font, scale=row.right_scale and row.right_scale*(L._fit or 1) or L.right_scale, z=(L.z or 220)+5 }))
+                local font=row.right_font or L.right_font
+                local scale=row.right_scale and row.right_scale*(L._fit or 1) or L.right_scale
+                local value=L._scroll_dynamic and Dynamic.line(right) or tostring(right)
+                local x=L.right_x
+                if L._scroll_dynamic and L.right_align then
+                    x=L.trailing_right-Dynamic.measure(value,font,scale)
+                end
+                draw_text(st,"right_"..slot,value,L.x+x,y,
+                    tint_options(right_highlight or row.right_tint or st.right_tint,{font=font,scale=scale,z=(L.z or 220)+5}))
             end
             end
         end

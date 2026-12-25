@@ -131,6 +131,7 @@ function Enemy.destroy(instance, enemy)
     if not enemy then
         return Async.create_promise(function(resolve) resolve() end)
     end
+    if instance.combat then instance.combat:remove(enemy) end
     HPIndicators.remove_enemy(instance, enemy)
     -- Remove stale world-state records even if the engine already removed the
     -- bot. Otherwise occupancy and enemy-turn processing still see this bot.

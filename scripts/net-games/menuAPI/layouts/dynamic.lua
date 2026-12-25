@@ -117,6 +117,9 @@ function M.prepare(st)
 end
 local function geometry(st,inline_mug)
     local L=st.layout
+    -- Optional two-tab banner and a fixed summary above a vertical list.
+    -- The summary never contributes to cursor indices or scroll metrics.
+    local summary=st.type~=4 and L.list_header
     local sw,sh=Displayer:getScreenDimensions(); sw,sh=sw/2,sh/2
     local margin=6
     -- Integer virtual border sizes avoid fractional gaps between track parts.
@@ -155,12 +158,20 @@ local function geometry(st,inline_mug)
         return bw+4,bw,bh
     end
     local function dimensions(fit)
-        local grid_width=0
+        local grid_width,middle_width=0,0
         local labels,values,arrow,has_fields,trailing_w=0,0,0,false,0
         local row_x=row_offset(fit)
         local rh=height(L.row_font,row_scale*fit)
         local th=height(L.title_font,title_scale*fit)
         local title_w=measure(st.title,L.title_font,title_scale*fit)
+        if summary then
+            for _,name in ipairs(summary.tabs) do
+                title_w=math.max(title_w,2*measure("> "..name.." <",L.title_font,title_scale*fit)+6)
+            end
+            title_w=math.max(title_w,measure(summary.label,L.row_font,row_scale*fit)
+                +measure(summary.value,L.row_font,row_scale*fit)+12
+                +(summary.detail and measure(summary.detail,L.right_font,right_scale*fit)+6 or 0))
+        end
         for _,v in ipairs(L.title_width_samples or {}) do title_w=math.max(title_w,measure(v,L.title_font,title_scale*fit)) end
         if L.counter==true and st.type~=4 then
             -- Reserve the widest possible counter, never resize on cursor movement.
@@ -210,6 +221,10 @@ local function geometry(st,inline_mug)
             local f=M.field(st,i)
             if not row.roster then labels=math.max(labels,x+measure(f and f.label or row.text or row.label or row.name or row.id,row.font or L.row_font,positive(row.scale,row_scale)*fit)) end
             rh=math.max(rh,height(row.font or L.row_font,positive(row.scale,row_scale)*fit))
+            if row.middle then
+                middle_width=math.max(middle_width,measure(row.middle,L.right_font,right_scale*fit))
+                rh=math.max(rh,height(L.right_font,right_scale*fit))
+            end
             local v=right(row)
             if f then
                 has_fields=true
@@ -227,9 +242,10 @@ local function geometry(st,inline_mug)
         for _,v in ipairs(L.width_samples or {}) do labels=math.max(labels,row_x+measure(v,L.row_font,row_scale*fit)) end
         for _,v in ipairs(L.right_width_samples or {}) do values=math.max(values,measure(v,L.right_font,right_scale*fit)) end
         labels=math.max(labels,row_x)
-        local right_x=ceil(labels+4)
+        local middle_x=ceil(labels+4)
+        local right_x=middle_x+(middle_width>0 and middle_width+5 or 0)
         local fields
-        local row_end=(values>0 and right_x+values or labels)
+        local row_end=(values>0 and right_x+values or middle_width>0 and middle_x+middle_width or labels)
         if has_fields then
             fields={left=right_x,value=right_x+arrow+2,value_w=values,right=right_x+arrow+2+values+2}
             row_end=fields.right+arrow
@@ -253,7 +269,7 @@ local function geometry(st,inline_mug)
             local ch=ceil(height(L.line_font,choice_scale))
             return w,right_x,lh,ceil(th),{lx=lx,yw=yw,nw=nw,ch=ch,line_scale=line_scale,choice_scale=choice_scale}
         end
-        return w,right_x,ceil(rh),ceil(th),nil,fields
+        return w,right_x,ceil(rh),ceil(th),nil,fields,middle_width>0 and middle_x or nil
     end
     local fixed_width=tonumber(L.fixed_width)
     -- fixed_width refers to the entire header/body + optional track, not
@@ -261,25 +277,28 @@ local function geometry(st,inline_mug)
     if fixed_width then available=math.min(available,math.max(2*border+1,fixed_width-extension)) end
     available=math.floor(available*2)/2
     local fit=1
-    local w,rx,rh,th,confirm,fields=dimensions(fit)
+    local w,rx,rh,th,confirm,fields,mx=dimensions(fit)
     local function confirm_total()
         if not confirm then return 0 end
         local hh=ceil(math.max(header.min_h,th+2*header.pad_y))
         return hh+ceil(math.max(body.min_h,2*pad_y+#st.lines*rh+confirm.ch+(#st.lines>0 and 4 or 0)))
     end
+    local function summary_height()
+        return summary and ceil(rh+7) or 0
+    end
     local function minimum_total()
         if confirm then return confirm_total() end
         local _,_,backh=inline_dimensions(fit)
-        return ceil(math.max(header.min_h,th+2*header.pad_y))+ceil(math.max(body.min_h,2*pad_y+math.max(backh,L.row_advance or 13,rh+2)))
+        return ceil(math.max(header.min_h,th+2*header.pad_y))+ceil(math.max(body.min_h,2*pad_y+summary_height()+math.max(backh,L.row_advance or 13,rh+2)))
     end
     while (w>available or minimum_total()>sh-2*margin) and fit>0.05 do
-        fit=fit*0.9; w,rx,rh,th,confirm,fields=dimensions(fit)
+        fit=fit*0.9; w,rx,rh,th,confirm,fields,mx=dimensions(fit)
     end
     assert(w<=available,'menu cannot fit available width')
     if fixed_width then w=available end
     local advance=ceil(math.max(L.row_advance or 13,rh+2))
     if L.fit_all_rows then
-        local room=sh-2*margin-ceil(math.max(header.min_h,th+2*header.pad_y))-2*pad_y
+        local room=sh-2*margin-ceil(math.max(header.min_h,th+2*header.pad_y))-2*pad_y-summary_height()
         local compressed=math.floor(room/math.max(1,#st.rows)*2)/2
         -- If fitting all rows would overlap text, keep readable rows and
         -- use the normal scrolling viewport instead.
@@ -287,10 +306,10 @@ local function geometry(st,inline_mug)
     end
     local hh=ceil(math.max(header.min_h,th+2*header.pad_y))
     local max_visible=math.max(1,math.min(st.scroll_limit or 8,math.max(1,#st.rows)))
-    local visible=math.min(max_visible,math.floor((sh-2*margin-hh-2*pad_y)/advance))
+    local visible=math.min(max_visible,math.floor((sh-2*margin-hh-2*pad_y-summary_height())/advance))
     if not confirm then assert(visible>=1,'menu cannot fit screen height') end
     local inset,backw,backh=inline_dimensions(fit)
-    local bh=confirm and (confirm_total()-hh) or ceil(math.max(body.min_h,2*pad_y+math.max(visible*advance,backh)))
+    local bh=confirm and (confirm_total()-hh) or ceil(math.max(body.min_h,2*pad_y+summary_height()+math.max(visible*advance,backh)))
     assert(hh+bh<=sh-2*margin,'menu cannot fit screen height')
     local total=hh+bh
     local metrics=Rows.scroll_metrics(st,visible)
@@ -352,6 +371,12 @@ local function geometry(st,inline_mug)
     if mug then R.mugshot_x=gx; R.mugshot_y=math.floor((gy+(group_h-mug_h)/2)*2)/2 end
     R.title_y=(hh-th)/2
     R.row_x,R.row_y,R.row_advance=row_offset(fit),hh+pad_y,advance
+    if summary then
+        R.summary_y=R.row_y
+        R.row_y=R.row_y+summary_height()
+        R.summary_pad=pad
+    end
+    R.middle_x=mx and mx+inset
     R.right_x=rx+inset; R.cursor_x=R.row_x-cursor_w-2+inset
     R.title_scale,R.row_scale,R.right_scale=title_scale*fit,row_scale*fit,right_scale*fit
     R._fit=fit; R._scroll_dynamic=true
