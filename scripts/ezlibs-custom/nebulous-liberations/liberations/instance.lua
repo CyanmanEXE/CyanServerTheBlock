@@ -1915,6 +1915,11 @@ function Mission:new(base_area_id, new_area_id, players, max_order_points, share
                 end
                 mission.indestructible_panels[#mission.indestructible_panels+1] = new_panel
             elseif panel_type == Constants.PanelTypes.DarkPanel then
+                if mission.darkloid and not mission.dark_panel_style and object_type~="Boss Dark Panel"
+                    and PanelRegistry.is_type(object.data.gid,Constants.PanelTypes.DarkPanel) then
+                    mission.dark_panel_style={gid=object.data.gid,width=object.width,height=object.height,
+                        dx=object.x-math.floor(object.x),dy=object.y-math.floor(object.y)}
+                end
                 if not includes(mission.BASIC_PANEL_GID_LIST, object.data.gid) then
                     table.insert(mission.BASIC_PANEL_GID_LIST, object.data.gid)
                     TOTAL_PANEL_GIDS = TOTAL_PANEL_GIDS + 1
@@ -2008,6 +2013,22 @@ function Mission:new(base_area_id, new_area_id, players, max_order_points, share
                     end
                 end
             end
+        end
+    end
+
+    if mission.darkloid then
+        -- Reuse ordinary artwork and collision from this map, never a boss or loot panel.
+        local style=mission.dark_panel_style
+        if not style and PanelRegistry.is_type(FIRST_PANEL_GID,Constants.PanelTypes.DarkPanel) then
+            style={gid=FIRST_PANEL_GID,width=50/32,height=30/32,dx=0,dy=0}
+        end
+        if style then
+            -- Inherit area defaults without copying loot or a panel-specific encounter.
+            style.enemy_config=EnemyConfig.resolve(mission.area_id,{custom_properties={}},
+                Constants.CustomProperties.MinionHealthOverride,"Dark Hole")
+            style.collision=collision_panel_gid
+            style.columns=Net.get_width(mission.area_id)
+            mission.dark_panel_style=style
         end
     end
 

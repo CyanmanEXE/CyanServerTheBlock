@@ -171,7 +171,7 @@ local function build_attack_records(event)
         local target_player = target_session and target_session.player
         local target_position = get_position(target_player)
         local damage_session = target_session
-        local redirected = false
+        local redirected,guard_origin = false,nil
 
         if target_position and GuardInterception.is_eligible_attacker(attacker) then
             local guard_session,guard_position = GuardInterception.find_guard(instance,target_session,used_guards)
@@ -187,6 +187,7 @@ local function build_attack_records(event)
                     if moved then
                         damage_session=guard_session
                         redirected=true
+                        guard_origin=guard_position
                         used_guards[guard_session.player.id]=true
                         ezbus:emit("liberation_guard_interception_started", {
                             instance_area_id=instance.area_id,
@@ -203,6 +204,7 @@ local function build_attack_records(event)
         records[#records + 1] = {
             damage_session = damage_session,
             redirected = redirected,
+            guard_origin = guard_origin,
             visual_position = target_position,
             original_session = target_session,
         }
@@ -236,6 +238,13 @@ function GuardInterception.prepare_attack(instance, attacker, target_sessions, i
 end
 
 function GuardInterception.apply_damage(records, amount, attacker)
+    local m=attacker and attacker.instance
+    if m and m.darkloid and m.darkloid.munition==attacker then
+        local ok,err=pcall(function()
+            require("scripts/ezlibs-custom/nebulous-liberations/liberations/darkloid").contacts(m,attacker,records)
+        end)
+        if not ok then log:warn_data("Dark Munition panel placement failed",{area_id=m.area_id,error=tostring(err)}) end
+    end
     local damaged,preferred = {},{}
     for _,record in ipairs(records or {}) do
         local session=record.damage_session

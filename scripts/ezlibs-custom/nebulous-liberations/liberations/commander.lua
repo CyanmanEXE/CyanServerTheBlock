@@ -282,6 +282,7 @@ local function survey_piece(m,piece)
 end
 
 function C.stop(m)
+    Darkloid.clear_munition(m)
     local c=m.commander
     if c then
         FreeCamera.remove_hint(m,m.commander_id)
@@ -567,6 +568,8 @@ local function attack_choice(m,e)
     Async.await(Async.sleep(.35))
     if not running(m) or not Rules.valid_attack(m,e,plan) then return false end
     Async.await(Templates.command_attack(e,plan))
+    local ok,err=pcall(Darkloid.finish_attack,m,e)
+    if not ok then log:warn_data("Dark Munition completion failed",{area_id=m.area_id,error=tostring(err)}) end
     return true
 end
 
@@ -578,6 +581,7 @@ local function equipped_ability(m)
 end
 
 local function can_use(m,e,status,a)
+    if a.id=="munition" and not Templates.command_attack_kind(e) then return false end
     return Darkloid.available(m,e,status,a)==true and (a.id~="step" or #Rules.moves(m,e)>0)
 end
 
@@ -706,6 +710,7 @@ function C.run(m)
             end
         end
     end
+    Darkloid.clear_munition(m)
     c.active=false;c.resume_player_view=nil;clear(m)
     if live(m) and m.boss and c.camera then c.camera:slide_to(m.boss.x+.5,m.boss.y+.5,m.boss.z,.18) end
     return live(m)

@@ -142,6 +142,7 @@ local descriptions={
     Burner="Win a battle to clear a 3 by 3 area. Traps and items are destroyed.",
     Blaster="Win a battle to clear four panels in a T shape.",
     Bazooka="Clear a 5 by 5 area without a battle. Traps and items are destroyed.",
+    munition="Arm this piece for this turn. Each player hit is surrounded by dark panels, even if damage is blocked.",
     repair="Restore 20% of the selected piece's max HP. Cannot revive a piece. Once per boss phase.",
     step="Move the selected piece again before it attacks. Once per boss phase."
 }

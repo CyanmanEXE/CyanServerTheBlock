@@ -37,8 +37,15 @@ function D.earn(m,amount)
     if not active(m) or type(amount)~="number" or amount<=0 or amount>=math.huge or amount~=math.floor(amount) then return false end
     return change(m,amount)
 end
+function D.clear_munition(m)
+    if not m.darkloid then return end
+    m.darkloid.munition=nil
+    m.darkloid.munition_pending=nil
+end
+
 function D.begin_phase(m)
     if not active(m) or m.darkloid.phase==m.phase then return end
+    D.clear_munition(m)
     m.darkloid.phase=m.phase
     m.darkloid.spent={}
     D.earn(m,1)
@@ -61,15 +68,19 @@ end
 D.abilities={
     {id="repair",label="Dark Repair",cost=2,description="Heal 20% max HP"},
     {id="step",label="Dark Step",cost=1,description="Move again before attack"},
+    {id="munition",label="Dark Munition",cost=3,description="Surround targets on hit"},
 }
 function D.available(m,e,status,a)
-    if not status or (a~=D.abilities[1] and a~=D.abilities[2]) then return false end
+    local known=false
+    for _,ability in ipairs(D.abilities) do if ability==a then known=true;break end end
+    if not status or not known then return false end
     if m.darkloid and m.darkloid.equipped and m.darkloid.equipped~=a.id then return false end
     if not active(m) or not m.commander or not m.commander.active or m.commander.timed_out
         or m.darkloid.phase~=m.phase or m.darkloid.spent[a.id] or m.darkloid.team.points<a.cost
         or not e or not e.health or e.health<=0 then return false end
     local actor=m.combat.by_entity[e]
     if not actor or actor.controller_id~=m.commander_id or actor.team~=m.darkloid.team then return false end
+    if a.id=="munition" then return not status.attacked and m.dark_panel_style~=nil end
     if a.id=="repair" then return e.max_health and e.health<e.max_health end
     return a.id=="step" and status.moved==true and not status.attacked
 end
@@ -86,10 +97,33 @@ function D.use(m,e,status,a)
             return true
         end)
         if not ok or not done then e.health=old;return false end
+    elseif a.id=="munition" then
+        m.darkloid.munition=e
     else
         status.moved=false
     end
     m.darkloid.spent[a.id]=true
     return change(m,-a.cost)
+end
+-- Only resolved contacts from this piece count. No damage threshold applies.
+function D.contacts(m,e,records)
+    if not m or not active(m) or m.darkloid.munition~=e or m.darkloid.phase~=m.phase
+        or not m.commander or not m.commander.active or m.commander.timed_out then return end
+    local actor=m.combat.by_entity[e]
+    if not actor or actor.team~=m.darkloid.team or actor.controller_id~=m.commander_id then return end
+    require("scripts/ezlibs-custom/nebulous-liberations/liberations/dark_munition").spread(m,e,records)
+end
+
+-- The command promise resolves after attack movement and recovery.
+function D.finish_attack(m,e)
+    local d=m.darkloid
+    if not d or d.munition~=e then return end
+    local pending=d.munition_pending
+    D.clear_munition(m)
+    if not pending or not active(m) or d.phase~=m.phase or not m.commander
+        or not m.commander.active or m.commander.timed_out then return end
+    local actor=m.combat.by_entity[e]
+    if not actor or actor.team~=d.team or actor.controller_id~=m.commander_id then return end
+    require("scripts/ezlibs-custom/nebulous-liberations/liberations/dark_munition").finish(m,pending)
 end
 return D
