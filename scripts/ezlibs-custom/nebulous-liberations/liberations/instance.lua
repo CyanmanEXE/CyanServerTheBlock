@@ -1,3 +1,4 @@
+local Phase=require("scripts/ezlibs-custom/nebulous-liberations/liberations/phase_banner")
 local Flicker=require("scripts/ezlibs-custom/nebulous-liberations/liberations/panel_flicker")
 local Darkloid=require("scripts/ezlibs-custom/nebulous-liberations/liberations/darkloid")
 local PlayerControl = require("scripts/player-interface/main")
@@ -249,9 +250,15 @@ local function build_encounter_data(encounter_definition, overrides, persistent_
     -- When there is no authored teams matrix, ezencounters derives it from
     -- the overworld terrain. Override the encounter's authored flip flag for
     -- Liberation only; regular encounters and Endless Runner stay unchanged.
+    local surrounded = is_surrounded_battle_formation(data.teams, data.terrain)
     if type(data.freedom_mission) == "table" then
-        data.freedom_mission.player_can_flip =
-            is_surrounded_battle_formation(data.teams, data.terrain)
+        data.freedom_mission.player_can_flip = surrounded
+    end
+    if surrounded and type(data.enemies)=="table" then
+        local balance=require("scripts/ezlibs-custom/nebulous-liberations/liberations/surrounded_formation")
+        if not balance(data) then
+            log:warn_data("Insufficient safe surrounded spawn tiles",{terrain=data.terrain})
+        end
     end
 
     local health_applied = false
@@ -1287,8 +1294,6 @@ end
 
 local function take_enemy_turn(self)
     self.updating = true
-    if self.commander_id then commander_api().close_free_camera(self) end
-    FreeCamera.close_all(self)
     local hold_time = .15
     local slide_time = .5
 
@@ -1353,6 +1358,14 @@ local function take_enemy_turn(self)
             end
             return
         end
+
+        if not Phase.wait(self,Phase.darkloid) then
+            self.updating=false
+            if self.needs_disposal then self:clean_up() end
+            return
+        end
+        if self.commander_id then commander_api().close_free_camera(self) end
+        FreeCamera.close_all(self)
 
         local function heal_enemy(enemy)
             local heal_percent=tonumber(enemy.heal_percent_per_turn)
@@ -1519,6 +1532,16 @@ local function take_enemy_turn(self)
         end
 
         if self.versus_result then self.updating=false;return end
+        local surviving=false
+        for _,s in pairs(self.player_sessions) do
+            if s.health>0 then surviving=true;break end
+        end
+        if surviving and not Phase.wait(self,Phase.liberation) then
+            self.updating=false
+            if self.needs_disposal then self:clean_up() end
+            return
+        end
+        if command then command.return_to_boss(self) end
         for _, player in pairs(self.players) do
             Net.slide_player_camera(player.id, player.x, player.y, player.z, slide_time)
             Net.unlock_player_camera(player.id)
@@ -2495,6 +2518,7 @@ function Mission:clean_up()
         end)
     end
     if self.disposed then return self.disposal_promise end
+    Phase.clear(self)
     if self.updating then
         self.needs_disposal = true
         return self.disposal_promise
@@ -2540,6 +2564,7 @@ function Mission:cleaning_up()
 end
 
 function Mission:begin()
+    if self.phase_banner or self.versus_result or self.needs_disposal then return end
     if self.disposed or #self.players == 0 then return end
     if self.begin_started then
         log:warn_data("Ignoring duplicate liberation mission begin", {
@@ -2579,6 +2604,13 @@ function Mission:begin()
         end
     end
     self.begin_retry_pending = false
+    Async.promisify(coroutine.create(function()
+        if Phase.wait(self,Phase.liberation) then self:finish_intro_setup(starting_hp) end
+    end))
+end
+
+function Mission:finish_intro_setup(starting_hp)
+    self.begin_retry_pending=false
     if self.commander_id and (not versus_api().sync_boss(self) or not commander_api().prepare(self)) then
         self:set_versus_result("aborted")
         return
@@ -2758,6 +2790,7 @@ local function settle_shadow(m, s, elapsed)
 end
 
 function Mission:on_tick(elapsed)
+    if self.phase_banner then return end
     if self.disposed then return end
     if self.commander_id then
         versus_api().tick(self,elapsed)
@@ -2797,6 +2830,7 @@ function Mission:on_tick(elapsed)
         and self.ready_count == #self.players then
         self.ready_count = 0
         take_enemy_turn(self)
+        return
     end
     self.emote_timer = self.emote_timer - elapsed
     for id, player_session in pairs(self.player_sessions) do
@@ -2833,6 +2867,7 @@ function Mission:on_tick(elapsed)
 end
 
 function Mission:handle_tile_interaction(player_id, x, y, z, button)
+    if self.phase_banner then return end
     if player_id==self.commander_id or self.versus_result then return end
     local player_session = self.player_sessions[player_id]
     if FreeCamera.handle(self, player_session, player_id, button) then return end
@@ -2874,6 +2909,7 @@ function Mission:handle_tile_interaction(player_id, x, y, z, button)
 end
 
 function Mission:handle_object_interaction(player_id, object_id, button, shadow_request)
+    if self.phase_banner then return end
     if player_id==self.commander_id or self.versus_result then return end
     if button ~= 0 or PlayerControl.is_free_camera_active(player_id) then return end
     local camera = PlayerControl.get_camera_controller(player_id)
@@ -3059,6 +3095,7 @@ function Mission:handle_player_transfer(player_id)
 end
 
 function Mission:handle_player_disconnect(player_id)
+    Phase.detach(self,player_id)
     FreeCamera.remove_hint(self,player_id)
     FreeCamera.close(player_id,self,true)
     if self.commander_id and not self.versus_result then self:set_versus_result("aborted") end
@@ -3127,6 +3164,7 @@ end
 function Mission:set_versus_result(result)
     if not self.commander_id or self.versus_result then return false end
     self.versus_result=result
+    Phase.clear(self)
     FreeCamera.finish(self)
     commander_api().stop(self)
     log:info_data("Liberation versus result",{area_id=self.area_id,result=result,phase=self.phase})

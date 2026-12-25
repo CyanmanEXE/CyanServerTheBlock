@@ -713,8 +713,12 @@ function C.run(m)
     end
     Darkloid.clear_munition(m)
     c.active=false;c.resume_player_view=nil;clear(m)
-    if live(m) and m.boss and c.camera then c.camera:slide_to(m.boss.x+.5,m.boss.y+.5,m.boss.z,.18) end
     return live(m)
+end
+
+function C.return_to_boss(m)
+    local c=m.commander
+    if c and live(m) and m.boss and c.camera then c.camera:slide_to(m.boss.x+.5,m.boss.y+.5,m.boss.z,.18) end
 end
 
 C.controlled=Rules.controlled

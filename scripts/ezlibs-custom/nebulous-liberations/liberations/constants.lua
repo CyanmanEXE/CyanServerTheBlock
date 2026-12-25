@@ -149,7 +149,9 @@ Constants.AbilityIDs = {
 }
 
 -- Mission asset paths for preloading; MenuAPI provides its own UI assets on demand.
+Constants.PhaseSound = "/server/assets/ezlibs-assets/sfx/panel_change.ogg"
 Constants.PreloadAssets = {
+    Constants.PhaseSound,
     -- Shared THICK font remains available for other mission UI consumers.
     "/server/assets/net-games/fonts/fonts_thick.png",
     "/server/assets/net-games/fonts/fonts_thick.animation",
