@@ -273,9 +273,23 @@ local function browse(ctx)
     options.get_actions=function()
         local own=Party.get_for_player(ctx.pid)
         local actions={}
-        if can_enter(ctx.pid,ctx.area,ctx.scope) then actions[#actions+1]={id='__create',text='Create party',action=true} end
+        if can_enter(ctx.pid,ctx.area,ctx.scope) then
+            actions[#actions+1]={id='__create',text='Create party',action=true}
+            actions[#actions+1]={id='__private_code',text='Join Private Party',action=true}
+        end
         if own and not matches(own,ctx.scope) then actions[#actions+1]={id="__leave_other",text="Leave current party",action=true} end
         return actions
+    end
+    options.join_private=function(code)
+        if not valid(ctx) or not can_enter(ctx.pid,ctx.area,ctx.scope) then return false,"Party unavailable" end
+        local joined,err=Party.join_by_code(ctx.pid,code,function(p)
+            return matches(p,ctx.scope) and party_available(p,ctx.area)
+                and (ctx.scope.selector or not ctx.region_id or region_contains(ctx.area,ctx.region_id,p.leader_id))
+                and (not ctx.party_filter or ctx.party_filter(p))
+        end)
+        if not joined then return false,err end
+        cheer(ctx.pid,joined.leader_id)
+        return true
     end
     options.options_for=function(id)
         local rows={}

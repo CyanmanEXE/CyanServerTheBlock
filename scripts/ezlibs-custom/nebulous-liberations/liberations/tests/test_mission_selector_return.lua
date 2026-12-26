@@ -150,7 +150,13 @@ local PartyMenu=require("scripts/ezlibs-scripts/ezparty-menu")
 PartyMenu.overview=function(pid,build,valid)
     assert(valid())
     local rows=build()
-    assert(rows[1].roster and rows[1].selectable==false)
+    local party=EzParty.get_for_player(pid)
+    local roster=rows[1]
+    if party and party.visibility=="private" then
+        assert(rows[1].text=="Invite Code:" and rows[1].right==party.invite_code and rows[1].selectable==false)
+        roster=rows[2]
+    end
+    assert(roster.roster and roster.selectable==false)
     for _,row in ipairs(rows) do
         if row.id=="missions" then
             if row.enabled then return "missions" end

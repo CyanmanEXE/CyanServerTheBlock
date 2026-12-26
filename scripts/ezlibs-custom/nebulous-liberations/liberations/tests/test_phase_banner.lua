@@ -31,12 +31,12 @@ assert(preloaded)
 local font=require("scripts/displayer/font-system")
 function font:drawGlyph(id,name,ch,x,y,opt)
     assert(name=="BATTLE" and self:getGlyphState(name,ch)=="BATTLE_"..ch:upper())
-    assert(opt.scale==2 and locks[id])
+    assert(opt.scale==3 and locks[id])
     local w,h=self:getGlyphDimensions(name,ch)
-    assert(y+h/2==80)
+    assert(y+h*opt.scale/4==80)
     local row=glyphs[id] or {}
     glyphs[id]=row
-    row[opt.instance_id]={x=x,w=w}
+    row[opt.instance_id]={x=x,w=w*opt.scale/2}
     return opt.instance_id
 end
 function font:eraseGlyph(id,key)
@@ -44,7 +44,7 @@ function font:eraseGlyph(id,key)
     if not next(glyphs[id]) then glyphs[id]=nil end
 end
 local B=require(root.."phase_banner")
-assert(B.liberation=="Liberation Team Phase" and B.darkloid=="Darkloid Phase")
+assert(B.liberation=="Liberator Phase" and B.darkloid=="Darkloid Phase")
 local m={players={{id="p1"},{id="p2"}},area_id="stage"}
 function m:get_players()
     if self.boss then return {self.players[1],self.players[2],self.boss} end

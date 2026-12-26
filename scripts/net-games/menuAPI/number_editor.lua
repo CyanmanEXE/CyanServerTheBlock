@@ -38,16 +38,17 @@ function N.open(Menu,pid,spec,on_done)
         local n=value()
         return n>=lo and n<=hi
     end
+    local help="A: "..(spec.confirm_label or "Save").."  B: Back"
     local function rows()
         return {
             {id="digits",text=display()},
             {id="digit_help",text="Left/Right: Digit",selectable=false},
             {id="value_help",text="Up/Down: Change",selectable=false},
-            {id="help",text=in_range() and "A: Save  B: Back" or ("Range: "..lo.." - "..hi),selectable=false},
+            {id="help",text=in_range() and help or ("Range: "..lo.." - "..hi),selectable=false},
         }
     end
     local layout={anchor="bottom_right",balance_cursor_padding=true,
-        width_samples={string.rep("[9] ",width),"Left/Right: Digit","Up/Down: Change","A: Save  B: Back","Range: "..lo.." - "..hi}}
+        width_samples={string.rep("[9] ",width),"Left/Right: Digit","Up/Down: Change",help,"Range: "..lo.." - "..hi}}
     for k,v in pairs(spec.layout or {}) do layout[k]=v end
     local function valid() return not spec.is_current or spec.is_current()==true end
     local committed,finished
@@ -63,7 +64,7 @@ function N.open(Menu,pid,spec,on_done)
         type="option_menu",title=spec.title or "Set Number",rows=rows(),layout=layout,
         visible_rows=4,auto_cancel=false,close_on_select=true,
         input_policy="settings",vertical_navigation_priority=true,replace_changed_glyphs=true,
-        parent_session=spec.parent_session,silent=spec.silent,
+        parent_session=spec.parent_session,silent=spec.silent,hide_ancestors=spec.hide_ancestors,
         on_horizontal=function(_,_,delta,st) return change(st,delta,false) end,
         on_vertical=function(_,_,delta,st) return change(st,delta,true) end,
         on_confirm=function()

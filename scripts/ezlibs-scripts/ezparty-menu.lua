@@ -37,6 +37,10 @@ local function member_row(id,leader,online,opts,fallback)
     if online then mugshot(row,id,opts) end
     return row
 end
+local function code_row(p)
+    return {id="__invite_code",text="Invite Code:",right=p.invite_code,selectable=false,
+        tint=own_tint,right_tint=own_tint}
+end
 function M.roster_rows(party,pid,opts)
     opts=opts or {}; local cells={}
     for i,m in ipairs(party and party.members or {}) do
@@ -44,7 +48,11 @@ function M.roster_rows(party,pid,opts)
         local online=type(m)~='table' or m.online~=false
         cells[#cells+1]=member_row(id,id==party.leader_id,online,opts,'Offline # '..i)
     end
-    return Cells.rows(cells,{columns=2,legacy=true})
+    local rows=Cells.rows(cells,{columns=2,legacy=true})
+    if party and party.invite_code and M.is_own({party=party},pid) then
+        table.insert(rows,1,code_row(party))
+    end
+    return rows
 end
 -- Waiting lobbies use the same colors, mugshots and two-column layout.
 function M.lobby_roster_rows(lobby,pid,opts)
@@ -61,6 +69,7 @@ function M.rows(candidates,opts)
     local function add(item)
         local p=item.party
         local own=M.is_own(item,opts.player_id)
+        if own and p.invite_code then rows[#rows+1]=code_row(p) end
         local text=(own and 'Your party: ' or '')..label(p.leader_id)..(own and '' or "'s Party")
         if p.mission_area_id then text=text.." ["..p.mission_area_id.."]" end
         local row={id=p.id,text=text,right=#p.members..'/'..p.max_members,enabled=true,
@@ -275,7 +284,7 @@ function M.select(pid,candidates,opts)
     local Menu=require('scripts/net-games/menuAPI/main')
     return Async.create_promise(function(resolve)
         if sessions[pid] or Menu.is_open(pid) or (opts.valid and not opts.valid()) then resolve(nil); return end
-        local root,done,result,popup,selected,popup_error,closing
+        local root,done,result,popup,selected,popup_error,closing,notice
         local session={}
         local function finish(v)
             if done then return end
@@ -289,7 +298,7 @@ function M.select(pid,candidates,opts)
             local config={}; for k,v in pairs(opts) do config[k]=v end
             config.player_id=pid
             if opts.get_actions then config.actions=opts.get_actions() end
-            return M.rows(current,config),opts.title or 'Available Parties'
+            return M.rows(current,config),notice or opts.title or 'Available Parties'
         end
         local function choices(id)
             local p,own
@@ -332,6 +341,23 @@ function M.select(pid,candidates,opts)
             close_on_select=false,replace_changed_glyphs=true,vertical_navigation_priority=true,
             on_confirm=function(row,_,st)
                 if opts.valid and not opts.valid() then abort();return true end
+                notice=nil
+                if row.id=="__private_code" and opts.join_private then
+                    local editor=Menu.open_number(pid,{title="Invite Code",min=0,max=9999,value=0,
+                        confirm_label="Join",hide_ancestors=true,parent_session=st.control_session,is_current=opts.valid,
+                        layout={anchor="center"}},function(value)
+                        if closing or done or Menu.get_state(pid)~=st then return end
+                        if opts.valid and not opts.valid() then abort();return end
+                        if value==nil then refresh(false);return end
+                        local ok,joined,why=pcall(opts.join_private,string.format("%04d",value))
+                        if not ok or not joined then
+                            notice=why=="Party is full." and "Party is full" or "Code unavailable"
+                        end
+                        refresh(ok and not not joined)
+                    end)
+                    if not editor then notice="Editor unavailable";refresh(false) end
+                    return true
+                end
                 selected=row.id
                 local child_rows,child_title,roster=choices(selected)
                 popup_error=nil

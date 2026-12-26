@@ -1,6 +1,7 @@
 -- A single shared delay for the whole mission, including the human boss.
 local Control=require("scripts/player-interface/main")
-local Banner={liberation="Liberation Team Phase",darkloid="Darkloid Phase",seconds=1.25}
+local Banner={liberation="Liberator Phase",darkloid="Darkloid Phase",seconds=1.25}
+local SCALE=3
 local serial=0
 local SOUND=require("scripts/ezlibs-custom/nebulous-liberations/liberations/constants").PhaseSound
 local function shake(pid)
@@ -18,15 +19,15 @@ local function draw(entry,text)
         if ch~=" " then
             glyphs[#glyphs+1]={x=width,ch=ch}
         end
-        width=width+font:getVirtualAdvance("BATTLE",ch,2)
+        width=width+font:getVirtualAdvance("BATTLE",ch,SCALE)
     end
     local _,height=font:getGlyphDimensions("BATTLE","A")
-    local x,y=120-width/2,80-height/2
+    local x,y=120-width/2,80-height*SCALE/4
     for i,g in ipairs(glyphs) do
         local id=entry.owner.."_"..i
         entry.ids[i]=id
         assert(font:drawGlyph(entry.pid,"BATTLE",g.ch,x+g.x,y,
-            {instance_id=id,scale=2,z=250})==id,"phase glyph unavailable")
+            {instance_id=id,scale=SCALE,z=250})==id,"phase glyph unavailable")
     end
 end
 

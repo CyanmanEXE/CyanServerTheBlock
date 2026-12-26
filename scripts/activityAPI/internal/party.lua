@@ -6,6 +6,25 @@ P.events = Emitter.new():set_error_handler(function(err) print("[ezparty] listen
 local parties, by_player, by_secret, invites, invite_pairs = {}, {}, {}, {}, {}
 local serial, clock, installed = 0, 0, false
 local reconnect_pending = {}
+-- Keep the index private to the party service across all activities.
+local codes={}
+local function assign_code(p,rotate)
+    if p.code and not rotate then return true end
+    local start=math.random(0,9999)
+    for offset=0,9999 do
+        local code=string.format("%04d",(start+offset)%10000)
+        if not codes[code] then
+            if p.code then codes[p.code]=nil end
+            codes[code]=p
+            p.code=code
+            return true
+        end
+    end
+    return false,"No private codes available."
+end
+local function release_code(p)
+    if p.code then codes[p.code]=nil;p.code=nil end
+end
 local function id(prefix) serial=serial+1; return prefix..serial end
 local function copy_members(p)
     local a={}
@@ -76,7 +95,7 @@ local function detach_member(p,pid,reason)
     p.revision=p.revision+1
     local changed,old=elect(p)
     local disbanded=#p.members==0
-    if disbanded then parties[p.id]=nil end
+    if disbanded then release_code(p);parties[p.id]=nil end
     return function()
         cancel_where(function(i) return i.from==pid or i.to==pid or (disbanded and i.party_id==p.id) end,reason)
         emit("member_left",p,pid,reason)
@@ -132,7 +151,14 @@ function P.list(visibility, activity)
     table.sort(result,function(a,b) return a.id<b.id end)
     return result
 end
-function P.get_for_player(pid) return P.get(by_player[pid]) end
+-- General snapshots, event payloads and invitation previews omit the code.
+function P.get_for_player(pid)
+    local p=parties[by_player[pid]]
+    if not p then return nil end
+    local result=snapshot(p)
+    result.invite_code=p.code
+    return result
+end
 function P.get_members(party_id) local p=parties[party_id]; return p and copy_members(p) or {} end
 function P.is_leader(pid)
     local p=parties[by_player[pid]]
@@ -155,6 +181,10 @@ function P.create(leader,opts)
     local ok,s,old=entering(leader,activity); if not ok then return nil,s end
     local p={activity=activity,mission_area_id=mission,id=id("party_"),leader_id=leader,max_members=max,visibility=visibility,
         reconnect_seconds=grace,members={},revision=0,next_slot=0}
+    if visibility=="private" then
+        local assigned,err=assign_code(p)
+        if not assigned then return nil,err end
+    end
     local notify=old and detach_member(old,leader,"activity_switched")
     parties[p.id]=p
     attach(p,leader,s)
@@ -168,6 +198,12 @@ function P.set_visibility(leader,visibility)
     local p=parties[by_player[leader]]
     if not p or p.leader_id~=leader then return false,"Only the leader can change visibility." end
     if visibility~="private" and visibility~="public" then return false,"Invalid visibility." end
+    if visibility=="private" then
+        local assigned,err=assign_code(p)
+        if not assigned then return false,err end
+    else
+        release_code(p)
+    end
     p.visibility=visibility
     emit("updated",p)
     return true
@@ -198,6 +234,16 @@ function P.join(pid,party_id)
     local p=parties[party_id]
     if not p or p.visibility~="public" then return nil,"Party is not public." end
     local ok,s,old=can_enter(p,pid); if not ok then return nil,s end
+    return join(p,pid,s,old)
+end
+function P.join_by_code(pid,code,eligible)
+    if type(code)~="string" or not code:match("^%d%d%d%d$") then return nil,"Enter four digits." end
+    local p=codes[code]
+    if not p or (eligible and not eligible(snapshot(p))) or codes[code]~=p then
+        return nil,"Invalid or unavailable code"
+    end
+    local ok,s,old=can_enter(p,pid)
+    if not ok then return nil,s end
     return join(p,pid,s,old)
 end
 function P.invite(from,to,opts)
@@ -286,6 +332,12 @@ function P._detach_for_kick(leader,target,expected_party_id)
     local p=parties[by_player[leader]]
     if not p or p.leader_id~=leader or leader==target
         or (expected_party_id and p.id~=expected_party_id) then return nil,"Invalid kick." end
+    -- A removed member knows the previous code. Rotate before publishing.
+    if not member(p,target) then return nil,"Not a member." end
+    if p.code then
+        local ok,err=assign_code(p,true)
+        if not ok then return nil,err end
+    end
     return detach_member(p,target,"kicked")
 end
 function P.kick(leader,target)
@@ -307,6 +359,7 @@ end
 function P.disband(leader)
     local p=parties[by_player[leader]]
     if not p or p.leader_id~=leader then return false,"Only the leader can disband." end
+    release_code(p)
     parties[p.id]=nil
     for _,m in ipairs(p.members) do by_player[m.player_id]=nil; if m.secret then by_secret[m.secret]=nil end end
     p.revision=p.revision+1
