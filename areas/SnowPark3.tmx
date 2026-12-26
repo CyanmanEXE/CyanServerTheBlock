@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='UTF-8'?>
-<map version="1.10" tiledversion="1.11.2" orientation="isometric" renderorder="right-down" width="30" height="40" tilewidth="64" tileheight="32" infinite="0" nextlayerid="15" nextobjectid="86">
+<map version="1.10" tiledversion="1.11.2" orientation="isometric" renderorder="right-down" width="30" height="40" tilewidth="64" tileheight="32" infinite="0" nextlayerid="15" nextobjectid="89">
  <properties>
   <property name="Background" value="custom"/>
   <property name="Background Animation" value="/server/assets/custom/backgrounds/SnowPark/Snow.animation"/>
@@ -74,18 +74,28 @@
 </data>
  </layer>
  <objectgroup id="2" name="Object Layer 1">
-  <object id="4" name="train" type="Passenger Train" x="339.5" y="94.5">
+  <object id="4" name="train" type="Train Config" x="339.5" y="94.5">
    <properties>
-    <property name="Color" value="Blue"/>
-    <property name="Direction" value="Down Right"/>
-    <property name="End" value="28, 1"/>
-    <property name="Platform Z" value="3"/>
-    <property name="Speed" value="0.8"/>
-    <property name="Start" value="0, 1"/>
-    <property name="Stop" value="25, 1"/>
-    <property name="Train Z" value="0"/>
+    <property name="Color" value="Blue" propertytype="IndyTrainColor" />
+    <property name="Platform Z" value="3.0" type="float" />
+    <property name="Speed" value="0.8" type="float" />
+    <property name="Start Point" value="86" type="object" />
+    <property name="Stop Point" value="87" type="object" />
+    <property name="End Point" value="88" type="object" />
+    <property name="Train Type" value="Passenger" propertytype="IndyTrainKind" />
    </properties>
-   <point/>
+   <point />
+  </object>
+ 
+ 
+  <object id="86" name="train Start" type="Train Start" x="0" y="32">
+   <point />
+  </object>
+  <object id="87" name="train Stop" type="Train Stop" x="800" y="32">
+   <point />
+  </object>
+  <object id="88" name="train End" type="Train End" x="896" y="32">
+   <point />
   </object>
  </objectgroup>
  <layer id="3" name="Tile Layer 2" width="30" height="40" offsetx="0" offsety="-16">
@@ -239,25 +249,26 @@
   </object>
   <object id="3" name="Conductor Prog" type="Conductor" x="821.5" y="116.5">
    <properties>
-    <property name="1 Area" value="default"/>
-    <property name="1 Name" value="--IN NETWORK--"/>
-    <property name="1 Type" value="label"/>
-    <property name="2 Area" value="Ponddrive1"/>
-    <property name="2 Name" value="Ponddrive1"/>
-    <property name="2 Type" value="Area"/>
-    <property name="3 Area" value="PoliceStation"/>
-    <property name="3 Name" value="PoliceStation"/>
-    <property name="3 Type" value="Area"/>
-    <property name="4 Area" value="undernet1"/>
-    <property name="4 Name" value="undernet1"/>
-    <property name="4 Type" value="Area"/>
-    <property name="5 Area" value="porttown3"/>
-    <property name="5 Name" value="porttown3"/>
-    <property name="5 Type" value="Area"/>
-    <property name="Train" value="train"/>
+    <property name="1 Area" value="default" />
+    <property name="1 Name" value="--IN NETWORK--" />
+    <property name="1 Type" value="Label" propertytype="IndyDestination" />
+    <property name="2 Area" value="Ponddrive1" />
+    <property name="2 Name" value="Ponddrive1" />
+    <property name="2 Type" value="Area" />
+    <property name="3 Area" value="PoliceStation" />
+    <property name="3 Name" value="PoliceStation" />
+    <property name="3 Type" value="Area" />
+    <property name="4 Area" value="undernet1" />
+    <property name="4 Name" value="undernet1" />
+    <property name="4 Type" value="Area" />
+    <property name="5 Area" value="porttown3" />
+    <property name="5 Name" value="porttown3" />
+    <property name="5 Type" value="Area" />
+    <property name="Train" value="4" type="object" />
    </properties>
-   <point/>
+   <point />
   </object>
+  
   <object id="5" gid="22" x="656" y="288" width="44" height="61"/>
   <object id="6" gid="26" x="780.105" y="263.14" width="60" height="60"/>
   <object id="7" gid="26" x="689.529" y="242.632" width="60" height="60"/>

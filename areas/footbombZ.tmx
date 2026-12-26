@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.11.2" orientation="isometric" renderorder="right-down" width="45" height="45" tilewidth="64" tileheight="32" infinite="0" nextlayerid="20" nextobjectid="187">
+<map version="1.10" tiledversion="1.11.2" orientation="isometric" renderorder="right-down" width="45" height="45" tilewidth="64" tileheight="32" infinite="0" nextlayerid="20" nextobjectid="190">
  <properties>
   <property name="Background Animation" value="/server/assets/Backgrounds/bomb.animation"/>
   <property name="Background Texture" value="/server/assets/Backgrounds/bomb.png"/>
@@ -128,19 +128,19 @@
   <object id="181" name="Bomb 3" x="912" y="704">
    <point/>
   </object>
-  <object id="184" name="train" type="Passenger Train" x="64" y="1320">
+  <object id="184" name="train" type="Train Config" x="64" y="1320">
    <properties>
-    <property name="Color" value="Green"/>
-    <property name="Direction" value="Down Right"/>
-    <property name="End" value="38,38"/>
-    <property name="Platform Z" value="3"/>
-    <property name="Speed" value="4"/>
-    <property name="Start" value="1,38"/>
-    <property name="Stop" value="27,38"/>
-    <property name="Train Z" value="0"/>
+    <property name="Color" value="Green" propertytype="IndyTrainColor" />
+    <property name="Platform Z" value="3.0" type="float" />
+    <property name="Speed" value="4.0" type="float" />
+    <property name="Start Point" value="187" type="object" />
+    <property name="Stop Point" value="188" type="object" />
+    <property name="End Point" value="189" type="object" />
+    <property name="Train Type" value="Passenger" propertytype="IndyTrainKind" />
    </properties>
-   <point/>
+   <point />
   </object>
+  
   <object id="185" type="Custom Warp" gid="96" x="832" y="896" width="61" height="32">
    <properties>
     <property name="Direction" value="Down Right"/>
@@ -160,6 +160,16 @@
     <property name="Warp In" type="bool" value="true"/>
     <property name="Warp Out" type="bool" value="true"/>
    </properties>
+  </object>
+ 
+  <object id="187" name="train Start" type="Train Start" x="32" y="1216">
+   <point />
+  </object>
+  <object id="188" name="train Stop" type="Train Stop" x="864" y="1216">
+   <point />
+  </object>
+  <object id="189" name="train End" type="Train End" x="1216" y="1216">
+   <point />
   </object>
  </objectgroup>
  <layer id="14" name="Tile Layer 2" width="45" height="45" offsetx="0" offsety="-16">
@@ -314,13 +324,14 @@
  <objectgroup id="19" name="Object Layer 4" offsetx="0" offsety="-48">
   <object id="182" name="Rad Prog" type="Conductor" x="888" y="1304">
    <properties>
-    <property name="1 Area" value="default"/>
-    <property name="1 Name" value="Highway"/>
-    <property name="1 Type" value="Area"/>
-    <property name="Train" value="train"/>
+    <property name="1 Area" value="default" />
+    <property name="1 Name" value="Highway" />
+    <property name="1 Type" value="Area" propertytype="IndyDestination" />
+    <property name="Train" value="184" type="object" />
    </properties>
-   <point/>
+   <point />
   </object>
+  
   <object id="183" type="Custom Warp" gid="96" x="824" y="1320" width="61" height="32">
    <properties>
     <property name="Direction" value="Up Right"/>

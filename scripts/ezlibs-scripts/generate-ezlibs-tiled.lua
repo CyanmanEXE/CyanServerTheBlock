@@ -1969,6 +1969,69 @@ local META = {
 }
 
 -- ----------------------------------------------------------------------
+-- Indy Trains. Keep the existing project's numeric IDs stable on reimport.
+local trainTypes = {}
+local function trainEnum(name,values)
+    Enums[name]={type="string",values=values}
+    trainTypes[name]=true
+end
+trainEnum("IndyTrainKind",{"Passenger","Cargo"})
+trainEnum("IndyTrainColor",{"Orange","Blue","Gray","Red","Cyan","Green"})
+trainEnum("IndyTrainDirection",{"Auto","Down Right","Down Left","Up Left","Up Right"})
+trainEnum("IndyDestination",{"Area","Server","Label","Message"})
+
+local function trainClass(name,color,description,members)
+    trainTypes[name]=true
+    object_types[#object_types+1]={name=name,color=color,members=members or {},useAs={"object"}}
+    META.classes[name]={category="gameplay",description=description}
+end
+trainClass("Train Config","#e49428",
+    "Name the train and link same-map points on one tile axis. Passenger trains need a stop between the endpoints. Cargo loops only need start and end. Add Driver Texture and Driver Animation strings for custom artwork.",{
+    prop("Train ID","string",""),prop("Train Type","string","Passenger","IndyTrainKind"),
+    prop("Start Point","object",0),prop("Stop Point","object",0),prop("End Point","object",0),
+    prop("Platform","object",0),prop("Boarding Point","object",0),prop("Exit Point","object",0),
+    prop("Alignment Profile","object",0),prop("Speed","float",1),
+    prop("Color","string","Orange","IndyTrainColor"),
+    prop("Direction","string","Auto","IndyTrainDirection"),
+    prop("Track Z","float",-1),prop("Platform Z","float",-1),
+    prop("Car Count","int",1),prop("Car Spacing","float",1),
+    prop("Passenger Car","int",1),prop("Calibration","bool",false)
+})
+META.properties["Train Config"]={
+    ["Car Count"]={category="appearance",description="Total number of cars behind the engine, from 1 to 8. One rider per passenger trip."},
+    ["Car Spacing"]={category="appearance",description="Distance between car origins in tiles, greater than zero and at most 8. Extend clear track behind Start."},
+    ["Passenger Car"]={category="gameplay",description="Seat the Navi in this car, counted from 1 behind the engine. Ignored for cargo."},
+    ["Calibration"]={category="advanced",description="Test maps only. Anyone using this passenger conductor can open a temporary shared preview. Disable before deployment."},
+    ["Train ID"]={category="gameplay",description="Leave blank to use the object name. Match this ID between areas."},
+    ["Speed"]={category="gameplay",description="Positive multiplier. One gives four tiles per second before easing."},
+    ["Track Z"]={category="advanced",description="Use -1 for each point's own layer. Zero forces ground level."},
+    ["Platform Z"]={category="advanced",description="Use -1 to infer from platform, exit, boarding, conductor or stop, in that order."},
+    ["Direction"]={category="advanced",description="Auto uses endpoint order. Manual direction must agree with the track."},
+    ["Alignment Profile"]={category="appearance",description="Optional shared Train Profile. Matching custom float properties on the train take priority."}
+}
+trainClass("Train Start","#39b878","Point where the train appears. Place on the track layer.")
+trainClass("Train Stop","#ffd158","Point where passengers board and disembark. Keep between start and end.")
+trainClass("Train End","#d54a55","Point where the train leaves the map.")
+trainClass("Train Platform","#5e9dd8","Optional rectangle supplying platform elevation. It does not add collision.")
+trainClass("Train Boarding Point","#43c6cd","Optional walk waypoint before boarding. Place on clear floor.")
+trainClass("Train Exit Point","#cc89ef","Optional exact landing position for the Navi. Place on clear floor.")
+local offsets={}
+for _,role in ipairs({"Passenger","Driver","Engine","Car","Pedestal","Lightpath","Exit"}) do
+    for _,axis in ipairs({"X","Y","Z"}) do
+        offsets[#offsets+1]=prop(role.." "..axis.." Offset","float",0)
+    end
+end
+trainClass("Train Profile","#ae79d0","Reusable alignment offsets in tile units. Z changes depth with projection compensation. Adjust X and Y to move artwork visually. An explicit exit point overrides exit offsets.",offsets)
+trainClass("Conductor","#67cc93",
+    "Link Train to a local Train Config. Add numbered string properties for further destinations, starting with 2 Area. Use Area for map IDs, Server for host:port,area,train, Message for dialogue or Label for headings. Optional sprite and mug overrides use Texture, Animation, Mug Texture and Mug Animation.",{
+    prop("Train","object",0),prop("1 Area","string",""),prop("1 Name","string",""),
+    prop("1 Type","string","Area","IndyDestination"),prop("1 Train","string","")
+})
+META.properties.Conductor={
+    ["1 Train"]={category="gameplay",description="Optional train ID at the destination. Defaults to this station's train ID."},
+    ["1 Name"]={category="appearance",description="Optional display label. Defaults to the destination value."}
+}
+
 -- Schema validation
 -- ----------------------------------------------------------------------
 local function validate_schema()
@@ -2096,9 +2159,10 @@ local function build_tiled_types()
         LiberationAttackMotion=true,LiberationAttackProfile=true,
         LiberationMovementStyle=true,LiberationTargeting=true,["Attack Config"]=true}
     local ordered={}
-    for _,is_new in ipairs({false,true}) do
+    for group=1,3 do
         for _,entry in ipairs(output) do
-            if (additions[entry.name]==true)==is_new then
+            local bucket=trainTypes[entry.name] and 3 or (additions[entry.name] and 2 or 1)
+            if bucket==group then
                 entry.id=#ordered+1
                 ordered[entry.id]=entry
             end
@@ -2420,7 +2484,12 @@ end
 
 if arg and arg[0] and (arg[0]:find("generate%-ezlibs%-tiled%.lua")
                        or arg[0]:find("generate_tiled_types_json.lua")) then
-    if arg[1] == "--update-party-regions" then
+    if arg[1] == "--update-trains" then
+        main(arg[2])
+        local python = package.config:sub(1,1) == "\\" and "python" or "python3"
+        local ok = os.execute(python .. " scripts/ezlibs-scripts/update-indy-trains.py --apply")
+        if ok ~= true and ok ~= 0 then error("Train map migration failed") end
+    elseif arg[1] == "--update-party-regions" then
         main(arg[2])
         local ok = os.execute("python3 scripts/ezlibs-scripts/update-liberation-party-regions.py --apply")
         if ok ~= true and ok ~= 0 then error("Party region map migration failed") end
