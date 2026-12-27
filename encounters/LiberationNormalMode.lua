@@ -7,11 +7,12 @@ return {
     bosses = {
         {
             name = "ShadeMan",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-liberationnormalmode.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 {
-                    name = "ShadeMan",
+                    name = "ShadeManDawn",
                     rank = 1,
                 },
             },
@@ -80,7 +81,8 @@ return {
     encounters = {
         {
             name = "Encounter1",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-liberationnormalmode.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 {
@@ -158,7 +160,8 @@ return {
         },
         {
             name = "Encounter2",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-liberationnormalmode.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 {
@@ -236,7 +239,8 @@ return {
         },
         {
             name = "Encounter3",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-liberationnormalmode.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 {
@@ -314,7 +318,8 @@ return {
         },
         {
             name = "Encounter4",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-liberationnormalmode.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 {
@@ -392,7 +397,8 @@ return {
         },
         {
             name = "Encounter5",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-liberationnormalmode.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 {
@@ -470,7 +476,8 @@ return {
         },
         {
             name = "Encounter6",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-liberationnormalmode.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 {
@@ -548,7 +555,8 @@ return {
         },
         {
             name = "Encounter7",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-liberationnormalmode.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 {
@@ -626,7 +634,8 @@ return {
         },
         {
             name = "Encounter8",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-liberationnormalmode.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 {
@@ -707,7 +716,8 @@ return {
     special_encounters = {
         {
             name = "BigBrute1",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-liberationnormalmode.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 {
@@ -785,7 +795,8 @@ return {
         },
         {
             name = "BigBrute2",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-liberationnormalmode.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 {
@@ -863,7 +874,8 @@ return {
         },
         {
             name = "BigBrute3",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-liberationnormalmode.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 {
@@ -937,7 +949,8 @@ return {
         },
         {
             name = "BigBrute",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-liberationnormalmode.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 {

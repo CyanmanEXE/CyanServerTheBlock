@@ -25,6 +25,8 @@ local mugshot_layers = {}
 local animation_metrics = {}
 local target_animation_states = {}
 local player_prewarm_tokens = {}
+local finished,visible,join_paths={},{},{}
+function TournamentUI.prewarm_finished(pid) return finished[pid] end
 local player_visual_epoch = {}
 local tournament_area_music = {}
 
@@ -200,8 +202,10 @@ end
 -- when the configured animation/state cannot be used.
 local function draw_target_ui(player_id, id, texture, configured_anim, wanted, x, y, z, sx, sy, warm)
     if not player_id or not Net.is_player(player_id) then return false end
+    local pass=visible[player_id]
+    if pass and not warm then pass.attempts=pass.attempts+1 end
     local animation = provide_target_pair(player_id, texture, configured_anim,
-        warm and "offscreen-prewarm" or "visible-draw")
+        warm and "offscreen-prewarm" or "visible-draw", warm and join_paths[player_id] or (pass and pass.paths))
     if not animation then return false end
     local state = resolve_target_state(animation, wanted)
     if not state then
@@ -211,7 +215,8 @@ local function draw_target_ui(player_id, id, texture, configured_anim, wanted, x
         return false
     end
     local ok, result = pcall(games.add_ui_element, id, player_id, texture,
-        animation, state, x or 0, y or 0, z or 0, sx, sy)
+        animation, state, x or 0, y or 0, z or 0, sx, sy,
+        nil,nil,nil,nil,warm and "warm" or "visible")
     if not ok or result == false then
         AssetLog:error_data("Tournament banner/progress sprite draw failed", {
             player_id=player_id, id=id, texture=texture, animation=animation,
@@ -219,7 +224,10 @@ local function draw_target_ui(player_id, id, texture, configured_anim, wanted, x
         })
         return false
     end
-    if not warm then remember_visual_id(player_id, id) end
+    if not warm then
+        remember_visual_id(player_id,id)
+        if pass then pass.ok=pass.ok+1 end
+    end
     return true, animation, state
 end
 
@@ -701,10 +709,14 @@ function TournamentUI.show_board(player_id, tournament_data)
     end
 
     TournamentUI.cleanup_ui_elements(player_id)
+    local pass={paths={},ok=0,attempts=0}
+    visible[player_id]=pass
     setup_background(player_id, tournament_data)
     setup_title(player_id, tournament_data)
     setup_bracket(player_id, tournament_data)
     draw_revealed_paths(player_id, tournament_data)
+    visible[player_id]=nil
+    print("[TBOARD] DRAW",player_id,pass.ok,pass.attempts)
 
     for index, participant in ipairs(tournament_data.participants or {}) do
         local pos = get_current_position(tournament_data, participant.id)
@@ -973,10 +985,12 @@ local function targeted_prewarm_entries()
 end
 
 function TournamentUI.cancel_player_prewarm(player_id)
+    finished[player_id],join_paths[player_id],visible[player_id]=nil,nil,nil
     player_prewarm_tokens[player_id] = nil
 end
 
 function TournamentUI.prewarm_player(player_id)
+    finished[player_id]=nil
     if not player_id or not Net.is_player(player_id) then return end
 
     safe_provide(player_id, constants.default_mug_anim)
@@ -1002,6 +1016,8 @@ function TournamentUI.prewarm_player(player_id)
             supplied = supplied + 1
         end
     end
+    join_paths[player_id]=seen
+    print("[TBOARD] JOIN",player_id,supplied,#targets)
     local paths = 0
     for _ in pairs(seen) do paths = paths + 1 end
     AssetLog:info_data("Tournament banner/progress join provision", {
@@ -1049,6 +1065,9 @@ function TournamentUI.prewarm_player(player_id)
                 warmed = warmed + 1
             end
         end
+        finished[player_id]=true
+        join_paths[player_id]=nil
+        print("[TBOARD] WARM",player_id,warmed,#targets)
         AssetLog:info_data("Tournament banner/progress sprite prewarm", {
             player_id=player_id, warmed_pairs=warmed, expected_pairs=#targets,
         })

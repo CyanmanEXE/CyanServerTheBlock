@@ -130,21 +130,11 @@ end
 -- Only the shared encounter packages implement the universal effects pipeline.
 -- Native boss PvP and legacy/custom ZIPs never consume the pending reward.
 local INVINCIBLE_EFFECT = "PLAYER_INVINCIBLE_FIRST_TURN"
-local INVINCIBLE_PACKAGES = {
-    ["ezencounters.zip"] = true,
-    ["ezencounters-runner.zip"] = true,
-    ["ezencounters-liberation-debuglib.zip"] = true,
-    ["ezencounters-liberation-liberationeasymode.zip"] = true,
-    ["ezencounters-liberation-liberationnormalmode.zip"] = true,
-    ["ezencounters-liberation-liberationhardmode.zip"] = true,
-    ["ezencounters-liberation-newliberation1.zip"] = true,
-    ["ezencounters-liberation-standard.zip"] = true,
-}
+local Packages=require("scripts/ezlibs-scripts/ezencounters/registry")
 
 function PlayerSession:prepare_invincibility(encounter_path, data)
     if not self.invincible then return data end
-    local filename = type(encounter_path) == "string" and encounter_path:match("[^/\\]+$")
-    if not filename or not INVINCIBLE_PACKAGES[filename:lower()] then
+    if not Packages.supports_effect(encounter_path,INVINCIBLE_EFFECT) then
         log:debug_data("Invincibility retained: unsupported encounter package", {
             player_id=self.player.id, package_path=tostring(encounter_path),
         })
@@ -317,8 +307,7 @@ function PlayerSession:initiate_encounter(encounter_path, data)
             -- loss, or missing/unknown reason must fail even if no surviving
             -- enemy-health entries were returned by the battle engine.
             results.success = reason == BattleReason.WIN
-                and results.ran ~= true
-                and not results.missing_battle_results
+                and require("scripts/ezlibs-scripts/ezencounters/results").won(results)
             if not results.success then
                 self.player:say_with_mug("Oh, no!\nLiberation failed!")
             end

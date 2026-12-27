@@ -96,14 +96,14 @@ function lib.handle_player_move(player_id, x, y, z)
 
         if crawler <= 0 or i == #area_table.encounters then
             lib.track_player(player_id)
-            EzLobby.initiate_encounter(player_id,encounter.asset_path,nil,{native=true})
+            require("scripts/ezlibs-scripts/ezencounters/dispatch").initiate_encounter(player_id,encounter.asset_path,nil,{native=true})
             break
         end
     end
 end
 
 function lib.initiate_direct_encounter(player_id, asset_path)
-    return EzLobby.initiate_encounter(player_id,asset_path,nil,{
+    return require("scripts/ezlibs-scripts/ezencounters/dispatch").initiate_encounter(player_id,asset_path,nil,{
         native=true,prepare=function() lib.track_player(player_id) end,
     })
 end

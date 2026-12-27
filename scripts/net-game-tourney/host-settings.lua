@@ -40,13 +40,16 @@ function M.normalize_color(value)
     local digits=value:match("^#?(%x%x%x%x%x%x)$")
     return digits and ("#"..digits:upper()) or nil
 end
+local npc_hp_choices={option(false,"Native HP")}
+for n=M.PVP_HP_MIN,M.PVP_HP_MAX,M.PVP_HP_STEP do npc_hp_choices[#npc_hp_choices+1]=option(n,n.." HP") end
 local fields = {
     {key="match_format",label="Match format",choices={
         option("single","Single battle"),option("best_of","Best of"),option("first_to","First to wins"),
     }},
     {key="best_of", label="Best of", choices=series},
     {key="first_to", label="Wins required", choices=first_to},
-    {key="pvp_hp", label="Battle HP", choices=hp_choices},
+    {key="pvp_hp", label="Player HP", choices=hp_choices},
+    {key="npc_hp", label="Boss HP", choices=npc_hp_choices},
     {key="battle_timeout_seconds", label="Timeout / battle", choices={
         option(60,"1 min"), option(120,"2 min"), option(180,"3 min"),
         option(300,"5 min"), option(600,"10 min"), option(900,"15 min"),
@@ -71,7 +74,7 @@ local fields = {
     {key="allowed_npc_ids",label="NPC opponents"},
 }
 
-local battle_keys={match_format=true,best_of=true,first_to=true,pvp_hp=true,battle_timeout_seconds=true,force_pvp_hp=true,allowed_npc_ids=true}
+local battle_keys={match_format=true,best_of=true,first_to=true,pvp_hp=true,npc_hp=true,battle_timeout_seconds=true,force_pvp_hp=true,allowed_npc_ids=true}
 function M.section_keys(section)
     local keys={}
     for _,field in ipairs(fields) do
@@ -125,6 +128,7 @@ function M.resolve(queue, overrides)
     if not pool then pool={} end
     config.allowed_npc_ids={}
     for _,npc in ipairs(pool) do config.allowed_npc_ids[#config.allowed_npc_ids+1]=npc.id end
+    if not M.validate("npc_hp",config.npc_hp) or config.npc_hp==nil then config.npc_hp=false end
     config.battle_timeout_seconds=config.battle_timeout_seconds or 600
     if config.force_pvp_hp==nil then
         config.force_pvp_hp=tostring(queue.pvp_mode or "auto"):lower()~="wcity"

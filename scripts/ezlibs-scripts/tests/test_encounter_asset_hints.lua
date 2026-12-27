@@ -3,8 +3,9 @@ local L=require("scripts/activityAPI/lobby")
 local calls,fail={},nil
 local function append(name) calls[#calls+1]=name end
 local function reset() calls={};fail=nil end
+local hooks={}
 Net={
-    on=function() end,
+    on=function(_,name,fn) hooks[name]=fn end,
     is_player=function(pid) return pid=="P" or pid=="Q" end,
     is_player_battling=function() return false end,
     get_player_secret=function(pid) return pid end,
@@ -67,7 +68,7 @@ mock(prefix.."object_registry",{register_handler=function()end})
 mock(prefix.."ezconfig",{ENCOUNTERS_PATH="encounters/"})
 mock(prefix.."ezencounters/rewards",{})
 mock(prefix.."ezbus",{emit=function(_,name,payload)
-    assert(name=="encounter_started")
+    if name~="encounter_started" then return end
     assert(payload.encounter_data.enemies[1].scale==1)
     append("event")
     payload.encounter_data.enemies[1].scale=2
@@ -95,9 +96,11 @@ reset();fail="false"
 local missing=enc.begin_encounter("P",encounter())
 assert(missing.missing_battle_results and table.concat(calls,",")=="provide")
 reset()
-local result=enc.begin_encounter("P",encounter())
+local def=encounter()
+local result=enc.begin_encounter("P",def)
+assert(def.enemies[1].scale==1)
 assert(result.test_promise and table.concat(calls,",")=="provide,event,enrich,async")
-enc.clear_last_position("P")
+hooks.battle_exit({player_id="P"})
 reset()
 local runner=assert(L.start_solo("runner","P"));assert(L.commit(runner.id))
 local result=enc.begin_encounter("P",encounter(),nil,{}, {activity="runner",lobby_id=runner.id})

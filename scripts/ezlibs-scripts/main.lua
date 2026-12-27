@@ -91,6 +91,8 @@ Net:on("battle_results", function(event)
     -- Keep the full payload available until this player exits the battle.
     -- Some fields (for example reason) are intentionally not part of the
     -- normalized stats table passed to existing plugins.
+    local ticket=ezbattle_results.ticket(event.player_id)
+    if ticket and ticket.results[event.player_id] then return end
     ezbattle_results.store(event.player_id, event)
 
     local stats = {
@@ -112,6 +114,7 @@ end)
 
 Net:on("battle_exit", function(event)
     local player_id = event.player_id
+    local ticket=ezbattle_results.ticket(player_id)
     local battle_results = ezbattle_results.peek(player_id)
 
     for i, plugin in ipairs(plugins) do
@@ -122,7 +125,7 @@ Net:on("battle_exit", function(event)
 
     -- Results remain available to every plugin during the fan-out, then are
     -- consumed so a later battle_exit cannot accidentally reuse stale results.
-    ezbattle_results.consume(player_id)
+    if ticket==ezbattle_results.ticket(player_id) then ezbattle_results.consume(player_id) end
 end)
 
 Net:on("shop_purchase", function(event)
@@ -243,7 +246,7 @@ Net:on("player_disconnect", function(event)
             plugin.handle_player_disconnect(event.player_id)
         end
     end
-    ezbattle_results.clear(event.player_id)
+    ezbattle_results.clear(event.player_id,"disconnect")
 end)
 
 Net:on("object_interaction", function(event)
@@ -256,6 +259,7 @@ Net:on("object_interaction", function(event)
 end)
 
 Net:on("player_area_transfer", function(event)
+    ezbattle_results.clear(event.player_id,"transfer")
     for i, plugin in ipairs(plugins) do
         if plugin.handle_player_transfer then
             plugin.handle_player_transfer(event.player_id)

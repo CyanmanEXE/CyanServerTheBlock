@@ -1,3 +1,4 @@
+local Results=require("scripts/ezlibs-scripts/ezencounters/results")
 local PlayerControl = require("scripts/player-interface/main")
 local logger = require('scripts/logger/logger').register('eznpcs'):register_subsystem("dialogue-types")
 local helpers = require('scripts/ezlibs-scripts/helpers')
@@ -56,54 +57,8 @@ end
 -- ==========================================================================
 -- Battle result classification
 --
--- Mirrors net-game-tourney/tournament-flow.lua
--- (stats_says_player_won_encounter). That module is the authoritative
--- consumer of Net:on("battle_results") in this codebase, so its rules are
--- reproduced here verbatim so battle_npc and tournaments agree on
--- win/loss semantics.
---
--- Fields available on the battle_results payload:
---
---   reason      1  → player won (definitive; health is ignored)
---               2  → player lost
---               3  → player lost
---               4  → player lost
---               0 / nil → unknown; fall back to health + enemies
---   ran         true → player fled; treated as loss
---   fled        alias for ran in some code paths
---   escape      alias for ran in some code paths
---   health      Player's post-battle HP (aliased player_hp / hp)
---   enemies     Array of { health = N, ... }; any > 0 means an enemy
---               survived → loss
---   time        Battle duration, informational only
---   emotion     Battle end emotion, informational only
---   turns       Turn count, informational only
---   score       Battle score, informational only
--- ==========================================================================
-local function player_won_from_stats(stats)
-    if not stats then return false end
+local player_won_from_stats=Results.won
 
-    if stats.ran or stats.fled or stats.escape then
-        return false
-    end
-
-    local reason = tonumber(stats.reason or 0) or 0
-    if reason == 1 then return true end
-    if reason == 2 or reason == 3 or reason == 4 then return false end
-
-    local hp = tonumber(stats.health or stats.player_hp or stats.hp or 0) or 0
-    if hp <= 0 then return false end
-
-    if type(stats.enemies) == "table" then
-        for _, enemy in ipairs(stats.enemies) do
-            if tonumber(enemy.health or 0) > 0 then
-                return false
-            end
-        end
-    end
-
-    return true
-end
 
 -- Merge result fields from exit_results into stats when present. Used so
 -- a partial battle_exit payload updates only what it carries, and never

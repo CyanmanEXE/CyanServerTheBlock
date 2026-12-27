@@ -1,3 +1,5 @@
+local existing=rawget(_G,"__onb_timer_display_singleton")
+if existing then return existing end
 local Log = require("scripts/displayer/logging").get("TIMER")
 --[[
 timer-display.lua – Displays timers and countdowns using the font system.
@@ -527,4 +529,5 @@ end
 
 local timerDisplay = setmetatable({}, TimerDisplay)
 timerDisplay:init()
+rawset(_G,"__onb_timer_display_singleton",timerDisplay)
 return timerDisplay

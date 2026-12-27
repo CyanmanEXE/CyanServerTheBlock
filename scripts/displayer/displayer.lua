@@ -1,3 +1,5 @@
+local existing=rawget(_G,"__onb_displayer_singleton")
+if existing then return existing end
 --[[
 displayer.lua – Unified API for all text, timer, and sprite‑based display systems.
 Sub‑APIs:
@@ -597,4 +599,5 @@ end
 
 local displayer = setmetatable({}, Displayer)
 displayer:init()
+rawset(_G,"__onb_displayer_singleton",displayer)
 return displayer

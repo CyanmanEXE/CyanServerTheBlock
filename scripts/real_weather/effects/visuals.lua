@@ -4,7 +4,7 @@ if initialized then return initialized end
 
 local weather_effects = {}
 
-local sprite_z = 0
+local sprite_z = 50
 local sprite_scale = 2
 local fast_sync_attempts = 60
 
@@ -270,12 +270,14 @@ local cleanup_jobs, pending_players, missing_assets = {}, {}, {}
 local log_times = {}
 local retry_interval, sync_interval, audit_interval = 5, 1, 30
 
+local log_ok,visual_log=pcall(function() return require("scripts/logger/logger").register_subsystem("real_weather","VISUALS") end)
 local function warn(key, message)
   local now = os.time()
   local last = log_times[key]
   if not last or now < last or now - last >= 30 then
     log_times[key] = now
     print("[Real Weather] " .. message)
+    if log_ok then pcall(visual_log.warn,visual_log,message) end
   end
 end
 
@@ -313,6 +315,7 @@ local function draw_weather_sprite(player_id, sprite_id, state)
     z = sprite_z,
     sx = sprite_scale,
     sy = sprite_scale,
+    r = 255, g = 255, b = 255, a = 255, opacity = 255, color_mode = 0,
     anim_state = state
   })
 end
@@ -361,6 +364,36 @@ function weather_effects.validate_assets()
   end
   table.sort(missing)
   return #missing == 0, missing
+end
+
+-- Register all foreground assets before area transfer, including alternate
+-- textures used by scheduled weather. Asset requests are not readiness ACKs.
+local registered = {}
+local function foreground_paths()
+  local paths = {}
+  for _, group in ipairs({effects, secondary_effects}) do
+    for _, effect in pairs(group) do
+      for _, path in ipairs(effect.assets) do paths[path] = true end
+      if effect.alter_texture then paths[effect.alter_texture] = true end
+    end
+  end
+  return paths
+end
+local function register_foregrounds(area_id)
+  local sent = registered[area_id] or {}
+  registered[area_id] = sent
+  for path in pairs(foreground_paths()) do
+    if not sent[path] and asset_available(path) then
+      if safe_call(Net.provide_asset, area_id, path) then sent[path] = true end
+    end
+  end
+end
+-- The initial area also carries weather assets, so later transfers can use
+-- the cache even when the destination weather changes.
+local function preload_foregrounds(player_id)
+  for path in pairs(foreground_paths()) do
+    if asset_available(path) then safe_call(Net.provide_asset_for_player, player_id, path) end
+  end
 end
 
 local function allocate_sprite(player_id, sprite_id, effect, state)
@@ -959,6 +992,7 @@ function weather_effects.set_weather(area_id, state)
     return false
   end
 
+  if state then register_foregrounds(area_id) end
   local selected = selected_secondary(state)
   area_weather[area_id] = state and
       { condition = state.condition, intensity = type(state.intensity) == "string" and state.intensity or "low" } or nil
@@ -983,10 +1017,17 @@ local function sync_player(player_id)
   local name, effect, state = resolve_effect(area_weather[area_id], area_id)
   local primary_ok = render_player(player_id, area_id, name, effect, state)
   local secondary_ok = sync_secondary(player_id, area_id, resolve_secondary(area_id))
+  if log_ok then pcall(visual_log.info,visual_log,"PLAYER_SYNC",player_id,area_id,tostring(name),tostring(primary_ok),tostring(secondary_ok)) end
   return primary_ok and secondary_ok, area_id
 end
 
+Net:on("player_request", function(event)
+  preload_foregrounds(event.player_id)
+end)
+
 Net:on("player_join", function(event)
+  local area_id = get_player_area(event.player_id)
+  if area_id then register_foregrounds(area_id) end
   request_sync(event.player_id)
 end)
 
@@ -1042,6 +1083,7 @@ local function audit_areas()
       end
     end
   end
+  prune(registered)
   prune(area_weather); prune(period_areas); prune(period_cache)
   prune(retry_areas); prune(secondary_areas)
 

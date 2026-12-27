@@ -213,6 +213,8 @@ local function encounter_config_members()
         prop("Encounter Category", "string", "Auto", "LiberationEncounterCategory"),
         prop("Encounter Name", "string", ""),
         prop("Encounter Pool", "object", 0),
+        prop("Base Area","string",""),prop("Modifier","object",0),
+        prop("Effects","object",0),prop("Rewards","object",0),
         -- Add optional Name # / Weight # properties directly in Tiled.
     }
 end
@@ -562,6 +564,8 @@ local object_types = {
             prop("Radius", "number", 1),
             prop("Name", "string", ""),
             prop("Path", "file", ""),
+            prop("Encounter Config","object",0),
+            prop("Chain","object",0),
             prop("Once", "bool", false),
         }
     },
@@ -2032,6 +2036,21 @@ META.properties.Conductor={
     ["1 Name"]={category="appearance",description="Optional display label. Defaults to the destination value."}
 }
 
+local encounterTypes={}
+local function encounterClass(name,description,members)
+    encounterTypes[name]=true
+    object_types[#object_types+1]={name=name,color="#cf6757",members=members,useAs={"object"}}
+    META.classes[name]={category="gameplay",description=description}
+end
+encounterClass("Encounter Trigger","Radius trigger. Link one Encounter Config or Chain. Once persists a completed victory.",{
+    prop("Radius","float",1),prop("Once","bool",false),prop("Encounter Config","object",0),prop("Chain","object",0)})
+encounterClass("Encounter Pool","Comma-separated regular encounter names. Blank includes all regular encounters at their existing weights.",{prop("Names","string","")})
+encounterClass("Encounter Modifier","Zero keeps the authored scale. HP multipliers require explicit max_hp.",{prop("Scale","float",0),prop("HP Multiplier","float",1)})
+encounterClass("Encounter Effects","Comma-separated package effect names applied to the fight.",{prop("Names","string","")})
+encounterClass("Encounter Rewards","Optionally suppress the normal rewards for this fight.",{prop("Disable","bool",false)})
+encounterClass("Encounter Chain","Ordered comma-separated local Encounter Config object IDs. Stop on the first non-win.",{
+    prop("Configs","string",""),prop("Final Only","bool",true)})
+
 -- Schema validation
 -- ----------------------------------------------------------------------
 local function validate_schema()
@@ -2159,9 +2178,9 @@ local function build_tiled_types()
         LiberationAttackMotion=true,LiberationAttackProfile=true,
         LiberationMovementStyle=true,LiberationTargeting=true,["Attack Config"]=true}
     local ordered={}
-    for group=1,3 do
+    for group=1,4 do
         for _,entry in ipairs(output) do
-            local bucket=trainTypes[entry.name] and 3 or (additions[entry.name] and 2 or 1)
+            local bucket=encounterTypes[entry.name] and 4 or trainTypes[entry.name] and 3 or (additions[entry.name] and 2 or 1)
             if bucket==group then
                 entry.id=#ordered+1
                 ordered[entry.id]=entry

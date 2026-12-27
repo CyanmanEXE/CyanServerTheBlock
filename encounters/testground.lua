@@ -7,11 +7,12 @@ return {
     bosses = {
         {
             name = "testground_Encounter6",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-standard.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 {
-                    name = "ShadeMan",
+                    name = "ShadeManDawn",
                     rank = 1,
                 },
             },
@@ -158,7 +159,8 @@ return {
     encounters = {
         {
             name = "testground_Encounter1",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-standard.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 {
@@ -314,7 +316,8 @@ return {
         },
         {
             name = "testground_Encounter2",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-standard.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 {
@@ -466,7 +469,8 @@ return {
         },
         {
             name = "testground_Encounter3",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-standard.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 {
@@ -618,7 +622,8 @@ return {
         },
         {
             name = "testground_Encounter4",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-standard.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 {
@@ -773,7 +778,8 @@ return {
     special_encounters = {
         {
             name = "testground_Encounter5",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-standard.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 {

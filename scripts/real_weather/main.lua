@@ -1,4 +1,3 @@
-if Net then require("scripts/diagnostics/printer") end
 --[[
 * ---------------------------------------------------------- *
              real_weather v0.1 by Darkware
@@ -38,6 +37,7 @@ end
 local RealWeather = {}
 
 local weather_effects = require("scripts/real_weather/effects/visuals")
+local battle_effects = require("scripts/real_weather/battle")
 RealWeather.effects = weather_effects
 
 local VALID_SECONDARY_EFFECTS = {}
@@ -1357,6 +1357,7 @@ local function update_state(area_id, state, published)
     return
   end
 
+  log("AREA_STATE area="..area_id.." mode="..tostring(state and state.mode).." condition="..tostring(state and state.condition).." intensity="..tostring(state and state.intensity).." published="..tostring(published), "info")
   notify_change(area_id, state, previous)
 end
 
@@ -1641,6 +1642,7 @@ function RealWeather.refresh_area(area_id, force)
   end
 
   local settings, reason = read_settings(area_id, properties)
+  if force then log("AREA_CONFIG area="..area_id.." mode="..tostring(mode).." reason="..tostring(reason), "info") end
 
   auto_areas[area_id] = settings and settings.mode == "auto" or nil
 
@@ -2027,7 +2029,8 @@ function RealWeather.get_supported_conditions()
 end
 
 RealWeather.on_change(function(area_id, state)
-  weather_effects.set_weather(area_id, state)
+  local result=weather_effects.set_weather(area_id, state)
+  log("VISUAL_APPLY area="..area_id.." result="..tostring(result), result==false and "warn" or "info")
 end)
 
 -- Unified weather scheduler.
@@ -2083,7 +2086,8 @@ end)
 load_auto_queues()
 
 -- Initialize all configured areas on server startup.
-RealWeather.refresh_all()
+RealWeather.refresh_all(true)
+log("STARTUP weather initial scan complete", "info")
 
 -- Initialize scheduled checks without repeating startup updates.
 local now = os.time()

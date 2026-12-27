@@ -20,7 +20,7 @@ function ShadeMan:new(instance, position, direction)
       texture_path = "/server/assets/ezlibs-custom/nebulous-liberations/mugs/shademan.png",
       animation_path = "/server/assets/ezlibs-custom/nebulous-liberations/mugs/shademan.animation",
     },
-    encounter = "/server/assets/ezlibs-assets/ezencounters/Shademan.zip",
+    encounter = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
     selection = EnemySelection:new(instance)
   }
 

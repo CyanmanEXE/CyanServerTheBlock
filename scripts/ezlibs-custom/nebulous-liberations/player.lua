@@ -198,7 +198,7 @@ function Player:initiate_encounter(asset_path, data, prepare_data)
   -- Liberation owns its own result/exit processing. The shared dispatch
   -- API uses the native engine path without routing through EzEncounters.
   -- `enrich` clones the enemy tables, preserving persistent overworld HP.
-  local battle_data = ScaleRegistry.enrich(data, asset_path)
+  local battle_data = ScaleRegistry.enrich(require("scripts/ezlibs-scripts/ezencounters/snapshot").payload(data or {}), asset_path)
   -- Session-owned, per-player effects are applied to the final outgoing
   -- snapshot, after all ordinary encounter enrichment.
   if prepare_data then
@@ -210,7 +210,7 @@ function Player:initiate_encounter(asset_path, data, prepare_data)
       print("[EZFX][SERVER][PREPARE_FAILED]", tostring(self.id), tostring(prepared))
       return Async.create_promise(function(resolve) resolve(create_default_results()) end)
     end
-    battle_data = prepared
+    battle_data = prepared or battle_data
   end
   local effect_names = {}
   if type(battle_data) == "table" and type(battle_data.effects) == "table" then
@@ -231,7 +231,7 @@ function Player:initiate_encounter(asset_path, data, prepare_data)
   local battle_promise = Async.create_promise(function(resolve)
     self.resolve_battle = resolve
   end)
-  local started, dispatch_error = EzLobby.initiate_encounter(self.id,asset_path,battle_data,{native=true,session=session})
+  local started, dispatch_error = require("scripts/ezlibs-scripts/ezencounters/dispatch").initiate_encounter(self.id,asset_path,battle_data,{native=true,session=session})
   if not started then
     log:error_data("Battle dispatch failed", {
       player_id = self.id, package_path = asset_path,

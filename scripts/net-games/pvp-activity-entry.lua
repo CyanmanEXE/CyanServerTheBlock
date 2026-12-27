@@ -97,7 +97,7 @@ Net:on("textbox_response", function(event)
   if requests[player_id][other_id] then
     -- we're saying yes to the other player's request
     requests[player_id][other_id] = nil
-    EzLobby.initiate_pvp(player_id,other_id,{native=true})
+    require("scripts/ezlibs-scripts/ezencounters/dispatch").initiate_pvp(player_id,other_id,{native=true})
   else
     -- we're making a request for the other player
     requests[other_id][player_id] = true

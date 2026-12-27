@@ -1,3 +1,4 @@
+local Results=require("scripts/ezlibs-scripts/ezencounters/results")
 local EzLobby = require("scripts/activityAPI/lobby")
 local eznpcs = require('scripts/ezlibs-scripts/eznpcs/eznpcs')
 local ezmemory = require('scripts/ezlibs-scripts/ezmemory')
@@ -19,38 +20,9 @@ local sfx = {
 
 
 local function _encounter_result_flags(stats)
-    local reason = tonumber(stats and stats.reason or 0) or 0
-    local hp = tonumber(stats and (stats.health or stats.player_hp or stats.hp) or 0) or 0
-
-    local ran, won, lost = false, false, false
-
-    if reason == 1 then        -- battle won
-        won = true
-    elseif reason == 2 then    -- battle lost
-        lost = true
-    elseif reason == 3 then    -- ran with L
-        ran = true
-    elseif reason == 4 then    -- ESC / dev escape
-        ran = true
-    else
-        -- backwards compatibility with older builds
-        ran = stats and (stats.ran or stats.fled or stats.escape) or false
-        if not ran then
-            if hp > 0 then
-                won = true
-            else
-                lost = true
-            end
-        end
-    end
-
-    return {
-        reason = reason,
-        hp = hp,
-        ran = ran,
-        won = won,
-        lost = lost,
-    }
+    local result=Results.normalize(stats)
+    return {reason=tonumber(result.reason) or 0,hp=result.health or 0,
+        ran=result.escaped,won=result.won,lost=result.lost}
 end
 local boss2 = {
     name="boss2",
@@ -103,7 +75,7 @@ local event1 = {
           if exit_results then for k,v in pairs(exit_results) do stats[k] = v end end
           local flags = _encounter_result_flags(stats)
 
-          if flags.ran or flags.lost then
+          if not flags.won then
               return dialogue.custom_properties["Battle Lost"]
           else
               return dialogue.custom_properties["Battle Won"]
@@ -117,7 +89,7 @@ eznpcs.add_event(event1)
     name="Heel1",
     action=function (npc,player_id,dialogue,relay_object)
         return async(function()
-        EzLobby.initiate_encounter(player_id, "/server/assets/bosses/com_louise_mob_HeelNavi.zip",nil,{native=true})
+        require("scripts/ezlibs-scripts/ezencounters/dispatch").initiate_encounter(player_id, "/server/assets/bosses/com_louise_mob_HeelNavi.zip",nil,{native=true})
         return dialogue.custom_properties["Next 1"]
     end)
 end
@@ -130,7 +102,7 @@ local event2 = {
     name="Clown1",
     action=function (npc,player_id,dialogue,relay_object)
         return async(function()
-        EzLobby.initiate_encounter(player_id, "/server/assets/bosses/com_louise_CircusMan.zip",nil,{native=true})
+        require("scripts/ezlibs-scripts/ezencounters/dispatch").initiate_encounter(player_id, "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",{parser="standard",enemies={{name="CircusMan",rank=1}},positions={{5,2}}},{native=true})
         return dialogue.custom_properties["Next 1"]
     end)
 end
@@ -223,7 +195,7 @@ local VirologistAssistance = {
                 return
             end
             eznpcs.prepare_battle_exit_wait(player_id)
-            local started,promise=EzLobby.initiate_encounter(player_id,VIROLOGIST_PATH,{})
+            local started,promise=require("scripts/ezlibs-scripts/ezencounters/dispatch").initiate_encounter(player_id,VIROLOGIST_PATH,{})
             if not started then
                 eznpcs.cancel_battle_exit_wait(player_id)
                 if EzLobby.can_start_battle(player_id) then

@@ -1,0 +1,13 @@
+animation state="0"
+frame duration="0.05" x="2" y="172" w="182" h="29" originx="92" originy="46"
+frame duration="0.05" x="2" y="205" w="183" h="19" originx="95" originy="40"
+frame duration="0.05" x="2" y="133" w="183" h="35" originx="92" originy="50"
+frame duration="0.05" x="2" y="228" w="183" h="16" originx="95" originy="36"
+
+animation state="1"
+frame duration="0.3" x="0" y="0" w="1" h="1" originx="21" originy="125"
+frame duration="0.05" x="2" y="2" w="35" h="127" originx="21" originy="125"
+frame duration="0.05" x="80" y="2" w="10" h="126" originx="13" originy="125"
+frame duration="0.05" x="41" y="2" w="35" h="127" originx="25" originy="125"
+frame duration="0.05" x="94" y="2" w="10" h="126" originx="10" originy="125"
+

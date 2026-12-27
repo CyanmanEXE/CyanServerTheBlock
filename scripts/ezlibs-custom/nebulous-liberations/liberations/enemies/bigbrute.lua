@@ -19,7 +19,7 @@ function BigBrute:new(instance, position, direction)
     y = math.floor(position.y),
     z = math.floor(position.z),
     selection = EnemySelection:new(instance),
-    encounter = "/server/assets/encounters/big_brute_encounter.zip"
+    encounter = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip"
   }
 
   setmetatable(bigbrute, self)

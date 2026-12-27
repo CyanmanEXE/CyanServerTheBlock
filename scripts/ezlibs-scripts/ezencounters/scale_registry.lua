@@ -7,6 +7,7 @@ local Registry = {}
 local ROOT = 'assets/ezlibs-assets/ezencounters'
 local catalogs_by_id, aliases_by_battle_zip = {}, {}
 local source_by_id, unresolved_aliases = {}, {}
+local providers, conflicts, containers = {}, {}, {}
 local initialized = false
 local report = { archives = 0, character_archives = 0, character_ids = 0,
     mapped = 0, animations = 0, unresolved = 0, bad_zip = 0, alias_entries = 0 }
@@ -109,6 +110,35 @@ local function evaluate(expr, env)
     end
     if expect_value or #result == 0 then return nil end
     return table.concat(result)
+end
+
+-- Read outer mob IDs as data. Never run archive Lua.
+local packageIDs, owners, duplicate = {}, {}, {}
+local function index_outer(filename, entry)
+    local env={}
+    for line in entry:gmatch("[^\r\n]+") do
+        line=line:gsub("%-%-.*$",""):gsub("^%s*local%s+","")
+        local key,expr=line:match("^%s*([%w_%.]+)%s*=%s*(.-)%s*$")
+        if key then env[key]=evaluate(expr,env) end
+        local arg=line:match(":declare_package_id%s*%((.-)%)")
+        if arg then
+            arg=trim(arg)
+            local id=env[arg] or evaluate(arg:gsub("%.%.(%d+)$",'.."%1"'),env)
+            if id and id~="" then
+                packageIDs[filename]=id
+                if owners[id] and owners[id]~=filename then
+                    duplicate[id]=true
+                    log("DUPLICATE_MOB_ID",id,owners[id],filename)
+                end
+                owners[id]=filename
+            end
+            return
+        end
+    end
+end
+function Registry.mob_id(filename)
+    local id=packageIDs[filename]
+    return id,duplicate[id] or false
 end
 
 local function parse_character_definitions(text)
@@ -224,6 +254,9 @@ function Registry.init(directory)
     local filenames, list_err = list_zips(directory)
     if not filenames then
         log('BOOT_SCAN_FAILED', tostring(list_err))
+        -- Hosts without lfs or popen can still verify exact package files
+        -- referenced by the loaded area tables. Never assume capabilities.
+        require("scripts/ezlibs-scripts/ezencounters/registry").enable_file_lookup(directory,parse_encounter_aliases)
         return report
     end
     for _, filename in ipairs(filenames) do
@@ -242,7 +275,13 @@ function Registry.init(directory)
                 end
             end
             local entry = archive:read('entry.lua', 1024 * 1024)
+            if is_encounter then
+                local ok,why=require("scripts/ezlibs-scripts/ezencounters/registry").scan(
+                    filename,archive,entry,aliases_by_battle_zip[lower(filename)])
+                if not ok then log("PACKAGE_INVALID",filename,why) end
+            end
             if entry then
+                index_outer(filename,entry)
                 if not is_encounter then
                     report.character_archives = report.character_archives + 1
                 end
@@ -250,6 +289,25 @@ function Registry.init(directory)
                 -- These use Engine.define_character just like character mods,
                 -- so their animation metadata can be extracted at boot.
                 local definitions = parse_character_definitions(entry)
+                -- Only preload outer encounter containers. Nested characters have no ZIP path.
+                if not is_encounter and entry:find("function%s+package_build%s*%(") then
+                    containers[filename]=true
+                    local function register(id)
+                        if providers[id] and providers[id]~=filename then conflicts[id]=true end
+                        providers[id]=filename
+                    end
+                    for _,def in ipairs(definitions) do register(def.id) end
+                    -- Some packages construct IDs through helpers or an id table.
+                    local active=entry:gsub("%-%-[^\n]*","")
+                    local explicit=active:match('id%.en%s*=%s*"([^"]+)"')
+                    if explicit and active:find("Engine%.define_character%s*%(%s*id%.en%s*,") then register(explicit) end
+                    local prefix=({["com_keristero_mob_Champy.zip"]="com.keristero.char.",
+                        ["com_louise_HeelNavi.zip"]="com.louise.enemy.",
+                        ["com_louise_Volgear.zip"]="com.louise.char."})[filename]
+                    if prefix then
+                        for name in active:gmatch('define_package%s*%(%s*"([%w_]+)"%s*%)') do register(prefix..name) end
+                    end
+                end
                 for _, def in ipairs(definitions) do
                     report.character_ids = report.character_ids + 1
                     local animation, why = choose_animation(archive, def.folder, filename)
@@ -352,6 +410,25 @@ function Registry.enrich(data, battle_zip_path)
         log('BATTLE_FRAMES_ATTACHED', filename, 'enemies', count)
     end
     return copy
+end
+
+function Registry.preload_sources(preferred)
+    local result,missing={},{}
+    for alias,id in pairs(aliases_by_battle_zip["ezencounters.zip"] or {}) do
+        if alias~="Colonel" then -- defined inside the main ZIP
+            if providers[id] and not conflicts[id] then result[alias]=providers[id]
+            elseif conflicts[id] and preferred and containers[preferred] and
+                (alias=="Sparky" or alias=="Yurayura" or alias=="Yurarion") then result[alias]=preferred
+            else missing[#missing+1]=alias end
+        end
+    end
+    table.sort(missing)
+    local extra={}
+    for name in pairs(containers) do
+        if name~="EXEPoN-014-Yura.zip" and name~="com_OFC_mob_EXEPoN_014_Yura.zip" then extra[#extra+1]=name end
+    end
+    table.sort(extra)
+    return result,missing,extra
 end
 
 function Registry.status()

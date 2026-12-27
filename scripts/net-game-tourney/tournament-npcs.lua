@@ -4,25 +4,25 @@ local tournament_npcs = {}
 local npc_path = "/server/assets/tourney/npc-navis/"
 
 tournament_npcs.NPC_LIST = {
-    {id = npc_path .. "airman/airman1.zip", name = "AirMan", mugshot = npc_path .. "airman/mug.png", weight = 50},
-    {id = npc_path .. "blastman/blastman1.zip", name = "BlastMan", mugshot = npc_path .. "blastman/mug.png", weight = 60},
-    {id = npc_path .. "burnerman/burnerman1.zip", name = "BurnerMan", mugshot = npc_path .. "burnerman/mug.png", weight = 55},
-    {id = npc_path .. "colonel/colonel1.zip", name = "Colonel", mugshot = npc_path .. "colonel/mug.png", weight = 70},
-    {id = npc_path .. "circusman/circusman1.zip", name = "CircusMan", mugshot = npc_path .. "circusman/mug.png", weight = 45},
-    {id = npc_path .. "cutman/cutman1.zip", name = "CutMan", mugshot = npc_path .. "cutman/mug.png", weight = 40},
-    {id = npc_path .. "elementman/elementman1.zip", name = "ElementMan", mugshot = npc_path .. "elementman/mug.png", weight = 65},
-    {id = npc_path .. "fireman/fireman1.zip", name = "FireMan", mugshot = npc_path .. "fireman/mug.png", weight = 58},
-    {id = npc_path .. "gbeast-megaman/gbeast-megaman1.zip", name = "Giga Beast", mugshot = npc_path .. "gbeast-megaman/mug.png", weight = 80},
-    {id = npc_path .. "gutsman/gutsman1.zip", name = "GutsMan", mugshot = npc_path .. "gutsman/mug.png", weight = 62},
-    {id = npc_path .. "hatman/hatman1.zip", name = "HatMan", mugshot = npc_path .. "hatman/mug.png", weight = 48},
-    {id = npc_path .. "iceman/iceman1.zip", name = "IceMan", mugshot = npc_path .. "iceman/mug.png", weight = 52},
-    {id = npc_path .. "jammingman/jammingman1.zip", name = "JammingMan", mugshot = npc_path .. "jammingman/mug.png", weight = 47},
-    {id = npc_path .. "protoman/protoman1.zip", name = "ProtoMan", mugshot = npc_path .. "protoman/mug.png", weight = 75},
-    {id = npc_path .. "quickman/quickman1.zip", name = "QuickMan", mugshot = npc_path .. "quickman/mug.png", weight = 68},
-    {id = npc_path .. "roll/roll1.zip", name = "Roll", mugshot = npc_path .. "roll/mug.png", weight = 42},
-    {id = npc_path .. "shadowman/shadowman1.zip", name = "ShadowMan", mugshot = npc_path .. "shadowman/mug.png", weight = 72},
-    {id = npc_path .. "starman/starman1.zip", name = "StarMan", mugshot = npc_path .. "starman/mug.png", weight = 54},
-    {id = npc_path .. "woodman/woodman1.zip", name = "WoodMan", mugshot = npc_path .. "woodman/mug.png", weight = 56},
+    {id = "npc:airman", name = "AirMan", mugshot = npc_path .. "airman/mug.png", weight = 50},
+    {id = "npc:blastman", name = "BlastMan", mugshot = npc_path .. "blastman/mug.png", weight = 60},
+    {id = "npc:burnerman", name = "BurnerMan", mugshot = npc_path .. "burnerman/mug.png", weight = 55},
+    {id = "npc:colonel", name = "Colonel", mugshot = npc_path .. "colonel/mug.png", weight = 70},
+    {id = "npc:circusman", name = "CircusMan", mugshot = npc_path .. "circusman/mug.png", weight = 45},
+    {id = "npc:cutman", name = "CutMan", mugshot = npc_path .. "cutman/mug.png", weight = 40},
+    {id = "npc:elementman", name = "ElementMan", mugshot = npc_path .. "elementman/mug.png", weight = 65},
+    {id = "npc:fireman", name = "FireMan", mugshot = npc_path .. "fireman/mug.png", weight = 58},
+    {id = "npc:gbeast-megaman", name = "Giga Beast", mugshot = npc_path .. "gbeast-megaman/mug.png", weight = 80},
+    {id = "npc:gutsman", name = "GutsMan", mugshot = npc_path .. "gutsman/mug.png", weight = 62},
+    {id = "npc:hatman", name = "HatMan", mugshot = npc_path .. "hatman/mug.png", weight = 48},
+    {id = "npc:iceman", name = "IceMan", mugshot = npc_path .. "iceman/mug.png", weight = 52},
+    {id = "npc:jammingman", name = "JammingMan", mugshot = npc_path .. "jammingman/mug.png", weight = 47},
+    {id = "npc:protoman", name = "ProtoMan", mugshot = npc_path .. "protoman/mug.png", weight = 75},
+    {id = "npc:quickman", name = "QuickMan", mugshot = npc_path .. "quickman/mug.png", weight = 68},
+    {id = "npc:roll", name = "Roll", mugshot = npc_path .. "roll/mug.png", weight = 42},
+    {id = "npc:shadowman", name = "ShadowMan", mugshot = npc_path .. "shadowman/mug.png", weight = 72},
+    {id = "npc:starman", name = "StarMan", mugshot = npc_path .. "starman/mug.png", weight = 54},
+    {id = "npc:woodman", name = "WoodMan", mugshot = npc_path .. "woodman/mug.png", weight = 56},
 }
 
 local used_npcs_by_tournament = {}
@@ -40,6 +40,7 @@ function tournament_npcs.get_allowed_pool(ids)
     for _,npc in ipairs(tournament_npcs.NPC_LIST) do catalog[npc.id]=npc end
     local count=0
     for k,id in pairs(ids) do
+        if type(id)=="string" then id=id:gsub("^/server/assets/tourney/npc%-navis/([^/]+)/[^/]+%.zip$", "npc:%1") end
         if type(k)~="number" or k%1~=0 or k<1 or k>#ids or type(id)~="string"
             or not catalog[id] or seen[id] then return nil,"Invalid or duplicate NPC selection." end
         seen[id]=true; count=count+1
@@ -87,7 +88,7 @@ end
 function tournament_npcs.get_random_npc()
     if #tournament_npcs.NPC_LIST == 0 then
         return {
-            id = npc_path .. "airman/airman1.zip",
+            id = "npc:airman",
             name = "AirMan",
             mugshot = npc_path .. "airman/mug.png",
             weight = 50,
@@ -113,4 +114,36 @@ function tournament_npcs.get_random_npcs(count)
     return npcs
 end
 
+
+local definitions = {
+    ["npc:airman"] = {enemies={{name="AirMan",rank=1}},positions={{0,0,0,0,0,0},{0,0,0,0,1,0},{0,0,0,0,0,0}},tiles={{1,1,1,1,1,1},{1,1,1,1,1,1},{1,1,1,1,1,1}}},
+    ["npc:blastman"] = {enemies={{name="BlastMan",rank=1}},positions={{0,0,0,0,0,0},{0,0,0,0,1,0},{0,0,0,0,0,0}},tiles={{1,1,1,1,1,1},{1,1,1,1,1,1},{1,1,1,1,1,1}}},
+    ["npc:burnerman"] = {enemies={{name="BurnerMan",rank=1}},positions={{0,0,0,0,0,0},{0,0,0,0,0,1},{0,0,0,0,0,0}},tiles={{1,1,1,1,1,1},{1,1,1,1,1,1},{1,1,1,1,1,1}}},
+    ["npc:colonel"] = {enemies={{name="Colonel",rank=1}},positions={{0,0,0,0,0,0},{0,0,0,0,1,0},{0,0,0,0,0,0}},tiles={{1,1,1,1,1,1},{1,1,1,1,1,1},{1,1,1,1,1,1}}},
+    ["npc:circusman"] = {enemies={{name="CircusMan",rank=1}},positions={{0,0,0,0,0,0},{0,0,0,0,1,0},{0,0,0,0,0,0}},tiles={{1,1,1,1,1,1},{1,1,1,1,1,1},{1,1,1,1,1,1}}},
+    ["npc:cutman"] = {enemies={{name="CutMan",rank=1}},positions={{0,0,0,0,0,0},{0,0,0,0,0,1},{0,0,0,0,0,0}},tiles={{1,1,1,1,1,1},{1,1,1,1,1,1},{1,1,1,1,1,1}}},
+    ["npc:elementman"] = {enemies={{name="ElementMan",rank=1}},positions={{0,0,0,0,0,0},{0,0,0,0,1,0},{0,0,0,0,0,0}},tiles={{1,1,1,1,1,1},{1,1,1,1,1,1},{1,1,1,1,1,1}}},
+    ["npc:fireman"] = {enemies={{name="FireManPoN",rank=1}},positions={{0,0,0,0,0,0},{0,0,0,0,1,0},{0,0,0,0,0,0}},tiles={{13,1,1,1,1,13},{1,1,13,13,1,1},{13,1,1,1,1,13}}},
+    ["npc:gbeast-megaman"] = {enemies={{name="GregarBeast",rank=1}},positions={{0,0,0,0,0,0},{0,0,0,0,1,0},{0,0,0,0,0,0}},tiles={{1,1,1,1,1,1},{1,1,1,1,1,1},{1,1,1,1,1,1}}},
+    ["npc:gutsman"] = {enemies={{name="GutsManPoN",rank=1}},positions={{0,0,0,0,0,0},{0,0,0,0,1,0},{0,0,0,0,0,0}},tiles={{1,1,1,1,1,1},{1,1,1,1,1,1},{1,1,1,1,1,1}}},
+    ["npc:hatman"] = {enemies={{name="HatMan",rank=1}},positions={{0,0,0,0,0,0},{0,0,0,0,1,0},{0,0,0,0,0,0}},tiles={{1,1,1,1,1,1},{1,1,1,1,1,1},{1,1,1,1,1,1}}},
+    ["npc:iceman"] = {enemies={{name="IceManPoN",rank=1}},positions={{0,0,0,0,0,0},{0,0,0,0,1,0},{0,0,0,0,0,0}},tiles={{1,12,12,1,1,1},{12,1,12,1,1,1},{1,12,12,1,1,1}}},
+    ["npc:jammingman"] = {enemies={{name="JammingMan",rank=1}},positions={{0,0,0,0,0,0},{0,0,0,0,1,0},{0,0,0,0,0,0}},tiles={{1,1,2,2,1,1},{1,1,1,1,1,1},{1,1,2,2,1,1}}},
+    ["npc:protoman"] = {enemies={{name="ProtomanPoN",rank=1}},positions={{0,0,0,0,0,0},{0,0,0,0,1,0},{0,0,0,0,0,0}},tiles={{1,1,1,1,1,1},{1,1,1,1,1,1},{1,1,1,1,1,1}}},
+    ["npc:quickman"] = {enemies={{name="QuickMan",rank=3}},positions={{0,0,0,0,0,0},{0,0,0,0,1,0},{0,0,0,0,0,0}},tiles={{1,1,1,1,1,1},{1,1,1,1,1,1},{1,1,1,1,1,1}}},
+    ["npc:roll"] = {enemies={{name="Roll",rank=1}},positions={{0,0,0,0,0,0},{0,0,0,0,1,0},{0,0,0,0,0,0}},tiles={{1,1,1,1,1,1},{1,1,1,1,1,1},{1,1,1,1,1,1}}},
+    ["npc:shadowman"] = {enemies={{name="ShadowManPoN",rank=1}},positions={{0,0,0,0,0,0},{0,0,0,0,1,0},{0,0,0,0,0,0}},tiles={{1,9,1,1,9,1},{9,9,9,9,9,9},{1,9,1,1,9,1}}},
+    ["npc:starman"] = {enemies={{name="StarMan",rank=1}},positions={{0,0,0,0,0,0},{0,0,0,0,1,0},{0,0,0,0,0,0}},tiles={{1,1,1,1,1,1},{1,1,1,1,1,1},{1,1,1,1,1,1}}},
+    ["npc:woodman"] = {enemies={{name="WoodmanPoN",rank=1}},positions={{0,0,0,0,0,0},{0,0,0,0,1,0},{0,0,0,0,0,0}},tiles={{1,1,1,1,1,9},{1,1,1,1,9,9},{1,1,1,1,1,9}}},
+}
+local function copy(v) if type(v)~="table" then return v end local t={} for k,x in pairs(v) do t[k]=copy(x) end return t end
+function tournament_npcs.encounter(npc, hp)
+    local d=definitions[npc.id]
+    if not d then return nil end
+    d=copy(d)
+    d.parser="standard"
+    d.no_results=true; d.no_battle_rewards=true
+    if hp then d.enemies[1].max_hp=hp; d.enemies[1].starting_hp=hp end
+    return d
+end
 return tournament_npcs

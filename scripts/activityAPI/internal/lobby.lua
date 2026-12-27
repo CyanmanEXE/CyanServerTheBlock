@@ -356,12 +356,21 @@ function L.initiate_encounter(pid,path,data,opts)
     if type(path)~="string" or path=="" then return false,"Invalid encounter package path." end
     local engine=Async
     if opts.native then engine=Net end
+    local started_wall,started_cpu=os.time(),os.clock()
+    local perf_ok,perf_log=pcall(function() return require("scripts/logger/logger").register_subsystem("ENCOUNTERS","PERFORMANCE") end)
+    local function perf(stage,...)
+        print("[EZPERF][SERVER]",stage,pid,path,...)
+        if perf_ok then pcall(perf_log.info,perf_log,stage,pid,path,...) end
+    end
+    perf("ENCOUNTER_REQUEST")
     local function prepare()
         -- dispatch checks activity ownership before this callback and again
         -- before entering the engine. Only the selected encounter is sent.
         local hint={Enums.AssetType.DATA,Enums.PackageType.ENCOUNTER}
         print("[EZDBG][SERVER][BATTLE_ASSET_PLAYER_BEGIN]",pid,path)
+        local asset_cpu=os.clock()
         local ok,result=pcall(Net.provide_asset_for_player,pid,path,hint)
+        perf("ASSET_API_RETURN","cpu_ms="..math.floor((os.clock()-asset_cpu)*1000),"accepted="..tostring(ok and result~=false))
         if not ok or result==false then
             print("[EZDBG][SERVER][BATTLE_ASSET_PLAYER_FAIL]",pid,path,tostring(result))
             return false,ok and "Encounter asset provisioning rejected." or result
@@ -374,7 +383,24 @@ function L.initiate_encounter(pid,path,data,opts)
         if opts.prepare then return opts.prepare() end
         return true
     end
-    return dispatch({pid},opts.session,prepare,engine and engine.initiate_encounter,pid,path,data)
+    -- Explicit weather preparation avoids relying on encounter API monkeypatch order.
+    local weather = rawget(_G, "__rw_battle_adapter")
+    if not weather then
+        local ok, module = pcall(require, "scripts/real_weather/battle")
+        if ok then weather = module end
+    end
+    local function launch_prepared(player_id, encounter_path, encounter_data)
+        -- dispatch invokes this only after opts.prepare populated the payload.
+        if weather and weather.prepare_shared then
+            local ok, prepared = pcall(weather.prepare_shared, player_id, encounter_path, encounter_data)
+            if ok then encounter_data = prepared else print("[RealWeather] Static preparation failed:", tostring(prepared)) end
+        end
+        perf("PAYLOAD_READY","enemies="..tostring(type(encounter_data)=="table" and type(encounter_data.enemies)=="table" and #encounter_data.enemies or "nil"),"weather="..tostring(type(encounter_data)=="table" and type(encounter_data.rw_battle_visuals)=="table"),"cpu_ms="..math.floor((os.clock()-started_cpu)*1000))
+        local result=engine.initiate_encounter(player_id, encounter_path, encounter_data)
+        perf("ENGINE_RETURN","wall_seconds="..(os.time()-started_wall),"cpu_ms="..math.floor((os.clock()-started_cpu)*1000),"result_type="..type(result))
+        return result
+    end
+    return dispatch({pid},opts.session,prepare,engine and engine.initiate_encounter and launch_prepared,pid,path,data)
 end
 function L.initiate_pvp(a,b,opts)
     opts=opts or {}

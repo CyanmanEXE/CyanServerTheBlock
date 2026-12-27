@@ -1,3 +1,4 @@
+local Results=require("scripts/ezlibs-scripts/ezencounters/results")
 -- ezencounters/rewards.lua
 -- Hybrid encounter reward selection, battle-screen packets, and ezmemory persistence.
 -- No dependency on the Endless Runner or Nebulous Liberations.
@@ -30,14 +31,7 @@ local function log(message)
     print('[ezencounters][rewards] ' .. tostring(message))
 end
 
-function Rewards.is_victory(stats)
-    if type(stats) ~= 'table' then return false end
-    if stats.ran == true or stats.missing_battle_results == true then return false end
-    local reason = tonumber(stats.reason)
-    -- Never mistake surviving HP in a DRAW/LOSS/PANIC for a victory.
-    if reason ~= nil then return reason == 1 end
-    return stats.won == true
-end
+Rewards.is_victory=Results.won
 
 local function normalize_type(reward_type)
     if reward_type == 0 or reward_type == '0' then return 0 end

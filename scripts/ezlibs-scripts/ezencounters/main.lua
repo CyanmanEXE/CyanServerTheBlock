@@ -1,3 +1,7 @@
+local Results=require("scripts/ezlibs-scripts/ezencounters/results")
+local Packages=require("scripts/ezlibs-scripts/ezencounters/registry")
+local Life=require("scripts/ezlibs-scripts/ezencounters/lifecycle")
+local Snapshot=require("scripts/ezlibs-scripts/ezencounters/snapshot")
 local EzLobby = require("scripts/activityAPI/lobby")
 local logger = require('scripts/logger/logger').register('ezencounters'):register_subsystem("main")
 local ezwarps = require('scripts/ezlibs-scripts/ezwarps/main')
@@ -14,7 +18,7 @@ local ScaleRegistry = require('scripts/ezlibs-scripts/ezencounters/scale_registr
 ScaleRegistry.init()
 
 local ezencounters = {}
-local players_in_encounters = {}
+ezencounters.results=Results
 local player_last_position = {}
 local player_steps_since_encounter = {}
 -- Keep names isolated per area. Names like Encounter1 occur in many area
@@ -23,8 +27,8 @@ local named_encounters = {}
 local named_encounters_by_area = {}
 local ambiguous_named_encounters = {}
 local provided_encounter_assets = {}
-local encounter_finished_callbacks = {}
-local external_battles = {}
+
+
 local encounter_areas = setmetatable({}, { __mode = "k" })
 
 -- Ensure encounters directory exists
@@ -56,6 +60,7 @@ local load_encounters_for_areas = function ()
                     for index, encounter_info in ipairs(section) do
                         encounter_areas[encounter_info] = area_id
                         if encounter_info.path and not provided_encounter_assets[area_id][encounter_info.path] then
+                            Packages.known(encounter_info.path)
                             logger:info('[ezencounters] providing mob package '..encounter_info.path..' to '..tostring(area_id))
                             local ok, result = pcall(Net.provide_asset, area_id, encounter_info.path)
                             if ok and result ~= false then
@@ -91,6 +96,11 @@ local load_encounters_for_areas = function ()
 end
 
 local area_encounter_tables = load_encounters_for_areas()
+local preload=require("scripts/ezlibs-scripts/ezencounters/preload").new(
+    provided_encounter_assets,require("scripts/ezlibs-scripts/ezencounters/preload_config"))
+ezencounters.handle_player_request=preload.request
+ezencounters.handle_player_join=preload.join
+ezencounters.on_tick=preload.tick
 
 -- Public lookup for systems that need the canonical encounter definition but
 -- must retain their own battle/session wrapper (for example, NebuLibs terrain
@@ -114,33 +124,18 @@ end
 -- Nebulous Liberations deliberately does not register its battles here:
 -- liberation victories yield panel/mission loot, never battle-result drops.
 -- A token avoids clearing a newer context after an older promise completes.
-local next_external_token = 0
-ezencounters.register_external_battle = function(player_id, encounter_data, options)
-    options = options or {}
-    next_external_token = next_external_token + 1
-    local token = next_external_token
-    external_battles[player_id] = {
-        token = token,
-        encounter_info = encounter_data,
-        encounter_data = encounter_data,
-        area_id = options.area_id,
-        options = options,
-        external = true,
-    }
-    return token
+ezencounters.register_external_battle = function(pid,data,opts)
+    local draft=Snapshot.copy(data or {})
+    local c,err=Life.claim(pid,{external=true,encounter_info=draft,encounter_data=draft,
+        area_id=opts and opts.area_id,options=opts or {}})
+    return c and c.token,err
 end
 
-ezencounters.clear_external_battle = function(player_id, token)
-    local context = external_battles[player_id]
-    if context and (token == nil or context.token == token) then
-        external_battles[player_id] = nil
-        return true
-    end
-    return false
+ezencounters.clear_external_battle = function(pid,token)
+    local c=Life.current(pid)
+    return c~=nil and c.external==true and Life.cancel(pid,"external cleared",token)
 end
 
--- Named definitions resolve within their explicit area. Direct package paths
--- remain valid overrides; an unknown name must not resolve into another area.
 ezencounters.resolve_encounter = function(encounter_reference, area_id)
     if encounter_reference == nil then return nil end
     local reference = tostring(encounter_reference):match('^%s*(.-)%s*$')
@@ -278,69 +273,83 @@ ezencounters.begin_encounter_by_name = function(player_id,encounter_name,trigger
     end)
 end
 
-ezencounters.begin_encounter = function (player_id,encounter_info,trigger_object,runtime_data,activity_session)
-    return async(function ()
-        if not EzLobby.can_start_battle(player_id,activity_session) or players_in_encounters[player_id] then
-            return {cancelled=true,missing_battle_results=true,ran=false,enemies={}}
+local function launch(pid,info,trigger,runtime,session,request)
+    return async(function()
+        if type(info)~="table" or type(info.path)~="string" or info.path=="" then
+            return Results.failure("missing encounter package")
         end
-        players_in_encounters[player_id] = {
-            encounter_info = encounter_info,
-            area_id = (runtime_data and runtime_data._base_area_id)
-                or encounter_areas[encounter_info] or Net.get_player_area(player_id),
-        }
-        ezencounters.clear_tiles_since_encounter(player_id)
-
-        -- Runtime-only encounter context (such as terrain) is merged into a
-        -- fresh payload. It is not written back to the cached area definition.
-        local encounter_data = {}
-        for key, value in pairs(encounter_info or {}) do
-            encounter_data[key] = value
-        end
-        for key, value in pairs(runtime_data or {}) do
-            encounter_data[key] = value
-        end
-
-        players_in_encounters[player_id].encounter_data = encounter_data
-
-        -- Preserve the full server-side encounter context above for events,
-        -- callbacks, results, and reward processing. Only the network-bound
-        -- battle payload is filtered here. Liberation missions initiate their
-        -- own battles directly and never pass through this filter.
-        -- Functions and bookkeeping fields are not client battle settings.
-        local battle_data = {}
-        for key, value in pairs(encounter_data) do
-            if key ~= "results_callback" and key ~= "_base_area_id"
-                and type(value) ~= "function" then
-                battle_data[key] = value
-            end
-        end
-
-        local started,promise=EzLobby.initiate_encounter(player_id,encounter_info.path,battle_data,{
-            session=activity_session,
+        local allowed,reason=EzLobby.can_start_battle(pid,session)
+        if not allowed then return Results.failure(reason) end
+        local draft=Snapshot.merge(info,runtime)
+        local selected_path=info.path
+        local context,why=Life.claim(pid,{
+            area_id=draft._base_area_id or encounter_areas[info] or Net.get_player_area(pid),
+            encounter_info=Snapshot.copy(info),encounter_data=draft,session=session,
+        })
+        if not context then return Results.failure(why) end
+        ezencounters.clear_tiles_since_encounter(pid)
+        local payload={}
+        local started,promise,_,ticket=require("scripts/ezlibs-scripts/ezencounters/dispatch").initiate_encounter(pid,info.path,payload,{
+            session=session,fight_id=context.token,mode=request and request.mode or draft.parser or "standard",
             prepare=function()
-                -- Emit only after the selected ZIP was provided successfully.
-                ezbus:emit("encounter_started", {
-                    player_id = player_id,
-                    encounter_info = encounter_info,
-                    encounter_data = encounter_data,
-                    trigger_object = trigger_object
-                })
-                -- Preserve event-before-enrichment order. Keep the original
-                -- payload table passed to the authority; enrich clones enemies.
-                local enriched = ScaleRegistry.enrich(battle_data, encounter_info.path)
-                if enriched ~= battle_data then
-                    for key, value in pairs(enriched) do battle_data[key] = value end
+                local event={player_id=pid,fight_id=context.token,encounter_info=context.encounter_info,
+                    encounter_data=draft,trigger_object=trigger,area_id=context.area_id}
+                ezbus:emit("encounter_preparing",event)
+                ezbus:emit("encounter_started",event)
+                if Life.current(pid)~=context then return false,"encounter interrupted during preparation" end
+                if request and request.mode=="liberation" then
+                    draft.no_battle_rewards=true
+                    context.options={disable_rewards=true}
                 end
-            end,
+                local enriched
+                if request and request.mode=="custom" then
+                    enriched=Snapshot.copy(request.data or {})
+                else
+                    enriched=ScaleRegistry.enrich(Snapshot.payload(draft),selected_path)
+                    if request or Packages.known(selected_path) then
+                        require("scripts/ezlibs-scripts/ezencounters/api").validate(enriched,selected_path)
+                    end
+                end
+                for k,v in pairs(enriched) do payload[k]=v end
+                return true
+            end
         })
         if not started then
-            players_in_encounters[player_id]=nil
-            return {cancelled=true,missing_battle_results=true,ran=false,enemies={}}
+            Life.detach(pid,context.token)
+            ezbus:emit("encounter_cancelled",{player_id=pid,fight_id=context.token,reason=promise})
+            return Results.failure(promise)
         end
-        local stats = await(promise)
-        return stats
+        if request and request.timeout_seconds and request.timeout_seconds>0 and Async.sleep then
+            Async.sleep(request.timeout_seconds).and_then(function()
+                if Life.current(pid)==context then Life.cancel(pid,"timeout",context.token) end
+            end)
+        end
+        local ok,stats=pcall(Life.wait,context,promise)
+        if not ok or type(stats)~="table" or stats.missing_battle_results or stats.cancelled then
+            Life.cancel(pid,"missing results",context.token)
+            if not ok or type(stats)~="table" then return context.interrupted or Results.normalize(context.result) end
+        end
+        if not request then
+            -- Legacy dialogue waits on its own exit barrier. Return a copy
+            -- so its exit-field merge cannot modify the native event.
+            return Snapshot.copy(stats)
+        end
+        if not stats.cancelled and not stats.missing_battle_results then
+            require("scripts/ezlibs-scripts/ezencounters/dispatch").drain(ticket,20)
+            if Life.current(pid)==context then Life.detach(pid,context.token) end
+        end
+        local result=Results.normalize(context.result or stats,context.token)
+        result.player_id,result.mode,result.package=pid,request.mode,info.path
+        result.source=request.source or {name=info.name,area_id=context.area_id}
+        result.rewards,result.reward_totals=context.packets,context.totals
+        return result
     end)
 end
+
+ezencounters.begin_encounter=function(pid,info,trigger,runtime,session)
+    return launch(pid,info,trigger,runtime,session)
+end
+require("scripts/ezlibs-scripts/ezencounters/api").install(ezencounters,launch)
 
 ezencounters.clear_tiles_since_encounter = function (player_id)
     player_steps_since_encounter[player_id] = nil
@@ -350,26 +359,19 @@ ezencounters.clear_last_position = function (player_id)
     logger:info('[ezencounters] clearing last position')
     player_last_position[player_id] = nil
     ezencounters.clear_tiles_since_encounter(player_id)
-    players_in_encounters[player_id] = nil
 end
 
 Net:on("battle_results", function(event)
     local player_id = event.player_id
-    local context = players_in_encounters[player_id] or external_battles[player_id]
+    local context = Life.detach(player_id)
     local packets, totals, reward_source = nil, nil, nil
     if context then
         -- Remove context first: even an unexpected duplicate event/callback
         -- cannot grant these rewards twice.
-        players_in_encounters[player_id] = nil
-        external_battles[player_id] = nil
-
-        if encounter_finished_callbacks[player_id] then
-            local handler = encounter_finished_callbacks[player_id]
-            encounter_finished_callbacks[player_id] = nil
-            local ok, err = pcall(handler, event)
-            if not ok then
-                print('[ezencounters] encounter_finished callback error: '..tostring(err))
-            end
+        context.result=event
+        if context.session and not EzLobby.owns(player_id,context.session.lobby_id,
+                context.session.activity,"player","active") then
+            context.options={disable_rewards=true}
         end
 
         local encounter_info = context.encounter_info or {}
@@ -429,11 +431,18 @@ Net:on("battle_results", function(event)
         end
     end
 
+    if context then
+        context.packets,context.totals=packets,totals
+        ezbus:emit("encounter_results",{player_id=player_id,fight_id=context.token,
+            result=Results.normalize(event,context.token)})
+        ezbus:emit("encounter_rewards",{player_id=player_id,fight_id=context.token,
+            rewards=packets,reward_totals=totals,reward_source=reward_source})
+    end
     -- Keep the existing event fields; additional metadata is optional and
     -- only populated for battles registered with ezencounters.
     ezbus:emit("encounter_finished", {
         player_id = player_id,
-        managed = context ~= nil,
+        managed = context ~= nil, fight_id=context and context.token, outcome=Results.outcome(event),
         area_id = context and context.area_id,
         encounter_info = context and context.encounter_info,
         rewards = packets,
@@ -450,30 +459,32 @@ Net:on("battle_results", function(event)
             score = event.score
         }
     })
+    -- In some builds resolve() resumes Runner synchronously. Publish its
+    -- reward totals before allowing the next floor to advance.
+    if context and context.finish then context.finish(event) end
 end)
 
 -- The native result arrives before battle_exit. If a battle exits without
 -- results, discard its opt-in context so the next encounter cannot use it.
 -- In PvP this happens independently for each participant.
-Net:on("battle_exit", function(event)
-    local context = external_battles[event.player_id]
-    if context and context.options.clear_on_exit == true then
-        ezencounters.clear_external_battle(event.player_id, context.token)
+local function interrupt(pid,why)
+    local c=Life.current(pid)
+    if c and Life.cancel(pid,why,c.token) then
+        ezbus:emit("encounter_cancelled",{player_id=pid,fight_id=c.token,reason=why})
     end
-end)
-
-ezencounters.handle_player_transfer = function(player_id)
-    local context = external_battles[player_id]
-    if context and context.options.clear_on_exit == true then
-        ezencounters.clear_external_battle(player_id, context.token)
-    end
-    ezencounters.clear_last_position(player_id)
 end
-
-ezencounters.handle_player_disconnect = function (player_id)
-    encounter_finished_callbacks[player_id] = nil
-    external_battles[player_id] = nil
-    ezencounters.clear_last_position(player_id)
+Net:on("battle_exit",function(event)
+    interrupt(event.player_id,"exit without results")
+end)
+ezencounters.handle_player_transfer=function(pid)
+    preload.transfer(pid)
+    interrupt(pid,"transfer")
+    ezencounters.clear_last_position(pid)
+end
+ezencounters.handle_player_disconnect=function(pid)
+    preload.leave(pid)
+    interrupt(pid,"disconnect")
+    ezencounters.clear_last_position(pid)
 end
 
 local function on_radius_encounter_triggered(event)
@@ -484,35 +495,46 @@ local function on_radius_encounter_triggered(event)
         if is_hidden_already then
             return
         end
-        local encounter_name = event.object.custom_properties["Name"]
+        local encounter_name = tostring(event.object.custom_properties["Name"] or ""):match("^%s*(.-)%s*$")
         local stats = false
-        if encounter_name then
+        local props=event.object.custom_properties
+        if (tonumber(props["Encounter Config"]) or 0)>0 or (tonumber(props.Chain) or 0)>0 then
+            local requests,final=ezencounters.resolve_trigger(event.player_id,player_area,event.object)
+            if not requests then
+                logger:info("[ezencounters] trigger rejected ",final)
+                return
+            end
+            local results=await(ezencounters.chain(requests,final))
+            stats=results[#requests]
+        elseif encounter_name and encounter_name:match("%S") then
             stats = await(ezencounters.begin_encounter_by_name(event.player_id,encounter_name,event.object))
         else
-            local encounter_info = {path=event.object.custom_properties["Path"]}
+            local path=tostring(props.Path or ""):match("^%s*(.-)%s*$")
+            if path=="" then return end
+            local encounter_info = {path=path}
             stats = await(ezencounters.begin_encounter(event.player_id,encounter_info,event.object))
         end
-        if not stats or stats.cancelled or stats.missing_battle_results then return stats end
-        if stats then
-            if stats.ran or stats.health == 0 then
-                return stats -- dont hide the encounter if the player ran or lost
-            end
-            local player_area = Net.get_player_area(event.player_id)
-            if event.object.custom_properties["Once"] == "true" then
-                ezmemory.hide_object_from_player(event.player_id,player_area,event.object.id)
-            end
+        if not Results.won(stats) or Net.get_player_area(event.player_id)~=player_area then return stats end
+        if tostring(event.object.custom_properties["Once"])=="true" then
+            ezmemory.hide_object_from_player(event.player_id,player_area,event.object.id)
         end
         ezmemory.hide_object_from_player_till_disconnect(event.player_id,player_area,event.object.id)
+        return stats
     end)
 end
 
 -- Register handler for Radius Encounter objects
-object_registry.register_handler("Radius Encounter", function(area_id, object)
+ezencounters.resolve_trigger=function(pid,area,obj)
+    return require("scripts/ezlibs-scripts/ezencounters/tiled").resolve(ezencounters,pid,area,obj,area_encounter_tables)
+end
+local function add_radius(area_id, object)
     local radius = tonumber(object.custom_properties["Radius"] or 1)
     local emitter = eztriggers.add_radius_trigger(area_id, object, radius, radius, 0, 0)
     emitter:on('entered', function(event)
         return on_radius_encounter_triggered(event)
     end)
-end)
+end
+object_registry.register_handler("Radius Encounter",add_radius)
+object_registry.register_handler("Encounter Trigger",add_radius)
 
 return ezencounters

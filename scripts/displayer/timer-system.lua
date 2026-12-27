@@ -1,3 +1,5 @@
+local existing=rawget(_G,"__onb_timer_system_singleton")
+if existing then return existing end
 local Log = require("scripts/displayer/logging").get("TIMER")
 -- Timer System with Global and Player-specific Timers
 
@@ -487,4 +489,5 @@ end
 local timerSystem = setmetatable({}, Timer)
 timerSystem:init()
 
+rawset(_G,"__onb_timer_system_singleton",timerSystem)
 return timerSystem

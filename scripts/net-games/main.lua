@@ -499,7 +499,8 @@ local function compute_aligned_position(element)
 end
 
 function frame.add_ui_element(sprite_id, player_id, texture_path, animation_path, animation_state,
-                               x, y, z, sx, sy, box_width, box_height, halign, valign)
+                               x, y, z, sx, sy, box_width, box_height, halign, valign, board_pass)
+    if board_pass~="warm" and board_pass~="visible" then board_pass=nil end
     sx = (sx and sx >= 0.0) and sx or 2.0
     sy = (sy and sy >= 0.0) and sy or 2.0
     animation_path = animation_path or ""
@@ -514,7 +515,9 @@ function frame.add_ui_element(sprite_id, player_id, texture_path, animation_path
     local new_sprite_id = sprite_id
     local already_allocated = false
     for existing_id, sprite_data in pairs(ui_cache[player_id]) do
-        if sprite_data["texture_path"] == texture_path then
+        -- Never let a hidden tournament allocation stand in for a visible layer.
+        if sprite_data["texture_path"] == texture_path and sprite_data.board_pass == board_pass
+            and (not board_pass or sprite_data.animation_path==animation_path) then
             already_allocated = true
             new_sprite_id = sprite_data["sprite_id"]
             break
@@ -561,18 +564,19 @@ function frame.add_ui_element(sprite_id, player_id, texture_path, animation_path
     end
 
     if not already_allocated then
-        if animation_path ~= "" then
+        if not board_pass and animation_path ~= "" then
             Net.provide_asset_for_player(player_id, animation_path)
         end
-        Net.provide_asset_for_player(player_id, texture_path)
-        Net.player_alloc_sprite(player_id, new_sprite_id, {
+        if not board_pass then Net.provide_asset_for_player(player_id, texture_path) end
+        local allocated=Net.player_alloc_sprite(player_id, new_sprite_id, {
             texture_path = texture_path,
             anim_path = animation_path,
             anim_state = animation_state
         })
+        if board_pass and allocated==false then return false end
     end
 
-    Net.player_draw_sprite(player_id, new_sprite_id, {
+    local drawn=Net.player_draw_sprite(player_id, new_sprite_id, {
         id = sprite_id .. "_obj",
         x = draw_x * 2,
         y = draw_y * 2,
@@ -591,7 +595,9 @@ function frame.add_ui_element(sprite_id, player_id, texture_path, animation_path
         opacity = 255
     })
 
+    if board_pass and drawn==false then return false end
     ui_cache[player_id][sprite_id] = {
+        board_pass=board_pass,
         texture_path = texture_path,
         animation_path = animation_path,
         sprite_id = new_sprite_id,

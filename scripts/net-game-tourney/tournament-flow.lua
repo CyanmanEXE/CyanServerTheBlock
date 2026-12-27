@@ -1,3 +1,4 @@
+local Results=require("scripts/ezlibs-scripts/ezencounters/results")
 local Scope=require("scripts/net-games/visual_scope")
 local EzLobby = require("scripts/activityAPI/lobby")
 local PlayerControl = require("scripts/player-interface/main")
@@ -362,38 +363,7 @@ local function await_with_timeout(promise, timeout_seconds)
     end)
 end
 
-local function enemy_survived(stats)
-    if not stats or type(stats.enemies) ~= "table" then return false end
-
-    for _, enemy in ipairs(stats.enemies) do
-        if tonumber(enemy.health or 0) > 0 then
-            return true
-        end
-    end
-
-    return false
-end
-
-local function stats_says_player_won_encounter(stats)
-    if not stats then return false end
-
-    if stats.ran or stats.fled or stats.escape then
-        return false
-    end
-
-    local reason = tonumber(stats.reason or 0) or 0
-    if reason == 1 then
-        return true
-    elseif reason == 2 or reason == 3 or reason == 4 then
-        return false
-    end
-
-    local hp = tonumber(stats.health or stats.player_hp or stats.hp or 0) or 0
-    if hp <= 0 then return false end
-    if enemy_survived(stats) then return false end
-
-    return true
-end
+local stats_says_player_won_encounter=Results.won
 
 local function get_hp_state(player_id)
     local max_hp = 0
@@ -517,7 +487,7 @@ local function run_player_vs_player(tournament, match, reward_candidates)
 
         -- Shared dispatch checks both exact reservations before applying
         -- any HP/input changes, and revalidates immediately before the engine.
-        local ok,battle_promise,blocked=EzLobby.initiate_pvp(p1,p2,{
+        local ok,battle_promise,blocked=require("scripts/ezlibs-scripts/ezencounters/dispatch").initiate_pvp(p1,p2,{
             session=session,prepare=function()
                 prepared=true
                 local hp=tournament_battle_hp(tournament)
@@ -612,8 +582,11 @@ local function run_player_vs_npc(tournament, player, npc, reward_candidates)
         -- consumes no_results when it builds the battle. Default to hidden,
         -- and enable the result screen only for a possible match-winning victory
         -- with successful reward registration.
-        local battle_data={no_results=true,no_battle_rewards=true}
-        local ok,battle_promise=EzLobby.initiate_encounter(player_id,npc.id,battle_data,{
+        local boss_hp=tournament.config.npc_hp
+        if type(boss_hp)~="number" or not HostSettings.validate("npc_hp",boss_hp) then boss_hp=nil end
+        local battle_data=require("scripts/net-game-tourney/tournament-npcs").encounter(npc,boss_hp)
+        if not battle_data then reward_scope.clear(); cleanup(); print("[Flow] Missing NPC definition: "..tostring(npc.id)); return npc.id,player_id end
+        local ok,battle_promise=require("scripts/ezlibs-scripts/ezencounters/dispatch").initiate_encounter(player_id,"/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",battle_data,{
             session=session,prepare=function()
                 prepared=true
                 original_hp=apply_battle_hp(player_id,tournament_battle_hp(tournament))

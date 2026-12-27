@@ -3,6 +3,14 @@ local ezweather = {}
 local ezbus = require('scripts/ezlibs-scripts/ezbus')
 
 local volatile_memory = {}
+-- Keep weather state current while the join screen owns the fade.
+local join_masks={}
+function ezweather.set_join_mask(pid,masked)
+    join_masks[pid]=masked or nil
+end
+local function weather_fade(pid,color,seconds)
+    if not join_masks[pid] then Net.fade_player_camera(pid,color,seconds) end
+end
 
 --On server start, record the default custom properties for each area that might be overwritten if the weather changes
 --TODO, support areas being added during server runtime
@@ -98,7 +106,7 @@ end
 function fade_camera_for_players_in_area(area_id)
     local players_in_area = Net.list_players(area_id)
     for i, player_id in ipairs(players_in_area) do
-        Net.fade_player_camera(player_id, volatile_memory[area_id].camera_tint, 1)
+        weather_fade(player_id, volatile_memory[area_id].camera_tint, 1)
     end
 end
 
@@ -136,14 +144,14 @@ function ezweather.handle_player_transfer(player_id)
     logger:info('[ezweather] player transfered '..player_id)
     local area_id = Net.get_player_area(player_id)
     local area_weather = ezweather.get_area_weather(area_id)
-    Net.fade_player_camera(player_id, area_weather.camera_tint, 1)
+    weather_fade(player_id, area_weather.camera_tint, 1)
 end
 
 function ezweather.handle_player_join(player_id)
     logger:info('[ezweather] player joined '..player_id)
     local area_id = Net.get_player_area(player_id)
     local area_weather = ezweather.get_area_weather(area_id)
-    Net.fade_player_camera(player_id, area_weather.camera_tint, 1)
+    weather_fade(player_id, area_weather.camera_tint, 1)
 end
 
 return ezweather

@@ -267,7 +267,9 @@ end
 -- ============================================================================
 
 -- Called when a player joins: ensure they have a role and permissions.
+local joined_players={}
 function handle_player_join(player_id)
+    if joined_players[player_id] then return end
     logger:for_player(player_id):info("[ezusers] handle_player_join called for player", player_id)
     local safe = get_safe_secret(player_id)
     if not safe then
@@ -289,11 +291,13 @@ function handle_player_join(player_id)
             logger:for_safe_secret(safe):info("[ezusers] Migrated: added permissions for existing player.")
         end
     end
+    joined_players[player_id]=true
 end
 
--- Called when a player disconnects: nothing needed
+-- Mark successful joins only; allow retries after failures.
+-- Called when a player disconnects
 function handle_player_disconnect(player_id)
-    -- nothing to do
+    joined_players[player_id]=nil
 end
 
 -- ============================================================================

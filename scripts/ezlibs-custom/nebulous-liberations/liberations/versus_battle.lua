@@ -104,7 +104,7 @@ function V.challenge(m,s,e)
         p.battle_exit_fallback_token=nil
         p.resolve_battle=function(result) receive(id,result) end
     end
-    local started=Lobby.initiate_pvp(attacker.id,boss.id,{native=true,session=session,prepare=function()
+    local started=require("scripts/ezlibs-scripts/ezencounters/dispatch").initiate_pvp(attacker.id,boss.id,{native=true,session=session,prepare=function()
         return Memory.set_player_health_state(attacker.id,s.max_health,s.health,false) and V.sync_boss(m)
     end})
     if not started then

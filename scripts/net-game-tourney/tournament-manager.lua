@@ -124,6 +124,7 @@ local function apply_board_properties(queue, object)
     if force_hp == nil then force_hp = props["Force PVP HP"] end
     queue.force_pvp_hp = to_bool_or(force_hp, queue.force_pvp_hp)
     queue.pvp_hp = tonumber(props["Tournament PVP HP"] or props["PVP HP"]) or queue.pvp_hp
+    queue.npc_hp = tonumber(props["Tournament NPC HP"]) or queue.npc_hp
 
     queue.schedule_every_hours = tonumber(
         props["Tournament Every Hours"]
@@ -486,6 +487,7 @@ local function create_tournament_from_queue(queue, automatic)
         pvp_mode = queue.pvp_mode or "auto",
         force_pvp_hp = rules.force_pvp_hp,
         pvp_hp = rules.pvp_hp,
+        npc_hp = rules.npc_hp,
         match_format = rules.match_format,
         first_to = rules.first_to,
         allowed_npc_ids = rules.allowed_npc_ids,

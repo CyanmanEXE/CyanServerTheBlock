@@ -106,7 +106,7 @@ local tournament=State.get_tournament(tid)
 local index=0
 local function play(pvp,mode,best_of,format,reverse)
     index=index+1
-    local match={player1={id="A",type="player",name="A"},player2=pvp and {id="B",type="player",name="B"} or {id="npc.zip",type="npc",name="NPC"},
+    local match={player1={id="A",type="player",name="A"},player2=pvp and {id="B",type="player",name="B"} or {id="npc:airman",type="npc",name="NPC"},
         best_of=best_of or 1,match_format=format or (best_of and "best_of" or "single"),battles={},wins={p1=0,p2=0}}
     if reverse then match.player1,match.player2=match.player2,match.player1 end
     tournament.matches.round1[index]=match
@@ -212,7 +212,7 @@ local function series(format,best_of,outcomes,hidden,expected_prize,reverse)
         assert(entry.pid=="A" and (i==1 or entry.data~=observed[i-1].data))
         assert_presentation(entry.data,hidden[i])
         assert(grants[i]==((i==fight and expected_prize) or 0),"Reward must occur only on the final winning fight")
-        assert(match.battles[i].winner_id==(outcomes[i]==1 and "A" or "npc.zip"))
+        assert(match.battles[i].winner_id==(outcomes[i]==1 and "A" or "npc:airman"))
     end
     assert(#sent-before==expected_prize)
     assert(balances.A==money+250*expected_prize and frags.A==bugfrags+2*expected_prize)

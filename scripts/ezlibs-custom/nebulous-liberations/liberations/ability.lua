@@ -54,13 +54,8 @@ local function initiate_encounter(instance, player_session)
             })
         end)
     end
-    local encounter_data = {}
-    for key, value in pairs(encounter_definition) do
-        if key ~= "path" and key ~= "weight" then
-            encounter_data[key] = value
-        end
-    end
-    encounter_data.terrain = PanelEncounters.resolve_terrain(instance, player_session.player)
+    local encounter_data = require("scripts/ezlibs-scripts/ezencounters/liberation").build(
+        encounter_definition, {terrain=PanelEncounters.resolve_terrain(instance,player_session.player)}, nil, log)
 
     log:info_data("Initiating ability encounter", {
         base_area_id = instance.base_area_id,

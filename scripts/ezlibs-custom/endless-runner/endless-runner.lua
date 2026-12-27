@@ -1814,27 +1814,8 @@ end
 -- Encounter lifecycle
 -- ---------------------------------------------------------------------------
 
--- This package has a distinct package ID and requires only the four enemy mods
--- used by this server's current Runner encounter table. Added/unrecognized
--- aliases automatically fall back to the original full ezencounters package.
-local RUNNER_BATTLE_PACKAGE =
-    "/server/assets/ezlibs-assets/ezencounters/ezencounters-runner.zip"
-local RUNNER_BATTLE_ENEMIES = {
-    Boomer = true, WindBox = true, Quaker = true, Fishy = true,
-}
-local function runner_uses_minimal_package(definition)
-    if type(definition) ~= "table" or type(definition.enemies) ~= "table"
-        or #definition.enemies == 0 then
-        return false
-    end
-    for _, enemy in ipairs(definition.enemies) do
-        if type(enemy) ~= "table" or not RUNNER_BATTLE_ENEMIES[enemy.name] then
-            return false
-        end
-    end
-    return true
-end
-
+local Packages=require("scripts/ezlibs-scripts/ezencounters/registry")
+local Results=require("scripts/ezlibs-scripts/ezencounters/results")
 local default_encounter_starter = function(player_id, encounter_name, trigger_obj, runtime_data)
     -- The player is in a cloned area, whereas ezencounters indexes named
     -- definitions by *base* area. A global lookup is unsafe because names may
@@ -1844,7 +1825,7 @@ local default_encounter_starter = function(player_id, encounter_name, trigger_ob
         return nil, "ezencounters unavailable"
     end
     if type(ezencounters.get_encounter_by_name) ~= "function"
-        or type(ezencounters.begin_encounter) ~= "function" then
+        or type(ezencounters.start) ~= "function" then
         return nil, "ezencounters lookup/start API unavailable"
     end
     local runner = active_runners[player_id]
@@ -1858,13 +1839,9 @@ local default_encounter_starter = function(player_id, encounter_name, trigger_ob
     end
     -- Use a copy: never mutate the registered base-area definition used by
     -- regular encounters or by Nebulous Liberations.
-    local battle_definition = {}
-    for key, value in pairs(encounter_info) do battle_definition[key] = value end
+    local battle_definition = require("scripts/ezlibs-scripts/ezencounters/snapshot").copy(encounter_info)
     battle_definition.parser = battle_definition.parser or "endless_runner"
-    if runner_uses_minimal_package(encounter_info) then
-        battle_definition.path = RUNNER_BATTLE_PACKAGE
-    end
-
+    battle_definition.path = Packages.runner_path(battle_definition)
     local clone_area_id = Net.get_player_area(player_id)
     runner_checkpoint(player_id, "encounter_resolved", {
         name = encounter_name,
@@ -1872,7 +1849,7 @@ local default_encounter_starter = function(player_id, encounter_name, trigger_ob
         clone_area = tostring(clone_area_id),
         package = tostring(battle_definition.path),
         enemies = #(encounter_info.enemies or {}),
-        using_minimal_package = battle_definition.path == RUNNER_BATTLE_PACKAGE,
+        using_minimal_package = battle_definition.path == Packages.runner,
     })
 
     if not battle_definition.path then
@@ -1912,8 +1889,11 @@ local default_encounter_starter = function(player_id, encounter_name, trigger_ob
         package = battle_definition.path,
         name = encounter_name,
     })
-    return ezencounters.begin_encounter(player_id, battle_definition, trigger_obj, runtime_data,
-        {activity="endless-runner",lobby_id=runner.lobby_id})
+    return ezencounters.start({
+        player_id=player_id, mode="endless_runner", trigger=trigger_obj,
+        source={area_id=base_area_id,definition=battle_definition},
+        runtime_data=runtime_data,session={activity="endless-runner",lobby_id=runner.lobby_id},
+    })
 end
 
 function EndlessRunner.start_encounter(player_id, encounter_name, trigger_obj, encounter_section)
@@ -2044,10 +2024,7 @@ function EndlessRunner.start_encounter(player_id, encounter_name, trigger_obj, e
         local died = reason == 2 or stats.health == 0
             or (type(hp_after) == "number" and hp_after <= 0)
         local fled = stats.ran == true or reason == 3 or reason == 4
-        local won = not (died or fled)
-            and (reason == 1
-                or (reason == nil and type(stats.health) == "number" and stats.health > 0))
-
+        local won = not died and Results.won(stats)
         -- No second ezmemory payout here. The ezencounters battle_results
         -- listener already sent and persisted the native reward packet.
         -- A custom starter that bypasses ezencounters must explicitly use its
