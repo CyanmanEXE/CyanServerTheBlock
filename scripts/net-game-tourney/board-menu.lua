@@ -32,6 +32,10 @@ function M.select(pid,build,valid,on_action,opts)
             layout={fixed_width=180,row_advance=15,fit_all_rows=rows.fit_all_rows~=false,
                 width_samples=rows.width_samples,right_width_samples=rows.right_width_samples,
                 balance_cursor_padding=rows.input_policy=="settings"},
+            on_cancel=opts.on_cancel and function(st)
+                if valid() and opts.on_cancel(st) then st.view:refresh();return true end
+                return false
+            end or nil,
             on_horizontal=opts.on_horizontal and function(row,_,delta,st)
                 if not valid() then Menu.close(pid,{reason='scope_changed'});return true end
                 for _,current in ipairs(build()) do

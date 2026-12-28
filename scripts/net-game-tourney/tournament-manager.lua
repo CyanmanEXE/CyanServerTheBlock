@@ -1,4 +1,3 @@
-local V = require("scripts/net-game-tourney/npc-versions")
 -- tournament-manager.lua
 local TournamentManager = {}
 
@@ -816,30 +815,10 @@ function TournamentManager.handle_board_interaction(player_id, board_object, are
                 return ok
             end
             local function open_npcs(parent)
-                BoardMenu.select(player_id,function()
+                require("scripts/net-game-tourney/npc-picker").open(player_id,parent,editable,function()
                     local lobby=lobby_for(queue)
-                    return HostSettings.npc_rows(effective_settings(queue,lobby),#lobby.player_ids)
-                end,editable,function(row,state)
-                    if not editable() then return false end
-                    local function update(navi,rank,on)
-                        local tokens=effective_settings(queue,lobby_for(queue)).npc_versions
-                        apply("allowed_npc_ids",V.edit(tournament_npcs.NPC_LIST,tokens,navi,rank,on))
-                    end
-                    if row.id=="npc_all" then update(nil,nil,true)
-                    elseif row.id=="npc_none" then update(nil,nil,false)
-                    elseif row.id=="npc_default" then apply("allowed_npc_ids",nil)
-                    elseif row.id=="ranks" or row.id:sub(1,4)=="npc:" then
-                        local navi=row.id~="ranks" and row.id:sub(5) or nil
-                        BoardMenu.select(player_id,function()
-                            return HostSettings.version_rows(effective_settings(queue,lobby_for(queue)),navi)
-                        end,editable,function(choice)
-                            if choice.on==nil or not editable() then return false end
-                            update(navi,choice.rank,choice.on)
-                            return true
-                        end,{parent=state})
-                    else return false end
-                    return true
-                end,{parent=parent})
+                    return effective_settings(queue,lobby),#lobby.player_ids
+                end,function(value) return apply("allowed_npc_ids",value) end)
             end
             while valid() do
                 local chosen=await(BoardMenu.select(player_id,function()

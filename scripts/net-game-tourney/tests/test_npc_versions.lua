@@ -20,7 +20,18 @@ local n=0
 for _,npc in ipairs(list) do
     local id=npc.id
     assert(N.encounter(npc).enemies[1].rank==tonumber(V.default(id)))
-    assert(#H.version_rows(base,id)==#V.available(id)+3)
+    for i=1,#V.available(id) do
+        local rows=H.npc_rows(base,1,{id=id,index=i})
+        local pos
+        for j,row in ipairs(rows) do if row.navi==id then pos=j end end
+        local cell=rows[pos]
+        assert(cell.rank==tonumber(V.available(id):sub(i,i)))
+        assert(rows[pos+1].text=="Done" and #cell.right_parts==#V.available(id))
+        local changed=resolve(V.edit(list,{},id,cell.rank,true))
+        assert(H.npc_rows(changed,1,{id=id,index=i})[pos+1].right:match(" On$"))
+        local empty=resolve(V.edit(list,changed.npc_versions,id,cell.rank,false))
+        assert(#empty.allowed_npc_ids==0 and #H.npc_rows(empty,1)==24)
+    end
     for r=1,8 do
         local token={id.."@"..r}
         if V.has(V.available(id),r) then

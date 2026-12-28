@@ -343,8 +343,18 @@ local function draw_rows(st)
                 if L._scroll_dynamic and L.right_align then
                     x=L.trailing_right-Dynamic.measure(value,font,scale)
                 end
-                draw_text(st,"right_"..slot,value,L.x+x,y,
+                if row.right_parts then
+                    local prefix=""
+                    for n,part in ipairs(row.right_parts) do
+                        local part_x=L.x+x+Dynamic.measure(prefix,font,scale)
+                        draw_text(st,"right_part_"..slot.."_"..n,part.text,part_x,y,
+                            tint_options(part.tint or st.right_tint,{font=font,scale=scale,z=(L.z or 220)+5}))
+                        prefix=prefix..part.text
+                    end
+                else
+                    draw_text(st,"right_"..slot,value,L.x+x,y,
                     tint_options(right_highlight or row.right_tint or st.right_tint,{font=font,scale=scale,z=(L.z or 220)+5}))
+                end
             end
             end
         end

@@ -265,7 +265,12 @@ function M.npcs_needed(config,player_count)
     return math.max(0,8-player_count-#config.allowed_npc_ids)
 end
 
-function M.npc_rows(config,player_count)
+local ink={r=31,g=43,b=67,color_mode=2}
+local green={r=0,g=83,b=43,color_mode=2}
+local red={r=132,g=31,b=43,color_mode=2}
+local blue={r=12,g=49,b=158,color_mode=2}
+function M.npc_rows(config,player_count,edit)
+    edit=edit or {}
     local selected=V.selection(config.npc_versions or config.allowed_npc_ids)
     local rows={title="NPCs "..#config.allowed_npc_ids.." (need "..M.npcs_needed(config,player_count).." more)",
         fit_all_rows=false,visible_rows=6}
@@ -274,8 +279,26 @@ function M.npc_rows(config,player_count)
     rows[#rows+1]={id="npc_none",text="Allow none"}
     rows[#rows+1]={id="npc_default",text="Board default"}
     for _,npc in ipairs(NPCs.NPC_LIST) do
-        local row={id="npc:"..npc.id,text=npc.name,right=#(selected[npc.id] or "").."/"..#V.available(npc.id),
-            text_x=25}
+        local active=edit.id==npc.id
+        local mask=selected[npc.id] or ""
+        local available=V.available(npc.id)
+        local row={id="npc:"..npc.id,text=npc.name,navi=npc.id,text_x=25,
+            right_parts={},right_scale=1.25,adjust=active,tint=ink,highlight_tint=blue}
+        local text={}
+        for i=1,#available do
+            local rank=tonumber(available:sub(i,i))
+            local enabled=V.has(mask,rank)
+            local label=V.labels[rank]
+            if active and i==edit.index then
+                row.rank=rank
+                row.on=not enabled
+                label=">"..label.."<"
+            end
+            if i>1 then label=" "..label end
+            text[i]=label
+            row.right_parts[i]={text=label,tint=row.rank==rank and blue or (enabled and green or red)}
+        end
+        row.right=table.concat(text)
         if type(npc.mugshot)=="string" and npc.mugshot~="" then
             -- Match EZParty's quarter-size portrait and baseline. Tournament
             -- mugs use the bracket's shared UI frame rather than avatar IDLE.
@@ -288,34 +311,34 @@ function M.npc_rows(config,player_count)
             row.icon_y_offset=-2
         end
         rows[#rows+1]=row
+        if active then
+            rows[#rows+1]={id="rank_done",text="Done",text_x=25,
+                right=V.labels[row.rank]..(row.on and " Off" or " On"),right_tint=row.on and red or green}
+        end
     end
     rows[#rows+1]={id="cancel",text="Back"}
+    for _,row in ipairs(rows) do
+        row.tint=ink
+        row.highlight_tint=blue
+        if edit.id and row.navi~=edit.id and row.id~="rank_done" then row.selectable=false end
+    end
     return rows
 end
 
-function M.version_rows(config,navi)
+function M.version_rows(config)
     local selected=V.selection(config.npc_versions)
     local rows={title="All Navis by rank",visible_rows=8,fit_all_rows=false}
-    if navi then
-        for _,npc in ipairs(NPCs.NPC_LIST) do if npc.id==navi then rows.title=npc.name end end
-        rows[#rows+1]={id="all",text="All versions",on=true}
-        rows[#rows+1]={id="none",text="No versions",on=false}
-    end
     for _,r in ipairs(V.order) do
         local total,count=0,0
         for _,npc in ipairs(NPCs.NPC_LIST) do
-            if (not navi or npc.id==navi) and V.has(V.available(npc.id),r) then
+            if V.has(V.available(npc.id),r) then
                 total=total+1
                 if V.has(selected[npc.id] or "",r) then count=count+1 end
             end
         end
         if total>0 then
-            if navi then
-                rows[#rows+1]={id="rank"..r,text=V.labels[r],right=count==1 and "On" or "Off",rank=r,on=count==0}
-            else
-                rows[#rows+1]={id="enable"..r,text="Enable "..V.labels[r],right=count.."/"..total,rank=r,on=true}
-                rows[#rows+1]={id="disable"..r,text="Disable "..V.labels[r],rank=r,on=false}
-            end
+            rows[#rows+1]={id="enable"..r,text="Enable "..V.labels[r],right=count.."/"..total,rank=r,on=true}
+            rows[#rows+1]={id="disable"..r,text="Disable "..V.labels[r],rank=r,on=false}
         end
     end
     rows[#rows+1]={id="cancel",text="Back"}

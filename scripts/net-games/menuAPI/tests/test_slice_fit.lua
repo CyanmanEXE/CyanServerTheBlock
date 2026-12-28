@@ -495,10 +495,11 @@ local npcpromise=Board.select(p,function() return Host.npc_rows(config,1) end,fu
     local id=row.id:sub(5)
     for i,v in ipairs(config.allowed_npc_ids) do if v==id then table.remove(config.allowed_npc_ids,i); break end end
     toggles=toggles+1
+    config.npc_versions=config.allowed_npc_ids
     return true
 end)
 st,g=check_board_geometry()
-assert(#st.rows==#npcids+4 and st.rows[4].right=='On' and st.title=='NPCs 19 (need 0 more)')
+assert(#st.rows==#npcids+5 and st.rows[5].right=='V1 V2 V3 SP' and st.rows[5].right_parts[1].tint.g==83 and st.title=='NPCs 19 (need 0 more)')
 assert(st.scroll_render_layout.title_text=='NPCs 19 (need 0 more)','NPC title gained a scroll-only suffix')
 local party_menu=require('scripts/ezlibs-scripts/ezparty-menu')
 -- Compare the NPC row with a real party-menu row configured with a 40px mug.
@@ -506,7 +507,7 @@ Net.get_player_mugshot=function()return {texture_path='party.png',animation_path
 local party=party_menu.rows({{party={id='mock',leader_id=p,members={p},max_members=4}}})[1]
 local constants=require('scripts/net-game-tourney/tournament-constants')
 for i,npc in ipairs(npcpool.NPC_LIST) do
-    local row=st.rows[i+3]
+    local row=st.rows[i+4]
     assert(row.icon_texture==npc.mugshot and row.icon_anim==constants.default_mug_anim and row.icon_state=='UI')
     for _,key in ipairs({'icon_scale','icon_width','icon_height','icon_y_offset','text_x'}) do
         assert(row[key]==party[key],key..' differs from party mugshot')
@@ -533,7 +534,7 @@ check_npc_mugs()
 st.cursor=10; st.top_index=6; Menu.refresh(p); tick()
 check_npc_mugs()
 st.on_confirm(st.rows[10]); tick()
-assert(toggles==1 and Menu.get_state(p)==st and st.cursor==10 and st.rows[10].right=='Off')
+assert(toggles==1 and Menu.get_state(p)==st and st.cursor==10 and st.rows[10].right_parts[1].tint.r==132)
 check_npc_mugs()
 config.allowed_npc_ids={}; for i=1,6 do config.allowed_npc_ids[i]=npcids[i] end
 emit('tick',{delta_time=.25})
