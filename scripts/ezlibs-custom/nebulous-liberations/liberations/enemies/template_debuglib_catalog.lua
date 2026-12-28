@@ -186,7 +186,7 @@ return function(EnemyTemplates)
         local stage = profile.stages[1]
         local effect_root = ROOT .. "attacks/" .. stage.effect
         EnemyTemplates.register(template_name, {
-            battle_name = alias, default_ow_bot_encounter_name = "Catalog_" .. alias,
+            profile_key = "Generic "..style, battle_name = alias, default_ow_bot_encounter_name = "Catalog_" .. alias,
             health = 80, max_health = 80,
             texture_path = PROG, animation_path = PROG_ANIM,
             ai_type = "patterned_attack", attack_profile = profile,

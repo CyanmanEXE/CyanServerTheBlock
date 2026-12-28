@@ -1,3 +1,4 @@
+local V = require("scripts/net-game-tourney/npc-versions")
 -- tournament-npcs.lua
 local tournament_npcs = {}
 
@@ -40,14 +41,19 @@ function tournament_npcs.get_allowed_pool(ids)
     for _,npc in ipairs(tournament_npcs.NPC_LIST) do catalog[npc.id]=npc end
     local count=0
     for k,id in pairs(ids) do
-        if type(id)=="string" then id=id:gsub("^/server/assets/tourney/npc%-navis/([^/]+)/[^/]+%.zip$", "npc:%1") end
+        local id,mask=V.decode(id)
         if type(k)~="number" or k%1~=0 or k<1 or k>#ids or type(id)~="string"
             or not catalog[id] or seen[id] then return nil,"Invalid or duplicate NPC selection." end
-        seen[id]=true; count=count+1
+        seen[id]=mask; count=count+1
     end
     if count~=#ids then return nil,"NPC selection must be a dense array." end
     for _,npc in ipairs(tournament_npcs.NPC_LIST) do
-        if seen[npc.id] then pool[#pool+1]=npc end
+        if seen[npc.id] then
+            local copy={}
+            for k,v in pairs(npc) do copy[k]=v end
+            copy.versions=seen[npc.id]
+            pool[#pool+1]=copy
+        end
     end
     return pool
 end
@@ -74,7 +80,9 @@ function tournament_npcs.get_unique_random_npcs(tournament_id,count,allowed_ids)
     for _=1,count do
         local npc=table.remove(available,math.random(1,#available))
         used[npc.id]=true
-        npcs[#npcs+1]={id=npc.id,name=npc.name,mugshot=npc.mugshot,weight=npc.weight,type="npc"}
+        local i=#npc.versions==1 and 1 or math.random(#npc.versions)
+        local rank=tonumber(npc.versions:sub(i,i))
+        npcs[#npcs+1]={id=npc.id,rank=rank,name=npc.name.." "..V.labels[rank],mugshot=npc.mugshot,weight=npc.weight,type="npc"}
     end
     if tournament_id then used_npcs_by_tournament[tournament_id]=used end
     return npcs
@@ -141,6 +149,10 @@ function tournament_npcs.encounter(npc, hp)
     local d=definitions[npc.id]
     if not d then return nil end
     d=copy(d)
+    if npc.rank~=nil then
+        if not V.has(V.available(npc.id),npc.rank) then return nil end
+        d.enemies[1].rank=npc.rank
+    end
     d.parser="standard"
     d.no_results=true; d.no_battle_rewards=true
     if hp then d.enemies[1].max_hp=hp; d.enemies[1].starting_hp=hp end

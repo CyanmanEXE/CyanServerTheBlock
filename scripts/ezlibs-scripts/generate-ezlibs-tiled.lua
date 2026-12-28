@@ -968,6 +968,11 @@ local object_types = {
         members={
             prop("Attack Name","string",""),
             prop("Base Attack","string","Quaker","LiberationAttackProfile"),
+            prop("OW Positioning","string","Auto","LiberationPositioning"),
+            prop("OW Detection Range","int",0),
+            prop("OW Movement Tiles","int",-1),
+            prop("OW Recovery","string","Auto","LiberationRecovery"),
+            prop("OW Follow Up","string","None","LiberationFollowUp"),
             prop("OW Targeting","string","Auto","LiberationTargeting"),
             prop("OW Attack Shape","string","Auto","LiberationAttackShape"),
             prop("OW Radius","int",0),

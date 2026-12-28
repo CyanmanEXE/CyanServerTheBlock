@@ -6,8 +6,9 @@ StaticUIData.Screen = {
     height = 160
 }
 
-local UI_ROOT = "/server/assets/jukebox/ui-sprites/"
-local RECORD_ROOT = "/server/assets/jukebox/disk_sprites/"
+local roots = require("scripts/jukebox/constants/paths").RootPaths
+local UI_ROOT = "/server/" .. roots.UISprites
+local RECORD_ROOT = "/server/" .. roots.Records
 
 -- STATIC UI ELEMENTS
 StaticUIData.UIIDNames = {

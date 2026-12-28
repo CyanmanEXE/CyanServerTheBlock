@@ -110,6 +110,7 @@ function State.add_participant(tournament_id, participant_data)
         type = participant_data.type,
         name = participant_data.name or tostring(participant_data.id),
         mugshot = participant_data.mugshot,
+        rank = participant_data.rank,
         weight = tonumber(participant_data.weight) or 50,
         original_index = #tournament.participants + 1,
         eliminated = participant_data.eliminated == true,

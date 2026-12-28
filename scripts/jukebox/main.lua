@@ -30,8 +30,9 @@ local SONG_LIST = UIData.SongList
 local RECORD = UIData.Record
 local CURSOR = UIData.Cursor
 
-local BaseGatherPath = "./assets/jukebox/albums/"
-local TRACK_ROOT = "/server/assets/jukebox/albums/"
+local Paths = require("scripts/jukebox/constants/paths")
+local BaseGatherPath = "./" .. Paths.RootPaths.Tracks
+local TRACK_ROOT = "/server/" .. Paths.RootPaths.Tracks
 
 -- ============================================================================
 -- MUSIC CATALOG AND LOOKUP INDEXES
@@ -645,6 +646,21 @@ end
 -- AREA MUSIC RESTORATION
 -- ============================================================================
 -- Restore saved area songs only when a persistent Jukebox exists.
+-- Provide only the selected track in its destination area.
+local function play_in_area(area_id, path)
+  local ok, result = pcall(Net.provide_asset, area_id, path)
+  if not ok or result == false then
+    log:error("[Jukebox] failed to provide " .. path .. ": " .. tostring(result))
+    return false
+  end
+  ok, result = pcall(Net.set_song, area_id, path)
+  if not ok or result == false then
+    log:error("[Jukebox] failed to set song " .. path .. ": " .. tostring(result))
+    return false
+  end
+  return true
+end
+
 local function apply_music_data()
   for _, area_id in ipairs(Net.list_areas() or {}) do
     local track_path = music_data[area_id]
@@ -658,7 +674,7 @@ local function apply_music_data()
           local properties = object and object.custom_properties or {}
 
           if object and (properties.music_perma == true or properties.music_perma == "true") then
-            Net.set_song(area_id, track_path)
+            play_in_area(area_id, track_path)
             break
           end
         end
@@ -668,14 +684,7 @@ local function apply_music_data()
 end
 
 -- ============================================================================
--- STARTUP: REGISTER TRACK ASSETS AND RESTORE AREA MUSIC
--- ============================================================================
-for _, area_id in ipairs(Net.list_areas() or {}) do
-  for _, track in ipairs(TrackItems) do
-    Net.provide_asset(area_id, track.path)
-  end
-end
-
+-- Restore only saved, still-valid tracks.
 load_music_data()
 apply_music_data()
 
@@ -687,21 +696,19 @@ log:info("[Jukebox] " .. tostring(#TrackItems) .. " track(s) across "
 -- ============================================================================
 -- Each Jukebox receives a PlayerControl context. A desktop may own its
 -- parent capture, or the Jukebox may open directly as a root context.
-local function navigation_pressed(ctrl, owner, action)
-  return ctrl:is_action_pressed(action, owner) or ctrl:is_action_repeated(action, owner)
-end
 local function acquire_input(player_id)
   local session = sessions[player_id]
   if not session then return nil, nil end
   local control, err = PlayerControl.begin(player_id, {
-    owner="jukebox", profile="music_menu", parent=session.control_parent
+    owner="jukebox", profile="music_menu", parent=session.control_parent,
+    first_repeat_delay=0.30, repeat_delay=0.12
   })
   if not control then
     log:error("[Jukebox] unable to acquire input: " .. tostring(err))
     return nil, nil
   end
   session.control=control
-  return control:input()
+  return control
 end
 
 -- ============================================================================
@@ -900,14 +907,14 @@ local function update_list_window(session)
 end
 
 -- Remove all currently visible song-title sprites.
-function clear_track_list(player_id)
+local function clear_track_list(player_id)
   for i = 1, SONG_LIST.visible do
     TextAPI.removeStatic(player_id, SONG_LIST.id_prefix .. i)
   end
 end
 
 -- Render the current album's visible tracks and selection colors.
-function draw_track_list(player_id)
+local function draw_track_list(player_id)
   local session = sessions[player_id]
   if not session then return end
 
@@ -1054,7 +1061,7 @@ refresh_unlocked_sessions = function(user_key)
       if previous_album_name ~= (album and album.name) then
         session.list_start = 1
 
-        draw_album_title(player_id, album and album.name or "No musics available")
+        draw_album_title(player_id, album and album.name or "No music available")
       end
 
       -- Update the record and visible track list.
@@ -1123,7 +1130,8 @@ local function requestJukeboxSong(player_id, index)
 
   local active_session = sessions[player_id]
 
-  if not active_session or active_session.area_id ~= area_id then
+  if not active_session or active_session.area_id ~= area_id
+      or not active_session.control or not active_session.control:is_current() then
     return
   end
 
@@ -1145,11 +1153,7 @@ local function requestJukeboxSong(player_id, index)
 
   local track_path = track.path
 
-  local ok_song, song_result = pcall(Net.set_song, area_id, track_path)
-  if not ok_song or song_result == false then
-    log:error("[Jukebox] set_song failed for " .. tostring(track_path) .. ": " .. tostring(song_result))
-    return
-  end
+  if not play_in_area(area_id, track_path) then return end
 
   local session = sessions[player_id]
 
@@ -1198,7 +1202,7 @@ local function spawnJukeboxUI(player_id)
   add_static_ui(player_id, "Jukebox Cursor Left")
   add_static_ui(player_id, "Jukebox Cursor Right")
 
-  draw_album_title(player_id, initial_album or "No musics available")
+  draw_album_title(player_id, initial_album or "No music available")
   draw_track_list(player_id)
 end
 
@@ -1219,6 +1223,15 @@ local function removeJukeboxUI(player_id, session)
   for _, name in ipairs(UIData.UIIDNames) do
     pcall(NetGames.remove_ui_element, name, player_id)
   end
+  -- NetGames shares a single texture allocation across the four cursor draws.
+  local released = {}
+  for _, name in ipairs(UIData.UIIDNames) do
+    local texture = UIData.UIData[name].texture_path
+    if Net.player_dealloc_sprite and not released[texture] then
+      pcall(Net.player_dealloc_sprite, player_id, name)
+      released[texture] = true
+    end
+  end
 
   pcall(clear_title, player_id)
 end
@@ -1234,6 +1247,7 @@ local function openJukeboxMenu(player_id, area_id, object_id, on_close, options)
   local session = sessions[player_id]
 
   if session then
+    if session.control_parent ~= (options and options.parent) then return false end
     if on_close then
       session.on_close = on_close
     end
@@ -1293,7 +1307,7 @@ local function closeJukeboxMenu(player_id, suppress_callback)
 
   sessions[player_id] = nil
 
-  Jukebox:emit("Jukebox Close", {
+  Jukebox:emit_safe("Jukebox Close", {
     player_id = player_id,
     session = session
   })
@@ -1339,9 +1353,9 @@ end
 -- Claim input and render the menu for a newly created session.
 Jukebox:on("Jukebox Open", function(event)
   local player_id = event.player_id
-  local ctrl, owner = acquire_input(player_id)
+  local control = acquire_input(player_id)
 
-  if not ctrl then
+  if not control then
     sessions[player_id] = nil
     return -- open() reports false; caller can restore its parent safely.
   end
@@ -1365,47 +1379,34 @@ Jukebox:on("Jukebox Open", function(event)
     log:error("[Jukebox] spawnJukeboxUI failed: "
       .. tostring(ui_err))
 
-    closeJukeboxMenu(player_id)
+    closeJukeboxMenu(player_id, true)
     return
   end
 
-  Async.promisify(coroutine.create(function()
-    local session = sessions[player_id]
-    ctrl:consume(owner)
-
-    Async.await(Async.sleep(0.2))
-    ctrl:consume(owner)
-
-    while sessions[player_id] == session do
-      -- A suspended child must not receive the parent or another UI's input.
-      if not session.control or not session.control:is_current() then
-        Async.await(Async.sleep(0.2))
-      else
-      if ctrl:is_action_pressed("Cancel", owner) then
-        closeJukeboxMenu(player_id)
-        break
-      end
-
-      if navigation_pressed(ctrl, owner, "Left") then
-        change_album(player_id, -1)
-      elseif navigation_pressed(ctrl, owner, "Right") then
-        change_album(player_id, 1)
-      elseif navigation_pressed(ctrl, owner, "Down") then
-        change_track(player_id, 1)
-      elseif navigation_pressed(ctrl, owner, "Up") then
-        change_track(player_id, -1)
-      end
-
-      if session.current_index
-          and ctrl:is_action_pressed("Confirm", owner) then
-        Jukebox:emit("Jukebox Request Song", {player_id = player_id, index = session.current_index})
-      end
-
-      ctrl:consume(owner)
-      Async.await(Async.sleep(0.2))
-      end
+  -- The interface guards held buttons when focus changes. Only directions repeat.
+  local function navigate(action, change, delta)
+    local function move()
+      if sessions[player_id] == context then change(player_id, delta) end
     end
-  end))
+    control:on_pressed(action, move)
+    control:on_repeat(action, move)
+  end
+  control:on_error(function(err)
+    log:error("[Jukebox] input failed: " .. tostring(err))
+    if sessions[player_id] == context then closeJukeboxMenu(player_id) end
+  end)
+  navigate("Left", change_album, -1)
+  navigate("Right", change_album, 1)
+  navigate("Down", change_track, 1)
+  navigate("Up", change_track, -1)
+  control:on_pressed("Cancel", function()
+    if sessions[player_id] == context then closeJukeboxMenu(player_id) end
+  end)
+  control:on_pressed("Confirm", function()
+    if sessions[player_id] == context and context.current_index then
+      Jukebox:emit("Jukebox Request Song", {player_id=player_id, index=context.current_index})
+    end
+  end)
 end)
 
 -- Return input and HUD control, then remove this session's UI.
@@ -1478,15 +1479,7 @@ end)
 
 -- Release session state and record animation when a player disconnects.
 Net:on("player_disconnect", function(event)
-  local player_id = event.player_id
-  local session = sessions[player_id]
-
-  if session and session.control then session.control:close() end
-  sessions[player_id] = nil
-
-  if session and session.record_id then
-    pcall(NetGames.stop_ui_animation, session.record_id, player_id)
-  end
+  closeJukeboxMenu(event.player_id, true)
 end)
 
 -- ============================================================================

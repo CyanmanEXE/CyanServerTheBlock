@@ -1,3 +1,4 @@
+local V = require("scripts/net-game-tourney/npc-versions")
 -- tournament-manager.lua
 local TournamentManager = {}
 
@@ -491,6 +492,7 @@ local function create_tournament_from_queue(queue, automatic)
         match_format = rules.match_format,
         first_to = rules.first_to,
         allowed_npc_ids = rules.allowed_npc_ids,
+        npc_versions = rules.npc_versions,
         battle_timeout_seconds = rules.battle_timeout_seconds,
         battle_rewards = BattleRewards.normalize(rules.battle_rewards),
         winner_money_reward = queue.winner_money_reward or 0,
@@ -525,7 +527,7 @@ local function create_tournament_from_queue(queue, automatic)
     local slots_needed = 8 - #tournament.participants
 
     if slots_needed > 0 then
-        local npcs, npc_err = tournament_npcs.get_unique_random_npcs(tournament_id, slots_needed, rules.allowed_npc_ids)
+        local npcs, npc_err = tournament_npcs.get_unique_random_npcs(tournament_id, slots_needed, rules.npc_versions)
         if not npcs then return failed(npc_err,tournament_id) end
         for _, npc in ipairs(npcs) do
             if not TournamentCore.add_participant(tournament_id, npc) then
@@ -817,22 +819,25 @@ function TournamentManager.handle_board_interaction(player_id, board_object, are
                 BoardMenu.select(player_id,function()
                     local lobby=lobby_for(queue)
                     return HostSettings.npc_rows(effective_settings(queue,lobby),#lobby.player_ids)
-                end,editable,function(row)
+                end,editable,function(row,state)
                     if not editable() then return false end
-                    local ids=effective_settings(queue,lobby_for(queue)).allowed_npc_ids
-                    local value,handled
-                    if row.id=="npc_all" then value=tournament_npcs.get_all_ids(); handled=true
-                    elseif row.id=="npc_none" then value={}; handled=true
-                    elseif row.id=="npc_default" then handled=true
-                    elseif row.id:sub(1,4)=="npc:" then
-                        local id=row.id:sub(5)
-                        local found=false
-                        for i,v in ipairs(ids) do if v==id then table.remove(ids,i); found=true; break end end
-                        if not found then ids[#ids+1]=id end
-                        value=ids; handled=true
+                    local function update(navi,rank,on)
+                        local tokens=effective_settings(queue,lobby_for(queue)).npc_versions
+                        apply("allowed_npc_ids",V.edit(tournament_npcs.NPC_LIST,tokens,navi,rank,on))
                     end
-                    if not handled then return false end
-                    apply("allowed_npc_ids",value)
+                    if row.id=="npc_all" then update(nil,nil,true)
+                    elseif row.id=="npc_none" then update(nil,nil,false)
+                    elseif row.id=="npc_default" then apply("allowed_npc_ids",nil)
+                    elseif row.id=="ranks" or row.id:sub(1,4)=="npc:" then
+                        local navi=row.id~="ranks" and row.id:sub(5) or nil
+                        BoardMenu.select(player_id,function()
+                            return HostSettings.version_rows(effective_settings(queue,lobby_for(queue)),navi)
+                        end,editable,function(choice)
+                            if choice.on==nil or not editable() then return false end
+                            update(navi,choice.rank,choice.on)
+                            return true
+                        end,{parent=state})
+                    else return false end
                     return true
                 end,{parent=parent})
             end

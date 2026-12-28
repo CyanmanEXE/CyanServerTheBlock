@@ -1,3 +1,4 @@
+local V = require("scripts/net-game-tourney/npc-versions")
 local Settings = require("scripts/net-games/menuAPI/settings")
 -- Host-editable tournament settings. Tiled defaults and lobby overrides are separate.
 local Constants = require("scripts/net-game-tourney/tournament-constants")
@@ -127,7 +128,11 @@ function M.resolve(queue, overrides)
     local pool=NPCs.get_allowed_pool(config.allowed_npc_ids)
     if not pool then pool={} end
     config.allowed_npc_ids={}
-    for _,npc in ipairs(pool) do config.allowed_npc_ids[#config.allowed_npc_ids+1]=npc.id end
+    config.npc_versions={}
+    for i,npc in ipairs(pool) do
+        config.allowed_npc_ids[i]=npc.id
+        config.npc_versions[i]=V.encode(npc.id,npc.versions)
+    end
     if not M.validate("npc_hp",config.npc_hp) or config.npc_hp==nil then config.npc_hp=false end
     config.battle_timeout_seconds=config.battle_timeout_seconds or 600
     if config.force_pvp_hp==nil then
@@ -261,15 +266,15 @@ function M.npcs_needed(config,player_count)
 end
 
 function M.npc_rows(config,player_count)
-    local selected={}
-    for _,id in ipairs(config.allowed_npc_ids) do selected[id]=true end
+    local selected=V.selection(config.npc_versions or config.allowed_npc_ids)
     local rows={title="NPCs "..#config.allowed_npc_ids.." (need "..M.npcs_needed(config,player_count).." more)",
         fit_all_rows=false,visible_rows=6}
-    rows[#rows+1]={id="npc_all",text="Allow all"}
+    rows[#rows+1]={id="ranks",text="By rank >"}
+    rows[#rows+1]={id="npc_all",text="All versions"}
     rows[#rows+1]={id="npc_none",text="Allow none"}
     rows[#rows+1]={id="npc_default",text="Board default"}
     for _,npc in ipairs(NPCs.NPC_LIST) do
-        local row={id="npc:"..npc.id,text=npc.name,right=selected[npc.id] and "On" or "Off",
+        local row={id="npc:"..npc.id,text=npc.name,right=#(selected[npc.id] or "").."/"..#V.available(npc.id),
             text_x=25}
         if type(npc.mugshot)=="string" and npc.mugshot~="" then
             -- Match EZParty's quarter-size portrait and baseline. Tournament
@@ -283,6 +288,35 @@ function M.npc_rows(config,player_count)
             row.icon_y_offset=-2
         end
         rows[#rows+1]=row
+    end
+    rows[#rows+1]={id="cancel",text="Back"}
+    return rows
+end
+
+function M.version_rows(config,navi)
+    local selected=V.selection(config.npc_versions)
+    local rows={title="All Navis by rank",visible_rows=8,fit_all_rows=false}
+    if navi then
+        for _,npc in ipairs(NPCs.NPC_LIST) do if npc.id==navi then rows.title=npc.name end end
+        rows[#rows+1]={id="all",text="All versions",on=true}
+        rows[#rows+1]={id="none",text="No versions",on=false}
+    end
+    for _,r in ipairs(V.order) do
+        local total,count=0,0
+        for _,npc in ipairs(NPCs.NPC_LIST) do
+            if (not navi or npc.id==navi) and V.has(V.available(npc.id),r) then
+                total=total+1
+                if V.has(selected[npc.id] or "",r) then count=count+1 end
+            end
+        end
+        if total>0 then
+            if navi then
+                rows[#rows+1]={id="rank"..r,text=V.labels[r],right=count==1 and "On" or "Off",rank=r,on=count==0}
+            else
+                rows[#rows+1]={id="enable"..r,text="Enable "..V.labels[r],right=count.."/"..total,rank=r,on=true}
+                rows[#rows+1]={id="disable"..r,text="Disable "..V.labels[r],rank=r,on=false}
+            end
+        end
     end
     rows[#rows+1]={id="cancel",text="Back"}
     return rows

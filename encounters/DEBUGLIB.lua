@@ -7,7 +7,8 @@ return {
     bosses = {
         {
             name = "ShadeMan",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 {
@@ -158,7 +159,8 @@ return {
     encounters = {
         {
             name = "Encounter1",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 {
@@ -232,7 +234,8 @@ return {
     special_encounters = {
         {
             name = "BigBrute",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 {
@@ -302,7 +305,8 @@ return {
         },
         {
             name = "BigBruteVar1",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 {
@@ -376,7 +380,8 @@ return {
         },
         {
             name = "BigBruteVar2",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 {
@@ -454,7 +459,8 @@ return {
         },
         {
             name = "BigBruteVar3",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 {
@@ -532,7 +538,8 @@ return {
         },
         {
             name = "Mettaur",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 {
@@ -602,7 +609,8 @@ return {
         },
         {
             name = "Bladia",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 {
@@ -672,7 +680,8 @@ return {
         },
         {
             name = "Roll",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 {
@@ -742,7 +751,8 @@ return {
         },
         {
             name = "AutoScale_Quaker",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 { name = "Quaker", rank = 1 },
@@ -759,7 +769,8 @@ return {
         },
         {
             name = "AutoScale_Swordy",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 { name = "Swordy", rank = 1 },
@@ -776,7 +787,8 @@ return {
         },
         {
             name = "AutoScale_Piranha",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 { name = "Piranha", rank = 1 },
@@ -793,7 +805,8 @@ return {
         },
         {
             name = "AutoScale_AirMan",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 { name = "AirMan", rank = 1 },
@@ -810,7 +823,8 @@ return {
         },
         {
             name = "AutoScale_Cannodumb",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 { name = "Cannodumb", rank = 1 },
@@ -827,7 +841,8 @@ return {
         },
         {
             name = "AutoScale_Yurarion",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 { name = "Yurarion", rank = 1 },
@@ -844,7 +859,8 @@ return {
         },
         {
             name = "AutoScale_Yurayura",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 { name = "Yurayura", rank = 1 },
@@ -861,7 +877,8 @@ return {
         },
         {
             name = "AutoScale_KillWeed",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 { name = "KillWeed", rank = 1 },
@@ -878,7 +895,8 @@ return {
         },
         {
             name = "AutoScale_KillFlower",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 10,
             enemies = {
                 { name = "KillFlower", rank = 1 },
@@ -896,7 +914,8 @@ return {
 
         {
             name = "Catalog_Alpha",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Alpha", rank = 1 } },
             obstacles = {},
@@ -907,7 +926,8 @@ return {
         },
         {
             name = "Catalog_Bark",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Bark", rank = 1 } },
             obstacles = {},
@@ -918,7 +938,8 @@ return {
         },
         {
             name = "Catalog_Basher",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Basher", rank = 1 } },
             obstacles = {},
@@ -929,7 +950,8 @@ return {
         },
         {
             name = "Catalog_Beetank",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Beetank", rank = 1 } },
             obstacles = {},
@@ -940,7 +962,8 @@ return {
         },
         {
             name = "Catalog_Bladia2",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Bladia2", rank = 1 } },
             obstacles = {},
@@ -951,7 +974,8 @@ return {
         },
         {
             name = "Catalog_Bladia3",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Bladia3", rank = 1 } },
             obstacles = {},
@@ -962,7 +986,8 @@ return {
         },
         {
             name = "Catalog_Bladia4",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Bladia4", rank = 1 } },
             obstacles = {},
@@ -973,7 +998,8 @@ return {
         },
         {
             name = "Catalog_Bladia5",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Bladia5", rank = 1 } },
             obstacles = {},
@@ -984,7 +1010,8 @@ return {
         },
         {
             name = "Catalog_Bladia6",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Bladia6", rank = 1 } },
             obstacles = {},
@@ -995,7 +1022,8 @@ return {
         },
         {
             name = "Catalog_BlastMan",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "BlastMan", rank = 1 } },
             obstacles = {},
@@ -1006,7 +1034,8 @@ return {
         },
         {
             name = "Catalog_BombCorn",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "BombCorn", rank = 1 } },
             obstacles = {},
@@ -1017,7 +1046,8 @@ return {
         },
         {
             name = "Catalog_Boomer",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Boomer", rank = 1 } },
             obstacles = {},
@@ -1028,7 +1058,8 @@ return {
         },
         {
             name = "Catalog_Bugtank",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Bugtank", rank = 1 } },
             obstacles = {},
@@ -1039,7 +1070,8 @@ return {
         },
         {
             name = "Catalog_BurnerMan",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "BurnerMan", rank = 1 } },
             obstacles = {},
@@ -1050,7 +1082,8 @@ return {
         },
         {
             name = "Catalog_Cacter",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Cacter", rank = 1 } },
             obstacles = {},
@@ -1061,7 +1094,8 @@ return {
         },
         {
             name = "Catalog_Cactikil",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Cactikil", rank = 1 } },
             obstacles = {},
@@ -1072,7 +1106,8 @@ return {
         },
         {
             name = "Catalog_Cactroll",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Cactroll", rank = 1 } },
             obstacles = {},
@@ -1083,7 +1118,8 @@ return {
         },
         {
             name = "Catalog_Canodumb",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Canodumb", rank = 1 } },
             obstacles = {},
@@ -1094,7 +1130,8 @@ return {
         },
         {
             name = "Catalog_Canosmart",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Canosmart", rank = 1 } },
             obstacles = {},
@@ -1105,7 +1142,8 @@ return {
         },
         {
             name = "Catalog_Catack",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Catack", rank = 1 } },
             obstacles = {},
@@ -1116,7 +1154,8 @@ return {
         },
         {
             name = "Catalog_Champy",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Champy", rank = 1 } },
             obstacles = {},
@@ -1127,7 +1166,8 @@ return {
         },
         {
             name = "Catalog_ChefVirus",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "ChefVirus", rank = 1 } },
             obstacles = {},
@@ -1138,7 +1178,8 @@ return {
         },
         {
             name = "Catalog_Chimpy",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Chimpy", rank = 1 } },
             obstacles = {},
@@ -1149,7 +1190,8 @@ return {
         },
         {
             name = "Catalog_Chumpy",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Chumpy", rank = 1 } },
             obstacles = {},
@@ -1160,7 +1202,8 @@ return {
         },
         {
             name = "Catalog_CirCrush",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "CirCrush", rank = 1 } },
             obstacles = {},
@@ -1171,7 +1214,8 @@ return {
         },
         {
             name = "Catalog_CirKill",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "CirKill", rank = 1 } },
             obstacles = {},
@@ -1182,7 +1226,8 @@ return {
         },
         {
             name = "Catalog_CirSmash",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "CirSmash", rank = 1 } },
             obstacles = {},
@@ -1193,7 +1238,8 @@ return {
         },
         {
             name = "Catalog_CircusMan",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "CircusMan", rank = 1 } },
             obstacles = {},
@@ -1204,7 +1250,8 @@ return {
         },
         {
             name = "Catalog_ColdHead",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "ColdHead", rank = 1 } },
             obstacles = {},
@@ -1215,7 +1262,8 @@ return {
         },
         {
             name = "Catalog_Cragger",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Cragger", rank = 1 } },
             obstacles = {},
@@ -1226,7 +1274,8 @@ return {
         },
         {
             name = "Catalog_CutMan",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "CutMan", rank = 1 } },
             obstacles = {},
@@ -1237,7 +1286,8 @@ return {
         },
         {
             name = "Catalog_DarkMech",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "DarkMech", rank = 1 } },
             obstacles = {},
@@ -1248,7 +1298,8 @@ return {
         },
         {
             name = "Catalog_DarkMega",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "DarkMega", rank = 1 } },
             obstacles = {},
@@ -1259,7 +1310,8 @@ return {
         },
         {
             name = "Catalog_DarkMegaNM",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "DarkMegaNM", rank = 1 } },
             obstacles = {},
@@ -1270,7 +1322,8 @@ return {
         },
         {
             name = "Catalog_DemonEye",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "DemonEye", rank = 1 } },
             obstacles = {},
@@ -1281,7 +1334,8 @@ return {
         },
         {
             name = "Catalog_Dhardara",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Dhardara", rank = 1 } },
             obstacles = {},
@@ -1292,7 +1346,8 @@ return {
         },
         {
             name = "Catalog_Dharga",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Dharga", rank = 1 } },
             obstacles = {},
@@ -1303,7 +1358,8 @@ return {
         },
         {
             name = "Catalog_Dharma",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Dharma", rank = 1 } },
             obstacles = {},
@@ -1314,7 +1370,8 @@ return {
         },
         {
             name = "Catalog_Dominerd",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Dominerd", rank = 1 } },
             obstacles = {},
@@ -1325,7 +1382,8 @@ return {
         },
         {
             name = "Catalog_Doomer",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Doomer", rank = 1 } },
             obstacles = {},
@@ -1336,7 +1394,8 @@ return {
         },
         {
             name = "Catalog_DreamBolt",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "DreamBolt", rank = 1 } },
             obstacles = {},
@@ -1347,7 +1406,8 @@ return {
         },
         {
             name = "Catalog_DreamMeraru",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "DreamMeraru", rank = 1 } },
             obstacles = {},
@@ -1358,7 +1418,8 @@ return {
         },
         {
             name = "Catalog_DreamMoss",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "DreamMoss", rank = 1 } },
             obstacles = {},
@@ -1369,7 +1430,8 @@ return {
         },
         {
             name = "Catalog_DreamRapia",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "DreamRapia", rank = 1 } },
             obstacles = {},
@@ -1380,7 +1442,8 @@ return {
         },
         {
             name = "Catalog_DthFire",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "DthFire", rank = 1 } },
             obstacles = {},
@@ -1391,7 +1454,8 @@ return {
         },
         {
             name = "Catalog_ElementMan",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "ElementMan", rank = 1 } },
             obstacles = {},
@@ -1402,7 +1466,8 @@ return {
         },
         {
             name = "Catalog_Elemperor",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Elemperor", rank = 1 } },
             obstacles = {},
@@ -1413,7 +1478,8 @@ return {
         },
         {
             name = "Catalog_FighterPlane",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "FighterPlane", rank = 1 } },
             obstacles = {},
@@ -1424,7 +1490,8 @@ return {
         },
         {
             name = "Catalog_FireManPoN",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "FireManPoN", rank = 1 } },
             obstacles = {},
@@ -1435,7 +1502,8 @@ return {
         },
         {
             name = "Catalog_Fishy",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Fishy", rank = 1 } },
             obstacles = {},
@@ -1446,7 +1514,8 @@ return {
         },
         {
             name = "Catalog_Flashy",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Flashy", rank = 1 } },
             obstacles = {},
@@ -1457,7 +1526,8 @@ return {
         },
         {
             name = "Catalog_Forte",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Forte", rank = 1 } },
             obstacles = {},
@@ -1468,7 +1538,8 @@ return {
         },
         {
             name = "Catalog_FulFire",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "FulFire", rank = 1 } },
             obstacles = {},
@@ -1479,7 +1550,8 @@ return {
         },
         {
             name = "Catalog_GigaCorn",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "GigaCorn", rank = 1 } },
             obstacles = {},
@@ -1490,7 +1562,8 @@ return {
         },
         {
             name = "Catalog_Gloomer",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Gloomer", rank = 1 } },
             obstacles = {},
@@ -1501,7 +1574,8 @@ return {
         },
         {
             name = "Catalog_Gobby",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Gobby", rank = 1 } },
             obstacles = {},
@@ -1512,7 +1586,8 @@ return {
         },
         {
             name = "Catalog_GregarBeast",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "GregarBeast", rank = 1 } },
             obstacles = {},
@@ -1523,7 +1598,8 @@ return {
         },
         {
             name = "Catalog_Gunner",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Gunner", rank = 1 } },
             obstacles = {},
@@ -1534,7 +1610,8 @@ return {
         },
         {
             name = "Catalog_GutsManPoN",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "GutsManPoN", rank = 1 } },
             obstacles = {},
@@ -1545,7 +1622,8 @@ return {
         },
         {
             name = "Catalog_HardHead",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "HardHead", rank = 1 } },
             obstacles = {},
@@ -1556,7 +1634,8 @@ return {
         },
         {
             name = "Catalog_HatMan",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "HatMan", rank = 1 } },
             obstacles = {},
@@ -1567,7 +1646,8 @@ return {
         },
         {
             name = "Catalog_HauntedCandle",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "HauntedCandle", rank = 1 } },
             obstacles = {},
@@ -1578,7 +1658,8 @@ return {
         },
         {
             name = "Catalog_Hecatia",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Hecatia", rank = 1 } },
             obstacles = {},
@@ -1589,7 +1670,8 @@ return {
         },
         {
             name = "Catalog_HeelNavi",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "HeelNavi", rank = 1 } },
             obstacles = {},
@@ -1600,7 +1682,8 @@ return {
         },
         {
             name = "Catalog_HotHead",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "HotHead", rank = 1 } },
             obstacles = {},
@@ -1611,7 +1694,8 @@ return {
         },
         {
             name = "Catalog_IceManPoN",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "IceManPoN", rank = 1 } },
             obstacles = {},
@@ -1622,7 +1706,8 @@ return {
         },
         {
             name = "Catalog_JammingMan",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "JammingMan", rank = 1 } },
             obstacles = {},
@@ -1633,7 +1718,8 @@ return {
         },
         {
             name = "Catalog_JokerEye",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "JokerEye", rank = 1 } },
             obstacles = {},
@@ -1644,7 +1730,8 @@ return {
         },
         {
             name = "Catalog_Juraigon",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Juraigon", rank = 1 } },
             obstacles = {},
@@ -1655,7 +1742,8 @@ return {
         },
         {
             name = "Catalog_KillPlant",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "KillPlant", rank = 1 } },
             obstacles = {},
@@ -1666,7 +1754,8 @@ return {
         },
         {
             name = "Catalog_KillerEye",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "KillerEye", rank = 1 } },
             obstacles = {},
@@ -1677,7 +1766,8 @@ return {
         },
         {
             name = "Catalog_Kogasa",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Kogasa", rank = 1 } },
             obstacles = {},
@@ -1688,7 +1778,8 @@ return {
         },
         {
             name = "Catalog_Lark",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Lark", rank = 1 } },
             obstacles = {},
@@ -1699,7 +1790,8 @@ return {
         },
         {
             name = "Catalog_MegaCorn",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "MegaCorn", rank = 1 } },
             obstacles = {},
@@ -1710,7 +1802,8 @@ return {
         },
         {
             name = "Catalog_MetFire",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "MetFire", rank = 1 } },
             obstacles = {},
@@ -1721,7 +1814,8 @@ return {
         },
         {
             name = "Catalog_Metrid",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Metrid", rank = 1 } },
             obstacles = {},
@@ -1732,7 +1826,8 @@ return {
         },
         {
             name = "Catalog_Noir",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Noir", rank = 1 } },
             obstacles = {},
@@ -1743,7 +1838,8 @@ return {
         },
         {
             name = "Catalog_OldBurner",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "OldBurner", rank = 1 } },
             obstacles = {},
@@ -1754,7 +1850,8 @@ return {
         },
         {
             name = "Catalog_OldHeater",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "OldHeater", rank = 1 } },
             obstacles = {},
@@ -1765,7 +1862,8 @@ return {
         },
         {
             name = "Catalog_OldStove",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "OldStove", rank = 1 } },
             obstacles = {},
@@ -1776,7 +1874,8 @@ return {
         },
         {
             name = "Catalog_Powie",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Powie", rank = 1 } },
             obstacles = {},
@@ -1787,7 +1886,8 @@ return {
         },
         {
             name = "Catalog_Powie3",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Powie3", rank = 1 } },
             obstacles = {},
@@ -1798,7 +1898,8 @@ return {
         },
         {
             name = "Catalog_ProtomanPoN",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "ProtomanPoN", rank = 1 } },
             obstacles = {},
@@ -1809,7 +1910,8 @@ return {
         },
         {
             name = "Catalog_Puffy",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Puffy", rank = 1 } },
             obstacles = {},
@@ -1820,7 +1922,8 @@ return {
         },
         {
             name = "Catalog_QuickMan",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "QuickMan", rank = 1 } },
             obstacles = {},
@@ -1831,7 +1934,8 @@ return {
         },
         {
             name = "Catalog_Rabiree",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Rabiree", rank = 1 } },
             obstacles = {},
@@ -1842,7 +1946,8 @@ return {
         },
         {
             name = "Catalog_RareChampy",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "RareChampy", rank = 1 } },
             obstacles = {},
@@ -1853,7 +1958,8 @@ return {
         },
         {
             name = "Catalog_Ratty",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Ratty", rank = 1 } },
             obstacles = {},
@@ -1864,7 +1970,8 @@ return {
         },
         {
             name = "Catalog_RayCannon",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "RayCannon", rank = 1 } },
             obstacles = {},
@@ -1875,7 +1982,8 @@ return {
         },
         {
             name = "Catalog_Scuttle",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Scuttle", rank = 1 } },
             obstacles = {},
@@ -1886,7 +1994,8 @@ return {
         },
         {
             name = "Catalog_Scuttler",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Scuttler", rank = 1 } },
             obstacles = {},
@@ -1897,7 +2006,8 @@ return {
         },
         {
             name = "Catalog_Scuttlest",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Scuttlest", rank = 1 } },
             obstacles = {},
@@ -1908,7 +2018,8 @@ return {
         },
         {
             name = "Catalog_Scuttzer",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Scuttzer", rank = 1 } },
             obstacles = {},
@@ -1919,7 +2030,8 @@ return {
         },
         {
             name = "Catalog_Scutz",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Scutz", rank = 1 } },
             obstacles = {},
@@ -1930,7 +2042,8 @@ return {
         },
         {
             name = "Catalog_ShadowManPoN",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "ShadowManPoN", rank = 1 } },
             obstacles = {},
@@ -1941,7 +2054,8 @@ return {
         },
         {
             name = "Catalog_Shrimpy",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Shrimpy", rank = 1 } },
             obstacles = {},
@@ -1952,7 +2066,8 @@ return {
         },
         {
             name = "Catalog_Skarab",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Skarab", rank = 1 } },
             obstacles = {},
@@ -1963,7 +2078,8 @@ return {
         },
         {
             name = "Catalog_Skarry",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Skarry", rank = 1 } },
             obstacles = {},
@@ -1974,7 +2090,8 @@ return {
         },
         {
             name = "Catalog_Skelly",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Skelly", rank = 1 } },
             obstacles = {},
@@ -1985,7 +2102,8 @@ return {
         },
         {
             name = "Catalog_Sparky",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Sparky", rank = 1 } },
             obstacles = {},
@@ -1996,7 +2114,8 @@ return {
         },
         {
             name = "Catalog_Spikey",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Spikey", rank = 1 } },
             obstacles = {},
@@ -2007,7 +2126,8 @@ return {
         },
         {
             name = "Catalog_StarMan",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "StarMan", rank = 1 } },
             obstacles = {},
@@ -2018,7 +2138,8 @@ return {
         },
         {
             name = "Catalog_SwapLight",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "SwapLight", rank = 1 } },
             obstacles = {},
@@ -2029,7 +2150,8 @@ return {
         },
         {
             name = "Catalog_SwordyEl",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "SwordyEl", rank = 1 } },
             obstacles = {},
@@ -2040,7 +2162,8 @@ return {
         },
         {
             name = "Catalog_Tark",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Tark", rank = 1 } },
             obstacles = {},
@@ -2051,7 +2174,8 @@ return {
         },
         {
             name = "Catalog_VacuumFan",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "VacuumFan", rank = 1 } },
             obstacles = {},
@@ -2062,7 +2186,8 @@ return {
         },
         {
             name = "Catalog_Volcano",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Volcano", rank = 1 } },
             obstacles = {},
@@ -2073,7 +2198,8 @@ return {
         },
         {
             name = "Catalog_VolcanoMan",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "VolcanoMan", rank = 1 } },
             obstacles = {},
@@ -2084,7 +2210,8 @@ return {
         },
         {
             name = "Catalog_Volgear",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Volgear", rank = 1 } },
             obstacles = {},
@@ -2095,7 +2222,8 @@ return {
         },
         {
             name = "Catalog_WindBox",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "WindBox", rank = 1 } },
             obstacles = {},
@@ -2106,7 +2234,8 @@ return {
         },
         {
             name = "Catalog_WoodmanPoN",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "WoodmanPoN", rank = 1 } },
             obstacles = {},
@@ -2117,7 +2246,8 @@ return {
         },
         {
             name = "Catalog_Yort",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Yort", rank = 1 } },
             obstacles = {},
@@ -2128,7 +2258,8 @@ return {
         },
         {
             name = "Catalog_Yuki",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Yuki", rank = 1 } },
             obstacles = {},
@@ -2139,7 +2270,8 @@ return {
         },
         {
             name = "Catalog_Yumeko",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Yumeko", rank = 1 } },
             obstacles = {},
@@ -2150,7 +2282,8 @@ return {
         },
         {
             name = "Catalog_Zomon",
-            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters-liberation-debuglib.zip",
+            path = "/server/assets/ezlibs-assets/ezencounters/ezencounters.zip",
+            parser = "liberation",
             weight = 1,
             enemies = { { name = "Zomon", rank = 1 } },
             obstacles = {},

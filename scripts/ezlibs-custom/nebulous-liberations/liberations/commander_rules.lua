@@ -146,7 +146,17 @@ end
 function R.preview(m,e,plan)
     local kind=Templates.command_attack_kind(e)
     local sels={}
-    if plan.session then
+    local profile=(e.attacks and e.attacks[plan.attack_index or 1]) or e.attack_profile
+    if kind=="patterned_attack" and profile and profile.aim_target then
+        if not plan.session or not R.target_live(m,plan.session) then return {},{} end
+        local c=Pattern.target_plan(e,profile,plan.session)
+        if not c then return {},{} end
+        c.z=e.z
+        for _,stage in ipairs(Pattern.expanded_stages(profile)) do
+            local shape,ox,oy=Pattern.make_shape(stage)
+            sels[#sels+1]=selection_for(m,shape,ox,oy-(c.anchor and 1 or 0),c.anchor or c,c.direction)
+        end
+    elseif plan.session then
         if not R.target_live(m,plan.session) then return {},{} end
         sels[1]=selection_for(m,{{1}},0,-1,plan.session.player,nil)
     elseif kind=="patterned_attack" then
@@ -175,6 +185,13 @@ function R.preview(m,e,plan)
             end
         end
     end
+    if profile and profile.detection and kind=="patterned_attack" then
+        local position=require("scripts/combatAPI/positioning")
+        for _,s in ipairs(hits) do
+            if (not plan.session or plan.session==s) and position.in_range(e,profile,s.player) then return cells,hits end
+        end
+        return cells,{}
+    end
     return cells,hits
 end
 
@@ -192,10 +209,19 @@ function R.attacks(m,e)
         table.sort(result,function(a,b) return tostring(a.session.player.id)<tostring(b.session.player.id) end)
     else
         for index=1,(e.attacks and #e.attacks or 1) do
+            local profile=e.attacks and e.attacks[index] or e.attack_profile
+            if kind=="patterned_attack" and profile and profile.aim_target then
+                for _,s in pairs(m.player_sessions or {}) do
+                    local plan={session=s,attack_index=index}
+                    local _,hits=R.preview(m,e,plan)
+                    if #hits>0 then result[#result+1]=plan end
+                end
+            else
             for _,dir in ipairs(directions) do
                 local plan={direction=dir,attack_index=e.attacks and index or nil}
                 local _,hits=R.preview(m,e,plan)
                 if #hits>0 then result[#result+1]=plan end
+            end
             end
         end
     end

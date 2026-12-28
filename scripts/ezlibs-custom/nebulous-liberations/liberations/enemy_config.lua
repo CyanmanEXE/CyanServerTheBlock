@@ -262,7 +262,7 @@ function Config.apply(enemy, cfg)
         p.movement=p.movement or {}
         if cfg.ow_move_mode and cfg.ow_move_mode~="Auto" then p.movement.mode=cfg.ow_move_mode end
         if cfg.ow_move_tiles~=nil then p.movement.tiles=cfg.ow_move_tiles end
-        p.targeting=cfg.targeting or p.targeting
+        if cfg.targeting and cfg.targeting~="Auto" then p.targeting=cfg.targeting end
         p.telegraph_seconds=cfg.ow_telegraph_seconds or p.telegraph_seconds
         p.windup_seconds=cfg.ow_windup_seconds or p.windup_seconds
         local kind=cfg.ow_attack_shape
@@ -286,11 +286,15 @@ function Config.apply(enemy, cfg)
         return p
     end
     if cfg.attacks and #cfg.attacks>0 then
-        enemy.ai_type="patterned_attack"
+        enemy.native_ai=enemy.ai_type
         enemy.attacks={}
         for i,p in ipairs(cfg.attacks) do
             local profile=customize(p)
             profile.attack_damage=cfg.ow_attack_damage or profile.attack_damage
+            if cfg.ow_attack_damage then
+                for _,s in ipairs(profile.stages) do if s.combo then s.damage=cfg.ow_attack_damage end end
+            end
+            require("scripts/combatAPI/positioning").configure(profile,enemy.native_ai,cfg.ow_move_mode)
             enemy.attacks[i]=profile
         end
         enemy.attack_profile=enemy.attacks[1]

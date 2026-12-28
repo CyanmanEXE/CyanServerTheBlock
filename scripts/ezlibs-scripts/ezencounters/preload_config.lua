@@ -13,5 +13,5 @@ return {
     first={"Roll","Champy","KillPlant","FireManPoN","WoodmanPoN","ProtomanPoN","DreamMeraru","BigBrute","ShadowManPoN","HeelNavi","IceManPoN","GutsManPoN","BurnerMan","QuickMan","AirMan"},
     board_timeout=4, preload_mode="encounter", interval=2,
     include_other_maps=false, priority={"ezencounters.zip"},
-    area_only={["ezencounters-liberation-debuglib.zip"]=true},
+    area_only={},
 }

@@ -287,6 +287,8 @@ local function clear_destination(instance,enemy,x,y,z,special)
   return not occupied_by_liberator(instance,x,y,z)
 end
 
+EnemyHelpers.clear_destination=clear_destination
+
 function EnemyHelpers.movement_style(enemy)
   -- Informational only. Real enemy units always use the warp primitive.
   return "warp"

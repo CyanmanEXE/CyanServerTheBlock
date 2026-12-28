@@ -692,7 +692,7 @@ end
 local log_ok,battle_log=pcall(function() return require("scripts/logger/logger").register_subsystem("real_weather","BATTLE") end)
 function M.prepare_shared(player_id, path, data)
     local name = path:lower():match("([^/]+)$")
-    if name ~= "ezencounters.zip" and name ~= "ezencounters-liberation-debuglib.zip" then return data end
+    if name ~= "ezencounters.zip" then return data end
     local area_id = Net.get_player_area(player_id)
     local copy = M.prepare(area_id, data)
     if log_ok then pcall(battle_log.info,battle_log,"BATTLE_WEATHER_STATIC",player_id,area_id,path,tostring(copy and copy.rw_battle_visuals~=nil)) end

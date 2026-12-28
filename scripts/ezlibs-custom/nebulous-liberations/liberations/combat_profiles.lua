@@ -5,12 +5,16 @@ local P={base={},effects={},enums={
     LiberationAttackShape=Combat.Shapes.names,
     LiberationTargeting=Combat.Targeting.names,
     LiberationMovementMode={"Auto","stationary","approach","reposition"},
+    LiberationPositioning={"Auto","Profile","Stationary","Approach","Reposition","Align","Ambush","Adjacent","Target"},
+    LiberationRecovery={"Auto","Stay","Return"},
+    LiberationFollowUp={"None"},
     LiberationAttackProfile={}, LiberationAttackEffect={"Auto"},
     LiberationAttackCycle={"First Valid","Cycle"},
     LiberationAttackMotion={"Auto","Instant","Travel"},
 }}
 local E=P.enums
-P.fields={["AI Type"]=E.LiberationAIType,["OW Attack Shape"]=E.LiberationAttackShape,
+P.fields={["OW Positioning"]=E.LiberationPositioning,["OW Recovery"]=E.LiberationRecovery,
+    ["OW Follow Up"]=E.LiberationFollowUp,["AI Type"]=E.LiberationAIType,["OW Attack Shape"]=E.LiberationAttackShape,
     ["OW Targeting"]=E.LiberationTargeting,["OW Movement Mode"]=E.LiberationMovementMode,
     ["Base Attack"]=E.LiberationAttackProfile,["OW Effect"]=E.LiberationAttackEffect,
     ["OW Motion"]=E.LiberationAttackMotion,["Attack Selection"]=E.LiberationAttackCycle}
@@ -33,7 +37,15 @@ end
 -- Load the data-only definitions without registering enemies or requiring Net.
 require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_directional_attacks")({
     register=function(name,t) P.register(name,t.attack_profile) end})
+for _,module in ipairs({"template_missing_viruses","template_debuglib_catalog"}) do
+    require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/"..module)({
+        register=function(name,t)
+            local key=t.profile_key or name
+            if not P.base[key] then P.register(key,t.attack_profile) end
+        end})
+end
 table.sort(E.LiberationAttackProfile)
+for _,key in ipairs(E.LiberationAttackProfile) do table.insert(E.LiberationFollowUp,key) end
 table.sort(E.LiberationAttackEffect)
 
 local function positive(v)
@@ -79,6 +91,26 @@ function P.build(props)
             geometry(s)
         end
         s.duration=positive(props["OW Step Seconds"]) or s.duration
+    end
+    p.positioning=props["OW Positioning"] or "Auto"
+    p.recovery_mode=props["OW Recovery"] or "Auto"
+    for key,max in pairs({["OW Detection Range"]=32,["OW Movement Tiles"]=3}) do
+        local raw=props[key]
+        if raw and raw~="" then
+            local v=tonumber(raw)
+            if not v or v%1~=0 or v>(max) or v<(key=="OW Movement Tiles" and -1 or 0) then return nil,key end
+            if key=="OW Movement Tiles" and v>=0 then p.movement.tiles=v
+            elseif key=="OW Detection Range" and v>0 then p.detection=v end
+        end
+    end
+    local follow=P.base[props["OW Follow Up"]]
+    if follow then
+        for _,stage in ipairs(follow.stages) do
+            local extra=copy(stage)
+            extra.combo=true
+            extra.damage=positive(props["OW Attack Damage"]) or follow.attack_damage
+            table.insert(p.stages,extra)
+        end
     end
     return p
 end

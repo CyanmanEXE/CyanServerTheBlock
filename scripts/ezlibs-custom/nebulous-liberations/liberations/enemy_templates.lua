@@ -164,6 +164,7 @@ EnemyTemplates.metatable = {
         return self.death_message or "Gyaaaaahh!!"
     end,
     take_turn = function(self)
+        if self.attacks and #self.attacks>0 then return EnemyTemplates.ai.patterned_attack(self) end
         -- Use the AI type to determine behaviour
         if self.ai_type == "simple_charge" then
             return EnemyTemplates.ai.simple_charge(self)
@@ -308,6 +309,7 @@ function EnemyTemplates.command_attack(enemy, plan)
 end
 
 function EnemyTemplates.command_attack_kind(enemy)
+    if enemy.attacks and #enemy.attacks>0 then return "patterned_attack" end
     local kind = enemy.ai_type
     if kind == "ranged" then
         if enemy.template_name == "ShadeMan" then return "shademan_ambush" end
