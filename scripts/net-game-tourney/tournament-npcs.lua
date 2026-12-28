@@ -7,6 +7,7 @@ local npc_path = "/server/assets/tourney/npc-navis/"
 tournament_npcs.NPC_LIST = {
     {id = "npc:airman", name = "AirMan", mugshot = npc_path .. "airman/mug.png", weight = 50},
     {id = "npc:blastman", name = "BlastMan", mugshot = npc_path .. "blastman/mug.png", weight = 60},
+    {id = "npc:blizzardman", name = "BlizzardMan", mugshot = npc_path .. "blizzardman/mug.png", weight = 60},
     {id = "npc:burnerman", name = "BurnerMan", mugshot = npc_path .. "burnerman/mug.png", weight = 55},
     {id = "npc:colonel", name = "Colonel", mugshot = npc_path .. "colonel/mug.png", weight = 70},
     {id = "npc:circusman", name = "CircusMan", mugshot = npc_path .. "circusman/mug.png", weight = 45},
@@ -125,6 +126,7 @@ end
 
 local definitions = {
     ["npc:airman"] = {enemies={{name="AirMan",rank=1}},positions={{0,0,0,0,0,0},{0,0,0,0,1,0},{0,0,0,0,0,0}},tiles={{1,1,1,1,1,1},{1,1,1,1,1,1},{1,1,1,1,1,1}}},
+    ["npc:blizzardman"] = {enemies={{name="BlizzardMan",rank=1}},positions={{0,0,0,0,0,0},{0,0,0,0,1,0},{0,0,0,0,0,0}},tiles={{1,1,1,1,1,1},{1,1,1,1,1,1},{1,1,1,1,1,1}}},
     ["npc:blastman"] = {enemies={{name="BlastMan",rank=1}},positions={{0,0,0,0,0,0},{0,0,0,0,1,0},{0,0,0,0,0,0}},tiles={{1,1,1,1,1,1},{1,1,1,1,1,1},{1,1,1,1,1,1}}},
     ["npc:burnerman"] = {enemies={{name="BurnerMan",rank=1}},positions={{0,0,0,0,0,0},{0,0,0,0,0,1},{0,0,0,0,0,0}},tiles={{1,1,1,1,1,1},{1,1,1,1,1,1},{1,1,1,1,1,1}}},
     ["npc:colonel"] = {enemies={{name="Colonel",rank=1}},positions={{0,0,0,0,0,0},{0,0,0,0,1,0},{0,0,0,0,0,0}},tiles={{1,1,1,1,1,1},{1,1,1,1,1,1},{1,1,1,1,1,1}}},

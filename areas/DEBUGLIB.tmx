@@ -10032,25 +10032,25 @@
   </object>
   <object id="149" name="OW -&gt; DHBV #150: BlizzardMan - 0.75x - 400HP" type="Encounter Config" x="816" y="70">
    <properties>
-    <property name="Encounter Category" value="encounters"/>
+    <property name="Encounter Category" value="bosses"/>
     <property name="Encounter Mode" value="Fixed"/>
-    <property name="Encounter Name" value="Encounter1"/>
+    <property name="Encounter Name" value="BlizzardMan_Base"/>
    </properties>
    <point/>
   </object>
   <object id="153" name="OW -&gt; DHBV #154: BlizzardMan - 1.5x - 600HP" type="Encounter Config" x="816" y="134">
    <properties>
-    <property name="Encounter Category" value="encounters"/>
+    <property name="Encounter Category" value="bosses"/>
     <property name="Encounter Mode" value="Fixed"/>
-    <property name="Encounter Name" value="Encounter1"/>
+    <property name="Encounter Name" value="BlizzardMan_Alpha"/>
    </properties>
    <point/>
   </object>
   <object id="157" name="OW -&gt; DHBV #158: BlizzardMan - 2x - 1200HP" type="Encounter Config" x="816" y="198">
    <properties>
-    <property name="Encounter Category" value="encounters"/>
+    <property name="Encounter Category" value="bosses"/>
     <property name="Encounter Mode" value="Fixed"/>
-    <property name="Encounter Name" value="Encounter1"/>
+    <property name="Encounter Name" value="BlizzardMan_Beta"/>
    </properties>
    <point/>
   </object>

@@ -127,10 +127,10 @@ local parent=current()
 local function row()return parent.rows[parent.cursor] end
 assert(row().id=="ranks")
 press("Confirm");settle();assert(current()~=parent)
-press("Confirm");assert(#mask==19)
+press("Confirm");assert(#mask==20)
 press("UI Down");press("Confirm");assert(#mask==0)
 press("Cancel");settle();assert(current()==parent)
-for i=1,7 do press("UI Down") end
+for i=1,8 do press("UI Down") end
 assert(row().navi=="npc:colonel")
 press("Confirm");assert(current()==parent and row().rank==1)
 press("UI Right");press("Confirm")
@@ -148,7 +148,7 @@ assert(row().navi=="npc:woodman")
 press("Confirm");press("UI Right");press("Confirm");press("Cancel")
 assert(mask[1]=="npc:woodman@2" and not row().rank)
 local D=require("scripts/net-games/menuAPI/layouts/dynamic")
-for i=1,19 do
+for i=1,20 do
     press("Confirm")
     assert(row().rank)
     local slot=parent.cursor-parent.top_index+1

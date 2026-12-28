@@ -360,13 +360,13 @@ assert(config.match_format=="first_to" and field(st,"first_to").value=="3 wins")
 l,r,sc=style(); equal(l,left);equal(r,right);equal(sc,scale)
 focus_field(st,"allowed_npc_ids");local old_cursor,old_top=st.cursor,st.top_index
 raw('Confirm',1);tick();local child=assert(Menu.get_state(p));assert(child~=st and child.title:match("^NPCs"))
-raw('Confirm',2);tick();assert(#config.allowed_npc_ids==19)
+raw('Confirm',2);tick();assert(#config.allowed_npc_ids==20)
 raw('Confirm',3);tick();arm()
 focus_field(child,"npc_none");press('Confirm')
 assert(#config.allowed_npc_ids==0 and child.title=="NPCs 0 (need 7 more)")
 press('Cancel');tick()
 assert(Menu.get_state(p)==st and st.cursor==old_cursor and st.top_index==old_top)
-assert(field(st,"allowed_npc_ids").right=="0/19")
+assert(field(st,"allowed_npc_ids").right=="0/20")
 -- Parent remains the same session, even when the child closes.
 assert(settings.state=="pending")
 arm();press('Cancel');assert(settings.state=="fulfilled" and not Menu.is_open(p))
@@ -499,8 +499,8 @@ local npcpromise=Board.select(p,function() return Host.npc_rows(config,1) end,fu
     return true
 end)
 st,g=check_board_geometry()
-assert(#st.rows==#npcids+5 and st.rows[5].right=='V1 V2 V3 SP' and st.rows[5].right_parts[1].tint.g==83 and st.title=='NPCs 19 (need 0 more)')
-assert(st.scroll_render_layout.title_text=='NPCs 19 (need 0 more)','NPC title gained a scroll-only suffix')
+assert(#st.rows==#npcids+5 and st.rows[5].right=='V1 V2 V3 SP' and st.rows[5].right_parts[1].tint.g==83 and st.title=='NPCs 20 (need 0 more)')
+assert(st.scroll_render_layout.title_text=='NPCs 20 (need 0 more)','NPC title gained a scroll-only suffix')
 local party_menu=require('scripts/ezlibs-scripts/ezparty-menu')
 -- Compare the NPC row with a real party-menu row configured with a 40px mug.
 Net.get_player_mugshot=function()return {texture_path='party.png',animation_path='party.animation'}end

@@ -1,10 +1,10 @@
 -- Rank numbers are EZEncounters authored indices, not native enum values.
 -- One token per distinct Navi. Bare IDs preserve the old authored defaults.
 local V={
-    order={1,2,3,4,5,8},
-    labels={[1]="V1",[2]="V2",[3]="V3",[4]="SP",[5]="EX",[8]="NM"},
+    order={1,2,3,4,5,6,8},
+    labels={[1]="V1",[2]="V2",[3]="V3",[4]="SP",[5]="EX",[6]="DS",[8]="NM"},
     supported={
-        airman="1234",blastman="145",burnerman="1234",colonel="12348",
+        blizzardman="12346",airman="1234",blastman="145",burnerman="1234",colonel="12348",
         circusman="1458",cutman="1458",elementman="1458",fireman="12348",
         ["gbeast-megaman"]="14",gutsman="12348",hatman="1234",iceman="1234",
         jammingman="1234",protoman="1234",quickman="12348",roll="1",

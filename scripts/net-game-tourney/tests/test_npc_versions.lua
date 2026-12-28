@@ -9,7 +9,7 @@ local function resolve(tokens)
     return H.resolve({board_type="hosted"},{allowed_npc_ids=tokens})
 end
 local base=resolve(nil)
-assert(#base.allowed_npc_ids==19)
+assert(#base.allowed_npc_ids==20)
 local all=V.edit(list,{},nil,nil,true)
 local function pick(tokens)
     assert(H.validate("allowed_npc_ids",tokens))
@@ -30,7 +30,7 @@ for _,npc in ipairs(list) do
         local changed=resolve(V.edit(list,{},id,cell.rank,true))
         assert(H.npc_rows(changed,1,{id=id,index=i})[pos+1].right:match(" On$"))
         local empty=resolve(V.edit(list,changed.npc_versions,id,cell.rank,false))
-        assert(#empty.allowed_npc_ids==0 and #H.npc_rows(empty,1)==24)
+        assert(#empty.allowed_npc_ids==0 and #H.npc_rows(empty,1)==25)
     end
     for r=1,8 do
         local token={id.."@"..r}
@@ -64,7 +64,7 @@ local config=resolve(V.edit(list,{},'npc:colonel',nil,true))
 assert(H.npcs_needed(config,1)==6 and not N.get_unique_random_npcs(nil,2,config.npc_versions))
 assert(not H.validate("allowed_npc_ids",{"npc:airman@11"}))
 assert(not H.validate("allowed_npc_ids",{"npc:airman","npc:airman@2"}))
-assert(#H.version_rows(base,nil)==13 and #H.npc_rows(base,1)==24)
+assert(#H.version_rows(base,nil)==15 and #H.npc_rows(base,1)==25)
 assert(#resolve({}).allowed_npc_ids==0)
 for i=1,100 do
     local seen={}
