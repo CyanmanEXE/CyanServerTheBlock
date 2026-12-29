@@ -51,6 +51,19 @@ function Assets.collect_profile(profile, source)
     local paths = {}
     if type(profile) ~= "table" then return paths end
     source = source or "profile"
+    local q=profile.sequence
+    if q then
+        if q.kind=="spawn" then
+            local skin=({cloud="thunder_cloud",sentry="mettaur_ow",prog="prog"})[q.skin]
+            local path="/server/assets/ezlibs-custom/nebulous-liberations/bots/npcs/"..skin
+            add(paths,path..".png",source)
+            add(paths,path..".animation",source)
+        end
+        if q.kind=="cast" or q.kind=="command" or (q.kind=="spawn" and q.control=="auto") then
+            for _,phase in ipairs(q.phases) do collect_stage(paths,phase,source) end
+        end
+        return paths
+    end
     collect_stage(paths, profile, source)
     collect_stage(paths, profile.telegraph, source .. ".telegraph")
     collect_stage(paths, profile.windup, source .. ".windup")

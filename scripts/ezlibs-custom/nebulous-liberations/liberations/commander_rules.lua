@@ -147,6 +147,12 @@ function R.preview(m,e,plan)
     local kind=Templates.command_attack_kind(e)
     local sels={}
     local profile=(e.attacks and e.attacks[plan.attack_index or 1]) or e.attack_profile
+    if profile and profile.sequence then
+        for _,a in ipairs(require("scripts/ezlibs-custom/nebulous-liberations/liberations/ai/sequence").plans(e,profile,true)) do
+            if a.session==plan.session and a.direction==plan.direction then return a.cells,a.hits end
+        end
+        return {},{}
+    end
     if kind=="patterned_attack" and profile and profile.aim_target then
         if not plan.session or not R.target_live(m,plan.session) then return {},{} end
         local c=Pattern.target_plan(e,profile,plan.session)
@@ -210,7 +216,12 @@ function R.attacks(m,e)
     else
         for index=1,(e.attacks and #e.attacks or 1) do
             local profile=e.attacks and e.attacks[index] or e.attack_profile
-            if kind=="patterned_attack" and profile and profile.aim_target then
+            if profile and profile.sequence then
+                for _,a in ipairs(require("scripts/ezlibs-custom/nebulous-liberations/liberations/ai/sequence").plans(e,profile,true)) do
+                    a.attack_index=index
+                    result[#result+1]=a
+                end
+            elseif kind=="patterned_attack" and profile and profile.aim_target then
                 for _,s in pairs(m.player_sessions or {}) do
                     local plan={session=s,attack_index=index}
                     local _,hits=R.preview(m,e,plan)

@@ -967,6 +967,7 @@ local object_types = {
         name="Attack Config", color="#a455d2", useAs={"object"},
         members={
             prop("Attack Name","string",""),
+            prop("OW Sequence","string",""),
             prop("Base Attack","string","Quaker","LiberationAttackProfile"),
             prop("OW Positioning","string","Auto","LiberationPositioning"),
             prop("OW Detection Range","int",0),

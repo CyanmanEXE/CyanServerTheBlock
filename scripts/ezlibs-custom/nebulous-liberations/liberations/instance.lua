@@ -1,3 +1,4 @@
+local Linked=require("scripts/ezlibs-custom/nebulous-liberations/liberations/linked_rooms")
 local Phase=require("scripts/ezlibs-custom/nebulous-liberations/liberations/phase_banner")
 local Flicker=require("scripts/ezlibs-custom/nebulous-liberations/liberations/panel_flicker")
 local Darkloid=require("scripts/ezlibs-custom/nebulous-liberations/liberations/darkloid")
@@ -301,6 +302,7 @@ local function liberate(self)
     for _, enemy in ipairs(self.enemies) do
         Net.remove_bot(enemy.id, false)
     end
+    if self.owUnits then require("scripts/ezlibs-custom/nebulous-liberations/liberations/ai/sequence").clear(self) end
     self.enemies = {}
 
     log:info_data("Liberation victory", {
@@ -320,8 +322,11 @@ local function liberate(self)
     )
     Net.set_song(self.area_id, Net.get_area_custom_properties(self.area_id)[Constants.CustomProperties.Song])
 
-    local victory_message = self.area_name .. " Liberated\nTarget: " .. self.target_phase .. "\nActual: " .. self.phase
-    for _, player in ipairs(self.players) do
+    local origin=self.linked and self.linked.root or self
+    local victory_message = origin.area_name .. " Liberated\nTarget: " .. origin.target_phase .. "\nActual: " .. self.phase
+    local winners={}
+    for i,player in ipairs(self.players) do winners[i]=player end
+    for _, player in ipairs(winners) do
         player:message(victory_message).and_then(function()
             boot_player(player, true, self.area_name)
         end)
@@ -1066,7 +1071,7 @@ local function take_enemy_turn(self)
             order_points = self.order_points,
         })
 
-        if down_count == #self.players then
+        if (self.linked and self.linked.allDown) or (not self.linked and down_count == #self.players) then
             FreeCamera.finish(self)
             if self.commander_id then
                 self:set_versus_result("commander")
@@ -1122,6 +1127,7 @@ local function take_enemy_turn(self)
             local amount=math.max(0,enemy.max_health*heal_percent/100+(tonumber(enemy.heal_flat_per_turn) or 0))
             if amount>0 and enemy.health<enemy.max_health then Async.await(EnemyHelpers.heal(enemy,amount)) end
         end
+        self.owTurn=(self.owTurn or 0)+1
         local command
         if self.commander_id then
             command=commander_api()
@@ -1172,6 +1178,9 @@ local function take_enemy_turn(self)
             Async.await(enemy:take_turn())
             Async.await(Async.sleep(hold_time))
             end
+        end
+        if self.owUnits and not self.disposed and not self.versus_result and #self.players>0 then
+            require("scripts/ezlibs-custom/nebulous-liberations/liberations/ai/sequence").finish(self)
         end
 
         if self.commander_id then
@@ -1285,7 +1294,7 @@ local function take_enemy_turn(self)
         for _,s in pairs(self.player_sessions) do
             if s.health>0 then surviving=true;break end
         end
-        if surviving and not Phase.wait(self,Phase.liberation) then
+        if surviving and not self.linked and not Phase.wait(self,Phase.liberation,self.phase+1) then
             self.updating=false
             if self.needs_disposal then self:clean_up() end
             return
@@ -1297,12 +1306,11 @@ local function take_enemy_turn(self)
         end
         Async.await(Async.sleep(slide_time))
 
-        for _, player_session in pairs(self.player_sessions) do
-            player_session:give_turn()
+        if not self.linked then
+            for _, player_session in pairs(self.player_sessions) do player_session:give_turn() end
+            self.phase = self.phase + 1
         end
-
         self.emote_timer = 0
-        self.phase = self.phase + 1
         self.updating = false
 
         log:info_data("Enemy turn end", {
@@ -1497,7 +1505,9 @@ function Mission:new(base_area_id, new_area_id, players, max_order_points, share
     })
 
     local clone_ok, clone_error = pcall(function()
-        Net.clone_area(base_area_id, new_area_id)
+        if not shared_instance or shared_instance.area_id~=new_area_id then
+            assert(Net.clone_area(base_area_id, new_area_id)~=false,"Clone failed")
+        end
     end)
     if not clone_ok then
         log:error_data("Collision tileset diagnostic: clone failed", {
@@ -2196,6 +2206,10 @@ end
 
 function Mission:handle_boss_defeated(enemy)
     if not enemy or not enemy.boss_definition then
+        if self.linked then
+            -- Untracked enemies cannot satisfy the remaining rooms' objectives.
+            return false
+        end
         -- Preserve the original single-boss completion behavior for older maps.
         liberate(self)
         return true
@@ -2237,7 +2251,14 @@ function Mission:handle_boss_defeated(enemy)
             break
         end
     end
+    if self.linked and not Linked.cleared(self.linked) then all_defeated=false end
     if all_defeated then
+        if self.linked then
+            if self.linked.done then return true end
+            self.linked.done=true
+            for _,r in ipairs(self.linked.list) do liberate(r) end
+            return true
+        end
         liberate(self)
         return true
     else
@@ -2254,10 +2275,7 @@ end
 
 function Mission:set_order_points(value)
     local clamped = math.max(0, math.min(math.floor(tonumber(value) or 0), self.MAX_ORDER_POINTS))
-    self.order_points = clamped
-    for id, gauge in pairs(self.points_gauges) do
-        if id~=self.commander_id then gauge:set_value(clamped) end
-    end
+    Linked.points(self,clamped)
 end
 
 function Mission:clean_up()
@@ -2272,7 +2290,31 @@ function Mission:clean_up()
         self.needs_disposal = true
         return self.disposal_promise
     end
+    local g=self.linked
+    if g and g.root==self then
+        local function retry()
+            self.party_cleanup_retry=true
+            self.party_cleanup_retry_time=1
+            return self.disposal_promise
+        end
+        if g.partial then
+            local id=g.partial
+            for _,bot in ipairs(Net.list_bots(id)) do Net.remove_bot(bot) end
+            PanelEncounters.clear_mission_encounter_assets(id)
+            Preloader.clear(id)
+            EnemyConfig.clear_area(id)
+            local ok,result=pcall(Net.remove_area,id)
+            if not ok or result==false then return retry() end
+            g.partial=nil
+        end
+        for i=#g.list,2,-1 do
+            local r=g.list[i]
+            if not r.disposed then r:clean_up() end
+            if not r.disposed then return retry() end
+        end
+    end
     self.disposed = true
+    if self.owUnits then require("scripts/ezlibs-custom/nebulous-liberations/liberations/ai/sequence").clear(self) end
     Flicker.clear(self)
     if self.commander_id then commander_api().stop(self) end
     FreeCamera.close_all(self)
@@ -2291,7 +2333,10 @@ function Mission:clean_up()
     PanelEncounters.clear_mission_encounter_assets(self.area_id)
     Preloader.clear(self.area_id)
     EnemyConfig.clear_area(self.area_id)
-    if self.shared_instance then
+    if g and g.root~=self then
+        local ok,result=pcall(Net.remove_area,self.area_id)
+        if not ok or result==false then self.disposed=false;return self.disposal_promise end
+    elseif self.shared_instance then
         local ok,err=require("scripts/activityAPI/map").remove(self.area_id)
         if not ok then
             log:error_data("Liberation instance removal failed",{instance_area_id=self.area_id,error=tostring(err)})
@@ -2303,6 +2348,10 @@ function Mission:clean_up()
         end
     else
         Net.remove_area(self.area_id)
+    end
+    if g then
+        Linked.rooms[self.area_id]=nil
+        require("scripts/ezlibs-scripts/ezcache").cache[self.area_id]=nil
     end
     self.resolve_disposal()
     return self.disposal_promise
@@ -2538,6 +2587,10 @@ local function settle_shadow(m, s, elapsed)
     end
 end
 
+function Mission:tick_rooms(elapsed)
+    Linked.tick(self,elapsed,take_enemy_turn)
+end
+
 function Mission:on_tick(elapsed)
     if self.phase_banner then return end
     if self.disposed then return end
@@ -2576,7 +2629,7 @@ function Mission:on_tick(elapsed)
         end
     end
     if self.begin_started and not self.updating and #self.players > 0
-        and self.ready_count == #self.players then
+        and not self.linked and self.ready_count == #self.players then
         self.ready_count = 0
         take_enemy_turn(self)
         return
@@ -2616,6 +2669,7 @@ function Mission:on_tick(elapsed)
 end
 
 function Mission:handle_tile_interaction(player_id, x, y, z, button)
+    if self.linked and (self.linked.busy or self.linked.done or self.linked.pending[player_id]) then return end
     if self.phase_banner then return end
     if player_id==self.commander_id or self.versus_result then return end
     local player_session = self.player_sessions[player_id]
@@ -2658,6 +2712,7 @@ function Mission:handle_tile_interaction(player_id, x, y, z, button)
 end
 
 function Mission:handle_object_interaction(player_id, object_id, button, shadow_request)
+    if self.linked and (self.linked.busy or self.linked.done or self.linked.pending[player_id]) then return end
     if self.phase_banner then return end
     if player_id==self.commander_id or self.versus_result then return end
     if button ~= 0 or PlayerControl.is_free_camera_active(player_id) then return end
@@ -2844,6 +2899,7 @@ function Mission:handle_player_transfer(player_id)
 end
 
 function Mission:handle_player_disconnect(player_id)
+    Linked.detach(self,player_id)
     Phase.detach(self,player_id)
     FreeCamera.remove_hint(self,player_id)
     FreeCamera.close(player_id,self,true)

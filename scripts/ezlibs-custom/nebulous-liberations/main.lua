@@ -39,6 +39,7 @@ local TilesetEmbedder = require("scripts/ezlibs-custom/nebulous-liberations/libe
 local waiting_area_map = {}
 local respawn_table = {}
 local gate_to_area_map = {}
+local Linked=require("scripts/ezlibs-custom/nebulous-liberations/liberations/linked_rooms")
 local instances = {}
 local players = {}
 
@@ -103,6 +104,11 @@ local function transfer_players_to_new_instance(base_area, roster, return_destin
         or (#instance_players>VERSUS_LIMIT) then return false,"Invalid Liberation team sizes." end
     if roster.settings and roster.settings.mode=="versus" and not commander_player then
         return false,"Versus requires one boss player."
+    end
+    local valid,plan=pcall(Linked.plan,base_area,commander_id)
+    if not valid then
+        log:error_data("Invalid linked Liberation mission",{area=base_area,error=tostring(plan)})
+        return false,tostring(plan)
     end
     local preferred_instance_id = "liberation_" .. tostring(instance_player_ids[1])
     local shared_instance, create_error = EzMapInstance.create(
@@ -169,6 +175,19 @@ local function transfer_players_to_new_instance(base_area, roster, return_destin
             y = tonumber(return_destination.y),
             z = tonumber(return_destination.z),
         }
+    end
+    if plan then
+        local ok,err=pcall(Linked.attach,instance,plan,function(base,id)
+            local rosterCopy={}
+            for i,player in ipairs(liberators) do rosterCopy[i]=player end
+            return Instance:new(base,id,rosterCopy,MAX_ORDER_POINTS,{area_id=id},nil,roster.settings)
+        end)
+        if not ok then
+            log:error_data("Linked area startup failed",{area=base_area,error=tostring(err)})
+            instance.players={}
+            remove_instance(instance_id)
+            return false,tostring(err)
+        end
     end
     if commander_id and (#(instance.boss_definitions or {})~=1 or not instance.boss or not instance.boss.player_id) then
         log:warn_data("Versus mission requires an authored boss",{base_area=base_area})
@@ -245,7 +264,7 @@ end
 -- boss definition) in an active Liberation instance. boss_id accepts the
 -- configured Boss ID or the Tiled object ID when Boss ID is blank.
 function LibPlugin.spawn_boss(instance_area_id, boss_id)
-    local instance = instances[instance_area_id]
+    local instance = instances[instance_area_id] or Linked.rooms[instance_area_id]
     if not instance then
         log:warn_data("Cannot spawn boss: Liberation instance was not found", {
             instance_area_id = instance_area_id,
@@ -284,7 +303,9 @@ function LibPlugin.start_game_for_player(player_id, liberation_id, return_destin
     local choosing_teams=versus and commander_id==nil
     local using_ready_menu=not versus or choosing_teams
     local max_players=versus and VERSUS_LIMIT or LIBERATION_LIMIT
+    if Linked.room_only(liberation_id) then return fail("Select the entrance to this mission.") end
     if versus then
+        if Linked.enabled(liberation_id) then return fail("Linked missions are cooperative.") end
         local found=commander_id==nil
         for _,id in ipairs(ids) do if id==commander_id then found=true end end
         if not party or not found or #ids<2 then return fail("Versus needs at least two party members: one boss and one liberator.") end
@@ -389,7 +410,7 @@ end
 -- opposing player. Solo and DEBUGLIB bypass mode selection but still ready up.
 function LibPlugin.choose_mode_for_player(player_id, liberation_id, return_destination)
     local party=EzLobby.get_compatible_party(player_id,"nebulous-liberations")
-    if liberation_id=="DEBUGLIB" or not party or #party.members<2 or party.leader_id~=player_id then
+    if Linked.enabled(liberation_id) or liberation_id=="DEBUGLIB" or not party or #party.members<2 or party.leader_id~=player_id then
         return LibPlugin.start_game_for_player(player_id,liberation_id,return_destination)
     end
     local area=Net.get_player_area(player_id)
@@ -557,11 +578,11 @@ remove_instance = function(area_id)
     local waiting=false
     -- Clear activity before requesting an abort return: native transfer
     -- callbacks may run synchronously and must not mutate this iteration.
-    for _, player in ipairs(instance:get_players()) do
+    for _, player in ipairs(Linked.members(instance)) do
         if player then
-            if player.activity==instance then player.activity=nil end
+            if player.activity==instance or (instance.linked and player.activity and player.activity.linked==instance.linked) then player.activity=nil end
             local ok_area,current_area=pcall(Net.get_player_area,player.id)
-            if spawn and ok_area and current_area == area_id then
+            if spawn and ok_area and Linked.contains(instance,current_area) then
                 local ok, err = pcall(Net.transfer_player,
                     player.id, respawn_area, true, spawn.x, spawn.y, spawn.z)
                 if not ok or err==false then
@@ -573,7 +594,12 @@ remove_instance = function(area_id)
                 end
             end
             local still_ok,still_area=pcall(Net.get_player_area,player.id)
-            if still_ok and still_area==area_id then waiting=true end
+            if still_ok and Linked.contains(instance,still_area) then waiting=true end
+        end
+    end
+    if instance.linked then
+        for _,r in ipairs(instance.linked.list) do
+            if r.updating or (not r.disposed and #(Net.list_players(r.area_id) or {})>0) then waiting=true end
         end
     end
     if waiting then
@@ -594,7 +620,7 @@ local function versus_result_ready(instance,elapsed)
     local V=require("scripts/ezlibs-custom/nebulous-liberations/liberations/versus_battle")
     V.tick(instance,elapsed)
     if instance.versus_duel then return false end
-    for _,p in ipairs(instance:get_players()) do
+    for _,p in ipairs(Linked.members(instance)) do
         if Net.is_player(p.id) and Net.is_player_battling(p.id) then return false end
     end
     -- Do not wait forever on a stale textbox/command coroutine after an abort.
@@ -603,7 +629,7 @@ local function versus_result_ready(instance,elapsed)
         if instance.versus_finish_wait<15 then return false end
         instance.updating=false
     end
-    for _,p in ipairs(instance:get_players()) do
+    for _,p in ipairs(Linked.members(instance)) do
         if not p.disconnected and p:is_battling() then return false end
     end
     if not instance.versus_notice then
@@ -611,7 +637,7 @@ local function versus_result_ready(instance,elapsed)
         instance.versus_notice=notice
         local control=require("scripts/player-interface/main")
         local menu=require("scripts/net-games/menuAPI/main")
-        for _,p in ipairs(instance:get_players()) do
+        for _,p in ipairs(Linked.members(instance)) do
             local id=p.id
             if Net.is_player(id) and Net.get_player_area(id)==instance.area_id then
                 notice.pending[id]=true
@@ -649,10 +675,10 @@ function LibPlugin.on_tick(delta_time)
             if instance.transfer_wait>=60 then
                 dead_instances[#dead_instances+1]=area_id
             end
-        elseif #instance:get_players()>0 then
-            instance:on_tick(elapsed)
+        elseif #Linked.members(instance)>0 then
+            if instance.linked then instance:tick_rooms(elapsed) else instance:on_tick(elapsed) end
         end
-        if not instance.versus_result and not instance.party_cleanup_requested and #instance:get_players() == 0 and not instance:cleaning_up() then
+        if not instance.versus_result and not instance.party_cleanup_requested and #Linked.members(instance) == 0 and not instance:cleaning_up() then
             -- Normal returns may still be in flight even though the player
             -- session is already detached. Do not remove the instance's area
             -- until the engine reports its outgoing players outside it.
@@ -661,7 +687,7 @@ function LibPlugin.on_tick(delta_time)
             if type(pending) == "table" then
                 for player_id, transfer in pairs(pending) do
                     local ok, current_area = pcall(Net.get_player_area, player_id)
-                    if ok and current_area == area_id then
+                    if ok and Linked.contains(instance,current_area) then
                         waiting = waiting + 1
                         transfer.elapsed = (transfer.elapsed or 0) + elapsed
                         if transfer.elapsed >= 10 and not transfer.warned then
@@ -699,8 +725,9 @@ end
 
 function LibPlugin.handle_tile_interaction(player_id, x, y, z, button)
     local area_id = Net.get_player_area(player_id)
-    if instances[area_id] ~= nil then
-        instances[area_id]:handle_tile_interaction(player_id, x, y, z, button)
+    local room=Linked.rooms[area_id] or instances[area_id]
+    if room then
+        room:handle_tile_interaction(player_id, x, y, z, button)
     end
 end
 
@@ -717,6 +744,10 @@ function LibPlugin.handle_object_interaction(player_id, object_id, button)
 
     if waiting_area_map[area_id] ~= nil then
         detect_door_interaction(area_id, player_id, object_id, button)
+    elseif Linked.rooms[area_id] then
+        local room=Linked.rooms[area_id]
+        if button==0 and Linked.use(room,player_id,object_id,"Interact Warp") then return end
+        room:handle_object_interaction(player_id,object_id,button)
     elseif instances[area_id] ~= nil then
         instances[area_id]:handle_object_interaction(player_id, object_id, button)
     end
@@ -806,7 +837,8 @@ function LibPlugin.handle_player_transfer(player_id)
     local current_area_id = Net.get_player_area(player_id)
     local shared_instance = EzMapInstance.get_for_player(player_id)
     if shared_instance and shared_instance.metadata and shared_instance.metadata.game == "nebulous-liberations"
-        and current_area_id ~= shared_instance.area_id then
+        and current_area_id ~= shared_instance.area_id
+        and not (player.activity and player.activity.linked and Linked.contains(player.activity,current_area_id)) then
         local activity=player.activity
         if not activity or not (activity.pending_transfer_players and activity.pending_transfer_players[player_id]) then
             EzMapInstance.unregister_player(shared_instance.id, player_id)
@@ -822,6 +854,7 @@ function LibPlugin.handle_player_transfer(player_id)
         player.x = player_pos.x
         player.y = player_pos.y
         player.z = player_pos.z
+        if player.activity and player.activity.linked then Linked.arrived(player.activity,player,player_pos) end
     end
 
     -- Normal mission exits are requested by Player:boot_to_lobby(), before
@@ -910,6 +943,9 @@ function LibPlugin.handle_player_move(player_id, x, y, z)
     player.x = x
     player.y = y
     player.z = z
+    if player.activity and player.activity.linked and Net.get_player_area(player_id)==player.activity.area_id then
+        Linked.move(player.activity,player_id,x,y,z)
+    end
 end
 
 local function resolve_area_reference(area_reference, area_ids)

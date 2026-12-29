@@ -131,6 +131,13 @@ local function check_object(area, obj)
     local kind, p = obj.type, props(obj)
     local valid = true
     if not check_enums(area, obj) then valid = false end
+    if kind=="Attack Config" and present(p["OW Sequence"]) then
+        local profile,field=Profiles.build(p)
+        if not profile then
+            report("ERROR",area,obj,field,"Invalid OW attack sequence","rejected","repair in Beta")
+            valid=false
+        end
+    end
     if kind == "Bot Config" or kind == "Liberation Enemy Config" or kind == "Liberation Enemy Defaults"
         or kind == "Dark Hole" or kind == "Dark Hole Buffed Virus" or kind == "Boss Dark Panel" then
         for i=1,9 do

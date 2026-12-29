@@ -241,6 +241,7 @@ function HPIndicators.update_enemy_position(instance, enemy)
 end
 
 function HPIndicators.remove_enemy(instance, enemy)
+    if instance and instance.owUnits and enemy then require("scripts/ezlibs-custom/nebulous-liberations/liberations/ai/sequence").clear(instance,enemy) end
     local state = instance and instance.hp_indicator_state
     if not state or not enemy then return end
     local key = target_key("enemy", enemy.id)
@@ -252,6 +253,20 @@ function HPIndicators.remove_enemy(instance, enemy)
     end
     instances_by_enemy[enemy] = nil
     state.targets[key] = nil
+end
+
+-- Add a viewer without destroying other players' labels or Guard effects.
+function HPIndicators.enter_room(instance,p)
+    local state=instance.hp_indicator_state
+    if not state then return HPIndicators.register(instance) end
+    local id=p.id
+    state.viewers[id]=true
+    state.away[id]=nil
+    instances_by_player[id]=instance
+    provide_digits(Net.provide_asset_for_player,id)
+    redraw_viewer(state,id)
+    local s=instance.player_sessions[id]
+    add_target(instance,"player",id,s.health,{x=p.x,y=p.y,z=p.z},s.max_health)
 end
 
 function HPIndicators.remove_player(instance, player_id)

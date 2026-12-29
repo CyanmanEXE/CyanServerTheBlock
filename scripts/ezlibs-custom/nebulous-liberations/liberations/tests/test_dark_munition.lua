@@ -136,7 +136,7 @@ Net.remove_bot=function(id,warp)
 end
 Async={
     sleep=function(seconds)
-        assert(seconds==.5)
+        assert(seconds==56/60)
         return {and_then=function(fn) timers[#timers+1]=fn end}
     end,
     create_promise=function(init)
@@ -156,7 +156,7 @@ end
 Net.is_player=function() return true end
 Net.get_player_area=function(id) return id=="away" and "lobby" or "mission" end
 Net.play_sound_for_player=function(id,path)
-    if path=="/server/assets/ezlibs-assets/sfx/panel_change.ogg" and next(bots) then
+    if path=="/server/assets/ezlibs-custom/nebulous-liberations/sound effects/PanelReturn.ogg" and next(bots) then
         sounds[id]=(sounds[id] or 0)+1
     end
 end

@@ -3,6 +3,7 @@ local ezmemory = require("scripts/ezlibs-scripts/ezmemory")
 local helpers = require('scripts/ezlibs-scripts/helpers')
 local SharedLogger = require("scripts/logger/logger")
 local log = SharedLogger.register("nebulous-liberations"):register_subsystem("player")
+local anchor=require("scripts/ezlibs-custom/nebulous-liberations/liberations/menu_anchor")
 local OptionMenu = require("scripts/net-games/menuAPI/option_menu")
 local ScaleRegistry = require('scripts/ezlibs-scripts/ezencounters/scale_registry')
 
@@ -152,7 +153,24 @@ end
 -- Returns a zero-based index to preserve the existing mission response handling.
 function Player:select_mission_option(options, title, selection_memory)
   if not player_is_live(self) then return cancelled_textbox() end
-  return OptionMenu.select(self.id, options, title, {vertical_navigation_priority=true,replace_changed_glyphs=true,selection_memory=selection_memory})
+  return OptionMenu.select(self.id, options, title, {anchor=anchor(self.id),vertical_navigation_priority=true,replace_changed_glyphs=true,selection_memory=selection_memory})
+end
+
+function Player:confirm_mission_action(question)
+  if not player_is_live(self) then return cancelled_textbox() end
+  local lines,line={},""
+  for word in question:gmatch("%S+") do
+    if #line>0 and #line+#word+1>23 then
+      lines[#lines+1]=line
+      line=""
+    end
+    line=(line=="" and word or line.." "..word)
+  end
+  lines[#lines+1]=line
+  return require("scripts/net-games/menuAPI/main").select(self.id,{
+    type="confirm_prompt",title="Confirm",lines=lines,auto_cancel=false,
+    layout={anchor=anchor(self.id),balance_cursor_padding=true}
+  })
 end
 
 function Player:is_battling()
@@ -469,9 +487,10 @@ function Player:boot_to_lobby(isVictory, mapName)
     return false
   end
 
+  if activity.linked then mapName=activity.linked.root.area_name end
   local mission_area = Net.get_player_area(self.id)
   local return_area, spawn, return_source = resolve_liberation_return(
-    self.id, activity, mission_area)
+    self.id, activity, activity.linked and activity.linked.root.area_id or mission_area)
   if not return_area then
     log:error_data("Liberation return blocked: no valid destination", {
       player_id = self.id,

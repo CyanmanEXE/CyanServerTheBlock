@@ -244,6 +244,9 @@ function ezwarps.handle_player_request(player_id, data)
 end
 
 function use_warp(player_id,warp_object,warp_meta)
+    local linked=package.loaded["scripts/ezlibs-custom/nebulous-liberations/liberations/linked_rooms"]
+    local room=linked and linked.rooms[Net.get_player_area(player_id)]
+    if room then return linked.use(room,player_id,warp_object.id,warp_object.type) end
     return async(function()
         local from_area = Net.get_player_area(player_id)
         -- Preserve the departure position before leave animations or transfer.
@@ -359,7 +362,39 @@ function use_warp(player_id,warp_object,warp_meta)
     end)
 end
 
+-- The room graph has already resolved the destination, including cached
+-- landing objects. Never look it up by template ID during a mission.
+function ezwarps.linked_warp(id,source,area,landing,active,fail)
+    return async(function()
+        local p=source.custom_properties or {}
+        local a=landing.custom_properties or {}
+        local from=Net.get_player_area(id)
+        local pos=Net.get_player_position(id)
+        local leave=p["Leave Animation"]
+        if special_animations[leave] then await(doAnimationForWarp(id,leave,true,source)) end
+        players_in_animations[id]=nil
+        if not active() then fail();return end
+        local x,y,z=landing.x+.5,landing.y+.5,landing.z
+        if landing.type=="Radius Warp" or landing.type=="Spawn Point" then x,y=landing.x,landing.y end
+        if special_animations[a["Arrival Animation"]] then
+            local t=prepare_player_arrival(id,landing.x,landing.y,z,a["Arrival Animation"])
+            x,y,z=t.x,t.y,t.z
+        end
+        local press=require("scripts/ezlibs-scripts/ezpress")
+        pcall(press.apply_map_property,id,area,true,{source="warp_pretransfer"})
+        local ok,result=pcall(Net.transfer_player,id,area,p["Warp In"]==nil or property_is_true(p["Warp In"]),x,y,z,a.Direction or "Down")
+        if not ok or result==false then player_animations[id]=nil;fail();return end
+        ezbus:emit("warp",{player_id=id,from_area=from,from_position=pos,from_warp_object_id=tostring(source.id),to_area=area,warp_type="custom"})
+    end)
+end
+
 function ezwarps.handle_custom_warp(player_id, object_id)
+    local linked=package.loaded["scripts/ezlibs-custom/nebulous-liberations/liberations/linked_rooms"]
+    local room=linked and linked.rooms[Net.get_player_area(player_id)]
+    if room then
+        linked.use(room,player_id,object_id,"Custom Warp")
+        return
+    end
     if ezwarps.player_is_in_animation(player_id) then
         return
     end
@@ -408,7 +443,11 @@ end
 
 function ezwarps.handle_player_transfer(player_id)
     if player_animations[player_id] then
-        doAnimationForWarp(player_id,player_animations[player_id])
+        local promise=doAnimationForWarp(player_id,player_animations[player_id])
+        local linked=package.loaded["scripts/ezlibs-custom/nebulous-liberations/liberations/linked_rooms"]
+        if linked and linked.rooms[Net.get_player_area(player_id)] and promise and promise.and_then then
+            promise.and_then(function() players_in_animations[player_id]=nil end)
+        end
     end
 end
 

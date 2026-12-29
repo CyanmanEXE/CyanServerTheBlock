@@ -392,7 +392,8 @@ function C.tick(m,dt)
     end
 end
 
-local function select(m,title,rows,show,block_cancel,refresh,confirm_lines)
+local anchor=require("scripts/ezlibs-custom/nebulous-liberations/liberations/menu_anchor")
+local function select(m,title,rows,show,block_cancel,refresh,confirm_lines,piece)
     if not running(m) then return nil end
     local c=m.commander
     local Menu=require("scripts/net-games/menuAPI/main")
@@ -408,7 +409,7 @@ local function select(m,title,rows,show,block_cancel,refresh,confirm_lines)
         type=confirm_lines and "confirm_prompt" or "option_menu",lines=confirm_lines,
         title=title,rows=rows,visible_rows=4,auto_cancel=false,
         vertical_navigation_priority=true,replace_changed_glyphs=true,
-        layout={anchor="bottom_right",balance_cursor_padding=true},
+        layout={anchor=anchor(m.commander_player.id,piece or m.boss),balance_cursor_padding=true},
         on_move=function(_,row,st)
             if refresh then refresh(st,false) end
             display(row)
@@ -495,7 +496,7 @@ local function move_choice(m,e)
         },function()
             local moves=Rules.moves(m,e)
             movement_preview(m,e,moves,Rules.find_move(moves,dest))
-        end)
+        end,nil,nil,nil,e)
         if choice=="move" and running(m) then
             -- Confirmation never trusts a stale destination or path.
             local valid=Rules.find_move(Rules.moves(m,e),dest)
@@ -516,10 +517,13 @@ local function attack_choice(m,e)
         local options,valid={},{}
         for _,p in ipairs(plans) do valid[p.attack_index]=true end
         for i,p in ipairs(e.attacks) do
-            options[i]={id=tostring(i),text=p.name,enabled=valid[i]==true}
+            local q=p.sequence
+            local unit=q and m.owUnits and m.owUnits[e] and m.owUnits[e][q.slot]
+            local tag=q and q.kind=="command" and unit and (" ["..q.slot.." "..unit.left.."T]") or ""
+            options[i]={id=tostring(i),text=p.name..tag,enabled=valid[i]==true}
         end
         options[#options+1]={id="back",text="Back"}
-        local index=tonumber(select(m,"Choose Attack",options))
+        local index=tonumber(select(m,"Choose Attack",options,nil,nil,nil,nil,e))
         if not index or not running(m) or not Rules.controlled(m,e) then return false end
         plans={}
         for _,p in ipairs(Rules.attacks(m,e)) do
@@ -562,7 +566,7 @@ local function attack_choice(m,e)
             local row=st.rows[st.cursor]
             if row then aim(row.id) end
         end
-    end)
+    end,nil,e)
     local plan=plans[tonumber(choice) or 0]
     if not plan or not running(m) or not Rules.valid_attack(m,e,plan) then return false end
     for _,p in ipairs(m.players) do Net.slide_player_camera(p.id,e.x+.5,e.y+.5,e.z,.35) end
@@ -589,7 +593,7 @@ end
 local function darkloid_choice(m,e,status,a)
     if not can_use(m,e,status,a) then return end
     local yes=select(m,"Use "..a.label.."?",{},nil,false,nil,
-        {a.description, "Cost: "..Darkloid.points_label(a.cost)})
+        {a.description, "Cost: "..Darkloid.points_label(a.cost)},e)
     if yes==true and running(m) and Rules.controlled(m,e)
         and equipped_ability(m)==a and can_use(m,e,status,a) then
         Darkloid.use(m,e,status,a)
@@ -695,7 +699,7 @@ function C.run(m)
                     table.insert(actions,3,{id="darkloid",text=ability.label,
                         enabled=can_use(m,e,status,ability),highlight_tint=highlight})
                 end
-                local action=select(m,display_name(e),actions,function(_,skip_camera) preview(m,e,nil,nil,nil,skip_camera) end)
+                local action=select(m,display_name(e),actions,function(_,skip_camera) preview(m,e,nil,nil,nil,skip_camera) end,nil,nil,nil,e)
                 if action=="move" and not status.moved and not status.attacked then
                     local moved,back=move_choice(m,e)
                     status.moved=moved or status.moved

@@ -190,6 +190,16 @@ function Attack.take_turn(enemy, plan)
         if plan then
             profile=profiles[plan.attack_index or 1]
             if not profile then return end
+            if profile.sequence then
+                local api=require("scripts/ezlibs-custom/nebulous-liberations/liberations/ai/sequence")
+                for _,option in ipairs(api.plans(enemy,profile,true)) do
+                    if option.session==plan.session and option.direction==plan.direction then
+                        api.run(enemy,profile,option)
+                        return
+                    end
+                end
+                return
+            end
             stages=expanded_stages(profile)
             if profile.aim_target then chosen=Attack.target_plan(enemy,profile,plan.session)
             else chosen={x=enemy.x,y=enemy.y,direction=plan.direction} end
@@ -197,8 +207,12 @@ function Attack.take_turn(enemy, plan)
             for offset=0,#profiles-1 do
                 local i=1+(((enemy.next_attack or 1)-1+offset)%#profiles)
                 profile=profiles[i]
-                stages=expanded_stages(profile)
-                chosen=Attack.choose_plan(enemy,profile,stages)
+                if profile.sequence then
+                    chosen=require("scripts/ezlibs-custom/nebulous-liberations/liberations/ai/sequence").plans(enemy,profile,false)[1]
+                else
+                    stages=expanded_stages(profile)
+                    chosen=Attack.choose_plan(enemy,profile,stages)
+                end
                 if chosen then
                     if enemy.attack_selection=="Cycle" then enemy.next_attack=i%#profiles+1 end
                     break
@@ -207,6 +221,10 @@ function Attack.take_turn(enemy, plan)
         end
         -- No hittable player = no attack (as requested for Mettaurs too).
         if not chosen then return end
+        if profile.sequence then
+            require("scripts/ezlibs-custom/nebulous-liberations/liberations/ai/sequence").run(enemy,profile,chosen)
+            return
+        end
         local home={x=enemy.x,y=enemy.y,z=enemy.z,direction=Actor.direction and Actor.direction(enemy) or enemy.direction}
         if chosen.x~=enemy.x or chosen.y~=enemy.y then
             Async.await(EnemyHelpers.reposition(enemy.instance,enemy,

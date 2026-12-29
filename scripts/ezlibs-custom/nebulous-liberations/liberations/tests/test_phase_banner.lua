@@ -1,77 +1,87 @@
 -- Run from the server root. Use real font metadata with a mock sprite sink.
 local root="scripts/ezlibs-custom/nebulous-liberations/liberations/"
 local locks,glyphs={},{}
-local sounds,shakes={},{}
-local function shake(pid,strength,duration)
-    if glyphs[pid] and strength==1 and duration==0.12 then
-        shakes[pid]=(shakes[pid] or 0)+1
-    end
-end
+local sounds={}
 package.loaded["scripts/player-interface/main"]={
-    get_camera_controller=function(pid)
-        if pid=="boss" then return nil end
-        return {shakePlayerCamera=function(_,s,d) shake(pid,s,d) end}
-    end,
     acquire_capture=function(id,key) assert(not locks[id]);locks[id]=key;return true end,
     release_capture=function(id,key) assert(locks[id]==key);locks[id]=nil end,
 }
 package.loaded["scripts/diagnostics/printer"]={}
 package.loaded["scripts/displayer/logging"]={get=function() return {} end}
 Net={on=function() end,is_player=function() return true end,get_player_area=function() return "stage" end}
-Net.shake_player_camera=shake
-local sound="/server/assets/ezlibs-custom/nebulous-liberations/sound effects/liberation-phase-change.ogg"
-Net.play_sound_for_player=function(pid,path)
-    if glyphs[pid] and path==sound then sounds[pid]=(sounds[pid] or 0)+1 end
-end
-local preloaded=false
-for _,path in ipairs(require(root.."constants").PreloadAssets) do
-    if path==sound then preloaded=true end
-end
-assert(preloaded)
+local C=require(root.."constants")
+local B=require(root.."phase_banner")
 local font=require("scripts/displayer/font-system")
-function font:drawGlyph(id,name,ch,x,y,opt)
+local strips={}
+local elapsed,phrase,left,right
+function Net.player_alloc_sprite(pid,id,opt)
+    assert(opt.texture_path==C.PhaseStrip and not strips[pid])
+    strips[pid]=id
+end
+function Net.player_draw_sprite(pid,id,opt)
+    assert(strips[pid]==id and opt.sx==120 and opt.y+opt.sy*2==144 and opt.z<250)
+end
+function Net.player_erase_sprite(pid,id) assert(strips[pid]==id) end
+function Net.player_dealloc_sprite(pid,id) assert(strips[pid]==id);strips[pid]=nil end
+function Net.play_sound_for_player(pid,path)
+    assert(math.abs(elapsed-.3)<.001 and path==C.PhaseSound and glyphs[pid])
+    sounds[pid]=(sounds[pid] or 0)+1
+end
+function font:drawGlyph(pid,name,ch,x,y,opt)
     assert(name=="BATTLE" and self:getGlyphState(name,ch)=="BATTLE_"..ch:upper())
-    assert(opt.scale==3 and locks[id])
+    assert(locks[pid] and strips[pid] and x>200)
     local w,h=self:getGlyphDimensions(name,ch)
-    assert(y+h*opt.scale/4==80)
-    local row=glyphs[id] or {}
-    glyphs[id]=row
-    row[opt.instance_id]={x=x,w=w*opt.scale/2}
+    assert(y+h*opt.scale/4==72)
+    glyphs[pid]=glyphs[pid] or {}
+    glyphs[pid][opt.instance_id]={x=x,w=w*opt.scale/2}
+    if pid=="p1" then phrase=phrase..ch end
     return opt.instance_id
 end
-function font:eraseGlyph(id,key)
-    glyphs[id][key]=nil
-    if not next(glyphs[id]) then glyphs[id]=nil end
+function font:updateGlyph(pid,id,props)
+    local g=glyphs[pid][id]
+    assert(props.x<g.x)
+    g.x=props.x
 end
-local B=require(root.."phase_banner")
-assert(B.liberation=="Liberator Phase" and B.darkloid=="Darkloid Phase")
-local m={players={{id="p1"},{id="p2"}},area_id="stage"}
-function m:get_players()
-    if self.boss then return {self.players[1],self.players[2],self.boss} end
-    return self.players
+function font:eraseGlyph(pid,id)
+    glyphs[pid][id]=nil
+    if not next(glyphs[pid]) then glyphs[pid]=nil end
 end
-local calls=0
-Async={sleep=function(t) assert(t==1.25);calls=calls+1;return t end,
-    await=function()
-        for _,p in ipairs(m:get_players()) do
-            local expected=p.id=="boss" and calls-1 or calls
-            assert(sounds[p.id]==expected and shakes[p.id]==expected)
-            local left,right=240,0
-            for _,g in pairs(glyphs[p.id]) do
-                left=math.min(left,g.x);right=math.max(right,g.x+g.w)
-            end
-            assert(left+right==240 and left>0)
+local m={players={{id="p1"},{id="p2"}},area_id="stage",phase=1}
+function m:get_players() return {self.players[1],self.players[2],{id="boss"}} end
+local cancel=false
+Async={sleep=function(t)return t end,await=function(t)
+    elapsed=elapsed+t
+    if t>.9 then
+        left,right=240,0
+        for _,g in pairs(glyphs.p1) do
+            left=math.min(left,g.x);right=math.max(right,g.x+g.w)
         end
-        if calls==2 then B.detach(m,"p2");assert(not locks.p2 and not glyphs.p2) end
-        if calls==4 then B.clear(m) end
-    end}
-assert(B.wait(m,B.liberation))
-m.boss={id="boss"}
-assert(B.wait(m,B.darkloid))
-assert(B.wait(m,B.liberation))
-assert(not B.wait(m,B.darkloid))
-m.versus_result="aborted"
-assert(not B.wait(m,B.liberation))
-assert(calls==4 and not next(locks) and not next(glyphs) and not m.phase_banner)
-assert(sounds.p1==4 and sounds.p2==4 and sounds.boss==3 and shakes.boss==3)
-print("PASS: both phase banners, BATTLE metrics, shared timing, boss, disconnect, cancellation")
+        assert(math.abs(left+right-240)<2 and left>0)
+        B.detach(m,"p2")
+        assert(not locks.p2 and not strips.p2)
+        if cancel then B.clear(m) end
+    end
+end}
+local function check(label,number,expected)
+    elapsed,phrase=0,""
+    assert(B.wait(m,label,number)==not cancel)
+    assert(phrase==expected,phrase)
+    assert(cancel or math.abs(elapsed-B.seconds)<.001)
+    assert(not next(locks) and not next(strips) and not next(glyphs) and not m.phase_banner)
+end
+check(B.liberation,nil,"PlayerPhase01")
+check(B.darkloid,nil,"DarkloidPhase")
+check(B.liberation,2,"PlayerPhase02")
+check(B.liberation,10,"PlayerPhase10")
+cancel=true
+check(B.darkloid,nil,"DarkloidPhase")
+assert(sounds.p1==5 and sounds.p2==5 and sounds.boss==5)
+local anchor=require(root.."menu_anchor")
+for _,dir in ipairs({"Right","Up Right","Down Right","Left","Up Left","Down Left","Up","Down"}) do
+    Net.get_player_direction=function() return dir end
+    assert(anchor("p1")==((dir:find("Right")) and "bottom_left" or "bottom_right"))
+end
+Net.get_bot_direction=function() return "Up Right" end
+assert(anchor("boss",{id=42})=="bottom_left")
+assert(anchor("boss",{player_id="boss",direction="Up Left"})=="bottom_right")
+print("PASS: phase timing, text, centering, cleanup, player and piece anchors")

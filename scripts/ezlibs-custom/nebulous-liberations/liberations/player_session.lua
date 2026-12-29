@@ -182,10 +182,10 @@ end
 
 function PlayerSession:get_ability_permission()
     if not self:is_active() then return end
-    local question_promise = self.player:question_with_mug(self.ability.question)
+    local question_promise = self.player:confirm_mission_action(self.ability.question)
     question_promise.and_then(function(response)
         if not self:is_active() then return end
-        if response ~= 1 then
+        if response ~= true then
             self.selection:clear()
             PlayerControl.release_capture(self.player.id, "liberation:turn")
             return
@@ -224,12 +224,12 @@ function PlayerSession:get_pass_turn_permission()
     if self.health < self.max_health then
         question = "Recover HP?"
     end
-    local question_promise = self.player:question_with_mug(question)
+    local question_promise = self.player:confirm_mission_action(question)
     question_promise.and_then(function(response)
         if not self:is_active() then return end
-        if response ~= 1 then
+        if response ~= true then
             PlayerControl.release_capture(self.player.id, "liberation:turn")
-        elseif response == 1 then
+        else
             self:pass_turn()
         end
     end)

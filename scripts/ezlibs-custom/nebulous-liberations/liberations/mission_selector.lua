@@ -62,6 +62,7 @@ local function is_base_area(area_id)
 end
 
 local function liberation_metadata(area_id)
+    if require("scripts/ezlibs-custom/nebulous-liberations/liberations/linked_rooms").room_only(area_id) then return end
     local objects = Net.list_objects(area_id) or {}
     local has_config = false
     local has_spawn = false

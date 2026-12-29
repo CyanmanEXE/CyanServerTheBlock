@@ -193,9 +193,10 @@ function T:open()
     local Menu=require("scripts/net-games/menuAPI/main")
     self.elapsed=0
     self.preview=Players.CameraPreview.new(self.camera,self.scope)
+    local anchor=require("scripts/ezlibs-custom/nebulous-liberations/liberations/menu_anchor")
     local st=Menu.open_targets(self.pid,{
         parent_session=self.scope,title="Track target",visible_rows=4,refresh_interval=REFRESH,
-        layout={anchor="bottom_right",fixed_width=116,balance_cursor_padding=true},
+        layout={anchor=anchor(self.pid,self.mission.commander_id==self.pid and self.mission.boss or nil),fixed_width=116,balance_cursor_padding=true},
         is_valid=function() return self:_current() and player_live(self.mission,self.pid) end,
         candidates=function()
             local rows,targets=roster(self.mission,self.pid)

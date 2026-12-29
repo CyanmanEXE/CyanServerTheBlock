@@ -299,6 +299,23 @@ end
 local function validate_template_states(area_id, template, name)
     local ok = true
     local suffixes = {"UL", "UR", "DL", "DR"}
+    local q=template.attack_profile and template.attack_profile.sequence
+    if q then
+        local effects=require("scripts/ezlibs-custom/nebulous-liberations/liberations/combat_profiles").effects
+        if q.kind=="cast" or q.kind=="command" or (q.kind=="spawn" and q.control=="auto") then
+            for _,phase in ipairs(q.phases) do
+                local _,path=AttackAssets.effect_paths(phase.effect)
+                if phase.effect=="snowball" then
+                    if not Preloader.validate_animation_state(area_id,path,"FALL",name) then ok=false end
+                else
+                    for _,suffix in ipairs(suffixes) do
+                        if not Preloader.validate_animation_state(area_id,path,effects[phase.effect].."_"..suffix,name) then ok=false end
+                    end
+                end
+            end
+        end
+        return ok
+    end
     for i, stage in ipairs((template.attack_profile or {}).stages or {}) do
         local effect = stage.effect or (template.attack_profile and template.attack_profile.effect)
         local _, animation = AttackAssets.effect_paths(effect)

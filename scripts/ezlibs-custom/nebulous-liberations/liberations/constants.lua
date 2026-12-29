@@ -149,9 +149,11 @@ Constants.AbilityIDs = {
 }
 
 -- Mission asset paths for preloading; MenuAPI provides its own UI assets on demand.
-Constants.PanelFlickerSound = "/server/assets/ezlibs-assets/sfx/panel_change.ogg"
-Constants.PhaseSound = "/server/assets/ezlibs-custom/nebulous-liberations/sound effects/liberation-phase-change.ogg"
+Constants.PanelFlickerSound = "/server/assets/ezlibs-custom/nebulous-liberations/sound effects/PanelReturn.ogg"
+Constants.PhaseSound = "/server/assets/ezlibs-custom/nebulous-liberations/sound effects/phase-slide.ogg"
+Constants.PhaseStrip = "/server/assets/ezlibs-custom/nebulous-liberations/phase-strip.png"
 Constants.PreloadAssets = {
+    Constants.PhaseStrip,
     Constants.PhaseSound,
     Constants.PanelFlickerSound,
     -- Shared THICK font remains available for other mission UI consumers.

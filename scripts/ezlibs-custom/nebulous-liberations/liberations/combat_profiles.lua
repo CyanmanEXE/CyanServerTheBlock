@@ -103,6 +103,11 @@ function P.build(props)
             elseif key=="OW Detection Range" and v>0 then p.detection=v end
         end
     end
+    local spec=props["OW Sequence"]
+    if spec and spec~="" then
+        p.sequence=require("scripts/combatAPI/sequence").decode(spec,P.effects)
+        if not p.sequence then return nil,"OW Sequence" end
+    end
     local follow=P.base[props["OW Follow Up"]]
     if follow then
         for _,stage in ipairs(follow.stages) do

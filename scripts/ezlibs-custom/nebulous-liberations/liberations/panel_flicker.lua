@@ -13,7 +13,7 @@ local function play_sound(m)
     end
 end
 local ROOT="/server/assets/ezlibs-custom/nebulous-liberations/bots/effects/"
-local DURATION=.5 -- both Flicker states total 30 frames at 60 Hz
+local DURATION=56/60 -- seven four-frame on/off pairs at 60 Hz
 local log=require("scripts/logger/logger").register("nebulous-liberations"):register_subsystem("panel-flicker")
 
 F.duration=DURATION
