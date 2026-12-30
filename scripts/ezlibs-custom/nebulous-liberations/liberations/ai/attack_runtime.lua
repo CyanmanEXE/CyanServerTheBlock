@@ -46,8 +46,22 @@ local function animate_effect(id, state)
     return true
 end
 
+-- These native OW sword animations already contain the slash artwork.
+local native_sword_templates = {
+    shadowman = true, shadowmanpon = true, colonel = true,
+    shadowman_minion = true, bladia = true,
+}
+local function is_sword_arc(path)
+    return type(path) == "string" and path:lower():match("/sword_arc%.[^/]+$") ~= nil
+end
+
 function Runtime.spawn_effect(enemy, args)
     if type(args) ~= "table" or not enemy or not enemy.instance then return nil end
+    local name = tostring(enemy.template_name or ""):lower()
+    if native_sword_templates[name] and
+        (is_sword_arc(args.texture_path) or is_sword_arc(args.animation_path)) then
+        return nil
+    end
     if not Runtime.ensure_effect(enemy, args.texture_path, args.animation_path, "effect spawn") then
         print("[NL_ASSET][EFFECT_SKIPPED]", label(enemy),
             tostring(args.texture_path), tostring(args.animation_path))

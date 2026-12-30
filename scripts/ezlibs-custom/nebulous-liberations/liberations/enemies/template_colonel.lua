@@ -5,7 +5,7 @@ return function(registry)
         
         movement={mode="approach",tiles=2},
         telegraph={shape_type="arc"},telegraph_seconds=0.45,
-        stages={{shape_type="arc",effect="sword_arc",state="SWORD_ARC",duration=0.20}},
+        stages={{shape_type="arc",duration=0.20}},
         effect_hold_seconds=0.20,attack_damage=40,
     }
     registry.register("Colonel",{
