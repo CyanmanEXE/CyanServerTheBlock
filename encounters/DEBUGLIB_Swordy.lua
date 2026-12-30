@@ -101,7 +101,7 @@ return {
                 {
                     max_hp = 240,
                     name = "Swordy",
-                    rank = 1,
+                    rank = 2,
                     starting_hp = 240,
                 },
             },
@@ -132,7 +132,7 @@ return {
                 {
                     max_hp = 1200,
                     name = "Swordy",
-                    rank = 1,
+                    rank = 3,
                     starting_hp = 1200,
                 },
             },

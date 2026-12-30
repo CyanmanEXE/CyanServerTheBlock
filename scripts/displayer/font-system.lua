@@ -52,6 +52,11 @@ local FONTS = {
         anim_path    = "/server/assets/net-games/fonts/fonts_battle.animation",
         prefix = "BATTLE"
     },
+    BATTLE_NO_BG = {
+        texture_path = "/server/assets/net-games/fonts/fonts_battle_no_bg.png",
+        anim_path    = "/server/assets/net-games/fonts/fonts_battle_no_bg.animation",
+        prefix = "BATTLE"
+    },
     GRADIENT = {
         texture_path = "/server/assets/net-games/fonts/fonts_gradient.png",
         anim_path    = "/server/assets/net-games/fonts/fonts_gradient.animation",
@@ -330,7 +335,7 @@ end
 ---@param font_name string
 ---@return boolean
 function FontSystem:isBattleFont(font_name)
-    return font_name == "BATTLE" or font_name == "BATTLE_BLACK"
+    return font_name == "BATTLE" or font_name == "BATTLE_BLACK" or font_name == "BATTLE_NO_BG"
 end
 
 -- --------------------------------------------------------------------
@@ -414,7 +419,7 @@ local function request_font_path(player_id, font_name, path, phase)
 end
 
 -- Each accepted path has a deadline, not an assumed client acknowledgement.
--- All 47 paths are sent together; the one-second interval is NOT per font.
+-- All 49 paths are sent together; the one-second interval is NOT per font.
 function FontSystem:provideFontAssets(player_id, font_name)
     local font_def = FONTS[font_name]
     if not font_def then error("Unknown font: " .. tostring(font_name)) end

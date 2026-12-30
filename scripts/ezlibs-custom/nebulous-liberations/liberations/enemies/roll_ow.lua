@@ -101,6 +101,7 @@ local function whip_attack(self, plan)
     self.selection:move(p,Direction.None)
     Runtime.begin_telegraph(self.selection)
     play_body(self,'ATTACK',dir)
+    if self.weather then require("scripts/ezlibs-custom/nebulous-liberations/liberations/mission_weather").trigger(self,"Attack") end
     Async.await(Async.sleep(0.18))
     -- Prepare the barrier before spawning the whip; recheck tile at impact.
     local caught=self.selection:detect_player_sessions()

@@ -170,6 +170,29 @@ function Runtime.move_effect(enemy, id, x, y, z, animation, seconds)
     return true, duration
 end
 
+-- Contact visuals have their own lifetime. Never pause or replace the projectile.
+function Runtime.contact(enemy,stage,record,direction,suffix)
+    local room=enemy.instance
+    local target=record.original_session.player
+    local pos=record.redirected and record.visual_position or target
+    if room.disposed or not pos then return end
+    if not record.redirected and Net.get_player_position then
+        local ok,current=pcall(Net.get_player_position,target.id)
+        if ok and current and math.floor(current.x)==math.floor(target.x)
+            and math.floor(current.y)==math.floor(target.y) and math.floor(current.z)==enemy.z then pos=current end
+    end
+    local tex,anim=Assets.effect_paths(stage.impact_effect)
+    local id=Runtime.spawn_effect(enemy,{texture_path=tex,animation_path=anim,
+        animation=stage.impact_effect:upper().."_"..suffix,direction=direction,
+        area_id=room.area_id,x=pos.x,y=pos.y,z=enemy.z,solid=false,warp_in=false})
+    if not id then return end
+    local token=spawned_effects[id]
+    Async.sleep(stage.impact_seconds or 0.28).and_then(function()
+        if spawned_effects[id]~=token then return end
+        if room.disposed then spawned_effects[id]=nil else Runtime.remove_effect(id) end
+    end)
+end
+
 function Runtime.remove_effect(id)
     if id == nil then return end
     spawned_effects[id] = nil

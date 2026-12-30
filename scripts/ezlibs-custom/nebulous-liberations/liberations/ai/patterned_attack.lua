@@ -164,12 +164,7 @@ local function stage_cells(enemy)
     return cells
 end
 
-local function animate_enemy(enemy, state, direction)
-    local suffix=DIR[direction] and DIR[direction].suffix
-    if not suffix or not enemy.id then return end
-    local animation=state.."_"..suffix
-    Actor.animate(enemy, animation)
-end
+local Pose=require("scripts/ezlibs-custom/nebulous-liberations/liberations/ai/caster_pose")
 
 local function opponents(enemy)
     local sessions=enemy.selection:detect_player_sessions()
@@ -243,11 +238,8 @@ function Attack.take_turn(enemy, plan)
         Async.await(Async.sleep(positive(profile.telegraph_seconds,0.35)))
         Runtime.end_telegraph(enemy.selection)
 
-        local attack_state=profile.attack_state or "ATTACK"
-        if profile.use_attack_animation then
-            animate_enemy(enemy,attack_state,chosen.direction)
-        end
-        Async.await(Async.sleep(tonumber(profile.windup_seconds) or 0))
+        local suffix=DIR[chosen.direction].suffix
+        if not Pose.begin(enemy,profile,suffix) then return end
         local already_hit={}
         -- Keep every launched animation alive while subsequent tiles advance.
         -- The attack pose can remain held until the final visual finishes.
@@ -335,6 +327,10 @@ function Attack.take_turn(enemy, plan)
                 if visual_ready and id and eligible[id] then
                     valid_records[#valid_records+1]=record
                     already_hit[id]=true
+                    eligible[id]=nil
+                    if stage.impact_effect then
+                        Runtime.contact(enemy,stage,record,chosen.direction,suffix)
+                    end
                 end
             end
             if #valid_records>0 then
@@ -348,7 +344,7 @@ function Attack.take_turn(enemy, plan)
         for _,fx in ipairs(all_effects) do
             if active_effects[fx] then Runtime.remove_effect(fx) end
         end
-        if profile.use_attack_animation then animate_enemy(enemy,"IDLE",chosen.direction) end
+        Pose.finish(enemy,suffix)
         if profile.go_back and enemy.id then
             Async.await(EnemyHelpers.reposition(enemy.instance,enemy,home.x,home.y,home.z,home.direction,{special=true}))
             if home.direction and enemy.x==home.x and enemy.y==home.y then

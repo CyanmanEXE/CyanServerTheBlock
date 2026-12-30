@@ -28,10 +28,11 @@ function Net.play_sound_for_player(pid,path)
     sounds[pid]=(sounds[pid] or 0)+1
 end
 function font:drawGlyph(pid,name,ch,x,y,opt)
-    assert(name=="BATTLE" and self:getGlyphState(name,ch)=="BATTLE_"..ch:upper())
+    assert(name=="BATTLE_NO_BG" and self:isBattleFont(name) and self:getGlyphState(name,ch)=="BATTLE_"..ch:upper())
     assert(locks[pid] and strips[pid] and x>200)
     local w,h=self:getGlyphDimensions(name,ch)
-    assert(y+h*opt.scale/4==72)
+    assert(w==8 and h==16 and y+h*opt.scale/4==72)
+    assert(not opt.r and not opt.g and not opt.b)
     glyphs[pid]=glyphs[pid] or {}
     glyphs[pid][opt.instance_id]={x=x,w=w*opt.scale/2}
     if pid=="p1" then phrase=phrase..ch end

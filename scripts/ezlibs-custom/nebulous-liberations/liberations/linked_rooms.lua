@@ -286,6 +286,8 @@ function L.tick(root,dt,enemy)
     end
     if not ready or count==0 or next(g.pending) then return end
     g.busy=true;g.allDown=alive==0
+    local weather=require("scripts/ezlibs-custom/nebulous-liberations/liberations/mission_weather")
+    for _,r in ipairs(g.list) do weather.end_player_phase(r) end
     if g.allDown then g.done=true end
     for _,r in ipairs(g.list) do
         if #r.players>0 then r.ready_count=0;enemy(r) end

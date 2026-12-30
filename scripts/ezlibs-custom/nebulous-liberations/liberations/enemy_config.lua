@@ -155,6 +155,12 @@ function Config.resolve(area_id, source, legacy_health_property, category)
     local scope = bot_text("Battle Scale Scope")
     if scope ~= "All" then scope = "Matching" end
     local template_name = bot_text("Spawns") or bot_text("Enemy Template") or bot_text("Boss")
+    local available=Profiles.rank_profiles and Profiles.rank_profiles[template_name]
+    if available and battle_rank and not available[battle_rank+1] then
+        problems:error_data("Unsupported Battle Rank, using V1",{
+            area_id=area_id,template=template_name,rank=battle_rank+1})
+        battle_rank=0
+    end
     local healing = numeric(first(bot_layers, "Heal Percent Per Turn", true), true)
     local flat_healing = numeric(first(bot_layers, "Heal Flat Per Turn", true), true)
     if healing == nil then healing = category == "Boss" and 10 or 0 end
@@ -193,7 +199,27 @@ function Config.resolve(area_id, source, legacy_health_property, category)
             end
         end
     end
+    local condition=bot_text("Weather Condition")
+    local weather
+    if condition and condition~="None" then
+        local turns=positive("Weather Turns") or 1
+        local trigger=bot_text("Weather Trigger") or "Spawn"
+        local intensity=bot_text("Weather Intensity") or "low"
+        local function valid(list,value)
+            for _,v in ipairs(list) do if v==value then return true end end
+        end
+        if valid(Profiles.enums.LiberationWeather,condition) and turns%1==0
+            and valid(Profiles.enums.LiberationWeatherTrigger,trigger)
+            and valid(Profiles.enums.LiberationWeatherIntensity,intensity) then
+            weather={condition=condition,trigger=trigger,intensity=intensity,turns=turns}
+        else
+            problems:error_data("Invalid temporary weather",{area_id=area_id,condition=condition,turns=turns})
+        end
+    end
     local resolved = {
+        weather=weather,
+        windup_state=bot_text("OW Windup State"),hold_state=bot_text("OW Hold State"),
+        hold_seconds=positive("OW Hold Seconds"),
         attacks=attacks,attack_selection=bot_text("Attack Selection"),targeting=bot_text("OW Targeting"),
         template_name = template_name,
         max_hp = max_hp, starting_hp = starting_hp,
@@ -235,6 +261,10 @@ end
 
 function Config.apply(enemy, cfg)
     if not enemy or not cfg then return end
+    enemy.windup_state=cfg.windup_state or enemy.windup_state
+    enemy.hold_state=cfg.hold_state or enemy.hold_state
+    enemy.windup_seconds=cfg.ow_windup_seconds or enemy.windup_seconds
+    enemy.hold_seconds=cfg.hold_seconds or enemy.hold_seconds
     if cfg.max_hp then
         enemy.max_health = cfg.max_hp
         enemy.health = cfg.max_hp
@@ -276,10 +306,7 @@ function Config.apply(enemy, cfg)
             end
         end
         if p.telegraph then patch(p.telegraph) end
-        for i,stage in ipairs(p.stages or {}) do
-            if cfg.ow_attack_range and i>1 and stage.effect=="arrow_impact" then
-                stage.offset_y=math.min(8,cfg.ow_attack_range)-1
-            end
+        for _,stage in ipairs(p.stages or {}) do
             patch(stage)
             stage.duration=cfg.ow_step_seconds or stage.duration
         end
@@ -308,5 +335,7 @@ function Config.apply(enemy, cfg)
     enemy.encounter_pool = cfg.encounter_pool
     enemy.encounter_category = cfg.encounter_category
     if cfg.encounter_name then enemy.ow_bot_encounter_name = cfg.encounter_name end
+    enemy.weather=cfg.weather
+    if enemy.weather then require("scripts/ezlibs-custom/nebulous-liberations/liberations/mission_weather").trigger(enemy,"Spawn") end
 end
 return Config

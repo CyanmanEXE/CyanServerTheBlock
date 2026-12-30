@@ -1,0 +1,23 @@
+animation state="IDLE_DL"
+frame duration="0.0833333" x="17" y="89" w="26" h="40" originx="11" originy="38" flipx="1"
+
+animation state="IDLE_DR"
+frame duration="0.0833333" x="17" y="89" w="26" h="40" originx="11" originy="38"
+
+animation state="IDLE_UL"
+frame duration="0.0833333" x="15" y="217" w="26" h="40" originx="13" originy="38" flipx="1"
+
+animation state="IDLE_UR"
+frame duration="0.0833333" x="15" y="217" w="26" h="40" originx="13" originy="38"
+
+animation state="SHOOT_DL"
+frame duration="0.0833333" x="17" y="89" w="26" h="40" originx="11" originy="38" flipx="1"
+
+animation state="SHOOT_DR"
+frame duration="0.0833333" x="17" y="89" w="26" h="40" originx="11" originy="38"
+
+animation state="SHOOT_UL"
+frame duration="0.0833333" x="15" y="217" w="26" h="40" originx="13" originy="38" flipx="1"
+
+animation state="SHOOT_UR"
+frame duration="0.0833333" x="15" y="217" w="26" h="40" originx="13" originy="38"

@@ -80,6 +80,7 @@ return function(EnemyTemplates)
             local caught = self.selection:detect_player_sessions()
             if #caught > 0 then
                 Runtime.begin_telegraph(self.selection)
+                if self.weather then require("scripts/ezlibs-custom/nebulous-liberations/liberations/mission_weather").trigger(self,"Attack") end
                 local records = Runtime.prepare(self, caught, ATTACK_ANIMATION_SECONDS + ATTACK_HOLD_SECONDS)
                 -- The existing ATTACK_DL/DR animations each contain 3 frames.
                 -- Play all 3 frames; the final frame stays active until we

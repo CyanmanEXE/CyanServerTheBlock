@@ -1,0 +1,8 @@
+!frame_rate 60
+!image_path "C:/Users/aaron/Documents/Code/CyanServerTheBlock/assets/ezlibs-custom/nebulous-liberations/bots/attacks/silver_top.png"
+
+anim SPIN
+frame dur=8f x=1 y=1 w=21 h=17 originx=10 originy=16
+frame dur=8f x=23 y=1 w=21 h=17 originx=10 originy=16
+frame dur=8f x=45 y=1 w=21 h=17 originx=10 originy=16
+frame dur=8f x=67 y=1 w=21 h=17 originx=10 originy=16

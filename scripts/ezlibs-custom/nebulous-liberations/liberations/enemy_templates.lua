@@ -33,6 +33,11 @@ end
 -- Create an enemy instance from a template
 function EnemyTemplates.create(instance, position, direction, template_name, spawn_options)
     local template = type(template_name) == "string" and EnemyTemplates[template_name] or nil
+    local rank=spawn_options and spawn_options.battle_rank
+    if template and template.ranks and rank~=nil then
+        if not template.ranks[rank+1] then rank=0 end
+        template=template.ranks[rank+1]
+    end
     if not template then
         spawn_log:error_data("Cannot create enemy: template missing or unregistered", {
             template_name = tostring(template_name),
@@ -49,6 +54,7 @@ function EnemyTemplates.create(instance, position, direction, template_name, spa
         -- data.enemies[index].name). Display names are not guaranteed to be
         -- identical to that alias, so battle HP must match against this key.
         template_name = template_name,
+        battle_rank = rank,
         battle_name = template.battle_name,
         default_ow_bot_encounter_name = template.default_ow_bot_encounter_name,
         health = template.health,
@@ -73,6 +79,8 @@ function EnemyTemplates.create(instance, position, direction, template_name, spa
         ai_type = template.ai_type or "simple_charge",
         movement_style = "warp",
         ai_params = template.ai_params or {},
+        windup_state=template.windup_state,hold_state=template.hold_state,
+        windup_seconds=template.windup_seconds,hold_seconds=template.hold_seconds,
         attack_profile = template.attack_profile and require("scripts/ezlibs-custom/nebulous-liberations/liberations/combat_profiles").copy(template.attack_profile),
         attack_effect_animation = template.attack_effect_animation,
         attack_effect_motion = template.attack_effect_motion,
@@ -354,7 +362,11 @@ require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template
 require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_bladia")(EnemyTemplates)
 require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/shademan_ow")(EnemyTemplates)
 require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/bladia_ow")(EnemyTemplates)
--- This is the authoritative five-enemy directional OW profile source.
+require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_cannodumb")(EnemyTemplates)
+require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_quaker")(EnemyTemplates)
+require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_swordy")(EnemyTemplates)
+require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_piranha")(EnemyTemplates)
+
 require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_directional_attacks")(EnemyTemplates)
 
 require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_missing_viruses")(EnemyTemplates)

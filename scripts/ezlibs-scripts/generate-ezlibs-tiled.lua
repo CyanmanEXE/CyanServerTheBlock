@@ -173,6 +173,13 @@ local function bot_config_members()
         prop("Max HP", "int", 0),
         prop("Starting HP", "int", 0),
         prop("Battle Rank", "int", 0),
+        prop("Weather Condition", "string", "None", "LiberationWeather"),
+        prop("Weather Trigger", "string", "Spawn", "LiberationWeatherTrigger"),
+        prop("Weather Intensity", "string", "low", "LiberationWeatherIntensity"),
+        prop("Weather Turns", "int", 1),
+        prop("OW Windup State", "string", ""),
+        prop("OW Hold State", "string", ""),
+        prop("OW Hold Seconds", "float", 0),
         prop("Battle Effects", "string", ""),
         prop("OW Scale", "float", 0),
         prop("Battle Scale", "float", 0),
@@ -968,7 +975,7 @@ local object_types = {
         members={
             prop("Attack Name","string",""),
             prop("OW Sequence","string",""),
-            prop("Base Attack","string","Quaker","LiberationAttackProfile"),
+            prop("Base Attack","string","Quaker V1","LiberationAttackProfile"),
             prop("OW Positioning","string","Auto","LiberationPositioning"),
             prop("OW Detection Range","int",0),
             prop("OW Movement Tiles","int",-1),
@@ -2184,9 +2191,9 @@ local function build_tiled_types()
         LiberationAttackMotion=true,LiberationAttackProfile=true,
         LiberationMovementStyle=true,LiberationTargeting=true,["Attack Config"]=true}
     local ordered={}
-    for group=1,4 do
+    for group=1,5 do
         for _,entry in ipairs(output) do
-            local bucket=encounterTypes[entry.name] and 4 or trainTypes[entry.name] and 3 or (additions[entry.name] and 2 or 1)
+            local bucket=entry.name:match("^LiberationWeather") and 5 or encounterTypes[entry.name] and 4 or trainTypes[entry.name] and 3 or (additions[entry.name] and 2 or 1)
             if bucket==group then
                 entry.id=#ordered+1
                 ordered[entry.id]=entry

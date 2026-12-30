@@ -52,6 +52,7 @@ local function animation_suffix_for(enemy)
 end
 
 function EnemyHelpers.play_attack_animation(enemy)
+  if enemy.weather then require("scripts/ezlibs-custom/nebulous-liberations/liberations/mission_weather").trigger(enemy,"Attack") end
   local suffix = animation_suffix_for(enemy)
   if not suffix or enemy.has_attack_animation == false then return false end
   Actor.animate(enemy, "ATTACK_" .. suffix)

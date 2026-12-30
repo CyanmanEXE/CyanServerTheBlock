@@ -236,6 +236,17 @@ local function collect_names(area_id, registry)
                     if registry and registry.has and registry.has(name) then
                         selected[name] = selected[name] or { simple_charge = false }
                         local options=selected[name]
+                        if registry[name] and registry[name].ranks then
+                            options.variants=options.variants or {}
+                            local rank=(cfg.battle_rank or 0)+1
+                            local variant=registry[name].ranks[rank] or registry[name].ranks[1]
+                            options.variants[rank]=variant
+                            options.poses=options.poses or {}
+                            for _,field in ipairs({"windup_state","hold_state"}) do
+                                local state=cfg[field] or variant[field]
+                                if state then table.insert(options.poses,{path=variant.animation_path,state=state}) end
+                            end
+                        end
                         for _,p in ipairs(cfg.attacks or {}) do
                             options.profiles=options.profiles or {}
                             options.profiles[#options.profiles+1]=p
@@ -328,6 +339,11 @@ end
 local function validate_template_states(area_id, template, name)
     local ok = true
     local suffixes = {"UL", "UR", "DL", "DR"}
+    if template.tier then
+        for _,suffix in ipairs(suffixes) do
+            if not Preloader.validate_animation_state(area_id,template.animation_path,"IDLE_"..suffix,name) then ok=false end
+        end
+    end
     local q=template.attack_profile and template.attack_profile.sequence
     if q then
         local effects=require("scripts/ezlibs-custom/nebulous-liberations/liberations/combat_profiles").effects
@@ -346,6 +362,12 @@ local function validate_template_states(area_id, template, name)
         return ok
     end
     for i, stage in ipairs((template.attack_profile or {}).stages or {}) do
+        if stage.impact_effect then
+            local _,path=AttackAssets.effect_paths(stage.impact_effect)
+            for _,suffix in ipairs(suffixes) do
+                if not Preloader.validate_animation_state(area_id,path,stage.impact_effect:upper().."_"..suffix,name) then ok=false end
+            end
+        end
         local effect = stage.effect or (template.attack_profile and template.attack_profile.effect)
         local _, animation = AttackAssets.effect_paths(effect)
         if animation then
@@ -415,8 +437,10 @@ function Preloader.update(area_id, registry)
         for _,profile in ipairs(options.profiles or {}) do
             for path,origin in pairs(AttackAssets.collect_profile(profile,name)) do queue(path,name,origin) end
         end
-        for path, origin in pairs(collect_template_paths(template, name, options.simple_charge)) do
-            queue(path, name, origin)
+        for _,variant in pairs(options.variants or {template}) do
+            for path, origin in pairs(collect_template_paths(variant, name, options.simple_charge)) do
+                queue(path, name, origin)
+            end
         end
     end
     -- UI/font assets remain on the normal area channel. Include enemy
@@ -436,8 +460,15 @@ function Preloader.update(area_id, registry)
         for _,profile in ipairs(options.profiles or {}) do
             if not validate_template_states(area_id,{attack_profile=profile},name) then failed=failed+1 end
         end
-        if not validate_template_states(area_id, registry[name], name) then
-            failed = failed + 1
+        for _,pose in ipairs(options.poses or {}) do
+            for _,suffix in ipairs({"UL","UR","DL","DR"}) do
+                if not Preloader.validate_animation_state(area_id,pose.path,pose.state.."_"..suffix,name) then
+                    failed=failed+1
+                end
+            end
+        end
+        for _,variant in pairs(options.variants or {registry[name]}) do
+            if not validate_template_states(area_id, variant, name) then failed=failed+1 end
         end
     end
     log:info_data("Liberation mission-local bot and attack assets provisioned", {

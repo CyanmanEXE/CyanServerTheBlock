@@ -55,7 +55,7 @@ stub("logger",{config={debug_data=noop},map_problems={error_data=function() erro
 local objects={
     {id=1,type="Bot Config",custom_properties={["Attack 1"]=2,["Attack 2"]=3,["Attack 3"]=4,["Attack Selection"]="Cycle"}},
     {id=2,type="Attack Config",custom_properties={["Base Attack"]="Swordy",["OW Attack Shape"]="diamond",["OW Radius"]=2,["OW Attack Damage"]=31}},
-    {id=3,type="Attack Config",custom_properties={["Base Attack"]="Cannodumb",["OW Attack Range"]=2,["OW Effect"]="wind_burst"}},
+    {id=3,type="Attack Config",custom_properties={["Base Attack"]="Cannodumb V1",["OW Attack Range"]=2,["OW Effect"]="wind_burst"}},
     {id=4,type="Attack Config",custom_properties={["Base Attack"]="wrong"}},
 }
 Net={list_objects=function() return {} end,get_object_by_id=function(_,id) return objects[id] end,

@@ -1,6 +1,9 @@
 -- Shared by Tiled generation, runtime validation, preflight and live entities.
 local Combat=require("scripts/combatAPI/main")
-local P={base={},effects={},enums={
+local P={base={},rank_profiles={},effects={},enums={
+    LiberationWeather={"None","clear","clouds","fog","rain","snow","snow_grains","thunderstorm","hailstorm","hail","sandstorm","sunny"},
+    LiberationWeatherTrigger={"Spawn","Attack"},
+    LiberationWeatherIntensity={"low","medium","high"},
     LiberationAIType={"Auto","simple_charge","ranged","shockwave_line","patterned_attack","roll_heart_whip","shademan_ambush","bladia_strike"},
     LiberationAttackShape=Combat.Shapes.names,
     LiberationTargeting=Combat.Targeting.names,
@@ -28,6 +31,10 @@ function P.register(name,profile)
     P.base[name]=copy(profile)
     table.insert(E.LiberationAttackProfile,name)
     for _,s in ipairs(profile.stages) do
+        if s.impact_effect and not P.effects[s.impact_effect] then
+            P.effects[s.impact_effect]=s.impact_effect:upper()
+            table.insert(E.LiberationAttackEffect,s.impact_effect)
+        end
         if s.effect and not P.effects[s.effect] then
             P.effects[s.effect]=s.state or s.effect:upper()
             table.insert(E.LiberationAttackEffect,s.effect)
@@ -37,6 +44,16 @@ end
 -- Load the data-only definitions without registering enemies or requiring Net.
 require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_directional_attacks")({
     register=function(name,t) P.register(name,t.attack_profile) end})
+for _,module in ipairs({"template_swordy","template_quaker","template_piranha","template_cannodumb"}) do
+    require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/"..module)({
+        register=function(name,template)
+            P.rank_profiles[name]={}
+            for index,variant in pairs(template.ranks) do
+                P.rank_profiles[name][index]=variant.profile_key
+                P.register(variant.profile_key,variant.attack_profile)
+            end
+        end})
+end
 for _,module in ipairs({"template_missing_viruses","template_debuglib_catalog"}) do
     require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/"..module)({
         register=function(name,t)
@@ -62,7 +79,7 @@ function P.valid(field,value)
     return false
 end
 function P.build(props)
-    local name=props["Base Attack"] or "Quaker"
+    local name=props["Base Attack"] or "Quaker V1"
     if not P.base[name] then return nil,"Base Attack" end
     for field in pairs(P.fields) do
         if not P.valid(field,props[field]) then return nil,field end
@@ -89,11 +106,7 @@ function P.build(props)
         if i==1 and motion=="Travel" then s.motion="travel";s.range=s.range or range or 1 end
         if motion=="Instant" then s.motion=nil end
         if P.effects[effect] then s.effect=effect;s.state=P.effects[effect] end
-        if i>1 and name=="Piranha" then
-            s.offset_y=(range or 4)-1
-        else
-            geometry(s)
-        end
+        geometry(s)
         s.duration=positive(props["OW Step Seconds"]) or s.duration
     end
     p.positioning=props["OW Positioning"] or "Auto"

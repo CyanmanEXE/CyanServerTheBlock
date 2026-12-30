@@ -4,6 +4,7 @@ local Seq=require("scripts/combatAPI/sequence")
 local Pos=require("scripts/combatAPI/positioning")
 local H=require(root.."enemy_helpers")
 local Actor=require(root.."enemy_actor")
+local Pose=require(root.."ai/caster_pose")
 local Runtime=require(root.."ai/attack_runtime")
 local Profiles=require(root.."combat_profiles")
 local D=require("scripts/libs/direction")
@@ -239,7 +240,11 @@ function M.run(e,p,plan)
         end
         if q.kind=="spawn" then
             if not spawn(e,p,plan) then return end
-        elseif q.kind~="move" then fire(e,p,plan) end
+        elseif q.kind~="move" then
+            if not Pose.begin(e,p,plan.suffix) then return end
+            fire(e,p,plan)
+            Pose.finish(e,plan.suffix)
+        end
         if q.back and q.kind~="move" and live(e) and dist(e,home)>0 then
             Async.await(H.reposition(m,e,home.x,home.y,home.z,facing,{special=true}))
             if dist(e,home)==0 then e.direction=facing;Actor.face(e,facing) end

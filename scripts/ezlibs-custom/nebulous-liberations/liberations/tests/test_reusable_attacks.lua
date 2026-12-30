@@ -23,7 +23,7 @@ stub("ai/attack_runtime",{begin_telegraph=function() collider.objects=collider:c
 Net={get_tile=function()return {gid=1} end}
 Async={await=noop,sleep=noop,promisify=function(co)assert(coroutine.resume(co))end}
 local a=require(root.."ai/patterned_attack")
-assert(#p.enums.LiberationAttackProfile==15)
+assert(#p.enums.LiberationAttackProfile==28)
 for _,key in ipairs(p.enums.LiberationAttackProfile) do assert(p.build({["Base Attack"]=key})) end
 local b=p.build({["Base Attack"]="Swordy",["OW Follow Up"]="AirMan"})
 pos.configure(b,e.ai_type)
@@ -78,3 +78,29 @@ for _,dir in ipairs({{"Up Left","UL",0},{"Up Right","UR",64},{"Down Left","DL",1
     assert(duration>=0.53 and idle.y==dir[3] and idle.x==128)
 end
 print("PASS Swordy directions and held slash frames")
+
+local trace={}
+package.loaded[root.."enemy_actor"].animate=function(_,state,loop)
+    trace[#trace+1]=state..(loop and "*" or "")
+end
+local times={}
+Async.sleep=function(t)times[#times+1]=t end
+m.area_id="clone"
+local casts=0
+_G.__real_weather_initialized={set_temporary=function(id,condition,intensity)
+    assert(id=="clone" and condition=="rain" and intensity=="high")
+    casts=casts+1;return true
+end}
+e.weather={condition="rain",intensity="high",trigger="Attack",turns=3}
+e.windup_state="CHARGE";e.hold_state="HOLD";e.windup_seconds=.31;e.hold_seconds=.37
+runtime.spawn_effect=function()assert(trace[2]=="HOLD_UR*");return 1 end
+runtime.move_effect=function()return true end
+for _,key in ipairs({"Cannodumb SP","Piranha Rare2","Quaker NM"}) do
+    e.attacks={assert(p.build({["Base Attack"]=key}))}
+    trace={};times={}
+    a.take_turn(e,{attack_index=1,direction="Up Right"})
+    assert(table.concat(trace,",")=="CHARGE_UR,HOLD_UR*,IDLE_UR*")
+    assert(times[2]==.31 and times[#times]==.37 and m.weather_turns==3)
+end
+assert(casts==3)
+print("PASS windup and hold with one weather cast per attack")

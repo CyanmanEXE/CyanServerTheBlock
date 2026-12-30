@@ -21,13 +21,14 @@ for _, family in ipairs(families) do
         register((family..suffix):upper(),stem..".png",stem..".animation",family:upper())
     end
 end
+register("BATTLE_NO_BG","fonts_battle_no_bg.png","fonts_battle_no_bg.animation","BATTLE")
 register("SHIMMER","fonts_shimmer.png","fonts_shimmer.animation","SHIMMER")
 register("SHIMMER_BLACK","fonts_black_shimmer.png","fonts_shimmer.animation","SHIMMER")
 
 local function count(t)
     local n=0; for _ in pairs(t or {}) do n=n+1 end; return n
 end
-assert(count(manifest)==24 and count(expected_paths)==47)
+assert(count(manifest)==25 and count(expected_paths)==49)
 local function local_path(p) return p:gsub("^/server/","") end
 if real_assets then
     for path in pairs(expected_paths) do
@@ -82,7 +83,7 @@ function Net.player_alloc_sprite(id,sprite,opts)
     assert(active[id],"Premature font sprite allocation")
     assert(provided[id][opts.texture_path]==2 and provided[id][opts.anim_path]==2,"Allocated before both assets confirmed")
     assert(time-requested_time[id][opts.texture_path]>=0.9999 and time-requested_time[id][opts.anim_path]>=0.9999,"Allocated before settle")
-    assert(count(provided[id])==47 or next(fail_provide)~=nil,"All paths must be requested first")
+    assert(count(provided[id])==49 or next(fail_provide)~=nil,"All paths must be requested first")
     local font=assert(sprite:match("^font_(.+)_"..id.."$"))
     local item=assert(manifest[font],font)
     assert(opts.texture_path==item.texture and opts.anim_path==item.animation)
@@ -129,12 +130,12 @@ local function join(id)
     emit("player_join",id)
 end
 local function assert_complete(id)
-    assert(count(provided[id])==47 and count(allocated[id])==24)
-    assert(count(Font.player_assets[id])==24)
+    assert(count(provided[id])==49 and count(allocated[id])==25)
+    assert(count(Font.player_assets[id])==25)
     for path in pairs(expected_paths) do assert(provided[id][path],"Missing provision: "..path) end
 end
 join("A")
-assert(count(provided.A)==47 and not allocated.A,"Join must provide all assets but not allocate yet")
+assert(count(provided.A)==49 and not allocated.A,"Join must provide all assets but not allocate yet")
 for _,n in pairs(provided.A) do assert(n==1) end
 assert(info[1].message=="Player font assets requested; waiting for prewarm")
 -- No menu can bypass the initial wait, including an immediate Prog dialog.
@@ -158,7 +159,7 @@ tick(0.51)
 assert_complete("A")
 for _,n in pairs(provided.A) do assert(n==2) end
 assert(info[#info].message=="Player fonts warmed and allocated")
-assert(info[#info].data.allocated_fonts==24 and info[#info].data.confirmed_paths==47)
+assert(info[#info].data.allocated_fonts==25 and info[#info].data.confirmed_paths==49)
 assert(drawn.A[name]=="font_TINY_BLACK_A" and drawn.A[text]=="font_THIN_BLACK_A")
 assert(draw_props.A[text].x==34 and draw_props.A[text].r==40 and draw_props.A[text].anim_state=="THIN_A")
 assert(not drawn.A[closed] and not drawn.A.cancelled_char_1)
@@ -178,10 +179,10 @@ Text:removeStatic("A","prog_name")
 -- Duplicate join/setup and MenuAPI warm-up cannot erase existing glyphs.
 emit("player_join","A"); assert(Font:allocateAllFontsForPlayer("A"))
 assert_complete("A"); assert(Font.player_instances.A[name] and drawn.A[text])
-join("B"); assert(count(provided.B)==47 and not allocated.B)
+join("B"); assert(count(provided.B)==49 and not allocated.B)
 tick(1.01); assert_complete("B")
 assert(Font.player_assets.A~=Font.player_assets.B)
-print("PASS: all 24 fonts and 47 unique paths, two-stage provision, queued Prog textbox and nameplate, early close and update, hidden prewarm cleanup")
+print("PASS: all 25 fonts and 49 unique paths, two-stage provision, queued Prog textbox and nameplate, early close and update, hidden prewarm cleanup")
 
 -- Failure is isolated to the affected font; newly requested resources must
 -- also settle before subsequent allocation.
@@ -193,10 +194,10 @@ fail_provide[thick_animation]="false"
 fail_provide[wide_texture]="missing"
 fail_alloc.SMALL=true
 join("C")
-assert(count(provided.C)==44 and not allocated.C)
+assert(count(provided.C)==46 and not allocated.C)
 local failed_glyph=assert(Font:drawGlyph("C","THIN_BLACK","A",0,0))
 tick(1.01)
-assert(count(allocated.C)==20)
+assert(count(allocated.C)==21)
 assert(allocated.C.font_TINY_BLACK_C and allocated.C.font_SHIMMER_BLACK_C)
 assert(Font.player_provided_paths.C[thin_texture]==nil and Font.player_provided_paths.C[thick_animation]==nil)
 assert(Font.player_assets.C.SMALL==nil and Font.player_assets.C.WIDE==nil)
@@ -204,7 +205,7 @@ assert(Font.player_provided_paths.C[wide_texture]==nil)
 assert(errors[#errors].message=="Player font prewarm incomplete")
 fail_provide={}; fail_alloc={}
 assert(not Font:allocateAllFontsForPlayer("C"))
-assert(count(provided.C)==47 and not allocated.C.font_THIN_BLACK_C)
+assert(count(provided.C)==49 and not allocated.C.font_THIN_BLACK_C)
 tick(0.50); assert(not allocated.C.font_THIN_BLACK_C)
 tick(0.51); assert_complete("C")
 assert(drawn.C[failed_glyph]=="font_THIN_BLACK_C")

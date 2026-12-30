@@ -156,6 +156,9 @@ local PROPERTY_NAMES = {
 }
 
 local area_states = {}
+-- Keep forecasts current under mission effects. Never persist a cast in the
+-- Tiled properties that drive sync, custom and auto weather.
+local temporary = {}
 local location_cache = {}
 local area_errors = {}
 local change_listeners = {}
@@ -1335,6 +1338,8 @@ local function update_state(area_id, state, published)
     area_property_write_status[area_id] = nil
   end
 
+  if temporary[area_id] then return end
+
   -- Notify on real state changes, not on every periodic scan.
   if not previous and not state then return end
   if previous and state
@@ -1585,7 +1590,26 @@ function RealWeather.set_mode(area_id, mode)
 end
 
 function RealWeather.get_state(area_id)
-  return copy_table(area_states[area_id])
+  return copy_table(temporary[area_id] or area_states[area_id])
+end
+
+function RealWeather.set_temporary(area_id,condition,intensity)
+  if not VALID_CONDITIONS[condition] or not VALID_INTENSITIES[intensity] then return false end
+  local previous=temporary[area_id]
+  if FIXED_LOW[condition] then intensity="low" end
+  if previous and previous.condition==condition and previous.intensity==intensity then return true end
+  local state={mode="cus", condition=condition, intensity=intensity,
+    secondary_effects=effective_secondary_effects(condition), temporary=true}
+  temporary[area_id]=state
+  notify_change(area_id,state,previous or area_states[area_id])
+  return true
+end
+
+function RealWeather.clear_temporary(area_id)
+  local previous=temporary[area_id]
+  if not previous then return end
+  temporary[area_id]=nil
+  notify_change(area_id,area_states[area_id],previous)
 end
 
 function RealWeather.get_property_write_status(area_id)
@@ -1804,6 +1828,12 @@ local function cleanup_weather_cache(areas, now)
     end
   end
 
+  for id in pairs(temporary) do
+    if not active[id] then
+      temporary[id]=nil
+      notify_change(id,nil,nil)
+    end
+  end
   -- Remove auxiliary data belonging to removed areas.
   for _, cache in ipairs({ area_errors, auto_areas, area_property_write_status, known_area_presets }) do
     for area_id in pairs(cache) do

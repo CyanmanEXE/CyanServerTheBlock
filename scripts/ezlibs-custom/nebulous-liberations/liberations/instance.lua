@@ -1047,6 +1047,7 @@ local function liberate_panel(self, player_session)
 end
 
 local function take_enemy_turn(self)
+    if not self.linked then require("scripts/ezlibs-custom/nebulous-liberations/liberations/mission_weather").end_player_phase(self) end
     self.updating = true
     local hold_time = .15
     local slide_time = .5
@@ -1233,6 +1234,7 @@ local function take_enemy_turn(self)
                             template_name = name, destination_x = destination.x, destination_y = destination.y,
                         })
                         local enemy = Enemy.from(self, dark_hole, direction, name, {
+                            battle_rank = dark_hole.enemy_config and dark_hole.enemy_config.battle_rank,
                             scale = dark_hole.scale,
                             source_panel_type = dark_hole.source_type or dark_hole.type,
                         })
@@ -1883,6 +1885,7 @@ function Mission:new(base_area_id, new_area_id, players, max_order_points, share
                 })
             end
             local enemy = Enemy.from(mission, position, pending.direction, pending.name, {
+                battle_rank = pending.source_panel.enemy_config and pending.source_panel.enemy_config.battle_rank,
                 scale = pending.source_panel.scale,
                 source_panel_type = pending.source_panel.source_type or pending.source_panel.type,
             })
@@ -2040,6 +2043,7 @@ local function refresh_debuglib_catalog_spawns(mission)
                     if position then
                         local ok, result = pcall(Enemy.from, mission, position,
                             entry.direction, entry.name, {
+                                battle_rank = panel.enemy_config and panel.enemy_config.battle_rank,
                                 scale = panel.scale,
                                 source_panel_type = panel.source_type or panel.type,
                             })
@@ -2130,6 +2134,7 @@ function Mission:spawn_boss(boss_id, force, triggered)
 
     local enemy = Enemy.from(self, position, definition.direction, definition.enemy_name, {
         auto_face_player = definition.auto_face_player,
+        battle_rank = definition.enemy_config and definition.enemy_config.battle_rank,
         scale = definition.scale,
         is_boss = true,
         player_id = self.commander_id,
@@ -2335,6 +2340,7 @@ function Mission:clean_up()
     end
     PanelEncounters.clear_mission_encounter_assets(self.area_id)
     Preloader.clear(self.area_id)
+    require("scripts/ezlibs-custom/nebulous-liberations/liberations/mission_weather").clear(self)
     EnemyConfig.clear_area(self.area_id)
     if g and g.root~=self then
         local ok,result=pcall(Net.remove_area,self.area_id)

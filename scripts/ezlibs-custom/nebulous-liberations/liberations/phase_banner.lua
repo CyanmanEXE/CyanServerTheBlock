@@ -1,6 +1,7 @@
 local Control=require("scripts/player-interface/main")
 local C=require("scripts/ezlibs-custom/nebulous-liberations/liberations/constants")
 local Banner={liberation="Player Phase",darkloid="Darkloid Phase",seconds=1.8}
+local PHASE_FONT="BATTLE_NO_BG"
 local serial=0
 
 function Banner.detach(m,pid)
@@ -37,14 +38,14 @@ local function title(e,text,offset)
         if ch~=" " then
             table.insert(e.glyphs,{id=e.owner.."_"..i,x=width,ch=ch})
         end
-        width=width+font:getVirtualAdvance("BATTLE",ch,scale)
+        width=width+font:getVirtualAdvance(PHASE_FONT,ch,scale)
     end
-    local _,height=font:getGlyphDimensions("BATTLE","A")
+    local _,height=font:getGlyphDimensions(PHASE_FONT,"A")
     local y=72-height*scale/4
     for _,g in ipairs(e.glyphs) do
         g.x=g.x+120-width/2
-        assert(font:drawGlyph(e.pid,"BATTLE",g.ch,g.x+offset,y,
-            {instance_id=g.id,scale=scale,z=250,r=242,g=224,b=255})==g.id)
+        assert(font:drawGlyph(e.pid,PHASE_FONT,g.ch,g.x+offset,y,
+            {instance_id=g.id,scale=scale,z=250})==g.id)
     end
     pcall(Net.play_sound_for_player,e.pid,C.PhaseSound)
 end

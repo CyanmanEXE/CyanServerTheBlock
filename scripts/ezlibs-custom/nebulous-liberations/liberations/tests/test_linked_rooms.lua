@@ -98,9 +98,10 @@ b:set_order_points(8);assert(a.order_points==8 and c.order_points==3)
 assert(#L.members(a)==2 and #b.players==1 and #a.players==1)
 local turns=0
 local function enemy(r)turns=turns+1;r.updating=true end
-b.ready_count=1;s.completed_turn=true;L.tick(a,.1,enemy);assert(turns==0)
+b.weather_turns=3
+b.ready_count=1;s.completed_turn=true;L.tick(a,.1,enemy);assert(turns==0 and b.weather_turns==3)
 L.use(b,"p",3,"Interact Warp");assert(p.activity==b)
-a.ready_count=1;t.completed_turn=true;L.tick(a,.1,enemy);assert(turns==2)
+a.ready_count=1;t.completed_turn=true;L.tick(a,.1,enemy);assert(turns==2 and b.weather_turns==2)
 a.updating=false;L.tick(a,.1,enemy);assert(s.completed_turn)
 b.updating=false;L.tick(a,.1,enemy)
 assert(#pending==2 and s.completed_turn and t.completed_turn)
@@ -108,7 +109,8 @@ assert(coroutine.resume(pending[1]))
 L.tick(a,.1,enemy)
 assert(a.phase==1 and b.phase==1 and #pending==2)
 assert(coroutine.resume(pending[2]))
-L.tick(a,.1,enemy);assert(not s.completed_turn and not t.completed_turn and b.phase==2 and a.phase==2)
+L.tick(a,.1,enemy);assert(not s.completed_turn and not t.completed_turn and b.phase==2 and a.phase==2 and b.weather_turns==2)
+b.weather_turns=nil
 L.use(b,"p",3,"Interact Warp");assert(p.activity==a and a.panel_marker=="cleared")
 warps.handle_custom_warp("p",3);assert(p.activity==b and b.enemy_hp==77)
 warps.handle_custom_warp("z",3);assert(z.activity==d and d.enemy_hp==nil)

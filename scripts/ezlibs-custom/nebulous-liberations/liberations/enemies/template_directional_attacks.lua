@@ -1,5 +1,5 @@
 -- Authoritative directional Liberation overworld attack profiles.
--- These five test bots use approved Prog OW body art until dedicated isometric
+-- These test bots use approved Prog OW body art until dedicated isometric
 -- bot frames are available. Their attacks are directional and species-specific.
 -- Keep all corresponding battle mods, encounter IDs, HP and scales unchanged.
 local ROOT="/server/assets/ezlibs-custom/nebulous-liberations/bots/"
@@ -11,26 +11,6 @@ local PROG_ANIM=ROOT.."npcs/prog.animation"
 -- should not download every attack and bot sheet on every entry.
 
 local profiles={
-    Quaker={
-        -- Real Mettaur 4-dir shockwave; visually traverses 3 panels.
-        movement={mode="approach",tiles=2},
-        telegraph={shape_type="line",range=3},telegraph_seconds=0.55,effect_hold_seconds=0.68,
-        stages={{motion="travel",range=3,effect="shockwave",state="SHOCKWAVE",duration=0.14}},
-        attack_damage=16,
-    },
-    Swordy={
-        movement={mode="approach",tiles=2},
-        telegraph={shape_type="arc"},telegraph_seconds=0.45,effect_hold_seconds=0.22,
-        stages={{shape_type="arc",effect="sword_arc",state="SWORD_ARC",duration=0.23}},
-        attack_damage=22,
-    },
-    Piranha={
-        movement={mode="reposition",tiles=1},
-        telegraph={shape_type="line",range=4},telegraph_seconds=0.5,effect_hold_seconds=0.18,
-        stages={{motion="travel",range=4,effect="arrow",state="ARROW",duration=0.12},
-                {shape_type="line",range=1,offset_y=3,effect="arrow_impact",state="ARROW_IMPACT",duration=0.09}},
-        attack_damage=14,
-    },
     AirMan={
         movement={mode="reposition",tiles=1},
         telegraph={shape_type="cone",range=3},telegraph_seconds=0.6,effect_hold_seconds=0.38,
@@ -38,12 +18,6 @@ local profiles={
                 {shape_type="cone",range=2,effect="wind_burst",state="WIND_BURST",duration=0.12},
                 {shape_type="cone",range=3,effect="wind_burst",state="WIND_BURST",duration=0.16}},
         attack_damage=15,
-    },
-    Cannodumb={
-        movement={mode="stationary",tiles=0},
-        telegraph={shape_type="line",range=4},telegraph_seconds=0.8,effect_hold_seconds=0.55,
-        stages={{motion="travel",range=4,effect="cannon_burst",state="CANNON_BURST",duration=0.12}},
-        attack_damage=24,
     },
 }
 

@@ -206,7 +206,7 @@
         <property name="Battle Scale Scope" value="All" />
         <property name="Heal Percent Per Turn" type="float" value="0" />
         <property name="Max HP" type="int" value="80" />
-        <property name="OW Attack Damage" type="int" value="16" />
+        <property name="Battle Rank" type="int" value="1" />
         <property name="OW Scale" type="float" value="0.75" />
         <property name="Spawns" value="Quaker" />
         <property name="Starting HP" type="int" value="80" />
@@ -222,7 +222,7 @@
         <property name="Battle Scale Scope" value="All" />
         <property name="Heal Percent Per Turn" type="float" value="0" />
         <property name="Max HP" type="int" value="80" />
-        <property name="OW Attack Damage" type="int" value="16" />
+        <property name="Battle Rank" type="int" value="1" />
         <property name="OW Scale" type="float" value="0.75" />
         <property name="Spawns" value="Quaker" />
         <property name="Starting HP" type="int" value="80" />
@@ -238,7 +238,7 @@
         <property name="Battle Scale Scope" value="All" />
         <property name="Heal Percent Per Turn" type="float" value="0" />
         <property name="Max HP" type="int" value="240" />
-        <property name="OW Attack Damage" type="int" value="16" />
+        <property name="Battle Rank" type="int" value="2" />
         <property name="OW Scale" type="float" value="1.5" />
         <property name="Spawns" value="Quaker" />
         <property name="Starting HP" type="int" value="240" />
@@ -254,7 +254,7 @@
         <property name="Battle Scale Scope" value="All" />
         <property name="Heal Percent Per Turn" type="float" value="0" />
         <property name="Max HP" type="int" value="240" />
-        <property name="OW Attack Damage" type="int" value="16" />
+        <property name="Battle Rank" type="int" value="2" />
         <property name="OW Scale" type="float" value="1.5" />
         <property name="Spawns" value="Quaker" />
         <property name="Starting HP" type="int" value="240" />
@@ -270,7 +270,7 @@
         <property name="Battle Scale Scope" value="All" />
         <property name="Heal Percent Per Turn" type="float" value="0" />
         <property name="Max HP" type="int" value="1200" />
-        <property name="OW Attack Damage" type="int" value="16" />
+        <property name="Battle Rank" type="int" value="3" />
         <property name="OW Scale" type="float" value="2" />
         <property name="Spawns" value="Quaker" />
         <property name="Starting HP" type="int" value="1200" />
@@ -286,7 +286,7 @@
         <property name="Battle Scale Scope" value="All" />
         <property name="Heal Percent Per Turn" type="float" value="0" />
         <property name="Max HP" type="int" value="1200" />
-        <property name="OW Attack Damage" type="int" value="16" />
+        <property name="Battle Rank" type="int" value="3" />
         <property name="OW Scale" type="float" value="2" />
         <property name="Spawns" value="Quaker" />
         <property name="Starting HP" type="int" value="1200" />
