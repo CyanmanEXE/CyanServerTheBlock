@@ -28,13 +28,6 @@ local profiles = {
         attack_damage = 14, telegraph_seconds = 0.60,
         effect = "water_jet",
     },
-    AirMan = {
-        -- Broad wind fan over three forward rows.
-        shape = { {0,1,0}, {1,1,1}, {1,1,1} },
-        shape_offset_y = 0, move_tiles = 1, move_policy = "reposition",
-        attack_damage = 15, telegraph_seconds = 0.75,
-        effect = "wind_burst",
-    },
     Cannodumb = {
         -- Stationary artillery shot, four panels in one line.
         shape = { {1}, {1}, {1}, {1} },
@@ -45,6 +38,7 @@ local profiles = {
 }
 
 return function(EnemyTemplates)
+    require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_airman")(EnemyTemplates)
     for name, spec in pairs(profiles) do
         local tex = EFFECT_ROOT .. spec.effect .. ".png"
         local anim = EFFECT_ROOT .. spec.effect .. ".animation"

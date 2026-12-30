@@ -1,0 +1,81 @@
+# AirMan OW animation - 60 FPS; source atlas 98x102.
+
+animation state="IDLE_DL"
+frame duration="0.1333333" x="1" y="6" w="30" h="38" originx="15" originy="37"
+
+animation state="WALK_DL"
+frame duration="0.1333333" x="1" y="6" w="30" h="38" originx="15" originy="37"
+
+animation state="WINDUP_DL"
+frame duration="0.2500000" x="1" y="6" w="30" h="38" originx="15" originy="37"
+
+animation state="ATTACK_HOLD_DL"
+frame duration="0.0666667" x="33" y="6" w="30" h="38" originx="15" originy="37"
+frame duration="0.0666667" x="65" y="6" w="30" h="38" originx="15" originy="37"
+
+animation state="ATTACK_RECOVER_DL"
+frame duration="0.1500000" x="1" y="6" w="30" h="38" originx="15" originy="37"
+
+animation state="ATTACK_DL"
+frame duration="0.0666667" x="33" y="6" w="30" h="38" originx="15" originy="37"
+frame duration="0.0666667" x="65" y="6" w="30" h="38" originx="15" originy="37"
+
+animation state="IDLE_DR"
+frame duration="0.1333333" x="1" y="6" w="30" h="38" originx="15" originy="37" flipx="1"
+
+animation state="WALK_DR"
+frame duration="0.1333333" x="1" y="6" w="30" h="38" originx="15" originy="37" flipx="1"
+
+animation state="WINDUP_DR"
+frame duration="0.2500000" x="1" y="6" w="30" h="38" originx="15" originy="37" flipx="1"
+
+animation state="ATTACK_HOLD_DR"
+frame duration="0.0666667" x="33" y="6" w="30" h="38" originx="15" originy="37" flipx="1"
+frame duration="0.0666667" x="65" y="6" w="30" h="38" originx="15" originy="37" flipx="1"
+
+animation state="ATTACK_RECOVER_DR"
+frame duration="0.1500000" x="1" y="6" w="30" h="38" originx="15" originy="37" flipx="1"
+
+animation state="ATTACK_DR"
+frame duration="0.0666667" x="33" y="6" w="30" h="38" originx="15" originy="37" flipx="1"
+frame duration="0.0666667" x="65" y="6" w="30" h="38" originx="15" originy="37" flipx="1"
+
+animation state="IDLE_UL"
+frame duration="0.1333333" x="1" y="53" w="31" h="38" originx="15" originy="37"
+
+animation state="WALK_UL"
+frame duration="0.1333333" x="1" y="53" w="31" h="38" originx="15" originy="37"
+
+animation state="WINDUP_UL"
+frame duration="0.2500000" x="1" y="53" w="31" h="38" originx="15" originy="37"
+
+animation state="ATTACK_HOLD_UL"
+frame duration="0.0666667" x="34" y="53" w="31" h="38" originx="15" originy="37"
+frame duration="0.0666667" x="67" y="53" w="31" h="38" originx="15" originy="37"
+
+animation state="ATTACK_RECOVER_UL"
+frame duration="0.1500000" x="1" y="53" w="31" h="38" originx="15" originy="37"
+
+animation state="ATTACK_UL"
+frame duration="0.0666667" x="34" y="53" w="31" h="38" originx="15" originy="37"
+frame duration="0.0666667" x="67" y="53" w="31" h="38" originx="15" originy="37"
+
+animation state="IDLE_UR"
+frame duration="0.1333333" x="1" y="53" w="31" h="38" originx="15" originy="37" flipx="1"
+
+animation state="WALK_UR"
+frame duration="0.1333333" x="1" y="53" w="31" h="38" originx="15" originy="37" flipx="1"
+
+animation state="WINDUP_UR"
+frame duration="0.2500000" x="1" y="53" w="31" h="38" originx="15" originy="37" flipx="1"
+
+animation state="ATTACK_HOLD_UR"
+frame duration="0.0666667" x="34" y="53" w="31" h="38" originx="15" originy="37" flipx="1"
+frame duration="0.0666667" x="67" y="53" w="31" h="38" originx="15" originy="37" flipx="1"
+
+animation state="ATTACK_RECOVER_UR"
+frame duration="0.1500000" x="1" y="53" w="31" h="38" originx="15" originy="37" flipx="1"
+
+animation state="ATTACK_UR"
+frame duration="0.0666667" x="34" y="53" w="31" h="38" originx="15" originy="37" flipx="1"
+frame duration="0.0666667" x="67" y="53" w="31" h="38" originx="15" originy="37" flipx="1"
