@@ -1,0 +1,43 @@
+imagePath="vertical_lightning.png"
+
+animation state="START"
+frame duration="0.070" x="0" y="4" w="32" h="32" originx="16" originy="0" flipx="0" flipy="0"
+frame duration="0.070" x="32" y="4" w="16" h="32" originx="6" originy="0" flipx="0" flipy="0"
+frame duration="0.070" x="0" y="4" w="32" h="32" originx="16" originy="0" flipx="0" flipy="0"
+frame duration="0.090" x="32" y="4" w="16" h="32" originx="6" originy="0" flipx="0" flipy="0"
+
+animation state="MIDDLE"
+frame duration="0.070" x="0" y="36" w="32" h="32" originx="16" originy="0" flipx="0" flipy="0"
+frame duration="0.070" x="32" y="36" w="16" h="32" originx="6" originy="0" flipx="0" flipy="0"
+frame duration="0.070" x="0" y="36" w="32" h="32" originx="16" originy="0" flipx="0" flipy="0"
+frame duration="0.090" x="32" y="36" w="16" h="32" originx="6" originy="0" flipx="0" flipy="0"
+
+animation state="END"
+frame duration="0.070" x="0" y="68" w="32" h="32" originx="16" originy="0" flipx="0" flipy="0"
+frame duration="0.070" x="32" y="68" w="16" h="32" originx="6" originy="0" flipx="0" flipy="0"
+frame duration="0.070" x="0" y="68" w="32" h="32" originx="16" originy="0" flipx="0" flipy="0"
+frame duration="0.090" x="32" y="68" w="16" h="32" originx="6" originy="0" flipx="0" flipy="0"
+
+animation state="VERTICAL_LIGHTNING_UL"
+frame duration="0.070" x="0" y="4" w="32" h="96" originx="16" originy="96"
+frame duration="0.070" x="32" y="4" w="16" h="96" originx="6" originy="96"
+frame duration="0.070" x="0" y="4" w="32" h="96" originx="16" originy="96"
+frame duration="0.090" x="32" y="4" w="16" h="96" originx="6" originy="96"
+
+animation state="VERTICAL_LIGHTNING_UR"
+frame duration="0.070" x="0" y="4" w="32" h="96" originx="16" originy="96"
+frame duration="0.070" x="32" y="4" w="16" h="96" originx="6" originy="96"
+frame duration="0.070" x="0" y="4" w="32" h="96" originx="16" originy="96"
+frame duration="0.090" x="32" y="4" w="16" h="96" originx="6" originy="96"
+
+animation state="VERTICAL_LIGHTNING_DL"
+frame duration="0.070" x="0" y="4" w="32" h="96" originx="16" originy="96"
+frame duration="0.070" x="32" y="4" w="16" h="96" originx="6" originy="96"
+frame duration="0.070" x="0" y="4" w="32" h="96" originx="16" originy="96"
+frame duration="0.090" x="32" y="4" w="16" h="96" originx="6" originy="96"
+
+animation state="VERTICAL_LIGHTNING_DR"
+frame duration="0.070" x="0" y="4" w="32" h="96" originx="16" originy="96"
+frame duration="0.070" x="32" y="4" w="16" h="96" originx="6" originy="96"
+frame duration="0.070" x="0" y="4" w="32" h="96" originx="16" originy="96"
+frame duration="0.090" x="32" y="4" w="16" h="96" originx="6" originy="96"

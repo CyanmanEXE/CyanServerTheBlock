@@ -15,7 +15,7 @@ local profiles={
         -- Real Mettaur 4-dir shockwave; visually traverses 3 panels.
         movement={mode="approach",tiles=2},
         telegraph={shape_type="line",range=3},telegraph_seconds=0.55,effect_hold_seconds=0.68,
-        stages={{motion="travel",range=3,effect="quaker_shock",state="SHOCKWAVE",duration=0.14}},
+        stages={{motion="travel",range=3,effect="shockwave",state="SHOCKWAVE",duration=0.14}},
         attack_damage=16,
     },
     Swordy={
@@ -27,8 +27,8 @@ local profiles={
     Piranha={
         movement={mode="reposition",tiles=1},
         telegraph={shape_type="line",range=4},telegraph_seconds=0.5,effect_hold_seconds=0.18,
-        stages={{motion="travel",range=4,effect="piranha_arrow",state="PIRANHA_ARROW",duration=0.12},
-                {shape_type="line",range=1,offset_y=3,effect="piranha_impact",state="PIRANHA_IMPACT",duration=0.09}},
+        stages={{motion="travel",range=4,effect="arrow",state="ARROW",duration=0.12},
+                {shape_type="line",range=1,offset_y=3,effect="arrow_impact",state="ARROW_IMPACT",duration=0.09}},
         attack_damage=14,
     },
     AirMan={

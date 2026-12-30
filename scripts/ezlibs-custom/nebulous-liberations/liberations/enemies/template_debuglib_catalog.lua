@@ -30,7 +30,7 @@ local PROFILES = {
         telegraph_seconds = 0.5,
         effect_hold_seconds = 0.25,
         stages = {{ shape_type = "line", range = 4,
-            effect = "piranha_arrow", state = "PIRANHA_ARROW", duration = 0.28 }},
+            effect = "arrow", state = "ARROW", duration = 0.28 }},
         attack_damage = 14,
     },
     wind = {
@@ -48,7 +48,7 @@ local PROFILES = {
         telegraph_seconds = 0.55,
         effect_hold_seconds = 0.25,
         stages = {{ shape_type = "line", range = 2,
-            effect = "killweed_tower", state = "WOOD_TOWER", duration = 0.28 }},
+            effect = "wood_tower", state = "WOOD_TOWER", duration = 0.28 }},
         attack_damage = 14,
     },
     shock = {
@@ -57,7 +57,7 @@ local PROFILES = {
         telegraph_seconds = 0.55,
         effect_hold_seconds = 0.25,
         stages = {{ shape_type = "line", range = 3,
-            effect = "quaker_shock", state = "SHOCKWAVE", duration = 0.28 }},
+            effect = "shockwave", state = "SHOCKWAVE", duration = 0.28 }},
         attack_damage = 16,
     },
 }

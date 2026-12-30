@@ -7,7 +7,7 @@ Install its contents under `assets/ezlibs-custom/nebulous-liberations/`.
 |---|---|
 | `backgrounds/` | Liberation background images and animations |
 | `bots/npcs/` | Overworld enemy sprites and animations (including `mettaur_ow`) |
-| `bots/attacks/` | Snowball, Beast Breath, directional Shockwave, hit/attack textures |
+| `bots/attacks/` | 14 attack sheets including flame_breath, wood_tower, vertical_lightning and the shared shockwave |
 | `bots/effects/` | Blur, explosion, paralyze, recover, hit effects and Guard barrier |
 | `bots/` | Item sprites |
 | `mugs/` | NPC mug textures and animations |

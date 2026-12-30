@@ -42,3 +42,39 @@ blocked=0;b.detection=2
 a.take_turn(e)
 assert(#hits==4)
 print("PASS ambush combo, return, alternate destination, blocked and distant targets")
+
+-- Each tile in a Swordy arc must retain the cast direction through cleanup.
+local runtime=package.loaded[root.."ai/attack_runtime"]
+local file=assert(io.open("assets/ezlibs-custom/nebulous-liberations/bots/attacks/sword_arc.animation"))
+local states,current={}
+for line in file:lines() do
+    local key=line:match('animation state="(.-)"')
+    if key then current={};states[key]=current end
+    if line:match("^frame ") then
+        local frame={}
+        for k,v in line:gmatch('(%w+)="(.-)"') do frame[k]=tonumber(v) or v end
+        current[#current+1]=frame
+    end
+end
+file:close()
+e.x,e.y,e.ai_type=6,6,"patterned_attack"
+e.attacks={assert(p.build({["Base Attack"]="Swordy"}))}
+for _,dir in ipairs({{"Up Left","UL",0},{"Up Right","UR",64},{"Down Left","DL",128},{"Down Right","DR",192}}) do
+    local count=0
+    local state="SWORD_ARC_"..dir[2]
+    runtime.spawn_effect=function(_,args)
+        assert(e.direction==dir[1] and args.direction==dir[1] and args.animation==state)
+        count=count+1
+        return count
+    end
+    a.take_turn(e,{attack_index=1,direction=dir[1]})
+    assert(count==3,"arc tiles: "..count)
+    local duration=0
+    for i,f in ipairs(states[state]) do
+        assert(f.y==dir[3] and f.x==(i-1)*64 and not f.flipx and not f.flipy)
+        duration=duration+f.duration
+    end
+    local idle=states["IDLE_"..dir[2]][1]
+    assert(duration>=0.53 and idle.y==dir[3] and idle.x==128)
+end
+print("PASS Swordy directions and held slash frames")

@@ -1,4 +1,4 @@
-imagePath="beast breath.png"
+imagePath="flame_breath.png"
 
 animation state="ANIMATE"
 frame duration="0.083" x="0" y="29" w="32" h="25" originx="16" originy="18"

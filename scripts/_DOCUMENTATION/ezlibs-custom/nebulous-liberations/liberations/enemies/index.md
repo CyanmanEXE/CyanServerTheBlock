@@ -16,7 +16,6 @@
 | `template_bigbrute` | [Open](template_bigbrute/index.md) |
 | `template_bladia` | [Open](template_bladia/index.md) |
 | `template_blizzardman` | [Open](template_blizzardman/index.md) |
-| `template_debuglib_attackers` | [Open](template_debuglib_attackers/index.md) |
 | `template_debuglib_catalog` | [Open](template_debuglib_catalog/index.md) |
 | `template_directional_attacks` | [Open](template_directional_attacks/index.md) |
 | `template_missing_viruses` | [Open](template_missing_viruses/index.md) |

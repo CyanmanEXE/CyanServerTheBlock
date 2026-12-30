@@ -8,7 +8,7 @@ local PROFILES={
     Yurarion={
         movement={mode='reposition',tiles=2},
         telegraph={shape_type='line',range=3},telegraph_seconds=0.42,
-        stages={{motion='travel',range=3,effect='thunder_ow',state='THUNDER',duration=0.35}},
+        stages={{motion='travel',range=3,effect='thunder',state='THUNDER',duration=0.35}},
         effect_hold_seconds=0.2,attack_damage=17,
     },
     Yurayura={
@@ -21,13 +21,13 @@ local PROFILES={
     KillWeed={
         movement={mode='stationary',tiles=0},
         telegraph={shape_type='line',range=2},telegraph_seconds=0.55,
-        stages={{shape_type='line',range=2,effect='killweed_tower',state='WOOD_TOWER',duration=0.45}},
+        stages={{shape_type='line',range=2,effect='wood_tower',state='WOOD_TOWER',duration=0.45}},
         effect_hold_seconds=0.26,attack_damage=14,
     },
     KillFlower={
         movement={mode='approach',tiles=1},
         telegraph={shape_type='arc',range=2},telegraph_seconds=0.57,
-        stages={{shape_type='arc',range=2,effect='wideshot-effect',state='WIDESHOT',duration=0.31}},
+        stages={{shape_type='arc',range=2,effect='wide_shot',state='WIDESHOT',duration=0.31}},
         effect_hold_seconds=0.20,attack_damage=16,
     },
 }

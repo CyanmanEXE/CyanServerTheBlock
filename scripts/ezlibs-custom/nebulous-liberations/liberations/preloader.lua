@@ -30,7 +30,7 @@ local function local_asset_root_available()
 end
 local shared_assets = {}     -- backwards compatible add_asset(path) registrations
 local supplied_by_area = {}  -- area_id -> set of paths; never shared between missions
-local supplied_to_player = {} -- area_id -> player_id -> path -> true; late runtime only
+local supplied_to_player = {} -- area_id -> player_id -> path -> true for this visit
 local animation_image_cache = {} -- path -> imagePath reference (if readable)
 
 -- A referenced PNG is part of an animation's asset dependencies even if the
@@ -97,31 +97,47 @@ local function ordered_assets(paths)
     return names
 end
 
-local function deliver_current_players(area_id, path, owner)
-    if type(Net.list_players) ~= "function" or type(Net.provide_asset_for_player) ~= "function" then
-        return true
+-- Registration on an empty clone cannot tell us which clients have its art.
+-- Keep the requested paths even if a transient area registration fails.
+local room_art = {}
+local function remember(area_id, path, owner)
+    local area=tostring(area_id)
+    room_art[area]=room_art[area] or {}
+    room_art[area][path]=owner or "effect"
+end
+
+function Preloader.forget_player(area_id,id)
+    local clients=supplied_to_player[tostring(area_id)]
+    if clients then clients[tostring(id)]=nil end
+end
+
+local function deliver(area_id,id,path,owner)
+    if type(Net.provide_asset_for_player)~="function" then return true end
+    local area,player=tostring(area_id),tostring(id)
+    local clients=supplied_to_player[area] or {}
+    supplied_to_player[area]=clients
+    local sent=clients[player] or {}
+    clients[player]=sent
+    if sent[path] then return true end
+    -- A failed PNG must be retried before its dependent animation.
+    local texture=animation_linked_texture(path)
+    if texture and room_art[area] and room_art[area][texture] and not sent[texture] then return false end
+    local ok,result=pcall(Net.provide_asset_for_player,id,path)
+    if ok and result~=false then sent[path]=true;return true end
+    print("[NL_ASSET][PLAYER_PROVISION_FAILED]","area",area,"player",player,
+        "owner",tostring(owner),"path",path,"error",ok and "returned false" or tostring(result))
+    return false
+end
+
+local function deliver_current_players(area_id,path,owner)
+    if type(Net.list_players)~="function" then return true end
+    local ok,players=pcall(Net.list_players,area_id)
+    if not ok or type(players)~="table" then return true end
+    local ready=true
+    for _,id in ipairs(players) do
+        if not deliver(area_id,id,path,owner) then ready=false end
     end
-    local success, players = pcall(Net.list_players, area_id)
-    if not success or type(players) ~= "table" then return true end
-    local by_player = supplied_to_player[tostring(area_id)] or {}
-    supplied_to_player[tostring(area_id)] = by_player
-    local okay = true
-    for _, id in ipairs(players) do
-        local player_paths = by_player[tostring(id)] or {}
-        by_player[tostring(id)] = player_paths
-        if not player_paths[path] then
-            local sent, result = pcall(Net.provide_asset_for_player, id, path)
-            if sent and result ~= false then
-                player_paths[path] = true
-            else
-                okay = false
-                print("[NL_ASSET][PLAYER_PROVISION_FAILED]", "area", tostring(area_id),
-                    "player", tostring(id), "owner", tostring(owner),
-                    "path", path, "error", not sent and tostring(result) or "returned false")
-            end
-        end
-    end
-    return okay
+    return ready
 end
 
 local function provide(area_id, path)
@@ -167,6 +183,18 @@ local function provide(area_id, path)
     supplied_by_area[key] = supplied
     supplied[path] = true
     return true
+end
+
+-- Called before transfer, again on arrival, and before enemy turns. Only
+-- previously failed or newly registered paths are sent on subsequent calls.
+function Preloader.prepare_player(area_id,id)
+    local art=room_art[tostring(area_id)]
+    if not art then return true end
+    local ready=true
+    for _,path in ipairs(ordered_assets(art)) do
+        if not provide(area_id,path) or not deliver(area_id,id,path,art[path]) then ready=false end
+    end
+    return ready
 end
 
 -- A no-area registration remains available for legacy callers. A mission
@@ -241,6 +269,7 @@ function Preloader.ensure_paths(area_id, paths, owner)
     local expanded = expand_animation_dependencies(paths)
     for _, path in ipairs(ordered_assets(expanded)) do
         local origin = expanded[path]
+        remember(area_id,path,owner)
         count = count + 1
         if not provide(area_id, path) then
             success = false
@@ -390,6 +419,15 @@ function Preloader.update(area_id, registry)
             queue(path, name, origin)
         end
     end
+    -- UI/font assets remain on the normal area channel. Include enemy
+    -- bodies, summons, linked images, and every selected attack profile.
+    for path,item in pairs(requests) do
+        if item.source~="constants" or path:find("/bots/",1,true) then
+            remember(area_id,path,item.owner)
+            local png=animation_linked_texture(path)
+            if png then remember(area_id,png,item.owner) end
+        end
+    end
     for _, path in ipairs(ordered_assets(requests)) do
         local item = requests[path]
         send(path, item.owner, item.source)
@@ -413,6 +451,7 @@ end
 
 function Preloader.clear(area_id)
     if area_id ~= nil then
+        room_art[tostring(area_id)] = nil
         supplied_by_area[tostring(area_id)] = nil
         missing_by_area[tostring(area_id)] = nil
         supplied_to_player[tostring(area_id)] = nil

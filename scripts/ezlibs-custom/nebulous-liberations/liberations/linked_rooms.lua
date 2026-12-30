@@ -152,6 +152,9 @@ function L.arrived(m,p,pos)
     local pending=g.pending[id]
     if dest==m and not pending then return end
     if pending and dest~=pending.to then return end
+    local assets=require(path.."preloader")
+    if dest~=m then assets.forget_player(m.area_id,id) end
+    assets.prepare_player(dest.area_id,id)
     L.detach(m,id)
     if pending then g.guard[id]={key=tostring(pending.landing.id),x=pos.x,y=pos.y} end
     local set={}
@@ -191,6 +194,9 @@ function L.use(m,id,key,kind)
     if kind=="Custom Warp" and g.guard[id] and g.guard[id].key==key then return true end
     local pc=require("scripts/player-interface/main")
     if pc.get_active(id) or pc.is_free_camera_active(id) or pc.has_capture(id,"ezwarps") or pc.has_capture(id,"liberation:intro") or pc.has_capture(id,"liberation:turn") then return true end
+    local assets=require(path.."preloader")
+    if r.to~=m then assets.forget_player(r.to.area_id,id) end
+    assets.prepare_player(r.to.area_id,id)
     local token={to=r.to,landing=r.landing,time=0}
     g.pending[id]=token
     s.selection:clear()
@@ -201,7 +207,10 @@ function L.use(m,id,key,kind)
             and Net.is_player(id) and Net.get_player_area(id)==m.area_id
     end
     local function fail()
-        if g.pending[id]==token then g.pending[id]=nil end
+        if g.pending[id]==token then
+            g.pending[id]=nil
+            if r.to~=m then assets.forget_player(r.to.area_id,id) end
+        end
     end
     local ok,err=pcall(require("scripts/ezlibs-scripts/ezwarps/main").linked_warp,id,r.object,r.to.area_id,r.landing,active,fail)
     if not ok then fail();print("[Liberation] linked warp failed",err) end

@@ -277,7 +277,7 @@ function Config.apply(enemy, cfg)
         end
         if p.telegraph then patch(p.telegraph) end
         for i,stage in ipairs(p.stages or {}) do
-            if cfg.ow_attack_range and i>1 and stage.effect=="piranha_impact" then
+            if cfg.ow_attack_range and i>1 and stage.effect=="arrow_impact" then
                 stage.offset_y=math.min(8,cfg.ow_attack_range)-1
             end
             patch(stage)

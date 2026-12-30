@@ -76,9 +76,9 @@ local function spawn_whip(self,target,dir)
     local suffix=SUFFIX[dir]
     if not suffix then return nil end
     return Runtime.spawn_effect(self,{
-        texture_path=PREFIX..'attacks/roll_whip.png',
-        animation_path=PREFIX..'attacks/roll_whip.animation',
-        animation='ROLL_WHIP_'..suffix,
+        texture_path=PREFIX..'attacks/whip.png',
+        animation_path=PREFIX..'attacks/whip.animation',
+        animation='WHIP_'..suffix,
         area_id=self.instance.area_id,direction=dir,warp_in=false,
         x=math.floor(target.x)+.5,y=math.floor(target.y)+.5,z=math.floor(target.z),
     })

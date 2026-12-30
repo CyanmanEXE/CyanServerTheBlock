@@ -10,7 +10,7 @@ local function add(result, path, source)
     end
 end
 
--- Existing profiles use effect basenames such as 'quaker_shock'. A future
+-- Existing profiles use effect basenames such as 'shockwave'. A future
 -- profile can also use an absolute /server/... basename. Never let a Tiled
 -- value become an arbitrary asset path: only authored templates supply names.
 function Assets.effect_paths(effect)
@@ -93,14 +93,14 @@ function Assets.collect_template(template, source, force_simple_charge)
     for path, why in pairs(Assets.collect_profile(template.attack_profile, source .. ".attack_profile")) do
         add(paths, path, why)
     end
-    -- The original simple_charge fallback uses Beast Breath when the
+    -- The original simple_charge fallback uses Flame Breath when the
     -- template does not declare explicit attack assets. Keep it provisioned.
     if force_simple_charge or template.ai_type == "simple_charge" then
         if not template.attack_texture then
-            add(paths, Assets.ATTACK_ROOT .. "beast breath.png", source .. ".simple_charge")
+            add(paths, Assets.ATTACK_ROOT .. "flame_breath.png", source .. ".simple_charge")
         end
         if not template.attack_animation_path then
-            add(paths, Assets.ATTACK_ROOT .. "beast breath.animation", source .. ".simple_charge")
+            add(paths, Assets.ATTACK_ROOT .. "flame_breath.animation", source .. ".simple_charge")
         end
     end
     return paths

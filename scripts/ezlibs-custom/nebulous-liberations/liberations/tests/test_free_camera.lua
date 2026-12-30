@@ -295,9 +295,10 @@ log.register_subsystem=function() return log end
 mock("scripts/logger/logger",{register=function()return log end})
 mock(prefix.."ability",{resolve_for_player=function()return {name="Guard"}end})
 mock(prefix.."player_selection",{new=function()return {clear=noop}end})
-for _,name in ipairs({"enemy","enemy_helpers","dark_hole_spawns","panel_encounters","loot","preloader","enemy_config","battle_scale","numbered_properties","enemy_templates","logger","camera_sequence","points_gauge","hp_indicators","panel_registry","guard_interception","guard_effect"}) do
+for _,name in ipairs({"enemy","enemy_helpers","dark_hole_spawns","panel_encounters","loot","enemy_config","battle_scale","numbered_properties","enemy_templates","logger","camera_sequence","points_gauge","hp_indicators","panel_registry","guard_interception","guard_effect"}) do
     mock(prefix..name,{})
 end
+mock(prefix.."preloader",{prepare_player=noop,forget_player=noop})
 mock("scripts/ezlibs-custom/nebulous-liberations/utils/paralyze_effect",{})
 mock("scripts/ezlibs-custom/nebulous-liberations/utils/recover_effect",{})
 mock("scripts/ezlibs-scripts/ezmemory",{})

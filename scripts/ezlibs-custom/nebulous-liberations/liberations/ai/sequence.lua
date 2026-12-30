@@ -166,7 +166,10 @@ local function strike(e,profile,plan)
                 if phase.path then
                     if projectile then
                         local _,_,_,suffix=aim(phase.cells[i-1],c)
-                        if s.effect~="snowball" then state=Profiles.effects[s.effect].."_"..suffix end
+                        -- A slash keeps its cast direction even around path corners.
+                        if s.effect~="snowball" and s.effect~="sword_arc" then
+                            state=Profiles.effects[s.effect].."_"..suffix
+                        end
                         if not Runtime.move_effect(e,projectile,c.x+0.5,c.y+0.5,c.z,state,ms/1000) then break end
                     else projectile,state=draw(e,c,s,plan.suffix,plan.direction) end
                     if projectile then visible[#visible+1]=c end

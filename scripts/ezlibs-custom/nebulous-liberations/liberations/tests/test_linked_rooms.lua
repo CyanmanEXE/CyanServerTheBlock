@@ -26,7 +26,10 @@ stub(R.."free_camera",{close_all=noop,finish=noop})
 stub(R.."panel_flicker",{preload=noop,clear=noop})
 stub(R.."hp_indicators",{remove_player=noop,enter_room=noop,destroy=noop,remove_enemy=noop})
 stub(R.."panel_encounters",{clear_mission_encounter_assets=noop})
-stub(R.."preloader",{clear=noop})
+local prepared={}
+stub(R.."preloader",{clear=noop,forget_player=noop,prepare_player=function(area,id)
+    prepared[id]=area
+end})
 stub(R.."enemy_config",{clear_area=noop})
 stub(R.."player_selection",{new=function(_,r)return {instance=r,clear=noop}end})
 local function obj(id,k,x,dest)
@@ -45,10 +48,12 @@ Net={list_areas=function()return {"A","B","public","liberation_p__room_2"} end,
     is_player=function(id)return roster[id]~=nil end,is_player_in_widget=noop,include_object_for_player=noop,
     get_area_custom_properties=function()return {}end,set_background=noop,set_song=noop,
     transfer_player=function(id,area,_,x,y,z)
-        assert(clones[area])
+        assert(clones[area] and prepared[id]==area,"destination art must precede transfer")
+        prepared[id]=nil
         local p=roster[id]
         p.area=area;p.pos={x=x,y=y,z=z}
         L.arrived(p.activity,p,p.pos)
+        assert(prepared[id]==area,"arrival retry missing")
     end}
 async=function(f)return f() end
 local pending={}

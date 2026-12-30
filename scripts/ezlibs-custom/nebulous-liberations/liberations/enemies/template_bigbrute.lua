@@ -14,11 +14,11 @@ EnemyTemplates.register("BigBrute", {
     attack_effect_animation = "ANIMATE",
     has_attack_animation = true,
     has_attack_hold = true,
-    attack_texture = "/server/assets/ezlibs-custom/nebulous-liberations/bots/attacks/beast breath.png",
-    attack_animation_path = "/server/assets/ezlibs-custom/nebulous-liberations/bots/attacks/beast breath.animation",
+    attack_texture = "/server/assets/ezlibs-custom/nebulous-liberations/bots/attacks/flame_breath.png",
+    attack_animation_path = "/server/assets/ezlibs-custom/nebulous-liberations/bots/attacks/flame_breath.animation",
     ai_type = "simple_charge",
     movement_style = "warp",
     is_special_encounter = true,
-    preload_assets = { "/server/assets/ezlibs-custom/nebulous-liberations/bots/npcs/bigbrute.animation","/server/assets/ezlibs-custom/nebulous-liberations/bots/attacks/beast breath.png", "/server/assets/ezlibs-custom/nebulous-liberations/bots/attacks/beast breath.animation","/server/assets/ezlibs-custom/nebulous-liberations/bots/npcs/bigbrute.png", },
+    preload_assets = { "/server/assets/ezlibs-custom/nebulous-liberations/bots/npcs/bigbrute.animation","/server/assets/ezlibs-custom/nebulous-liberations/bots/attacks/flame_breath.png", "/server/assets/ezlibs-custom/nebulous-liberations/bots/attacks/flame_breath.animation","/server/assets/ezlibs-custom/nebulous-liberations/bots/npcs/bigbrute.png", },
 })
 end

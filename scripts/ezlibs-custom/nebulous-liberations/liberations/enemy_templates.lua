@@ -264,8 +264,8 @@ function EnemyTemplates.ai.simple_charge(self, plan)
                 local position = record.visual_position
                 if position then
                 local bot_id = AttackRuntime.spawn_effect(self, {
-                    texture_path = self.attack_texture or "/server/assets/ezlibs-custom/nebulous-liberations/bots/attacks/beast breath.png",
-                    animation_path = self.attack_animation_path or "/server/assets/ezlibs-custom/nebulous-liberations/bots/attacks/beast breath.animation",
+                    texture_path = self.attack_texture or "/server/assets/ezlibs-custom/nebulous-liberations/bots/attacks/flame_breath.png",
+                    animation_path = self.attack_animation_path or "/server/assets/ezlibs-custom/nebulous-liberations/bots/attacks/flame_breath.animation",
                     animation = self.attack_effect_animation or "ANIMATE",
                     area_id = self.instance.area_id,
                     warp_in = false,
@@ -355,7 +355,6 @@ require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template
 require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/shademan_ow")(EnemyTemplates)
 require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/bladia_ow")(EnemyTemplates)
 -- This is the authoritative five-enemy directional OW profile source.
--- template_debuglib_attackers.lua is legacy and must not overwrite it.
 require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_directional_attacks")(EnemyTemplates)
 
 require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_missing_viruses")(EnemyTemplates)

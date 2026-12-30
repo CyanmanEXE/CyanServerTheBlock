@@ -1113,6 +1113,9 @@ local function take_enemy_turn(self)
             return
         end
 
+        for _,viewer in ipairs(self:get_players()) do
+            Preloader.prepare_player(self.area_id,viewer.id)
+        end
         if not Phase.wait(self,Phase.darkloid) then
             self.updating=false
             if self.needs_disposal then self:clean_up() end
@@ -2875,6 +2878,7 @@ function Mission:handle_player_transfer(player_id)
         return
     end
 
+    Preloader.prepare_player(self.area_id,player_id)
     self.pending_transfer_players[player_id] = nil
 
     local remaining = 0
@@ -2900,6 +2904,7 @@ end
 
 function Mission:handle_player_disconnect(player_id)
     Linked.detach(self,player_id)
+    Preloader.forget_player(self.area_id,player_id)
     Phase.detach(self,player_id)
     FreeCamera.remove_hint(self,player_id)
     FreeCamera.close(player_id,self,true)

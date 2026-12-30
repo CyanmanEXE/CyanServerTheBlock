@@ -1,24 +1,24 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version='1.0' encoding='utf-8'?>
 <map version="1.10" tiledversion="1.11.2" orientation="isometric" renderorder="right-down" width="39" height="17" tilewidth="64" tileheight="32" infinite="0" nextlayerid="6" nextobjectid="1000">
- <properties>
-  <property name="Background" value="custom"/>
-  <property name="Background Animation" value="/server/assets/ezlibs-custom/nebulous-liberations/backgrounds/block/GrayBG.animation"/>
-  <property name="Background Texture" value="/server/assets/ezlibs-custom/nebulous-liberations/backgrounds/block/Undernet_BG.png"/>
-  <property name="Background Vel X" value="1"/>
-  <property name="Background Vel Y" value="1"/>
-  <property name="Honor HPMem" type="bool" value="true"/>
-  <property name="Liberation Areas" value="DEBUGLIB_BigBrute, DEBUGLIB_BlizzardMan, DEBUGLIB_ShadeMan, DEBUGLIB_Bladia, DEBUGLIB_Quaker, DEBUGLIB_Swordy, DEBUGLIB_Piranha, DEBUGLIB_AirMan, DEBUGLIB_Cannodumb, DEBUGLIB_Yurarion, DEBUGLIB_Yurayura, DEBUGLIB_KillWeed, DEBUGLIB_KillFlower, DEBUGLIB_Roll"/>
-  <property name="Name" value="DEBUGIN"/>
-  <property name="Song" value="/server/assets/music/undernet4theme.ogg"/>
- </properties>
- <tileset firstgid="1" source="../assets/ezlibs-custom/nebulous-liberations/tiles/panel base.tsx"/>
- <tileset firstgid="4" source="../assets/ezlibs-custom/nebulous-liberations/tiles/panels.tsx"/>
- <tileset firstgid="74" source="../assets/ezlibs-custom/nebulous-liberations/tiles/Liberation Collision.tsx"/>
- <tileset firstgid="75" source="../assets/ezlibs-custom/nebulous-liberations/tiles/selected tile.tsx"/>
- <tileset firstgid="81" source="../assets/ezlibs-custom/nebulous-liberations/tiles/attack indicator.tsx"/>
- <tileset firstgid="82" source="../assets/tiles/DEBUGLIB_portal.tsx"/>
- <layer id="1" name="Tile Layer 1" width="39" height="17">
-  <data encoding="csv">
+  <properties>
+    <property name="Background" value="custom" />
+    <property name="Background Animation" value="/server/assets/ezlibs-custom/nebulous-liberations/backgrounds/block/GrayBG.animation" />
+    <property name="Background Texture" value="/server/assets/ezlibs-custom/nebulous-liberations/backgrounds/block/Undernet_BG.png" />
+    <property name="Background Vel X" value="1" />
+    <property name="Background Vel Y" value="1" />
+    <property name="Honor HPMem" type="bool" value="true" />
+    <property name="Name" value="DEBUGIN" />
+    <property name="Song" value="/server/assets/music/undernet4theme.ogg" />
+    <property name="Liberation Areas" value="DEBUGLIB_BigBrute, DEBUGLIB_BlizzardMan, DEBUGLIB_ShadeMan, DEBUGLIB_Bladia, DEBUGLIB_Quaker, DEBUGLIB_Swordy, DEBUGLIB_Piranha, DEBUGLIB_AirMan, DEBUGLIB_Cannodumb, DEBUGLIB_Yurarion, DEBUGLIB_Yurayura, DEBUGLIB_KillWeed, DEBUGLIB_KillFlower, DEBUGLIB_Roll" />
+  </properties>
+  <tileset firstgid="1" source="../assets/ezlibs-custom/nebulous-liberations/tiles/panel base.tsx" />
+  <tileset firstgid="4" source="../assets/ezlibs-custom/nebulous-liberations/tiles/panels.tsx" />
+  <tileset firstgid="74" source="../assets/ezlibs-custom/nebulous-liberations/tiles/Liberation Collision.tsx" />
+  <tileset firstgid="75" source="../assets/ezlibs-custom/nebulous-liberations/tiles/selected tile.tsx" />
+  <tileset firstgid="81" source="../assets/ezlibs-custom/nebulous-liberations/tiles/attack indicator.tsx" />
+  <tileset firstgid="82" source="../assets/tiles/DEBUGLIB_portal.tsx" />
+  <layer id="1" name="Tile Layer 1" width="39" height="17">
+    <data encoding="csv">
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,83,1,1,83,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -37,664 +37,664 @@
 0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 </data>
- </layer>
- <objectgroup id="2" name="Mission and portals">
-  <object id="900" name="Spawn" type="Spawn Point" x="432" y="272">
-   <properties>
-    <property name="Facing Direction" value="Down Right"/>
-    <property name="Next Spawn" type="object" value="901"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="901" name="Spawn2" type="Spawn Point" x="400" y="272">
-   <properties>
-    <property name="Facing Direction" value="Down Right"/>
-    <property name="Next Spawn" type="object" value="902"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="902" name="Spawn3" type="Spawn Point" x="464" y="272">
-   <properties>
-    <property name="Facing Direction" value="Down Right"/>
-    <property name="Next Spawn" type="object" value="903"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="903" name="Spawn4" type="Spawn Point" x="432" y="240">
-   <properties>
-    <property name="Facing Direction" value="Down Right"/>
-    <property name="Next Spawn" type="object" value="904"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="904" name="Spawn5" type="Spawn Point" x="432" y="304">
-   <properties>
-    <property name="Facing Direction" value="Down Right"/>
-    <property name="Next Spawn" type="object" value="905"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="905" name="Spawn6" type="Spawn Point" x="400" y="240">
-   <properties>
-    <property name="Facing Direction" value="Down Right"/>
-    <property name="Next Spawn" type="object" value="906"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="906" name="Spawn7" type="Spawn Point" x="464" y="240">
-   <properties>
-    <property name="Facing Direction" value="Down Right"/>
-    <property name="Next Spawn" type="object" value="907"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="907" name="Spawn8" type="Spawn Point" x="400" y="304">
-   <properties>
-    <property name="Facing Direction" value="Down Right"/>
-    <property name="Next Spawn" type="object" value="900"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="5" type="Dark Panel" gid="4" x="992" y="160" width="50" height="30"/>
-  <object id="6" type="Dark Panel" gid="4" x="992" y="192" width="50" height="30"/>
-  <object id="14" type="Dark Panel" gid="4" x="928" y="160" width="50" height="30"/>
-  <object id="16" type="Dark Panel" gid="4" x="928" y="192" width="50" height="30"/>
-  <object id="39" type="Trap Panel" gid="5" x="736" y="288" width="50" height="30">
-   <properties>
-    <property name="Damage Dealt" type="int" value="10"/>
-    <property name="Damage Trap" type="bool" value="true"/>
-   </properties>
-  </object>
-  <object id="40" type="Trap Panel" gid="5" x="768" y="288" width="50" height="30">
-   <properties>
-    <property name="Stun Trap" type="bool" value="true"/>
-   </properties>
-  </object>
-  <object id="41" type="Item Panel" gid="5" x="800" y="288" width="50" height="30">
-   <properties>
-    <property name="Specific Loot" value="ORDER_POINT"/>
-   </properties>
-  </object>
-  <object id="42" type="Item Panel" gid="5" x="864" y="288" width="50" height="30">
-   <properties>
-    <property name="Specific Loot" value="INVINCIBILITY"/>
-   </properties>
-  </object>
-  <object id="44" type="Panel Gate" gid="9" x="928" y="288" width="50" height="30">
-   <properties>
-    <property name="Gate Key" type="int" value="1"/>
-   </properties>
-  </object>
-  <object id="46" type="Item Panel" gid="5" x="832" y="288" width="50" height="30">
-   <properties>
-    <property name="Specific Loot" value="HEART"/>
-   </properties>
-  </object>
-  <object id="49" type="Item Panel" gid="5" x="896" y="288" width="50" height="30">
-   <properties>
-    <property name="Gate Key" type="int" value="1"/>
-    <property name="Specific Loot" value="KEY"/>
-   </properties>
-  </object>
-  <object id="53" type="Indestructible Panel" gid="7" x="1088" y="224" width="50" height="30">
-   <properties>
-    <property name="Boss ID 1" value="ShadeMan_01"/>
-    <property name="Boss ID 2" value="ShadeMan_02"/>
-    <property name="Type" propertytype="BossRequirementType" value="All"/>
-   </properties>
-  </object>
-  <object id="54" type="Indestructible Panel" gid="7" x="1088" y="288" width="50" height="30">
-   <properties>
-    <property name="Boss ID 1" value="ShadeMan_01"/>
-   </properties>
-  </object>
-  <object id="55" type="Indestructible Panel" gid="7" x="1088" y="256" width="50" height="30">
-   <properties>
-    <property name="Boss ID 1" value="ShadeMan_01"/>
-   </properties>
-  </object>
-  <object id="56" type="Indestructible Panel" gid="7" x="1120" y="224" width="50" height="30">
-   <properties>
-    <property name="Boss ID 1" value="ShadeMan_01"/>
-    <property name="Boss ID 2" value="ShadeMan_02"/>
-    <property name="Type" propertytype="BossRequirementType" value="All"/>
-   </properties>
-  </object>
-  <object id="57" type="Indestructible Panel" gid="7" x="1152" y="224" width="50" height="30">
-   <properties>
-    <property name="Boss ID 1" value="ShadeMan_01"/>
-    <property name="Boss ID 2" value="ShadeMan_02"/>
-    <property name="Type" propertytype="BossRequirementType" value="All"/>
-   </properties>
-  </object>
-  <object id="58" type="Indestructible Panel" gid="7" x="1120" y="288" width="50" height="30">
-   <properties>
-    <property name="Boss ID 1" value="ShadeMan_01"/>
-   </properties>
-  </object>
-  <object id="59" type="Indestructible Panel" gid="7" x="1152" y="288" width="50" height="30">
-   <properties>
-    <property name="Boss ID 1" value="ShadeMan_01"/>
-   </properties>
-  </object>
-  <object id="60" type="Indestructible Panel" gid="7" x="1152" y="256" width="50" height="30">
-   <properties>
-    <property name="Boss ID 1" value="ShadeMan_01"/>
-   </properties>
-  </object>
-  <object id="61" type="Boss Dark Panel" gid="4" x="1120" y="256" width="50" height="30">
-   <properties>
-    <property name="Auto Face Player" type="bool" value="true"/>
-    <property name="Boss ID" value="ShadeMan_01"/>
-    <property name="Bot Config" type="object" value="117"/>
-    <property name="Direction" propertytype="Direction" value="Up Left"/>
-    <property name="OW Encounter Config" type="object" value="118"/>
-   </properties>
-  </object>
-  <object id="62" name="Point of Interest" type="Point of Interest" x="1136" y="272">
-   <properties>
-    <property name="isBoss" type="bool" value="true"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="66" type="Item Panel" gid="5" x="736" y="224" width="50" height="30">
-   <properties>
-    <property name="Money" type="int" value="150"/>
-   </properties>
-  </object>
-  <object id="67" type="Bonus Panel" gid="8" x="736" y="160" width="50" height="30">
-   <properties>
-    <property name="Order Point" type="int" value="8"/>
-   </properties>
-  </object>
-  <object id="68" type="Bonus Panel" gid="8" x="736" y="192" width="50" height="30">
-   <properties>
-    <property name="Order Point" type="int" value="8"/>
-   </properties>
-  </object>
-  <object id="69" type="Bonus Panel" gid="8" x="768" y="160" width="50" height="30">
-   <properties>
-    <property name="Order Point" type="int" value="8"/>
-   </properties>
-  </object>
-  <object id="70" type="Bonus Panel" gid="8" x="800" y="160" width="50" height="30">
-   <properties>
-    <property name="Order Point" type="int" value="8"/>
-   </properties>
-  </object>
-  <object id="71" type="Bonus Panel" gid="8" x="832" y="160" width="50" height="30">
-   <properties>
-    <property name="Order Point" type="int" value="8"/>
-   </properties>
-  </object>
-  <object id="72" type="Bonus Panel" gid="8" x="864" y="160" width="50" height="30">
-   <properties>
-    <property name="Order Point" type="int" value="8"/>
-   </properties>
-  </object>
-  <object id="73" type="Bonus Panel" gid="8" x="896" y="160" width="50" height="30">
-   <properties>
-    <property name="Order Point" type="int" value="8"/>
-   </properties>
-  </object>
-  <object id="74" type="Bonus Panel" gid="8" x="736" y="256" width="50" height="30">
-   <properties>
-    <property name="Order Point" type="int" value="8"/>
-   </properties>
-  </object>
-  <object id="76" type="Boss Dark Panel" gid="4" x="1120" y="192" width="50" height="30">
-   <properties>
-    <property name="Auto Face Player" type="bool" value="true"/>
-    <property name="Boss ID" value="ShadeMan_02"/>
-    <property name="Bot Config" type="object" value="119"/>
-    <property name="Direction" propertytype="Direction" value="Up Left"/>
-    <property name="OW Encounter Config" type="object" value="118"/>
-   </properties>
-  </object>
-  <object id="92" name="Point of Interest" type="Point of Interest" x="1136" y="208">
-   <properties>
-    <property name="isBoss" type="bool" value="true"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="96" type="Indestructible Panel" gid="7" x="1152" y="192" width="50" height="30">
-   <properties>
-    <property name="Boss ID 1" value="ShadeMan_02"/>
-   </properties>
-  </object>
-  <object id="97" type="Indestructible Panel" gid="7" x="1152" y="160" width="50" height="30">
-   <properties>
-    <property name="Boss ID 1" value="ShadeMan_02"/>
-   </properties>
-  </object>
-  <object id="98" type="Indestructible Panel" gid="7" x="1120" y="160" width="50" height="30">
-   <properties>
-    <property name="Boss ID 1" value="ShadeMan_02"/>
-   </properties>
-  </object>
-  <object id="99" type="Indestructible Panel" gid="7" x="1088" y="160" width="50" height="30">
-   <properties>
-    <property name="Boss ID 1" value="ShadeMan_02"/>
-   </properties>
-  </object>
-  <object id="100" type="Indestructible Panel" gid="7" x="1088" y="192" width="50" height="30">
-   <properties>
-    <property name="Boss ID 1" value="ShadeMan_02"/>
-   </properties>
-  </object>
-  <object id="102" type="Dark Panel" gid="4" x="928" y="256" width="50" height="30"/>
-  <object id="103" type="Dark Panel" gid="4" x="992" y="256" width="50" height="30"/>
-  <object id="104" type="Dark Panel" gid="4" x="992" y="288" width="50" height="30"/>
-  <object id="105" type="Dark Panel" gid="4" x="960" y="288" width="50" height="30"/>
-  <object id="801" name="Lab 01 - BigBrute" type="Radius Warp" x="48" y="80">
-   <properties>
-    <property name="Activation Radius" type="float" value="0.62"/>
-    <property name="Direction" value="Down Right"/>
-    <property name="Target Area" value="DEBUGLIB_BigBrute"/>
-    <property name="Target Object" value="800"/>
-    <property name="Warp In" type="bool" value="true"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="802" name="Lab 02 - BlizzardMan" type="Radius Warp" x="48" y="144">
-   <properties>
-    <property name="Activation Radius" type="float" value="0.62"/>
-    <property name="Direction" value="Down Right"/>
-    <property name="Target Area" value="DEBUGLIB_BlizzardMan"/>
-    <property name="Target Object" value="800"/>
-    <property name="Warp In" type="bool" value="true"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="803" name="Lab 03 - ShadeMan" type="Radius Warp" x="48" y="208">
-   <properties>
-    <property name="Activation Radius" type="float" value="0.62"/>
-    <property name="Direction" value="Down Right"/>
-    <property name="Target Area" value="DEBUGLIB_ShadeMan"/>
-    <property name="Target Object" value="800"/>
-    <property name="Warp In" type="bool" value="true"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="804" name="Lab 04 - Bladia" type="Radius Warp" x="48" y="272">
-   <properties>
-    <property name="Activation Radius" type="float" value="0.62"/>
-    <property name="Direction" value="Down Right"/>
-    <property name="Target Area" value="DEBUGLIB_Bladia"/>
-    <property name="Target Object" value="800"/>
-    <property name="Warp In" type="bool" value="true"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="805" name="Lab 05 - Quaker" type="Radius Warp" x="48" y="336">
-   <properties>
-    <property name="Activation Radius" type="float" value="0.62"/>
-    <property name="Direction" value="Down Right"/>
-    <property name="Target Area" value="DEBUGLIB_Quaker"/>
-    <property name="Target Object" value="800"/>
-    <property name="Warp In" type="bool" value="true"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="806" name="Lab 06 - Swordy" type="Radius Warp" x="48" y="400">
-   <properties>
-    <property name="Activation Radius" type="float" value="0.62"/>
-    <property name="Direction" value="Down Right"/>
-    <property name="Target Area" value="DEBUGLIB_Swordy"/>
-    <property name="Target Object" value="800"/>
-    <property name="Warp In" type="bool" value="true"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="807" name="Lab 07 - Piranha" type="Radius Warp" x="48" y="464">
-   <properties>
-    <property name="Activation Radius" type="float" value="0.62"/>
-    <property name="Direction" value="Down Right"/>
-    <property name="Target Area" value="DEBUGLIB_Piranha"/>
-    <property name="Target Object" value="800"/>
-    <property name="Warp In" type="bool" value="true"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="808" name="Lab 08 - AirMan" type="Radius Warp" x="144" y="80">
-   <properties>
-    <property name="Activation Radius" type="float" value="0.62"/>
-    <property name="Direction" value="Down Right"/>
-    <property name="Target Area" value="DEBUGLIB_AirMan"/>
-    <property name="Target Object" value="800"/>
-    <property name="Warp In" type="bool" value="true"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="809" name="Lab 09 - Cannodumb" type="Radius Warp" x="144" y="144">
-   <properties>
-    <property name="Activation Radius" type="float" value="0.62"/>
-    <property name="Direction" value="Down Right"/>
-    <property name="Target Area" value="DEBUGLIB_Cannodumb"/>
-    <property name="Target Object" value="800"/>
-    <property name="Warp In" type="bool" value="true"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="810" name="Lab 10 - Yurarion" type="Radius Warp" x="144" y="208">
-   <properties>
-    <property name="Activation Radius" type="float" value="0.62"/>
-    <property name="Direction" value="Down Right"/>
-    <property name="Target Area" value="DEBUGLIB_Yurarion"/>
-    <property name="Target Object" value="800"/>
-    <property name="Warp In" type="bool" value="true"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="811" name="Lab 11 - Yurayura" type="Radius Warp" x="144" y="272">
-   <properties>
-    <property name="Activation Radius" type="float" value="0.62"/>
-    <property name="Direction" value="Down Right"/>
-    <property name="Target Area" value="DEBUGLIB_Yurayura"/>
-    <property name="Target Object" value="800"/>
-    <property name="Warp In" type="bool" value="true"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="812" name="Lab 12 - KillWeed" type="Radius Warp" x="144" y="336">
-   <properties>
-    <property name="Activation Radius" type="float" value="0.62"/>
-    <property name="Direction" value="Down Right"/>
-    <property name="Target Area" value="DEBUGLIB_KillWeed"/>
-    <property name="Target Object" value="800"/>
-    <property name="Warp In" type="bool" value="true"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="813" name="Lab 13 - KillFlower" type="Radius Warp" x="144" y="400">
-   <properties>
-    <property name="Activation Radius" type="float" value="0.62"/>
-    <property name="Direction" value="Down Right"/>
-    <property name="Target Area" value="DEBUGLIB_KillFlower"/>
-    <property name="Target Object" value="800"/>
-    <property name="Warp In" type="bool" value="true"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="814" name="Lab 14 - Roll" type="Radius Warp" x="144" y="464">
-   <properties>
-    <property name="Activation Radius" type="float" value="0.62"/>
-    <property name="Direction" value="Down Right"/>
-    <property name="Target Area" value="DEBUGLIB_Roll"/>
-    <property name="Target Object" value="800"/>
-    <property name="Warp In" type="bool" value="true"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="526" name="EAGER - Mettaur - Small 0.75x - 40 HP - DH" type="Dark Hole" gid="6" x="256" y="160" width="50" height="30">
-   <properties>
-    <property name="Boss ID 1" value="ShadeMan_02"/>
-    <property name="Bot Config" type="object" value="524"/>
-    <property name="Direction" value="Down Right"/>
-    <property name="Liberation Encounter Config" type="object" value="720"/>
-    <property name="OW Encounter Config" type="object" value="525"/>
-   </properties>
-  </object>
-  <object id="527" name="Spawn pad - Mettaur - Small 0.75x - 40 HP - DH" type="Dark Panel" gid="4" x="288" y="160" width="50" height="30"/>
-  <object id="126" name="EAGER - Mettaur - Small 0.75x - 40 HP - Buffed" type="Dark Hole Buffed Virus" gid="6" x="256" y="352" width="50" height="30">
-   <properties>
-    <property name="Boss ID 1" value="ShadeMan_01"/>
-    <property name="Bot Config" type="object" value="124"/>
-    <property name="Direction" value="Down Right"/>
-    <property name="OW Encounter Config" type="object" value="125"/>
-   </properties>
-  </object>
-  <object id="127" name="Spawn pad - Mettaur - Small 0.75x - 40 HP - Buffed" type="Dark Panel" gid="4" x="288" y="352" width="50" height="30"/>
-  <object id="530" name="EAGER - Mettaur - Medium 1.5x - 240 HP - DH" type="Dark Hole" gid="6" x="416" y="160" width="50" height="30">
-   <properties>
-    <property name="Boss ID 1" value="ShadeMan_02"/>
-    <property name="Bot Config" type="object" value="528"/>
-    <property name="Direction" value="Down Right"/>
-    <property name="Liberation Encounter Config" type="object" value="721"/>
-    <property name="OW Encounter Config" type="object" value="529"/>
-   </properties>
-  </object>
-  <object id="531" name="Spawn pad - Mettaur - Medium 1.5x - 240 HP - DH" type="Dark Panel" gid="4" x="448" y="160" width="50" height="30"/>
-  <object id="130" name="EAGER - Mettaur - Medium 1.5x - 240 HP - Buffed" type="Dark Hole Buffed Virus" gid="6" x="416" y="352" width="50" height="30">
-   <properties>
-    <property name="Boss ID 1" value="ShadeMan_01"/>
-    <property name="Bot Config" type="object" value="128"/>
-    <property name="Direction" value="Down Right"/>
-    <property name="OW Encounter Config" type="object" value="129"/>
-   </properties>
-  </object>
-  <object id="131" name="Spawn pad - Mettaur - Medium 1.5x - 240 HP - Buffed" type="Dark Panel" gid="4" x="448" y="352" width="50" height="30"/>
-  <object id="534" name="EAGER - Mettaur - Large 2x - 1200 HP - DH" type="Dark Hole" gid="6" x="576" y="160" width="50" height="30">
-   <properties>
-    <property name="Boss ID 1" value="ShadeMan_02"/>
-    <property name="Bot Config" type="object" value="532"/>
-    <property name="Direction" value="Down Right"/>
-    <property name="Liberation Encounter Config" type="object" value="722"/>
-    <property name="OW Encounter Config" type="object" value="533"/>
-   </properties>
-  </object>
-  <object id="535" name="Spawn pad - Mettaur - Large 2x - 1200 HP - DH" type="Dark Panel" gid="4" x="608" y="160" width="50" height="30"/>
-  <object id="134" name="EAGER - Mettaur - Large 2x - 1200 HP - Buffed" type="Dark Hole Buffed Virus" gid="6" x="576" y="352" width="50" height="30">
-   <properties>
-    <property name="Boss ID 1" value="ShadeMan_01"/>
-    <property name="Bot Config" type="object" value="132"/>
-    <property name="Direction" value="Down Right"/>
-    <property name="OW Encounter Config" type="object" value="133"/>
-   </properties>
-  </object>
-  <object id="135" name="Spawn pad - Mettaur - Large 2x - 1200 HP - Buffed" type="Dark Panel" gid="4" x="608" y="352" width="50" height="30"/>
- </objectgroup>
- <objectgroup color="#52bcff" id="3" name="Mission configuration">
-  <object id="75" name="GLOBAL: Liberation Config" type="Liberation Config" x="16" y="240">
-   <properties>
-    <property name="Encounter Music" type="object" value="108"/>
-    <property name="Honor HPMem" type="bool" value="true"/>
-    <property name="Liberation Tileset" value="/server/assets/ezlibs-custom/nebulous-liberations/tiles/panels.tsx"/>
-    <property name="Max Order Points" value="40"/>
-    <property name="Minimum Target Phase Count" value="1"/>
-    <property name="Respawn Area" value="default"/>
-    <property name="Target Phase Count" type="int" value="10"/>
-    <property name="Target Player Count" type="int" value="8"/>
-    <property name="Waiting Area" value="default"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="108" name="GLOBAL: Encounter Music" type="Music Definition" x="16" y="208">
-   <point/>
-  </object>
-  <object id="117" name="BOSS #61: Bot Config" type="Bot Config" x="1100" y="292">
-   <properties>
-    <property name="Max HP" type="int" value="1200"/>
-    <property name="Spawns" value="ShadeMan"/>
-    <property name="Starting HP" type="int" value="1200"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="118" name="SHARED BOSS #61 + #76: OW Encounter" type="Encounter Config" x="1156" y="238">
-   <properties>
-    <property name="Encounter Category" propertytype="LiberationEncounterCategory" value="bosses"/>
-    <property name="Encounter Mode" value="Fixed"/>
-    <property name="Encounter Name" value="ShadeMan"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="119" name="BOSS #76: Bot Config" type="Bot Config" x="1100" y="222">
-   <properties>
-    <property name="Spawns" value="ShadeMan"/>
-   </properties>
-   <point/>
-  </object>
- </objectgroup>
- <objectgroup color="#ffb84d" id="4" name="Bot settings">
-  <object id="524" name="Bot - Mettaur - Small 0.75x - 40 HP - DH" type="Bot Config" x="264" y="198">
-   <properties>
-    <property name="AI Type" value="shockwave_line"/>
-    <property name="Battle Attack Multiplier" type="float" value="1"/>
-    <property name="Battle Defense Multiplier" type="float" value="1"/>
-    <property name="Battle Scale" type="float" value="0.75"/>
-    <property name="Battle Scale Scope" value="Matching"/>
-    <property name="Heal Percent Per Turn" type="float" value="0"/>
-    <property name="Max HP" type="int" value="40"/>
-    <property name="OW Attack Damage" type="int" value="20"/>
-    <property name="OW Scale" type="float" value="0.75"/>
-    <property name="Spawns" value="Mettaur"/>
-    <property name="Starting HP" type="int" value="40"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="124" name="Bot - Mettaur - Small 0.75x - 40 HP - Buffed" type="Bot Config" x="264" y="390">
-   <properties>
-    <property name="AI Type" value="shockwave_line"/>
-    <property name="Battle Attack Multiplier" type="float" value="1"/>
-    <property name="Battle Defense Multiplier" type="float" value="1"/>
-    <property name="Battle Scale" type="float" value="0.75"/>
-    <property name="Battle Scale Scope" value="Matching"/>
-    <property name="Heal Percent Per Turn" type="float" value="0"/>
-    <property name="Max HP" type="int" value="40"/>
-    <property name="OW Attack Damage" type="int" value="20"/>
-    <property name="OW Scale" type="float" value="0.75"/>
-    <property name="Spawns" value="Mettaur"/>
-    <property name="Starting HP" type="int" value="40"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="528" name="Bot - Mettaur - Medium 1.5x - 240 HP - DH" type="Bot Config" x="424" y="198">
-   <properties>
-    <property name="AI Type" value="shockwave_line"/>
-    <property name="Battle Attack Multiplier" type="float" value="1"/>
-    <property name="Battle Defense Multiplier" type="float" value="1"/>
-    <property name="Battle Scale" type="float" value="1.5"/>
-    <property name="Battle Scale Scope" value="Matching"/>
-    <property name="Heal Percent Per Turn" type="float" value="0"/>
-    <property name="Max HP" type="int" value="240"/>
-    <property name="OW Attack Damage" type="int" value="20"/>
-    <property name="OW Scale" type="float" value="1.5"/>
-    <property name="Spawns" value="Mettaur"/>
-    <property name="Starting HP" type="int" value="240"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="128" name="Bot - Mettaur - Medium 1.5x - 240 HP - Buffed" type="Bot Config" x="424" y="390">
-   <properties>
-    <property name="AI Type" value="shockwave_line"/>
-    <property name="Battle Attack Multiplier" type="float" value="1"/>
-    <property name="Battle Defense Multiplier" type="float" value="1"/>
-    <property name="Battle Scale" type="float" value="1.5"/>
-    <property name="Battle Scale Scope" value="Matching"/>
-    <property name="Heal Percent Per Turn" type="float" value="0"/>
-    <property name="Max HP" type="int" value="240"/>
-    <property name="OW Attack Damage" type="int" value="20"/>
-    <property name="OW Scale" type="float" value="1.5"/>
-    <property name="Spawns" value="Mettaur"/>
-    <property name="Starting HP" type="int" value="240"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="532" name="Bot - Mettaur - Large 2x - 1200 HP - DH" type="Bot Config" x="584" y="198">
-   <properties>
-    <property name="AI Type" value="shockwave_line"/>
-    <property name="Battle Attack Multiplier" type="float" value="1"/>
-    <property name="Battle Defense Multiplier" type="float" value="1"/>
-    <property name="Battle Scale" type="float" value="2"/>
-    <property name="Battle Scale Scope" value="Matching"/>
-    <property name="Heal Percent Per Turn" type="float" value="0"/>
-    <property name="Max HP" type="int" value="1200"/>
-    <property name="OW Attack Damage" type="int" value="20"/>
-    <property name="OW Scale" type="float" value="2"/>
-    <property name="Spawns" value="Mettaur"/>
-    <property name="Starting HP" type="int" value="1200"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="132" name="Bot - Mettaur - Large 2x - 1200 HP - Buffed" type="Bot Config" x="584" y="390">
-   <properties>
-    <property name="AI Type" value="shockwave_line"/>
-    <property name="Battle Attack Multiplier" type="float" value="1"/>
-    <property name="Battle Defense Multiplier" type="float" value="1"/>
-    <property name="Battle Scale" type="float" value="2"/>
-    <property name="Battle Scale Scope" value="Matching"/>
-    <property name="Heal Percent Per Turn" type="float" value="0"/>
-    <property name="Max HP" type="int" value="1200"/>
-    <property name="OW Attack Damage" type="int" value="20"/>
-    <property name="OW Scale" type="float" value="2"/>
-    <property name="Spawns" value="Mettaur"/>
-    <property name="Starting HP" type="int" value="1200"/>
-   </properties>
-   <point/>
-  </object>
- </objectgroup>
- <objectgroup color="#88da88" id="5" name="Battle encounters">
-  <object id="720" name="Liberation - Mettaur - Small 0.75x - 40 HP - DH" type="Encounter Config" x="236" y="198">
-   <properties>
-    <property name="Encounter Category" value="special_encounters"/>
-    <property name="Name 1" value="Hole_Mettaur_Small"/>
-    <property name="Weight 1" type="float" value="1"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="525" name="OW battle - Mettaur - Small 0.75x - 40 HP - DH" type="Encounter Config" x="304" y="198">
-   <properties>
-    <property name="Encounter Category" value="special_encounters"/>
-    <property name="Encounter Mode" value="Fixed"/>
-    <property name="Encounter Name" value="Mettaur"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="125" name="OW battle - Mettaur - Small 0.75x - 40 HP - Buffed" type="Encounter Config" x="304" y="390">
-   <properties>
-    <property name="Encounter Category" value="special_encounters"/>
-    <property name="Encounter Mode" value="Fixed"/>
-    <property name="Encounter Name" value="Mettaur"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="721" name="Liberation - Mettaur - Medium 1.5x - 240 HP - DH" type="Encounter Config" x="396" y="198">
-   <properties>
-    <property name="Encounter Category" value="special_encounters"/>
-    <property name="Name 1" value="Hole_Mettaur_Medium"/>
-    <property name="Weight 1" type="float" value="1"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="529" name="OW battle - Mettaur - Medium 1.5x - 240 HP - DH" type="Encounter Config" x="464" y="198">
-   <properties>
-    <property name="Encounter Category" value="special_encounters"/>
-    <property name="Encounter Mode" value="Fixed"/>
-    <property name="Encounter Name" value="Mettaur"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="129" name="OW battle - Mettaur - Medium 1.5x - 240 HP - Buffed" type="Encounter Config" x="464" y="390">
-   <properties>
-    <property name="Encounter Category" value="special_encounters"/>
-    <property name="Encounter Mode" value="Fixed"/>
-    <property name="Encounter Name" value="Mettaur"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="722" name="Liberation - Mettaur - Large 2x - 1200 HP - DH" type="Encounter Config" x="556" y="198">
-   <properties>
-    <property name="Encounter Category" value="special_encounters"/>
-    <property name="Name 1" value="Hole_Mettaur_Large"/>
-    <property name="Weight 1" type="float" value="1"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="533" name="OW battle - Mettaur - Large 2x - 1200 HP - DH" type="Encounter Config" x="624" y="198">
-   <properties>
-    <property name="Encounter Category" value="special_encounters"/>
-    <property name="Encounter Mode" value="Fixed"/>
-    <property name="Encounter Name" value="Mettaur"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="133" name="OW battle - Mettaur - Large 2x - 1200 HP - Buffed" type="Encounter Config" x="624" y="390">
-   <properties>
-    <property name="Encounter Category" value="special_encounters"/>
-    <property name="Encounter Mode" value="Fixed"/>
-    <property name="Encounter Name" value="Mettaur"/>
-   </properties>
-   <point/>
-  </object>
- </objectgroup>
+  </layer>
+  <objectgroup id="2" name="Mission and portals">
+    <object id="900" name="Spawn" type="Spawn Point" x="432" y="272">
+      <properties>
+        <property name="Facing Direction" value="Down Right" />
+        <property name="Next Spawn" value="901" type="object" />
+      </properties>
+      <point />
+    </object>
+    <object id="901" name="Spawn2" type="Spawn Point" x="400" y="272">
+      <properties>
+        <property name="Facing Direction" value="Down Right" />
+        <property name="Next Spawn" value="902" type="object" />
+      </properties>
+      <point />
+    </object>
+    <object id="902" name="Spawn3" type="Spawn Point" x="464" y="272">
+      <properties>
+        <property name="Facing Direction" value="Down Right" />
+        <property name="Next Spawn" value="903" type="object" />
+      </properties>
+      <point />
+    </object>
+    <object id="903" name="Spawn4" type="Spawn Point" x="432" y="240">
+      <properties>
+        <property name="Facing Direction" value="Down Right" />
+        <property name="Next Spawn" value="904" type="object" />
+      </properties>
+      <point />
+    </object>
+    <object id="904" name="Spawn5" type="Spawn Point" x="432" y="304">
+      <properties>
+        <property name="Facing Direction" value="Down Right" />
+        <property name="Next Spawn" value="905" type="object" />
+      </properties>
+      <point />
+    </object>
+    <object id="905" name="Spawn6" type="Spawn Point" x="400" y="240">
+      <properties>
+        <property name="Facing Direction" value="Down Right" />
+        <property name="Next Spawn" value="906" type="object" />
+      </properties>
+      <point />
+    </object>
+    <object id="906" name="Spawn7" type="Spawn Point" x="464" y="240">
+      <properties>
+        <property name="Facing Direction" value="Down Right" />
+        <property name="Next Spawn" value="907" type="object" />
+      </properties>
+      <point />
+    </object>
+    <object id="907" name="Spawn8" type="Spawn Point" x="400" y="304">
+      <properties>
+        <property name="Facing Direction" value="Down Right" />
+        <property name="Next Spawn" value="900" type="object" />
+      </properties>
+      <point />
+    </object>
+    <object id="5" type="Dark Panel" gid="4" x="992" y="160" width="50" height="30" />
+    <object id="6" type="Dark Panel" gid="4" x="992" y="192" width="50" height="30" />
+    <object id="14" type="Dark Panel" gid="4" x="928" y="160" width="50" height="30" />
+    <object id="16" type="Dark Panel" gid="4" x="928" y="192" width="50" height="30" />
+    <object id="39" type="Trap Panel" gid="5" x="736" y="288" width="50" height="30">
+      <properties>
+        <property name="Damage Dealt" type="int" value="10" />
+        <property name="Damage Trap" type="bool" value="true" />
+      </properties>
+    </object>
+    <object id="40" type="Trap Panel" gid="5" x="768" y="288" width="50" height="30">
+      <properties>
+        <property name="Stun Trap" type="bool" value="true" />
+      </properties>
+    </object>
+    <object id="41" type="Item Panel" gid="5" x="800" y="288" width="50" height="30">
+      <properties>
+        <property name="Specific Loot" value="ORDER_POINT" />
+      </properties>
+    </object>
+    <object id="42" type="Item Panel" gid="5" x="864" y="288" width="50" height="30">
+      <properties>
+        <property name="Specific Loot" value="INVINCIBILITY" />
+      </properties>
+    </object>
+    <object id="44" type="Panel Gate" gid="9" x="928" y="288" width="50" height="30">
+      <properties>
+        <property name="Gate Key" type="int" value="1" />
+      </properties>
+    </object>
+    <object id="46" type="Item Panel" gid="5" x="832" y="288" width="50" height="30">
+      <properties>
+        <property name="Specific Loot" value="HEART" />
+      </properties>
+    </object>
+    <object id="49" type="Item Panel" gid="5" x="896" y="288" width="50" height="30">
+      <properties>
+        <property name="Gate Key" type="int" value="1" />
+        <property name="Specific Loot" value="KEY" />
+      </properties>
+    </object>
+    <object id="53" type="Indestructible Panel" gid="7" x="1088" y="224" width="50" height="30">
+      <properties>
+        <property name="Boss ID 1" value="ShadeMan_01" />
+        <property name="Boss ID 2" value="ShadeMan_02" />
+        <property name="Type" propertytype="BossRequirementType" value="All" />
+      </properties>
+    </object>
+    <object id="54" type="Indestructible Panel" gid="7" x="1088" y="288" width="50" height="30">
+      <properties>
+        <property name="Boss ID 1" value="ShadeMan_01" />
+      </properties>
+    </object>
+    <object id="55" type="Indestructible Panel" gid="7" x="1088" y="256" width="50" height="30">
+      <properties>
+        <property name="Boss ID 1" value="ShadeMan_01" />
+      </properties>
+    </object>
+    <object id="56" type="Indestructible Panel" gid="7" x="1120" y="224" width="50" height="30">
+      <properties>
+        <property name="Boss ID 1" value="ShadeMan_01" />
+        <property name="Boss ID 2" value="ShadeMan_02" />
+        <property name="Type" propertytype="BossRequirementType" value="All" />
+      </properties>
+    </object>
+    <object id="57" type="Indestructible Panel" gid="7" x="1152" y="224" width="50" height="30">
+      <properties>
+        <property name="Boss ID 1" value="ShadeMan_01" />
+        <property name="Boss ID 2" value="ShadeMan_02" />
+        <property name="Type" propertytype="BossRequirementType" value="All" />
+      </properties>
+    </object>
+    <object id="58" type="Indestructible Panel" gid="7" x="1120" y="288" width="50" height="30">
+      <properties>
+        <property name="Boss ID 1" value="ShadeMan_01" />
+      </properties>
+    </object>
+    <object id="59" type="Indestructible Panel" gid="7" x="1152" y="288" width="50" height="30">
+      <properties>
+        <property name="Boss ID 1" value="ShadeMan_01" />
+      </properties>
+    </object>
+    <object id="60" type="Indestructible Panel" gid="7" x="1152" y="256" width="50" height="30">
+      <properties>
+        <property name="Boss ID 1" value="ShadeMan_01" />
+      </properties>
+    </object>
+    <object id="61" type="Boss Dark Panel" gid="4" x="1120" y="256" width="50" height="30">
+      <properties>
+        <property name="Auto Face Player" type="bool" value="true" />
+        <property name="Boss ID" value="ShadeMan_01" />
+        <property name="Bot Config" type="object" value="117" />
+        <property name="Direction" propertytype="Direction" value="Up Left" />
+        <property name="OW Encounter Config" type="object" value="118" />
+      </properties>
+    </object>
+    <object id="62" name="Point of Interest" type="Point of Interest" x="1136" y="272">
+      <properties>
+        <property name="isBoss" type="bool" value="true" />
+      </properties>
+      <point />
+    </object>
+    <object id="66" type="Item Panel" gid="5" x="736" y="224" width="50" height="30">
+      <properties>
+        <property name="Money" type="int" value="150" />
+      </properties>
+    </object>
+    <object id="67" type="Bonus Panel" gid="8" x="736" y="160" width="50" height="30">
+      <properties>
+        <property name="Order Point" type="int" value="8" />
+      </properties>
+    </object>
+    <object id="68" type="Bonus Panel" gid="8" x="736" y="192" width="50" height="30">
+      <properties>
+        <property name="Order Point" type="int" value="8" />
+      </properties>
+    </object>
+    <object id="69" type="Bonus Panel" gid="8" x="768" y="160" width="50" height="30">
+      <properties>
+        <property name="Order Point" type="int" value="8" />
+      </properties>
+    </object>
+    <object id="70" type="Bonus Panel" gid="8" x="800" y="160" width="50" height="30">
+      <properties>
+        <property name="Order Point" type="int" value="8" />
+      </properties>
+    </object>
+    <object id="71" type="Bonus Panel" gid="8" x="832" y="160" width="50" height="30">
+      <properties>
+        <property name="Order Point" type="int" value="8" />
+      </properties>
+    </object>
+    <object id="72" type="Bonus Panel" gid="8" x="864" y="160" width="50" height="30">
+      <properties>
+        <property name="Order Point" type="int" value="8" />
+      </properties>
+    </object>
+    <object id="73" type="Bonus Panel" gid="8" x="896" y="160" width="50" height="30">
+      <properties>
+        <property name="Order Point" type="int" value="8" />
+      </properties>
+    </object>
+    <object id="74" type="Bonus Panel" gid="8" x="736" y="256" width="50" height="30">
+      <properties>
+        <property name="Order Point" type="int" value="8" />
+      </properties>
+    </object>
+    <object id="76" type="Boss Dark Panel" gid="4" x="1120" y="192" width="50" height="30">
+      <properties>
+        <property name="Auto Face Player" type="bool" value="true" />
+        <property name="Boss ID" value="ShadeMan_02" />
+        <property name="Bot Config" type="object" value="119" />
+        <property name="Direction" propertytype="Direction" value="Up Left" />
+        <property name="OW Encounter Config" type="object" value="118" />
+      </properties>
+    </object>
+    <object id="92" name="Point of Interest" type="Point of Interest" x="1136" y="208">
+      <properties>
+        <property name="isBoss" type="bool" value="true" />
+      </properties>
+      <point />
+    </object>
+    <object id="96" type="Indestructible Panel" gid="7" x="1152" y="192" width="50" height="30">
+      <properties>
+        <property name="Boss ID 1" value="ShadeMan_02" />
+      </properties>
+    </object>
+    <object id="97" type="Indestructible Panel" gid="7" x="1152" y="160" width="50" height="30">
+      <properties>
+        <property name="Boss ID 1" value="ShadeMan_02" />
+      </properties>
+    </object>
+    <object id="98" type="Indestructible Panel" gid="7" x="1120" y="160" width="50" height="30">
+      <properties>
+        <property name="Boss ID 1" value="ShadeMan_02" />
+      </properties>
+    </object>
+    <object id="99" type="Indestructible Panel" gid="7" x="1088" y="160" width="50" height="30">
+      <properties>
+        <property name="Boss ID 1" value="ShadeMan_02" />
+      </properties>
+    </object>
+    <object id="100" type="Indestructible Panel" gid="7" x="1088" y="192" width="50" height="30">
+      <properties>
+        <property name="Boss ID 1" value="ShadeMan_02" />
+      </properties>
+    </object>
+    <object id="102" type="Dark Panel" gid="4" x="928" y="256" width="50" height="30" />
+    <object id="103" type="Dark Panel" gid="4" x="992" y="256" width="50" height="30" />
+    <object id="104" type="Dark Panel" gid="4" x="992" y="288" width="50" height="30" />
+    <object id="105" type="Dark Panel" gid="4" x="960" y="288" width="50" height="30" />
+    <object id="801" name="Lab 01 - BigBrute" type="Radius Warp" x="48" y="80">
+      <properties>
+        <property name="Target Area" value="DEBUGLIB_BigBrute" />
+        <property name="Target Object" value="800" />
+        <property name="Activation Radius" value="0.62" type="float" />
+        <property name="Direction" value="Down Right" />
+        <property name="Warp In" value="true" type="bool" />
+      </properties>
+      <point />
+    </object>
+    <object id="802" name="Lab 02 - BlizzardMan" type="Radius Warp" x="48" y="144">
+      <properties>
+        <property name="Target Area" value="DEBUGLIB_BlizzardMan" />
+        <property name="Target Object" value="800" />
+        <property name="Activation Radius" value="0.62" type="float" />
+        <property name="Direction" value="Down Right" />
+        <property name="Warp In" value="true" type="bool" />
+      </properties>
+      <point />
+    </object>
+    <object id="803" name="Lab 03 - ShadeMan" type="Radius Warp" x="48" y="208">
+      <properties>
+        <property name="Target Area" value="DEBUGLIB_ShadeMan" />
+        <property name="Target Object" value="800" />
+        <property name="Activation Radius" value="0.62" type="float" />
+        <property name="Direction" value="Down Right" />
+        <property name="Warp In" value="true" type="bool" />
+      </properties>
+      <point />
+    </object>
+    <object id="804" name="Lab 04 - Bladia" type="Radius Warp" x="48" y="272">
+      <properties>
+        <property name="Target Area" value="DEBUGLIB_Bladia" />
+        <property name="Target Object" value="800" />
+        <property name="Activation Radius" value="0.62" type="float" />
+        <property name="Direction" value="Down Right" />
+        <property name="Warp In" value="true" type="bool" />
+      </properties>
+      <point />
+    </object>
+    <object id="805" name="Lab 05 - Quaker" type="Radius Warp" x="48" y="336">
+      <properties>
+        <property name="Target Area" value="DEBUGLIB_Quaker" />
+        <property name="Target Object" value="800" />
+        <property name="Activation Radius" value="0.62" type="float" />
+        <property name="Direction" value="Down Right" />
+        <property name="Warp In" value="true" type="bool" />
+      </properties>
+      <point />
+    </object>
+    <object id="806" name="Lab 06 - Swordy" type="Radius Warp" x="48" y="400">
+      <properties>
+        <property name="Target Area" value="DEBUGLIB_Swordy" />
+        <property name="Target Object" value="800" />
+        <property name="Activation Radius" value="0.62" type="float" />
+        <property name="Direction" value="Down Right" />
+        <property name="Warp In" value="true" type="bool" />
+      </properties>
+      <point />
+    </object>
+    <object id="807" name="Lab 07 - Piranha" type="Radius Warp" x="48" y="464">
+      <properties>
+        <property name="Target Area" value="DEBUGLIB_Piranha" />
+        <property name="Target Object" value="800" />
+        <property name="Activation Radius" value="0.62" type="float" />
+        <property name="Direction" value="Down Right" />
+        <property name="Warp In" value="true" type="bool" />
+      </properties>
+      <point />
+    </object>
+    <object id="808" name="Lab 08 - AirMan" type="Radius Warp" x="144" y="80">
+      <properties>
+        <property name="Target Area" value="DEBUGLIB_AirMan" />
+        <property name="Target Object" value="800" />
+        <property name="Activation Radius" value="0.62" type="float" />
+        <property name="Direction" value="Down Right" />
+        <property name="Warp In" value="true" type="bool" />
+      </properties>
+      <point />
+    </object>
+    <object id="809" name="Lab 09 - Cannodumb" type="Radius Warp" x="144" y="144">
+      <properties>
+        <property name="Target Area" value="DEBUGLIB_Cannodumb" />
+        <property name="Target Object" value="800" />
+        <property name="Activation Radius" value="0.62" type="float" />
+        <property name="Direction" value="Down Right" />
+        <property name="Warp In" value="true" type="bool" />
+      </properties>
+      <point />
+    </object>
+    <object id="810" name="Lab 10 - Yurarion" type="Radius Warp" x="144" y="208">
+      <properties>
+        <property name="Target Area" value="DEBUGLIB_Yurarion" />
+        <property name="Target Object" value="800" />
+        <property name="Activation Radius" value="0.62" type="float" />
+        <property name="Direction" value="Down Right" />
+        <property name="Warp In" value="true" type="bool" />
+      </properties>
+      <point />
+    </object>
+    <object id="811" name="Lab 11 - Yurayura" type="Radius Warp" x="144" y="272">
+      <properties>
+        <property name="Target Area" value="DEBUGLIB_Yurayura" />
+        <property name="Target Object" value="800" />
+        <property name="Activation Radius" value="0.62" type="float" />
+        <property name="Direction" value="Down Right" />
+        <property name="Warp In" value="true" type="bool" />
+      </properties>
+      <point />
+    </object>
+    <object id="812" name="Lab 12 - KillWeed" type="Radius Warp" x="144" y="336">
+      <properties>
+        <property name="Target Area" value="DEBUGLIB_KillWeed" />
+        <property name="Target Object" value="800" />
+        <property name="Activation Radius" value="0.62" type="float" />
+        <property name="Direction" value="Down Right" />
+        <property name="Warp In" value="true" type="bool" />
+      </properties>
+      <point />
+    </object>
+    <object id="813" name="Lab 13 - KillFlower" type="Radius Warp" x="144" y="400">
+      <properties>
+        <property name="Target Area" value="DEBUGLIB_KillFlower" />
+        <property name="Target Object" value="800" />
+        <property name="Activation Radius" value="0.62" type="float" />
+        <property name="Direction" value="Down Right" />
+        <property name="Warp In" value="true" type="bool" />
+      </properties>
+      <point />
+    </object>
+    <object id="814" name="Lab 14 - Roll" type="Radius Warp" x="144" y="464">
+      <properties>
+        <property name="Target Area" value="DEBUGLIB_Roll" />
+        <property name="Target Object" value="800" />
+        <property name="Activation Radius" value="0.62" type="float" />
+        <property name="Direction" value="Down Right" />
+        <property name="Warp In" value="true" type="bool" />
+      </properties>
+      <point />
+    </object>
+    <object id="526" name="EAGER - Mettaur - Small 0.75x - 40 HP - DH" type="Dark Hole" gid="6" x="256" y="160" width="50" height="30">
+      <properties>
+        <property name="Bot Config" type="object" value="524" />
+        <property name="Direction" value="Down Right" />
+        <property name="OW Encounter Config" type="object" value="525" />
+        <property name="Boss ID 1" value="ShadeMan_02" />
+        <property name="Liberation Encounter Config" value="720" type="object" />
+      </properties>
+    </object>
+    <object id="527" name="Spawn pad - Mettaur - Small 0.75x - 40 HP - DH" type="Dark Panel" gid="4" x="288" y="160" width="50" height="30" />
+    <object id="126" name="EAGER - Mettaur - Small 0.75x - 40 HP - Buffed" type="Dark Hole Buffed Virus" gid="6" x="256" y="352" width="50" height="30">
+      <properties>
+        <property name="Bot Config" type="object" value="124" />
+        <property name="Direction" value="Down Right" />
+        <property name="OW Encounter Config" type="object" value="125" />
+        <property name="Boss ID 1" value="ShadeMan_01" />
+      </properties>
+    </object>
+    <object id="127" name="Spawn pad - Mettaur - Small 0.75x - 40 HP - Buffed" type="Dark Panel" gid="4" x="288" y="352" width="50" height="30" />
+    <object id="530" name="EAGER - Mettaur - Medium 1.5x - 240 HP - DH" type="Dark Hole" gid="6" x="416" y="160" width="50" height="30">
+      <properties>
+        <property name="Bot Config" type="object" value="528" />
+        <property name="Direction" value="Down Right" />
+        <property name="OW Encounter Config" type="object" value="529" />
+        <property name="Boss ID 1" value="ShadeMan_02" />
+        <property name="Liberation Encounter Config" value="721" type="object" />
+      </properties>
+    </object>
+    <object id="531" name="Spawn pad - Mettaur - Medium 1.5x - 240 HP - DH" type="Dark Panel" gid="4" x="448" y="160" width="50" height="30" />
+    <object id="130" name="EAGER - Mettaur - Medium 1.5x - 240 HP - Buffed" type="Dark Hole Buffed Virus" gid="6" x="416" y="352" width="50" height="30">
+      <properties>
+        <property name="Bot Config" type="object" value="128" />
+        <property name="Direction" value="Down Right" />
+        <property name="OW Encounter Config" type="object" value="129" />
+        <property name="Boss ID 1" value="ShadeMan_01" />
+      </properties>
+    </object>
+    <object id="131" name="Spawn pad - Mettaur - Medium 1.5x - 240 HP - Buffed" type="Dark Panel" gid="4" x="448" y="352" width="50" height="30" />
+    <object id="534" name="EAGER - Mettaur - Large 2x - 1200 HP - DH" type="Dark Hole" gid="6" x="576" y="160" width="50" height="30">
+      <properties>
+        <property name="Bot Config" type="object" value="532" />
+        <property name="Direction" value="Down Right" />
+        <property name="OW Encounter Config" type="object" value="533" />
+        <property name="Boss ID 1" value="ShadeMan_02" />
+        <property name="Liberation Encounter Config" value="722" type="object" />
+      </properties>
+    </object>
+    <object id="535" name="Spawn pad - Mettaur - Large 2x - 1200 HP - DH" type="Dark Panel" gid="4" x="608" y="160" width="50" height="30" />
+    <object id="134" name="EAGER - Mettaur - Large 2x - 1200 HP - Buffed" type="Dark Hole Buffed Virus" gid="6" x="576" y="352" width="50" height="30">
+      <properties>
+        <property name="Bot Config" type="object" value="132" />
+        <property name="Direction" value="Down Right" />
+        <property name="OW Encounter Config" type="object" value="133" />
+        <property name="Boss ID 1" value="ShadeMan_01" />
+      </properties>
+    </object>
+    <object id="135" name="Spawn pad - Mettaur - Large 2x - 1200 HP - Buffed" type="Dark Panel" gid="4" x="608" y="352" width="50" height="30" />
+  </objectgroup>
+  <objectgroup color="#52bcff" id="3" name="Mission configuration">
+    <object id="75" name="GLOBAL: Liberation Config" type="Liberation Config" x="48" y="224">
+      <properties>
+        <property name="Encounter Music" type="object" value="108" />
+        <property name="Honor HPMem" type="bool" value="true" />
+        <property name="Liberation Tileset" value="/server/assets/ezlibs-custom/nebulous-liberations/tiles/panels.tsx" />
+        <property name="Max Order Points" value="40" />
+        <property name="Minimum Target Phase Count" value="1" />
+        <property name="Respawn Area" value="default" />
+        <property name="Target Phase Count" type="int" value="10" />
+        <property name="Target Player Count" type="int" value="8" />
+        <property name="Waiting Area" value="default" />
+      </properties>
+      <point />
+    </object>
+    <object id="108" name="GLOBAL: Encounter Music" type="Music Definition" x="96" y="224">
+      <point />
+    </object>
+    <object id="117" name="BOSS #61: Bot Config" type="Bot Config" x="1100" y="292">
+      <properties>
+        <property name="Max HP" type="int" value="1200" />
+        <property name="Spawns" value="ShadeMan" />
+        <property name="Starting HP" type="int" value="1200" />
+      </properties>
+      <point />
+    </object>
+    <object id="118" name="SHARED BOSS #61 + #76: OW Encounter" type="Encounter Config" x="1156" y="238">
+      <properties>
+        <property name="Encounter Category" propertytype="LiberationEncounterCategory" value="bosses" />
+        <property name="Encounter Mode" value="Fixed" />
+        <property name="Encounter Name" value="ShadeMan" />
+      </properties>
+      <point />
+    </object>
+    <object id="119" name="BOSS #76: Bot Config" type="Bot Config" x="1100" y="222">
+      <properties>
+        <property name="Spawns" value="ShadeMan" />
+      </properties>
+      <point />
+    </object>
+  </objectgroup>
+  <objectgroup color="#ffb84d" id="4" name="Bot settings">
+    <object id="524" name="Bot - Mettaur - Small 0.75x - 40 HP - DH" type="Bot Config" x="264" y="198">
+      <properties>
+        <property name="AI Type" value="shockwave_line" />
+        <property name="Battle Attack Multiplier" type="float" value="1" />
+        <property name="Battle Defense Multiplier" type="float" value="1" />
+        <property name="Battle Scale" type="float" value="0.75" />
+        <property name="Battle Scale Scope" value="Matching" />
+        <property name="Heal Percent Per Turn" type="float" value="0" />
+        <property name="Max HP" type="int" value="40" />
+        <property name="OW Attack Damage" type="int" value="20" />
+        <property name="OW Scale" type="float" value="0.75" />
+        <property name="Spawns" value="Mettaur" />
+        <property name="Starting HP" type="int" value="40" />
+      </properties>
+      <point />
+    </object>
+    <object id="124" name="Bot - Mettaur - Small 0.75x - 40 HP - Buffed" type="Bot Config" x="264" y="390">
+      <properties>
+        <property name="AI Type" value="shockwave_line" />
+        <property name="Battle Attack Multiplier" type="float" value="1" />
+        <property name="Battle Defense Multiplier" type="float" value="1" />
+        <property name="Battle Scale" type="float" value="0.75" />
+        <property name="Battle Scale Scope" value="Matching" />
+        <property name="Heal Percent Per Turn" type="float" value="0" />
+        <property name="Max HP" type="int" value="40" />
+        <property name="OW Attack Damage" type="int" value="20" />
+        <property name="OW Scale" type="float" value="0.75" />
+        <property name="Spawns" value="Mettaur" />
+        <property name="Starting HP" type="int" value="40" />
+      </properties>
+      <point />
+    </object>
+    <object id="528" name="Bot - Mettaur - Medium 1.5x - 240 HP - DH" type="Bot Config" x="424" y="198">
+      <properties>
+        <property name="AI Type" value="shockwave_line" />
+        <property name="Battle Attack Multiplier" type="float" value="1" />
+        <property name="Battle Defense Multiplier" type="float" value="1" />
+        <property name="Battle Scale" type="float" value="1.5" />
+        <property name="Battle Scale Scope" value="Matching" />
+        <property name="Heal Percent Per Turn" type="float" value="0" />
+        <property name="Max HP" type="int" value="240" />
+        <property name="OW Attack Damage" type="int" value="20" />
+        <property name="OW Scale" type="float" value="1.5" />
+        <property name="Spawns" value="Mettaur" />
+        <property name="Starting HP" type="int" value="240" />
+      </properties>
+      <point />
+    </object>
+    <object id="128" name="Bot - Mettaur - Medium 1.5x - 240 HP - Buffed" type="Bot Config" x="424" y="390">
+      <properties>
+        <property name="AI Type" value="shockwave_line" />
+        <property name="Battle Attack Multiplier" type="float" value="1" />
+        <property name="Battle Defense Multiplier" type="float" value="1" />
+        <property name="Battle Scale" type="float" value="1.5" />
+        <property name="Battle Scale Scope" value="Matching" />
+        <property name="Heal Percent Per Turn" type="float" value="0" />
+        <property name="Max HP" type="int" value="240" />
+        <property name="OW Attack Damage" type="int" value="20" />
+        <property name="OW Scale" type="float" value="1.5" />
+        <property name="Spawns" value="Mettaur" />
+        <property name="Starting HP" type="int" value="240" />
+      </properties>
+      <point />
+    </object>
+    <object id="532" name="Bot - Mettaur - Large 2x - 1200 HP - DH" type="Bot Config" x="584" y="198">
+      <properties>
+        <property name="AI Type" value="shockwave_line" />
+        <property name="Battle Attack Multiplier" type="float" value="1" />
+        <property name="Battle Defense Multiplier" type="float" value="1" />
+        <property name="Battle Scale" type="float" value="2" />
+        <property name="Battle Scale Scope" value="Matching" />
+        <property name="Heal Percent Per Turn" type="float" value="0" />
+        <property name="Max HP" type="int" value="1200" />
+        <property name="OW Attack Damage" type="int" value="20" />
+        <property name="OW Scale" type="float" value="2" />
+        <property name="Spawns" value="Mettaur" />
+        <property name="Starting HP" type="int" value="1200" />
+      </properties>
+      <point />
+    </object>
+    <object id="132" name="Bot - Mettaur - Large 2x - 1200 HP - Buffed" type="Bot Config" x="584" y="390">
+      <properties>
+        <property name="AI Type" value="shockwave_line" />
+        <property name="Battle Attack Multiplier" type="float" value="1" />
+        <property name="Battle Defense Multiplier" type="float" value="1" />
+        <property name="Battle Scale" type="float" value="2" />
+        <property name="Battle Scale Scope" value="Matching" />
+        <property name="Heal Percent Per Turn" type="float" value="0" />
+        <property name="Max HP" type="int" value="1200" />
+        <property name="OW Attack Damage" type="int" value="20" />
+        <property name="OW Scale" type="float" value="2" />
+        <property name="Spawns" value="Mettaur" />
+        <property name="Starting HP" type="int" value="1200" />
+      </properties>
+      <point />
+    </object>
+  </objectgroup>
+  <objectgroup color="#88da88" id="5" name="Battle encounters">
+    <object id="720" name="Liberation - Mettaur - Small 0.75x - 40 HP - DH" type="Encounter Config" x="236" y="198">
+      <properties>
+        <property name="Encounter Category" value="special_encounters" />
+        <property name="Name 1" value="Hole_Mettaur_Small" />
+        <property name="Weight 1" value="1" type="float" />
+      </properties>
+      <point />
+    </object>
+    <object id="525" name="OW battle - Mettaur - Small 0.75x - 40 HP - DH" type="Encounter Config" x="304" y="198">
+      <properties>
+        <property name="Encounter Category" value="special_encounters" />
+        <property name="Encounter Mode" value="Fixed" />
+        <property name="Encounter Name" value="Mettaur" />
+      </properties>
+      <point />
+    </object>
+    <object id="125" name="OW battle - Mettaur - Small 0.75x - 40 HP - Buffed" type="Encounter Config" x="304" y="390">
+      <properties>
+        <property name="Encounter Category" value="special_encounters" />
+        <property name="Encounter Mode" value="Fixed" />
+        <property name="Encounter Name" value="Mettaur" />
+      </properties>
+      <point />
+    </object>
+    <object id="721" name="Liberation - Mettaur - Medium 1.5x - 240 HP - DH" type="Encounter Config" x="396" y="198">
+      <properties>
+        <property name="Encounter Category" value="special_encounters" />
+        <property name="Name 1" value="Hole_Mettaur_Medium" />
+        <property name="Weight 1" value="1" type="float" />
+      </properties>
+      <point />
+    </object>
+    <object id="529" name="OW battle - Mettaur - Medium 1.5x - 240 HP - DH" type="Encounter Config" x="464" y="198">
+      <properties>
+        <property name="Encounter Category" value="special_encounters" />
+        <property name="Encounter Mode" value="Fixed" />
+        <property name="Encounter Name" value="Mettaur" />
+      </properties>
+      <point />
+    </object>
+    <object id="129" name="OW battle - Mettaur - Medium 1.5x - 240 HP - Buffed" type="Encounter Config" x="464" y="390">
+      <properties>
+        <property name="Encounter Category" value="special_encounters" />
+        <property name="Encounter Mode" value="Fixed" />
+        <property name="Encounter Name" value="Mettaur" />
+      </properties>
+      <point />
+    </object>
+    <object id="722" name="Liberation - Mettaur - Large 2x - 1200 HP - DH" type="Encounter Config" x="556" y="198">
+      <properties>
+        <property name="Encounter Category" value="special_encounters" />
+        <property name="Name 1" value="Hole_Mettaur_Large" />
+        <property name="Weight 1" value="1" type="float" />
+      </properties>
+      <point />
+    </object>
+    <object id="533" name="OW battle - Mettaur - Large 2x - 1200 HP - DH" type="Encounter Config" x="624" y="198">
+      <properties>
+        <property name="Encounter Category" value="special_encounters" />
+        <property name="Encounter Mode" value="Fixed" />
+        <property name="Encounter Name" value="Mettaur" />
+      </properties>
+      <point />
+    </object>
+    <object id="133" name="OW battle - Mettaur - Large 2x - 1200 HP - Buffed" type="Encounter Config" x="624" y="390">
+      <properties>
+        <property name="Encounter Category" value="special_encounters" />
+        <property name="Encounter Mode" value="Fixed" />
+        <property name="Encounter Name" value="Mettaur" />
+      </properties>
+      <point />
+    </object>
+  </objectgroup>
 </map>

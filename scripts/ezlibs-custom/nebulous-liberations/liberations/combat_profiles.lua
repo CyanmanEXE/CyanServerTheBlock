@@ -46,6 +46,10 @@ for _,module in ipairs({"template_missing_viruses","template_debuglib_catalog"})
 end
 table.sort(E.LiberationAttackProfile)
 for _,key in ipairs(E.LiberationAttackProfile) do table.insert(E.LiberationFollowUp,key) end
+for name,state in pairs({fireball="FIREBALL",vertical_lightning="VERTICAL_LIGHTNING",whip="WHIP"}) do
+    P.effects[name]=state
+    table.insert(E.LiberationAttackEffect,name)
+end
 table.sort(E.LiberationAttackEffect)
 
 local function positive(v)

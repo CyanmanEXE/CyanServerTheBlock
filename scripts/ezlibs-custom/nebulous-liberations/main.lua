@@ -39,6 +39,7 @@ local TilesetEmbedder = require("scripts/ezlibs-custom/nebulous-liberations/libe
 local waiting_area_map = {}
 local respawn_table = {}
 local gate_to_area_map = {}
+local Preloader=require("scripts/ezlibs-custom/nebulous-liberations/liberations/preloader")
 local Linked=require("scripts/ezlibs-custom/nebulous-liberations/liberations/linked_rooms")
 local instances = {}
 local players = {}
@@ -237,6 +238,7 @@ local function transfer_players_to_new_instance(base_area, roster, return_destin
             instance_area_id = instance_id,
         })
         local spawn_direction = get_spawn_direction(spawn)
+        Preloader.prepare_player(instance.area_id,player.id)
         local transferred, transfer_error = EzMapInstance.transfer_player(
             instance_id,
             player.id,

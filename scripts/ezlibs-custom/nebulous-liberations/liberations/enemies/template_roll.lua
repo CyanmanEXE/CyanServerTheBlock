@@ -12,7 +12,7 @@ return function(EnemyTemplates)
         is_special_encounter=true,has_attack_animation=true,
         preload_assets={
             ROOT..'npcs/roll_ow.png',ROOT..'npcs/roll_ow.animation',
-            ROOT..'attacks/roll_whip.png',ROOT..'attacks/roll_whip.animation',
+            ROOT..'attacks/whip.png',ROOT..'attacks/whip.animation',
             ROOT..'item.png',ROOT..'item.animation',
             ROOT..'effects/recover.png',ROOT..'effects/recover.animation',
         },
