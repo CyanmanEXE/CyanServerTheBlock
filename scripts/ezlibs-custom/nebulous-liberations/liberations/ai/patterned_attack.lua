@@ -5,6 +5,7 @@ local Actor = require("scripts/ezlibs-custom/nebulous-liberations/liberations/en
 -- Shapes are relative to UP_RIGHT and rotated by Selection itself.
 local EnemyHelpers = require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemy_helpers")
 local Guard = require("scripts/ezlibs-custom/nebulous-liberations/liberations/guard_interception")
+local Assets = require("scripts/ezlibs-custom/nebulous-liberations/liberations/ai/attack_assets")
 local Runtime = require("scripts/ezlibs-custom/nebulous-liberations/liberations/ai/attack_runtime")
 local Direction = require("scripts/libs/direction")
 local Position=require("scripts/combatAPI/positioning")
@@ -241,6 +242,14 @@ function Attack.take_turn(enemy, plan)
 
         local suffix=DIR[chosen.direction].suffix
         if not Pose.begin(enemy,profile,suffix) then return end
+        -- One sound per attack, even when stages spawn multiple tornadoes.
+        for _, stage in ipairs(stages) do
+            local effect = stage.effect or profile.effect
+            if Assets.effect_sound(effect) then
+                Runtime.play_attack_sound(enemy, effect)
+                break
+            end
+        end
         local already_hit={}
         -- Keep every launched animation alive while subsequent tiles advance.
         -- The attack pose can remain held until the final visual finishes.

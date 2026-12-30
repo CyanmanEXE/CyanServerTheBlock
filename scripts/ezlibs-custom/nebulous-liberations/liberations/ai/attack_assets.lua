@@ -27,10 +27,21 @@ function Assets.effect_paths(effect)
     return base .. ".png", base .. ".animation"
 end
 
+-- Sound follows the tornado artwork, not the enemy template.
+function Assets.effect_sound(path)
+    if type(path) ~= "string" then return nil end
+    local name = path:lower():match("([^/]+)$") or ""
+    name = name:gsub("%.png$", ""):gsub("%.animation$", ""):gsub("[%s_%-]", "")
+    if name == "windburst" or name == "watertornado" or name == "watertwister" then
+        return "/server/assets/ezlibs-custom/nebulous-liberations/sound effects/boomer.ogg"
+    end
+end
+
 local function collect_effect(result, effect, source)
     local texture, animation = Assets.effect_paths(effect)
     add(result, texture, source)
     add(result, animation, source)
+    add(result, Assets.effect_sound(texture), source .. ".sound")
 end
 
 local function collect_stage(result, stage, origin)

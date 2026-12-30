@@ -131,7 +131,9 @@ local function check_tip(direction,inset)
 end
 local function cursor_count(pid)
     local n=0
-    for _ in pairs(sprite_draws[pid or "p1"] or {}) do n=n+1 end
+    for id in pairs(sprite_draws[pid or "p1"] or {}) do
+        if not id:match("^menu_hint_%d+_backdrop$") then n=n+1 end
+    end
     return n
 end
 assert(not FreeCamera.handle(mission,session,'p1',0))
@@ -146,12 +148,18 @@ assert(FreeCamera.handle(mission,session,'p1',1) and not camera.is_active)
 session.completed_turn=false
 assert(FreeCamera.handle(mission,session,'p1',1) and camera.is_active)
 assert(hud_hidden.p1 and not gauge.visible and cursor_count()==4)
-local allocated=0
-for _,props in pairs(sprite_assets) do
-    assert(props.texture_path=="/server/assets/net-games/cursors/bright_grayscale_text_cursor.png")
-    assert(props.anim_path=="/server/assets/net-games/cursors/bright_grayscale_text_cursor.animation")
-    allocated=allocated+1
+local allocated,backdrops=0,0
+for id,props in pairs(sprite_assets) do
+    if id:match("^menu_hint_%d+_backdrop$") then
+        assert(props.texture_path=="/server/assets/ezlibs-custom/nebulous-liberations/pulse-hint-strip.png")
+        backdrops=backdrops+1
+    else
+        assert(props.texture_path=="/server/assets/net-games/cursors/bright_grayscale_text_cursor.png")
+        assert(props.anim_path=="/server/assets/net-games/cursors/bright_grayscale_text_cursor.animation")
+        allocated=allocated+1
+    end
 end
+assert(backdrops==1,"expected one Free Cam hint backdrop")
 assert(allocated==4,"four independent bright-atlas sprite allocations")
 assert(not hud_hidden.p2 and cursor_count("p2")==0)
 for _,name in ipairs({"Up","Right","Down","Left"}) do idle_gold(name);check_tip(name,6) end

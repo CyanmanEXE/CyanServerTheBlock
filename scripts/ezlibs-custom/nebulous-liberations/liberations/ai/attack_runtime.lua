@@ -55,6 +55,20 @@ local function is_sword_arc(path)
     return type(path) == "string" and path:lower():match("/sword_arc%.[^/]+$") ~= nil
 end
 
+-- Play once per attack execution, not once per spawned visual.
+function Runtime.play_attack_sound(enemy, effect)
+    local sound = Assets.effect_sound(effect)
+    local room = enemy.instance
+    if not sound or not room or not room.get_players or not Net.play_sound_for_player then return end
+    if not Preloader.ensure_paths(room.area_id, {[sound] = "effect.sound"}, label(enemy)) then return end
+    for _, player in ipairs(room:get_players()) do
+        if not player.disconnected and Net.is_player(player.id)
+            and Net.get_player_area(player.id) == room.area_id then
+            pcall(Net.play_sound_for_player, player.id, sound)
+        end
+    end
+end
+
 function Runtime.spawn_effect(enemy, args)
     if type(args) ~= "table" or not enemy or not enemy.instance then return nil end
     local name = tostring(enemy.template_name or ""):lower()

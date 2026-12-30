@@ -251,6 +251,28 @@ local function no_menu()
     for id in pairs(live) do assert(not id:find("menuapi_",1,true),"orphaned menu sprite: "..id) end
 end
 
+local idle,active=Hint.new(p),Hint.new(p)
+local function check(text)
+    expect_hint(text)
+    local n=0
+    for key in pairs(live) do if key:match("^menu_hint_%d+_backdrop$") then n=n+1 end end
+    assert(n==(text and 1 or 0))
+end
+for i=1,25 do
+    idle:update(Hint.ACTIVATE,0)
+    check(Hint.ACTIVATE)
+    active:update(Hint.EXIT,0)
+    check(Hint.EXIT)
+    idle:update(Hint.ACTIVATE,.2)
+    check(Hint.EXIT)
+    idle:hide()
+    active:update(Hint.ACTIVE,.1)
+    check(Hint.ACTIVE)
+    active:update(Hint.RETURN,.1)
+    check(Hint.RETURN)
+    active:hide()
+    check(nil)
+end
 tick();local a=expect_hint(Hint.ACTIVATE)
 assert(a[1].r==Palette.high.r and a[1].g==Palette.high.g)
 tick(.6);a=expect_hint(Hint.ACTIVATE)
