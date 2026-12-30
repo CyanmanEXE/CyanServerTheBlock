@@ -11,6 +11,7 @@ frame duration="0.090" x="0" y="128" w="64" h="64" originx="32" originy="48"
 
 animation state="ARROW_DR"
 frame duration="0.090" x="0" y="192" w="64" h="64" originx="32" originy="48"
+
 animation state="IMPACT"
 frame duration="0.12" x="0" y="0" w="64" h="64" originx="32" originy="48"
 

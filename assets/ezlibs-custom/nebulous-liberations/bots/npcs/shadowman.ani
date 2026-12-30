@@ -1,0 +1,105 @@
+!frame_rate 60
+!image_path "C:/Users/aaron/Documents/Code/CyanServerTheBlock/assets/ezlibs-custom/nebulous-liberations/bots/npcs/shadowman.png"
+
+# Isolated frames; fixed foot origin; durations in seconds.
+anim IDLE_DR
+frame dur=6f x=0 y=0 w=80 h=64 originx=40 originy=52
+
+anim WALK_DR
+frame dur=6f x=0 y=0 w=80 h=64 originx=40 originy=52
+
+anim ATTACK_DR
+frame dur=14f x=160 y=0 w=80 h=64 originx=40 originy=52
+frame dur=12f x=160 y=0 w=80 h=64 originx=40 originy=52
+
+anim ATTACK_PREPARE_DR
+frame dur=8f x=160 y=0 w=80 h=64 originx=40 originy=52
+
+anim ATTACK_HOLD_DR
+frame dur=12f x=160 y=0 w=80 h=64 originx=40 originy=52
+
+anim HOLD_DR
+frame dur=12f x=160 y=0 w=80 h=64 originx=40 originy=52
+
+anim ATTACK_RECOVER_DR
+frame dur=6f x=0 y=0 w=80 h=64 originx=40 originy=52
+
+anim WINDUP_DR
+frame dur=14f x=160 y=0 w=80 h=64 originx=40 originy=52
+
+anim IDLE_DL
+frame dur=6f x=0 y=64 w=80 h=64 originx=40 originy=52
+
+anim WALK_DL
+frame dur=6f x=0 y=64 w=80 h=64 originx=40 originy=52
+
+anim ATTACK_DL
+frame dur=14f x=160 y=64 w=80 h=64 originx=40 originy=52
+frame dur=12f x=160 y=64 w=80 h=64 originx=40 originy=52
+
+anim ATTACK_PREPARE_DL
+frame dur=8f x=160 y=64 w=80 h=64 originx=40 originy=52
+
+anim ATTACK_HOLD_DL
+frame dur=12f x=160 y=64 w=80 h=64 originx=40 originy=52
+
+anim HOLD_DL
+frame dur=12f x=160 y=64 w=80 h=64 originx=40 originy=52
+
+anim ATTACK_RECOVER_DL
+frame dur=6f x=0 y=64 w=80 h=64 originx=40 originy=52
+
+anim WINDUP_DL
+frame dur=14f x=160 y=64 w=80 h=64 originx=40 originy=52
+
+anim IDLE_UR
+frame dur=6f x=80 y=0 w=80 h=64 originx=40 originy=52
+
+anim WALK_UR
+frame dur=6f x=80 y=0 w=80 h=64 originx=40 originy=52
+
+anim ATTACK_UR
+frame dur=15f x=400 y=0 w=80 h=64 originx=40 originy=52
+frame dur=10f x=320 y=0 w=80 h=64 originx=40 originy=52
+frame dur=15f x=240 y=0 w=80 h=64 originx=40 originy=52
+
+anim ATTACK_PREPARE_UR
+frame dur=15f x=400 y=0 w=80 h=64 originx=40 originy=52
+
+anim ATTACK_HOLD_UR
+frame dur=10f x=320 y=0 w=80 h=64 originx=40 originy=52
+
+anim HOLD_UR
+frame dur=10f x=320 y=0 w=80 h=64 originx=40 originy=52
+
+anim ATTACK_RECOVER_UR
+frame dur=6f x=80 y=0 w=80 h=64 originx=40 originy=52
+
+anim WINDUP_UR
+frame dur=15f x=400 y=0 w=80 h=64 originx=40 originy=52
+
+anim IDLE_UL
+frame dur=6f x=80 y=64 w=80 h=64 originx=40 originy=52
+
+anim WALK_UL
+frame dur=6f x=80 y=64 w=80 h=64 originx=40 originy=52
+
+anim ATTACK_UL
+frame dur=15f x=400 y=64 w=80 h=64 originx=40 originy=52
+frame dur=10f x=320 y=64 w=80 h=64 originx=40 originy=52
+frame dur=15f x=240 y=64 w=80 h=64 originx=40 originy=52
+
+anim ATTACK_PREPARE_UL
+frame dur=15f x=400 y=64 w=80 h=64 originx=40 originy=52
+
+anim ATTACK_HOLD_UL
+frame dur=10f x=320 y=64 w=80 h=64 originx=40 originy=52
+
+anim HOLD_UL
+frame dur=10f x=320 y=64 w=80 h=64 originx=40 originy=52
+
+anim ATTACK_RECOVER_UL
+frame dur=6f x=80 y=64 w=80 h=64 originx=40 originy=52
+
+anim WINDUP_UL
+frame dur=15f x=400 y=64 w=80 h=64 originx=40 originy=52

@@ -7,7 +7,7 @@ H.RETURN="Press B To Return To Free-Cam"
 H.TARGET="Press L To Target Entity"
 H.ACTIVE=H.EXIT.."\n"..H.TARGET
 function H.new(pid)
-    return Hint.new(pid,{palette=Palette,samples={H.ACTIVATE,H.EXIT,H.RETURN,H.TARGET},
+    return Hint.new(pid,{palette=Palette,backdrop_texture="/server/assets/ezlibs-custom/nebulous-liberations/pulse-hint-strip.png",samples={H.ACTIVATE,H.EXIT,H.RETURN,H.TARGET},
         on_error=function(err)
             local logger=require("scripts/logger/logger").register("nebulous-liberations"):register_subsystem("free_camera")
             logger:warn_data("Survey hint unavailable",{player_id=pid,error=tostring(err)})

@@ -54,7 +54,7 @@ for _,module in ipairs({"template_swordy","template_quaker","template_piranha","
             end
         end})
 end
-for _,module in ipairs({"template_missing_viruses","template_debuglib_catalog"}) do
+for _,module in ipairs({"template_missing_viruses","template_debuglib_catalog","template_colonel","template_shadowman","template_shadowman_minion"}) do
     require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/"..module)({
         register=function(name,t)
             local key=t.profile_key or name

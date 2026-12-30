@@ -147,6 +147,7 @@ function R.preview(m,e,plan)
     local kind=Templates.command_attack_kind(e)
     local sels={}
     local profile=(e.attacks and e.attacks[plan.attack_index or 1]) or e.attack_profile
+    if profile and plan.direction and not require("scripts/combatAPI/positioning").direction_allowed(profile,plan.direction,Direction) then return {},{} end
     if profile and profile.sequence then
         for _,a in ipairs(require("scripts/ezlibs-custom/nebulous-liberations/liberations/ai/sequence").plans(e,profile,true)) do
             if a.session==plan.session and a.direction==plan.direction then return a.cells,a.hits end

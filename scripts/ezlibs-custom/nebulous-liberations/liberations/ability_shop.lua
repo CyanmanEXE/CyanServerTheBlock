@@ -323,6 +323,7 @@ function Shop.open(npc, player_id)
                 input_policy="settings",on_close=finish,
                 shoulder_l_hint={
                     palette=require("scripts/ezlibs-custom/nebulous-liberations/liberations/free_camera_palette"),
+                    backdrop_texture="/server/assets/ezlibs-custom/nebulous-liberations/pulse-hint-strip.png",
                     x=4,bottom=156,max_width=106,
                     on_error=function(err) log:warn_data("Gold Prog hint unavailable",{error=tostring(err)}) end,
                 },

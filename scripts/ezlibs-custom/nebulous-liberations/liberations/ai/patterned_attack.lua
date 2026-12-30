@@ -120,7 +120,7 @@ function Attack.choose_plan(enemy, profile, stages)
             for _,c in ipairs(candidates) do
                 for _,direction in ipairs(DIRECTIONS) do
                     for _,stage in ipairs(stages) do
-                        if (movement.mode~="align" or c.x==math.floor(target.x) or c.y==math.floor(target.y))
+                        if Position.direction_allowed(profile,direction,Direction) and (movement.mode~="align" or c.x==math.floor(target.x) or c.y==math.floor(target.y))
                             and hits_target(enemy,target,stage,direction,c.x,c.y) then
                             local score=c.steps*10
                             if movement.mode=="approach" then
@@ -216,6 +216,7 @@ function Attack.take_turn(enemy, plan)
         end
         -- No hittable player = no attack (as requested for Mettaurs too).
         if not chosen then return end
+        if not profile.sequence and not Position.direction_allowed(profile,chosen.direction,Direction) then return end
         if profile.sequence then
             require("scripts/ezlibs-custom/nebulous-liberations/liberations/ai/sequence").run(enemy,profile,chosen)
             return
@@ -343,6 +344,10 @@ function Attack.take_turn(enemy, plan)
         Async.await(Async.sleep(positive(profile.effect_hold_seconds,0.45)))
         for _,fx in ipairs(all_effects) do
             if active_effects[fx] then Runtime.remove_effect(fx) end
+        end
+        if profile.recovery_state and not enemy.instance.disposed and enemy.id then
+            Actor.animate(enemy,profile.recovery_state.."_"..suffix,false)
+            Async.await(Async.sleep(positive(profile.recovery_seconds,0.10)))
         end
         Pose.finish(enemy,suffix)
         if profile.go_back and enemy.id then

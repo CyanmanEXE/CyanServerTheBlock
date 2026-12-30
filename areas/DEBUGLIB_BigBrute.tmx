@@ -105,9 +105,9 @@
       </properties>
       <point />
     </object>
-    <object id="801" name="Previous - Roll" type="Radius Warp" x="304" y="48">
+    <object id="801" name="Previous - ShadowMan" type="Radius Warp" x="304" y="48">
       <properties>
-        <property name="Target Area" value="DEBUGLIB_Roll" />
+        <property name="Target Area" value="DEBUGLIB_ShadowMan" />
         <property name="Target Object" value="802" />
         <property name="Activation Radius" value="0.62" type="float" />
         <property name="Direction" value="Down Right" />

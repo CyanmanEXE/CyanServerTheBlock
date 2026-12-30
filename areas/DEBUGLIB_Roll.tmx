@@ -115,9 +115,9 @@
       </properties>
       <point />
     </object>
-    <object id="802" name="Next - BigBrute" type="Radius Warp" x="560" y="48">
+    <object id="802" name="Next - Colonel" type="Radius Warp" x="560" y="48">
       <properties>
-        <property name="Target Area" value="DEBUGLIB_BigBrute" />
+        <property name="Target Area" value="DEBUGLIB_Colonel" />
         <property name="Target Object" value="801" />
         <property name="Activation Radius" value="0.62" type="float" />
         <property name="Direction" value="Down Right" />

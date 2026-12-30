@@ -1,0 +1,101 @@
+animation state="ATTACK_DL"
+frame duration="0.233333" x="160" y="64" w="80" h="64" originx="40" originy="52"
+frame duration="0.2" x="160" y="64" w="80" h="64" originx="40" originy="52"
+
+animation state="ATTACK_DR"
+frame duration="0.233333" x="160" y="0" w="80" h="64" originx="40" originy="52"
+frame duration="0.2" x="160" y="0" w="80" h="64" originx="40" originy="52"
+
+animation state="ATTACK_HOLD_DL"
+frame duration="0.2" x="160" y="64" w="80" h="64" originx="40" originy="52"
+
+animation state="ATTACK_HOLD_DR"
+frame duration="0.2" x="160" y="0" w="80" h="64" originx="40" originy="52"
+
+animation state="ATTACK_HOLD_UL"
+frame duration="0.166667" x="320" y="64" w="80" h="64" originx="40" originy="52"
+
+animation state="ATTACK_HOLD_UR"
+frame duration="0.166667" x="320" y="0" w="80" h="64" originx="40" originy="52"
+
+animation state="ATTACK_PREPARE_DL"
+frame duration="0.133333" x="160" y="64" w="80" h="64" originx="40" originy="52"
+
+animation state="ATTACK_PREPARE_DR"
+frame duration="0.133333" x="160" y="0" w="80" h="64" originx="40" originy="52"
+
+animation state="ATTACK_PREPARE_UL"
+frame duration="0.25" x="400" y="64" w="80" h="64" originx="40" originy="52"
+
+animation state="ATTACK_PREPARE_UR"
+frame duration="0.25" x="400" y="0" w="80" h="64" originx="40" originy="52"
+
+animation state="ATTACK_RECOVER_DL"
+frame duration="0.1" x="0" y="64" w="80" h="64" originx="40" originy="52"
+
+animation state="ATTACK_RECOVER_DR"
+frame duration="0.1" x="0" y="0" w="80" h="64" originx="40" originy="52"
+
+animation state="ATTACK_RECOVER_UL"
+frame duration="0.1" x="80" y="64" w="80" h="64" originx="40" originy="52"
+
+animation state="ATTACK_RECOVER_UR"
+frame duration="0.1" x="80" y="0" w="80" h="64" originx="40" originy="52"
+
+animation state="ATTACK_UL"
+frame duration="0.25" x="400" y="64" w="80" h="64" originx="40" originy="52"
+frame duration="0.166667" x="320" y="64" w="80" h="64" originx="40" originy="52"
+frame duration="0.25" x="240" y="64" w="80" h="64" originx="40" originy="52"
+
+animation state="ATTACK_UR"
+frame duration="0.25" x="400" y="0" w="80" h="64" originx="40" originy="52"
+frame duration="0.166667" x="320" y="0" w="80" h="64" originx="40" originy="52"
+frame duration="0.25" x="240" y="0" w="80" h="64" originx="40" originy="52"
+
+animation state="HOLD_DL"
+frame duration="0.2" x="160" y="64" w="80" h="64" originx="40" originy="52"
+
+animation state="HOLD_DR"
+frame duration="0.2" x="160" y="0" w="80" h="64" originx="40" originy="52"
+
+animation state="HOLD_UL"
+frame duration="0.166667" x="320" y="64" w="80" h="64" originx="40" originy="52"
+
+animation state="HOLD_UR"
+frame duration="0.166667" x="320" y="0" w="80" h="64" originx="40" originy="52"
+
+animation state="IDLE_DL"
+frame duration="0.1" x="0" y="64" w="80" h="64" originx="40" originy="52"
+
+animation state="IDLE_DR"
+frame duration="0.1" x="0" y="0" w="80" h="64" originx="40" originy="52"
+
+animation state="IDLE_UL"
+frame duration="0.1" x="80" y="64" w="80" h="64" originx="40" originy="52"
+
+animation state="IDLE_UR"
+frame duration="0.1" x="80" y="0" w="80" h="64" originx="40" originy="52"
+
+animation state="WALK_DL"
+frame duration="0.1" x="0" y="64" w="80" h="64" originx="40" originy="52"
+
+animation state="WALK_DR"
+frame duration="0.1" x="0" y="0" w="80" h="64" originx="40" originy="52"
+
+animation state="WALK_UL"
+frame duration="0.1" x="80" y="64" w="80" h="64" originx="40" originy="52"
+
+animation state="WALK_UR"
+frame duration="0.1" x="80" y="0" w="80" h="64" originx="40" originy="52"
+
+animation state="WINDUP_DL"
+frame duration="0.233333" x="160" y="64" w="80" h="64" originx="40" originy="52"
+
+animation state="WINDUP_DR"
+frame duration="0.233333" x="160" y="0" w="80" h="64" originx="40" originy="52"
+
+animation state="WINDUP_UL"
+frame duration="0.25" x="400" y="64" w="80" h="64" originx="40" originy="52"
+
+animation state="WINDUP_UR"
+frame duration="0.25" x="400" y="0" w="80" h="64" originx="40" originy="52"  

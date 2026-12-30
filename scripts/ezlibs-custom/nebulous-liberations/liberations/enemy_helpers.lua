@@ -264,6 +264,12 @@ function EnemyHelpers.move(instance, enemy, x, y, z, direction)
           -- Restore the original panel if the destination transfer failed.
           pcall(Net.transfer_bot,enemy.id,area_id,false,enemy.x+.5,enemy.y+.5,enemy.z)
         end
+        -- ShadowMan and his minions use explicit directional attack poses. Clear any
+        -- custom animation after transfer, before restoring visibility.
+        if enemy.template_name == "ShadowMan" or enemy.template_name == "shadowman_minion" then
+          local idle_suffix = direction_suffix_map[direction or Actor.direction(enemy)]
+          if idle_suffix then Actor.animate(enemy, "IDLE_" .. idle_suffix, true) end
+        end
         animate_enemy_scale(enemy.id,restore_scale)
         if moved then enemy.x,enemy.y,enemy.z=x,y,z end
       end

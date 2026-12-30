@@ -376,4 +376,10 @@ require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/roll_ow"
 -- DEBUGLIB-only generic Prog profiles for the additional encounter aliases.
 require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_debuglib_catalog")(EnemyTemplates)
 
+-- Register dedicated Navi templates before mission asset scans.
+require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_colonel")(EnemyTemplates)
+require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_shadowman")(EnemyTemplates)
+
+require("scripts/ezlibs-custom/nebulous-liberations/liberations/enemies/template_shadowman_minion")(EnemyTemplates)
+
 return EnemyTemplates

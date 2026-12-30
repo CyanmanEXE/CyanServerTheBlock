@@ -22,6 +22,11 @@ function H:hide()
             if not ok and Net.is_player(self.pid) then pcall(self.font.eraseGlyph,self.font,self.pid,id) end
         end
     end
+    if self.backdrop_id then
+        pcall(Net.player_erase_sprite,self.pid,self.backdrop_id)
+        pcall(Net.player_dealloc_sprite,self.pid,self.backdrop_id)
+        self.backdrop_id=nil
+    end
     self.ids={}
     self.text=nil
     self.last=nil
@@ -53,6 +58,21 @@ function H:update(text,dt)
             if widest>MAX_WIDTH then scale=scale*MAX_WIDTH/widest end
             local m=Layout.measure(text,{font=FONT,scale=scale})
             local layout=Layout.layout(text,{font=FONT,scale=scale,x=X,y=BOTTOM-m.height})
+            if opt.backdrop_texture then
+                -- Phase strip is a 4x4 native-pixel texture. Text layout uses
+                -- virtual coordinates (half native resolution).
+                local x=math.max(0,X-3)
+                local y=math.max(0,BOTTOM-m.height-2)
+                local w=math.min(240-x,X+m.width+3-x)
+                local h=math.min(160-y,BOTTOM+2-y)
+                local id=self.prefix.."backdrop"
+                self.backdrop_id=id
+                Net.provide_asset_for_player(self.pid,opt.backdrop_texture)
+                Net.player_alloc_sprite(self.pid,id,{texture_path=opt.backdrop_texture})
+                Net.player_draw_sprite(self.pid,id,{id=id,x=x*2,y=y*2,
+                    z=(opt.z or 246)-1,sx=w/2,sy=h/2,
+                    r=255,g=255,b=255,a=255,opacity=255})
+            end
             local c=color(self.palette,0)
             for _,g in ipairs(layout.flat_glyphs) do
                 if font:getGlyphState(FONT,g.char) and g.char~=" " then

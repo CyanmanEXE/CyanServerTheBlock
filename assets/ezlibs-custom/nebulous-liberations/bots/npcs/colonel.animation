@@ -1,0 +1,106 @@
+imagePath="colonel.png"
+# Generated from supplied sprite sheet; seconds.
+animation state="IDLE_DR"
+frame duration="0.100" x="0" y="0" w="31" h="49" originx="19" originy="44"
+
+animation state="WALK_DR"
+frame duration="0.100" x="0" y="0" w="31" h="49" originx="19" originy="44"
+
+animation state="ATTACK_DR"
+frame duration="0.120" x="0" y="49" w="40" h="45" originx="18" originy="40"
+frame duration="0.100" x="40" y="49" w="70" h="45" originx="25" originy="42"
+frame duration="0.080" x="110" y="49" w="63" h="45" originx="33" originy="43"
+frame duration="0.200" x="173" y="49" w="64" h="45" originx="32" originy="43"
+
+animation state="ATTACK_PREPARE_DR"
+frame duration="0.120" x="0" y="49" w="40" h="45" originx="18" originy="40"
+
+animation state="ATTACK_HOLD_DR"
+frame duration="0.200" x="173" y="49" w="64" h="45" originx="32" originy="43"
+
+animation state="ATTACK_RECOVER_DR"
+frame duration="0.100" x="0" y="0" w="31" h="49" originx="19" originy="44"
+
+animation state="IDLE_UR"
+frame duration="0.100" x="31" y="0" w="35" h="49" originx="16" originy="43"
+
+animation state="WALK_UR"
+frame duration="0.100" x="31" y="0" w="35" h="49" originx="16" originy="43"
+
+animation state="ATTACK_UR"
+frame duration="0.120" x="0" y="94" w="40" h="46" originx="18" originy="41"
+frame duration="0.100" x="40" y="94" w="70" h="46" originx="29" originy="39"
+frame duration="0.080" x="110" y="94" w="63" h="46" originx="26" originy="41"
+frame duration="0.200" x="173" y="94" w="64" h="46" originx="23" originy="40"
+
+animation state="ATTACK_PREPARE_UR"
+frame duration="0.120" x="0" y="94" w="40" h="46" originx="18" originy="41"
+
+animation state="ATTACK_HOLD_UR"
+frame duration="0.200" x="173" y="94" w="64" h="46" originx="23" originy="40"
+
+animation state="ATTACK_RECOVER_UR"
+frame duration="0.100" x="31" y="0" w="35" h="49" originx="16" originy="43"
+
+animation state="IDLE_DL"
+frame duration="0.100" x="443" y="0" w="31" h="49" originx="11" originy="44"
+
+animation state="WALK_DL"
+frame duration="0.100" x="443" y="0" w="31" h="49" originx="11" originy="44"
+
+animation state="ATTACK_DL"
+frame duration="0.120" x="434" y="49" w="40" h="45" originx="21" originy="40"
+frame duration="0.100" x="364" y="49" w="70" h="45" originx="44" originy="42"
+frame duration="0.080" x="301" y="49" w="63" h="45" originx="29" originy="43"
+frame duration="0.200" x="237" y="49" w="64" h="45" originx="31" originy="43"
+
+animation state="ATTACK_PREPARE_DL"
+frame duration="0.120" x="434" y="49" w="40" h="45" originx="21" originy="40"
+
+animation state="ATTACK_HOLD_DL"
+frame duration="0.200" x="237" y="49" w="64" h="45" originx="31" originy="43"
+
+animation state="ATTACK_RECOVER_DL"
+frame duration="0.100" x="443" y="0" w="31" h="49" originx="11" originy="44"
+
+animation state="IDLE_UL"
+frame duration="0.100" x="408" y="0" w="35" h="49" originx="18" originy="43"
+
+animation state="WALK_UL"
+frame duration="0.100" x="408" y="0" w="35" h="49" originx="18" originy="43"
+
+animation state="ATTACK_UL"
+frame duration="0.120" x="434" y="94" w="40" h="46" originx="21" originy="41"
+frame duration="0.100" x="364" y="94" w="70" h="46" originx="40" originy="39"
+frame duration="0.080" x="301" y="94" w="63" h="46" originx="36" originy="41"
+frame duration="0.200" x="237" y="94" w="64" h="46" originx="40" originy="40"
+
+animation state="ATTACK_PREPARE_UL"
+frame duration="0.120" x="434" y="94" w="40" h="46" originx="21" originy="41"
+
+animation state="ATTACK_HOLD_UL"
+frame duration="0.200" x="237" y="94" w="64" h="46" originx="40" originy="40"
+
+animation state="ATTACK_RECOVER_UL"
+frame duration="0.100" x="408" y="0" w="35" h="49" originx="18" originy="43"
+
+
+animation state="WINDUP_DR"
+frame duration="0.120" x="0" y="49" w="40" h="45" originx="18" originy="40"
+frame duration="0.100" x="40" y="49" w="70" h="45" originx="25" originy="42"
+frame duration="0.080" x="110" y="49" w="63" h="45" originx="33" originy="43"
+
+animation state="WINDUP_UR"
+frame duration="0.120" x="0" y="94" w="40" h="46" originx="18" originy="41"
+frame duration="0.100" x="40" y="94" w="70" h="46" originx="29" originy="39"
+frame duration="0.080" x="110" y="94" w="63" h="46" originx="26" originy="41"
+
+animation state="WINDUP_DL"
+frame duration="0.120" x="434" y="49" w="40" h="45" originx="21" originy="40"
+frame duration="0.100" x="364" y="49" w="70" h="45" originx="44" originy="42"
+frame duration="0.080" x="301" y="49" w="63" h="45" originx="29" originy="43"
+
+animation state="WINDUP_UL"
+frame duration="0.120" x="434" y="94" w="40" h="46" originx="21" originy="41"
+frame duration="0.100" x="364" y="94" w="70" h="46" originx="40" originy="39"
+frame duration="0.080" x="301" y="94" w="63" h="46" originx="36" originy="41"

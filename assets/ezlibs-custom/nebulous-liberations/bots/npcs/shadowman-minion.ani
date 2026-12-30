@@ -1,0 +1,50 @@
+!frame_rate 60
+!image_path "C:/Users/aaron/Documents/Code/CyanServerTheBlock/assets/ezlibs-custom/nebulous-liberations/bots/npcs/shadowman-minion.png"
+
+anim IDLE_DL
+frame dur=5f x=15 y=20 w=23 h=38 originx=11 originy=36
+
+anim IDLE_DR
+frame dur=5f x=15 y=20 w=23 h=38 originx=11 originy=36 flipx=1
+
+anim IDLE_UR
+frame dur=5f x=57 y=20 w=23 h=38 originx=11 originy=36 flipx=1
+
+anim IDLE_UL
+frame dur=5f x=57 y=20 w=23 h=38 originx=11 originy=36 flipx=1
+
+anim WINDUP_DL
+frame dur=14f x=105 y=11 w=31 h=47 originx=14 originy=45
+
+anim WINDUP_DR
+frame dur=14f x=105 y=11 w=31 h=47 originx=14 originy=45 flipx=1
+
+anim WINDUP_UR
+frame dur=14f x=147 y=11 w=33 h=47 originx=14 originy=45
+
+anim WINDUP_UL
+frame dur=14f x=147 y=11 w=33 h=47 originx=14 originy=45 flipx=1
+
+anim ATTACK_HOLD_DL
+frame dur=24f x=7 y=78 w=35 h=47 originx=19 originy=45
+
+anim ATTACK_HOLD_DR
+frame dur=24f x=7 y=78 w=35 h=47 originx=19 originy=45 flipx=1
+
+anim ATTACK_HOLD_UR
+frame dur=24f x=49 y=78 w=39 h=47 originx=19 originy=45
+
+anim ATTACK_HOLD_UL
+frame dur=24f x=49 y=78 w=39 h=47 originx=19 originy=45 flipx=1
+
+anim ATTACK_RECOVER_DL
+frame dur=6f x=99 y=78 w=35 h=47 originx=19 originy=45
+
+anim ATTACK_RECOVER_DR
+frame dur=6f x=99 y=78 w=35 h=47 originx=19 originy=45 flipx=1
+
+anim ATTACK_RECOVER_UR
+frame dur=6f x=142 y=78 w=35 h=47 originx=19 originy=45
+
+anim ATTACK_RECOVER_UL
+frame dur=6f x=142 y=78 w=35 h=47 originx=19 originy=45 flipx=1

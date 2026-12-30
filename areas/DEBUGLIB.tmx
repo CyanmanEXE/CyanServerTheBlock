@@ -9,7 +9,7 @@
     <property name="Honor HPMem" type="bool" value="true" />
     <property name="Name" value="DEBUGIN" />
     <property name="Song" value="/server/assets/music/undernet4theme.ogg" />
-    <property name="Liberation Areas" value="DEBUGLIB_BigBrute, DEBUGLIB_BlizzardMan, DEBUGLIB_ShadeMan, DEBUGLIB_Bladia, DEBUGLIB_Quaker, DEBUGLIB_Swordy, DEBUGLIB_Piranha, DEBUGLIB_AirMan, DEBUGLIB_Cannodumb, DEBUGLIB_Yurarion, DEBUGLIB_Yurayura, DEBUGLIB_KillWeed, DEBUGLIB_KillFlower, DEBUGLIB_Roll" />
+    <property name="Liberation Areas" value="DEBUGLIB_BigBrute, DEBUGLIB_BlizzardMan, DEBUGLIB_ShadeMan, DEBUGLIB_Bladia, DEBUGLIB_Quaker, DEBUGLIB_Swordy, DEBUGLIB_Piranha, DEBUGLIB_AirMan, DEBUGLIB_Cannodumb, DEBUGLIB_Yurarion, DEBUGLIB_Yurayura, DEBUGLIB_KillWeed, DEBUGLIB_KillFlower, DEBUGLIB_Roll, DEBUGLIB_Colonel, DEBUGLIB_ShadowMan" />
   </properties>
   <tileset firstgid="1" source="../assets/ezlibs-custom/nebulous-liberations/tiles/panel base.tsx" />
   <tileset firstgid="4" source="../assets/ezlibs-custom/nebulous-liberations/tiles/panels.tsx" />
@@ -21,9 +21,9 @@
     <data encoding="csv">
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,83,1,1,83,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,83,1,1,83,1,83,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,83,1,1,83,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,83,1,1,83,1,83,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,1,1,1,1,1,1,2,2,2,2,1,2,2,2,2,1,2,2,2,2,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,
 0,83,1,1,83,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,3,1,0,
 0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,3,1,0,
@@ -483,6 +483,26 @@
       </properties>
     </object>
     <object id="135" name="Spawn pad - Mettaur - Large 2x - 1200 HP - Buffed" type="Dark Panel" gid="4" x="608" y="352" width="50" height="30" />
+    <object id="815" name="Lab 15 - Colonel" type="Radius Warp" x="208" y="80">
+      <properties>
+        <property name="Target Area" value="DEBUGLIB_Colonel" />
+        <property name="Target Object" value="800" />
+        <property name="Activation Radius" value="0.62" type="float" />
+        <property name="Direction" value="Down Right" />
+        <property name="Warp In" value="true" type="bool" />
+      </properties>
+      <point />
+    </object>
+    <object id="816" name="Lab 16 - ShadowMan" type="Radius Warp" x="208" y="144">
+      <properties>
+        <property name="Target Area" value="DEBUGLIB_ShadowMan" />
+        <property name="Target Object" value="800" />
+        <property name="Activation Radius" value="0.62" type="float" />
+        <property name="Direction" value="Down Right" />
+        <property name="Warp In" value="true" type="bool" />
+      </properties>
+      <point />
+    </object>
   </objectgroup>
   <objectgroup color="#52bcff" id="3" name="Mission configuration">
     <object id="75" name="GLOBAL: Liberation Config" type="Liberation Config" x="48" y="224">
